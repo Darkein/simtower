@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { LAST_STAR } from '../data/balance.ts'
+import { PROJECT_DAYS } from '../data/policies.ts'
+import { PROBLEM_NAMES, ROOM_TEXTS, formatFloor } from '../data/texts.ts'
+import type { FloorMark, ProblemGroup } from '../render/viewApi.ts'
+import { useStatus, useUi } from './context.ts'
+import { layout } from './layout.ts'
+import AppIcon from './parts/AppIcon.vue'
+import DigitText from './parts/DigitText.vue'
+import ProblemSign from './parts/ProblemSign.vue'
+import { describeShortly, groupLabel, useProblems } from './problems.ts'
+import { useRequests, type RequestCard } from './requests.ts'
+
+/** Labels beside the whole tower: floors, named problems, the great project, and the places of the requests. */
+const emit = defineEmits<{ showRequest: [card: RequestCard] }>()
+const { game, view, vCover } = useUi()
+const status = useStatus()
+const { groups, show } = useProblems()
+const { cards } = useRequests()
+
+const HALL_STEP = 15
+const isPhone = computed(() => layout.kind === 'phone')
+/** The board of the requests takes the right side: the problems go to the left. */
+const areRequestsOpen = computed(() => !isPhone.value && game.ui.panel === 'requests')
+const FLAG_GAP = 14
+/** Room kept for the aim above the labels, and for the buttons below. */
+const PHONE_MARGINS = { top: 240, bottom: 236 }
+const DESKTOP_MARGINS = { top: 40, bottom: 40 }
+const flagHeight = computed(() => (isPhone.value ? 50 : 70))
+
+const edges = ref({ left: 0, right: 0, ground: 0, floorHeight: 1, bottom: 0, top: 0 })
+const floors = ref<FloorMark[]>([])
+function update(): void {
+  const building = game.building.value
+  if (!building) return
+  const slabs = building.slabs.filter(({ start, end }) => end > start)
+  const start = Math.min(...slabs.map((slab) => slab.start))
+  const end = Math.max(...slabs.map((slab) => slab.end))
+  const [ground, above] = [view.screenOf(0, 0).y, view.screenOf(0, 1).y]
+  const cell = view.screenOf(1, 0).x - view.screenOf(0, 0).x
+  edges.value = { left: view.screenOf(start, 0).x - cell / 2, right: view.screenOf(end, 0).x - cell / 2, ground, floorHeight: ground - above, bottom: ground, top: 0 }
+  floors.value = view.floorMarks().filter(({ floor }) => floor % HALL_STEP === 0)
+}
+let stop = () => {}
+onMounted(() => {
+  view.hasOwnFarLabels = true
+  update()
+  stop = view.onMove(update)
+})
+onBeforeUnmount(() => {
+  view.hasOwnFarLabels = false
+  stop()
+})
+
+const yOf = (level: number) => edges.value.ground - level * edges.value.floorHeight
+
+/** Pushes the labels apart, from top to bottom, and tells how far each one is from its floor. */
+function spread<Item extends { level: number }>(items: Item[], height: number) {
+  const { top, bottom } = isPhone.value ? PHONE_MARGINS : DESKTOP_MARGINS
+  const limit = window.innerHeight - bottom
+  let last = status.value.star === LAST_STAR ? top - height : -Infinity
+  const placed = items.toSorted((one, two) => two.level - one.level).map((item) => {
+    const wanted = yOf(item.level)
+    last = Math.max(wanted, last + height)
+    return { ...item, y: last, shift: wanted - last }
+  })
+  const overflow = (placed.at(-1)?.y ?? 0) - limit
+  return overflow > 0 ? placed.map((item) => ({ ...item, y: item.y - overflow, shift: item.shift + overflow })) : placed
+}
+const flags = computed(() => spread(groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level })), flagHeight.value))
+const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
+const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { left: `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
+
+const project = computed(() => {
+  const { project: current, isFinished } = status.value
+  const site = current?.isStarted && !isFinished ? game.building.value?.rooms.find(({ type }) => type === current.room) : undefined
+  return current && site && { name: ROOM_TEXTS[current.room].name, days: current.days, y: yOf(site.level + 1), room: site }
+})
+</script>
+
+<template>
+  <div class="marks">
+    <template v-if="areRequestsOpen">
+      <i v-cover="'left'" class="room at-start" :class="{ slim: layout.isCompact }"></i>
+      <i v-cover="'right'" class="room at-end"></i>
+    </template>
+    <span v-for="{ floor, bottom, height } in floors" :key="floor" class="floor" :style="{ left: `${edges.left - (isPhone ? 34 : 52)}px`, top: `${bottom - height / 2}px` }" aria-hidden="true"><DigitText :text="formatFloor(floor)" /></span>
+    <div v-if="!areRequestsOpen || !layout.isCompact" role="group" aria-label="Problèmes">
+      <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? 'at-left' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
+        <ProblemSign :kind="group.kind" :size="isPhone ? 24 : 32" /><DigitText :text="formatFloor(group.problems[0].floor)" /><span><b>{{ PROBLEM_NAMES[group.kind] }}</b><span>{{ describeShortly(group) }}</span></span>
+      </button>
+    </div>
+    <button v-if="project && !isPhone && !areRequestsOpen" class="walnut flat flag at-left site" :style="{ right: `${layout.width - edges.left + 60}px`, top: `${project.y}px`, '--shift': '0px' }" data-test="flag-project" @click="view.centerOn(project.room.x + 5, project.room.level + 1)"><AppIcon name="project" :size="32" /><span><b>{{ project.name }}</b><span>Travaux, {{ project.days }} jours sur {{ PROJECT_DAYS }}</span></span></button>
+    <div v-if="areRequestsOpen" role="group" aria-label="Lieux des demandes">
+      <button v-for="{ card, y } in tickets" :key="card.id" class="walnut flat ticket" :style="{ left: `${edges.right + 6}px`, top: `${y}px` }" :aria-label="`${card.title}, étage ${card.floor}`" @click="emit('showRequest', card)"><AppIcon :name="card.icon" :size="22" /><DigitText :text="formatFloor(card.floor!)" /></button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.marks { position: absolute; inset: 0; pointer-events: none; }
+button { pointer-events: auto; }
+.floor { position: absolute; width: 44px; display: flex; justify-content: flex-end; transform: translateY(-50%); color: var(--ivory); }
+.floor .digits { --t: 23px; padding: 5px 7px 4px; background: #150c07; border-radius: 3px; }
+.room { position: absolute; top: 0; height: 1px; }
+/* Beside the board there is little room: the tower leaves a place for the labels on both sides. */
+.at-start { left: 0; width: calc(var(--column) + 262px); }
+.at-start.slim { width: calc(var(--column) + 62px); }
+.at-end { right: 0; width: 816px; }
+.flag { position: absolute; transform: translateY(-50%); min-height: 62px; display: flex; align-items: center; gap: 11px; padding: 6px 16px 6px 12px; white-space: nowrap; overflow: visible; }
+.flag .digits { --t: 38px; }
+.flag b { display: block; font: 400 24px/1.05 var(--title); }
+.flag > span > span { display: block; line-height: 1.25; }
+.flag::before { content: ''; position: absolute; top: calc(50% - 7px + clamp(-20px, var(--shift), 20px)); width: 14px; height: 14px; background: inherit; rotate: 45deg; }
+.at-right::before { left: -6px; }
+.at-left::before { right: -6px; }
+.urgent { background: var(--alert-fill); color: var(--alert-ink); box-shadow: 0 0 0 1.5px var(--rim), 0 0 0 3px var(--outline), var(--shadow-raised); }
+.site .icon { color: var(--lamp); }
+.ticket { position: absolute; transform: translateY(-50%); width: 66px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 3px; }
+.ticket .digits { --t: 25px; }
+.ticket .icon { color: var(--lamp); }
+.phone .floor { width: 34px; }
+.phone .floor .digits { padding: 0 4px; background: #150c07b8; }
+.phone .flag { min-height: 46px; gap: 7px; padding: 0 8px; }
+.phone .flag .digits { --t: 33px; }
+.phone .flag b { font-size: 21px; line-height: 1; }
+.phone .flag > span > span { font-stretch: 88%; font-size: 15px; line-height: 15px; }
+</style>

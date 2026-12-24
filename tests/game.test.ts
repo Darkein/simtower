@@ -55,6 +55,18 @@ test('occupants and presence counters match the people', () => {
   }
 })
 
+test('a removed elevator car pays back half of its base price', () => {
+  const simulation = newGame()
+  const { world } = simulation
+  const { money } = world
+  expect(simulation.apply({ type: 'configureShaft', shaft: 0, cars: 3 })).toBeUndefined()
+  expect(world.money).toBe(money - 15_000)
+  expect(simulation.apply({ type: 'configureShaft', shaft: 0, cars: 1 })).toBeUndefined()
+  expect(world.money).toBe(money - 15_000 + 2 * 7_500)
+  world.money = -100
+  expect(simulation.apply({ type: 'configureShaft', shaft: 0, priorities: ['up', 'up', 'up', 'up'] })).toBeUndefined()
+})
+
 test('Odette teaches the first steps, one request at a time', () => {
   const simulation = newGame({}, [])
   const odetteRequest = () => simulation.world.requests.find(({ template }) => template.startsWith('odette'))?.template

@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { PLACE_IDS, type PlaceId } from '../../data/places.ts'
+import { GAME_NAME, PLACE_TEXTS, TAGLINE } from '../../data/texts.ts'
+import { settings } from '../../storage/settings.ts'
+import FileButton from '../content/FileButton.vue'
+import PlaceCard from '../content/PlaceCard.vue'
+import { useUi } from '../context.ts'
+import { layout } from '../layout.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import CheckBox from '../parts/CheckBox.vue'
+import { useSaves } from '../saves.ts'
+
+/** The three places slide sideways; a touch on their name tells everything about them. */
+const { game } = useUi()
+const { lines, load, importFile } = useSaves()
+const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
+const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
+const openPlace = ref<PlaceId>()
+const areSavesOpen = ref(false)
+const sentences = TAGLINE.split(/(?<=\.) /)
+</script>
+
+<template>
+  <div class="phone-title" :class="{ landscape: layout.isLandscape }">
+    <div class="welcome"><h1>{{ GAME_NAME }}</h1><p>{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p></div>
+    <main class="leather drawer scrolls" aria-label="Accueil">
+      <button v-if="game.status.value" class="button major wide resume" data-test="resume" @click="game.ui.dialog = undefined">Revenir à la partie</button>
+      <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
+      <div class="row heads"><h2 class="title">Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></div>
+      <div class="places">
+        <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-folded="openPlace !== place">
+          <template #head><button class="name" :aria-expanded="openPlace === place" :data-test="`about-${place}`" @click="openPlace = openPlace === place ? undefined : place"><b class="title">{{ PLACE_TEXTS[place].name }}</b><AppIcon :name="openPlace === place ? 'up' : 'down'" :size="18" /></button></template>
+        </PlaceCard>
+      </div>
+      <button v-if="others.length > 0 && !areSavesOpen" class="button outlined wide centered" data-test="open-saves" @click="areSavesOpen = true">Ouvrir ou importer une sauvegarde…</button>
+      <div v-else class="saves">
+        <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ summary }}</span></span><AppIcon name="right" :size="18" /></button>
+        <FileButton label="Importer une sauvegarde…" class="wide centered" @pick="importFile" />
+      </div>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.phone-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(#071018d9 120px, #07101800 340px); }
+.welcome { padding: calc(var(--safe-top) + 8px) 12px 0; text-align: center; text-shadow: 0 2px 14px #000c, 0 0 3px #000; }
+h1 { font: 400 clamp(58px, 19vw, 90px)/1 var(--title); letter-spacing: -.01em; }
+.welcome p { margin-top: 4px; font-size: 18px; line-height: 1.3; }
+.drawer { flex: none; max-height: calc(100dvh - 150px - var(--safe-top)); max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 14px calc(12px + var(--safe-bottom)); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: inset 0 1px #d9b26f99, 0 -2px #14060d, 0 -12px 26px #0009; }
+.resume { display: grid; justify-content: stretch; justify-items: center; align-content: center; gap: 4px; min-height: 68px; text-align: center; }
+.where { font: 600 15px/1.2 var(--text); white-space: normal; text-align: center; }
+.heads { align-items: center; margin: 8px 2px 6px; }
+.heads h2 { font-size: 26px; white-space: nowrap; }
+.heads .check { font-size: 15px; gap: 8px; }
+.places { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 14px 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.places > * { scroll-snap-align: center; }
+.name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; border-radius: var(--radius); }
+.saves { display: grid; gap: 8px; }
+.save { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); }
+.save span span { display: block; font-size: 15px; }
+.landscape { flex-direction: row; background: linear-gradient(90deg, #071018d9 30%, #07101800 60%); }
+.landscape .welcome { flex: 1; padding-left: calc(12px + var(--safe-left)); padding-top: 60px; }
+.landscape h1 { font-size: 58px; }
+.landscape .drawer { width: 500px; max-height: 100dvh; margin: 0; border-radius: 0; }
+</style>

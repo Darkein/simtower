@@ -2,6 +2,7 @@ import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
 import type { LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
+import type { RequestTemplate } from '../sim/requestTypes.ts'
 import type { Overlay } from '../worker/protocol.ts'
 import type { Price } from './balance.ts'
 import type { Noise, Public, RoomType, ShaftKind } from './catalog.ts'
@@ -59,6 +60,13 @@ export const PRICE_ABOUT: Record<Price, string> = {
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
 export const NOISE_NAMES: Record<Noise, string> = { low: 'calme', medium: 'moyen', high: 'fort' }
+export const PROBLEM_NAMES = { breakdown: 'Panne', wait: 'Attente', noise: 'Bruit', dirt: 'Saleté' }
+/** The first steps, said in one line while the player builds. */
+export const FIRST_STEP_REMINDERS: Partial<Record<RequestTemplate, string>> = {
+  odette1: "Il faut monter ! Au moins à l'étage 3.",
+  odette2: 'Installe 3 bureaux ou appartements près des ascenseurs.',
+  odette3: "Construis un local d'entretien.",
+}
 export const SLOT_NAMES = ['Matin', 'Midi', 'Soir', 'Nuit']
 export const SLOT_HOURS = ['5 h à 11 h', '11 h à 15 h', '15 h à 21 h', '21 h à 5 h']
 export const PRIORITY_NAMES: Record<Priority, string> = { up: 'Montée', down: 'Descente', balanced: 'Équilibré' }
@@ -106,12 +114,12 @@ export const PLACE_LOCKS: Record<PlaceId, string> = {
   city: '', sea: "S'ouvre après une tour terminée", mountain: "S'ouvre après deux tours terminées",
 }
 export const SEASON_TEXTS = {
-  high: { name: 'Haute saison', about: 'Les touristes viennent 40 % plus nombreux.' },
-  low: { name: 'Basse saison', about: 'Les touristes sont 40 % moins nombreux.' },
+  high: { name: 'Haute saison', short: 'Haute saison : touristes 40 % plus nombreux.', about: 'Les touristes viennent 40 % plus nombreux.' },
+  low: { name: 'Basse saison', short: 'Basse saison : touristes 40 % moins nombreux.', about: 'Les touristes sont 40 % moins nombreux.' },
 }
 export const STORM_TEXTS = {
-  coming: { name: 'Tempête demain', about: 'Moitié moins de visiteurs demain. Les occupants resteront et dépenseront deux fois plus sur place.' },
-  now: { name: 'Tempête', about: 'Moitié moins de visiteurs. Les occupants restent et dépensent deux fois plus sur place.' },
+  coming: { name: 'Tempête demain', short: 'Tempête demain : moitié moins de visiteurs.', about: 'Moitié moins de visiteurs demain. Les occupants resteront et dépenseront deux fois plus sur place.' },
+  now: { name: 'Tempête', short: 'Tempête : moitié moins de visiteurs.', about: 'Moitié moins de visiteurs. Les occupants restent et dépensent deux fois plus sur place.' },
 }
 
 export const LEDGER_NAMES: Record<LedgerLine, string> = {
@@ -197,36 +205,46 @@ const FIGURE_NAMES = Object.values(FIGURE_TEXTS).map(({ name }) => name.split(',
 export const reviewerName = (audience: Public, figure: number, variant: number) =>
   figure > 0 ? FIGURE_NAMES[figure - 1] : `${FIRST_NAMES[audience][variant % 10]} ${'ABCDEFGHLMPRST'[Math.floor(variant / 10) % 14]}.`
 
-export function conditionText({ name, value, goal, public: audience, room }: Condition): { label: string; amount: string; about: string } {
-  const count = `${money.format(Math.floor(value))} / ${money.format(goal)}`
-  const rating = `${formatRating(value)} / ${formatRating(goal)}`
+export interface ConditionText {
+  label: string
+  /** Missing when only a presence is asked. */
+  value?: string
+  /** What is still needed, in words: a quantity to reach reads differently from a threshold to hold. */
+  goal: string
+  about: string
+}
+
+export function conditionText({ name, value, goal, isDone, public: audience, room }: Condition): ConditionText {
   const group = audience ? PUBLIC_NAMES[audience] : ''
+  const quantity = (unit = '') => ({ value: formatCount(Math.floor(value)), goal: isDone ? `il en fallait ${formatCount(goal)}` : `sur ${formatCount(goal)}${unit}` })
+  const threshold = (format: (amount: number) => string) => ({ value: format(value), goal: `il faut ${format(goal)}` })
+  const presence = { goal: value > 0 ? 'en place' : 'à construire' }
   switch (name) {
     case 'population':
-      return { label: 'Population', amount: count, about: "Habitants, employés, artistes, clients d'hôtel et un quart des visiteurs, en moyenne sur 3 jours" }
+      return { label: 'Population', ...quantity(), about: "Habitants, employés, artistes, clients d'hôtel et un quart des visiteurs, en moyenne sur 3 jours" }
     case 'reputation':
-      return { label: 'Réputation', amount: rating, about: 'Moyenne des notes, pondérée par la fréquentation des 3 derniers jours' }
+      return { label: 'Réputation', ...threshold(formatRating), about: 'Moyenne des notes, pondérée par la fréquentation des 3 derniers jours' }
     case 'security':
-      return { label: 'Sécurité', amount: value > 0 ? 'en place' : 'à construire', about: 'Un poste de sécurité accessible' }
+      return { label: 'Poste de sécurité', ...presence, about: 'Un poste de sécurité accessible' }
     case 'maintenance':
-      return { label: 'Entretien technique', amount: `${count} cabines`, about: '1 local technique pour 10 cabines' }
+      return { label: 'Cabines entretenues', ...quantity(), about: '1 local technique pour 10 cabines' }
     case 'floors':
-      return { label: 'Étages occupés', amount: count, about: 'Étages au-dessus du sol avec au moins une pièce utilisée' }
+      return { label: 'Étages occupés', ...quantity(), about: 'Étages au-dessus du sol avec au moins une pièce utilisée' }
     case 'people':
-      return { label: group, amount: count, about: `${group} installés dans la tour` }
+      return { label: group, ...quantity(), about: `${group} installés dans la tour` }
     case 'mood':
-      return { label: `Humeur, ${group.toLowerCase()}`, amount: count, about: `Humeur moyenne sur 100 : ${group.toLowerCase()} installés dans la tour` }
+      return { label: `Humeur, ${group.toLowerCase()}`, ...threshold((mood) => formatCount(Math.floor(mood))), about: `Humeur moyenne sur 100 : ${group.toLowerCase()} installés dans la tour` }
     case 'hotelGuests':
-      return { label: "Clients d'hôtel", amount: count, about: "Nuits d'hôtel vendues sur les 3 derniers jours" }
+      return { label: "Clients d'hôtel", ...quantity(), about: "Nuits d'hôtel vendues sur les 3 derniers jours" }
     case 'hotelRating':
-      return { label: "Note de l'hôtel", amount: rating, about: 'Chambres et suites réunies' }
+      return { label: "Note de l'hôtel", ...threshold(formatRating), about: 'Chambres et suites réunies' }
     case 'room':
-      return { label: ROOM_TEXTS[room!].name, amount: value > 0 ? 'en place' : 'à construire', about: 'Une pièce débloquée par tes politiques, à construire au moins une fois' }
+      return { label: ROOM_TEXTS[room!].name, ...presence, about: 'Une pièce débloquée par tes politiques, à construire au moins une fois' }
   }
 }
 
 export function adviceText({ kind, currentMinutes, expectedMinutes, cost }: Advice): string {
-  const [from, to] = [currentMinutes, expectedMinutes].map((minutes) => `${minutes.toFixed(1).replace('.', ',')} min`)
+  const [from, to] = [currentMinutes, expectedMinutes].map((minutes) => `${formatMinutes(minutes)} min`)
   if (!kind) return `Aucun réglage testé ne ferait vraiment mieux que ${from} d'attente moyenne.`
   const change = {
     addCar: `Ajouter une cabine (${formatMoney(cost)})`,
@@ -236,8 +254,15 @@ export function adviceText({ kind, currentMinutes, expectedMinutes, cost }: Advi
   return `${change} : l'attente moyenne passerait de ${from} à ${to}.`
 }
 
-const money = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
-export const formatMoney = (amount: number) => `${money.format(amount)} €`
-export const formatSigned = (amount: number) => `${amount > 0 ? '+' : ''}${money.format(amount)}`
+const NO_BREAK_SPACE = '\u00a0'
+const integer = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+/** A real minus sign, and spaces that never break the number. */
+export const formatCount = (amount: number) => integer.format(amount).replace(/\s/g, NO_BREAK_SPACE).replace(/^-/, '−')
+export const formatMoney = (amount: number) => `${formatCount(amount)}${NO_BREAK_SPACE}€`
+export const formatSigned = (amount: number) => `${amount > 0 ? '+' : ''}${formatCount(amount)}`
 export const formatRating = (rating: number) => rating.toFixed(1).replace('.', ',')
+export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
+export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)
+/** plural(3, 'pièce') gives « 3 pièces »; French uses the singular below 2. */
+export const plural = (count: number, singular: string, many = `${singular}s`) => `${formatCount(count)}${NO_BREAK_SPACE}${count < 2 ? singular : many}`

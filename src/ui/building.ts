@@ -1,0 +1,155 @@
+import { computed, ref } from 'vue'
+import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
+import { PROJECTS, VOCATIONS } from '../data/policies.ts'
+import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
+import type { Tool } from '../game.ts'
+import type { ViewApi } from '../render/viewApi.ts'
+import { shaftCost } from '../sim/building.ts'
+import { refundFor, worksPrice } from '../sim/economy.ts'
+import type { Target } from '../sim/commands.ts'
+import type { BuildingView } from '../worker/protocol.ts'
+import { useStatus, useUi } from './context.ts'
+
+const NEW_SHAFT_CARS = 2
+
+export const FAMILIES = [
+  { id: 'move', name: 'Circulation', short: 'Circulation', icon: 'move' },
+  { id: 'rental', name: 'Habiter et travailler', short: 'Habiter, travailler', icon: 'live' },
+  { id: 'client', name: 'Commerces', short: 'Commerces', icon: 'shops' },
+  { id: 'service', name: 'Services', short: 'Services', icon: 'services' },
+  { id: 'project', name: 'Grand projet', short: 'Grand projet', icon: 'project' },
+] as const
+export type FamilyId = (typeof FAMILIES)[number]['id']
+
+export interface BuildItem {
+  /** Also the end of the data-test attribute. */
+  id: string
+  tool: Tool
+  name: string
+  about: string
+  price: number
+  perFloor?: number
+  demand?: { wanted: number; offered: number }
+  /** Why it stays closed. */
+  lock?: string[]
+  isTooExpensive: boolean
+}
+
+const familyOf = (type: RoomType): FamilyId => {
+  const { use } = roomSpec(type)
+  return use === 'hotel' ? 'rental' : use === 'hall' ? 'move' : use
+}
+
+export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON.stringify(one) === JSON.stringify(two)
+
+export function toolName(tool: Tool): string {
+  if (tool.kind === 'room') return ROOM_TEXTS[tool.room].name
+  if (tool.kind === 'shaft') return SHAFT_NAMES[tool.shaft]
+  return tool.kind === 'stairs' ? STAIRS_TEXTS.name : 'Démolir'
+}
+
+/** The family stays the same when the tray is closed and opened again. */
+const family = ref<FamilyId>('move')
+
+export function useBuildItems() {
+  const { game } = useUi()
+  const status = useStatus()
+  const priceOf = (value: number) => worksPrice(value, status.value.star)
+  const lockBefore = (star: number) => (star > status.value.star ? [`Dès la ${star}e étoile`] : undefined)
+
+  function lockReason(type: RoomType): string[] {
+    const { policy, use } = roomSpec(type)
+    if (policy) return ['Politique', POLICY_TEXTS[policy].name]
+    if (use !== 'project') return []
+    if (status.value.project?.room === type) return ['Déjà en place']
+    return ['Vocation', VOCATION_NAMES[VOCATIONS.find((vocation) => PROJECTS[vocation].room === type)!].toLowerCase()]
+  }
+
+  function roomItem(type: RoomType): BuildItem {
+    const { star, cost } = roomSpec(type)
+    const price = priceOf(cost)
+    return {
+      id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about: ROOM_TEXTS[type].about, price,
+      demand: status.value.demand.find((other) => other.type === type),
+      lock: status.value.unlocked.includes(type) ? undefined : (lockBefore(star) ?? lockReason(type)),
+      isTooExpensive: price > status.value.money,
+    }
+  }
+
+  function shaftItem(kind: ShaftKind): BuildItem {
+    const { cost, costPerCar, costPerFloor, star } = SHAFTS[kind]
+    const price = priceOf(cost + NEW_SHAFT_CARS * costPerCar)
+    return {
+      id: kind, tool: { kind: 'shaft', shaft: kind }, name: SHAFT_NAMES[kind], about: SHAFT_ABOUT[kind], price,
+      perFloor: priceOf(costPerFloor), lock: lockBefore(star), isTooExpensive: price > status.value.money,
+    }
+  }
+
+  function stairsItem(): BuildItem {
+    const price = priceOf(STAIRS.cost)
+    return { id: 'stairs', tool: { kind: 'stairs' }, name: STAIRS_TEXTS.name, about: STAIRS_TEXTS.about, price, isTooExpensive: price > status.value.money }
+  }
+
+  const items = computed<BuildItem[]>(() => {
+    const rooms = ROOM_TYPES.filter((type) => familyOf(type) === family.value).map(roomItem)
+    if (family.value !== 'move') return rooms
+    return [shaftItem('standard'), stairsItem(), ...rooms, shaftItem('express')]
+  })
+  const chosen = computed(() => items.value.find(({ tool }) => isSameTool(tool, game.ui.tool)))
+  return {
+    family,
+    items,
+    chosen,
+    /** The rule of the chosen piece, or a word about the closed ones. */
+    advice: computed(() => {
+      const canUnlock = status.value.availablePolicies.length > 0 && (family.value === 'client' || family.value === 'rental')
+      if (chosen.value) return chosen.value.about
+      return canUnlock ? 'Choisis une politique pour débloquer une de ces pièces.' : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
+    }),
+    choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
+  }
+}
+
+export interface Designation {
+  name: string
+  floor: number
+  refund: number
+}
+
+/** Name, floor and refund of what stands somewhere, before it is demolished. */
+export function designate({ kind, id }: Target, building: BuildingView): Designation | undefined {
+  const { rooms, shafts, stairs, size } = building
+  if (kind === 'room') {
+    const room = rooms.find((other) => other.id === id)
+    return room && { name: ROOM_TEXTS[room.type].name, floor: room.level - size.basements, refund: refundFor(ROOMS[room.type].cost) }
+  }
+  if (kind === 'stairs') {
+    const flight = stairs.find((other) => other.id === id)
+    return flight && { name: STAIRS_TEXTS.name, floor: flight.bottom - size.basements, refund: refundFor(STAIRS.cost) }
+  }
+  const shaft = shafts.find((other) => other.id === id)
+  return shaft && { name: SHAFT_NAMES[shaft.kind], floor: shaft.bottom - size.basements, refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
+}
+
+/** The middle of a room or stairs; for a shaft, the middle of its height. */
+export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: BuildingView): { x: number; level: number } | undefined {
+  if (kind === 'room') {
+    const room = rooms.find((other) => other.id === id)
+    return room && { x: room.x + ROOMS[room.type].width / 2, level: room.level }
+  }
+  if (kind === 'stairs') {
+    const flight = stairs.find((other) => other.id === id)
+    return flight && { x: flight.x + STAIRS.width / 2, level: flight.bottom }
+  }
+  const shaft = shafts.find((other) => other.id === id)
+  return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.round((shaft.bottom + shaft.top) / 2) }
+}
+
+export const shaftRefund = (kind: ShaftKind, floors: number, cars: number) => refundFor(shaftCost(kind, floors, cars))
+
+/** The picture of what a card builds. */
+export function paintTool(view: ViewApi, canvas: HTMLCanvasElement, tool: Tool, isNight: boolean): void {
+  const time = isNight ? 'night' : 'day'
+  if (tool.kind === 'room') view.drawRoomPicture(canvas, tool.room)
+  else view.drawPartPicture(canvas, tool.kind === 'shaft' ? `car.${tool.shaft}.${time}` : `${tool.kind}.${time}`)
+}

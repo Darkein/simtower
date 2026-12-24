@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ROOMS } from '../../data/catalog.ts'
+import RequestTicket from '../content/RequestTicket.vue'
+import ReviewLine from '../content/ReviewLine.vue'
+import { useUi } from '../context.ts'
+import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
+import RegisterTabs from './RegisterTabs.vue'
+
+/** Requests and reviews, in two columns of tickets. */
+const { chosen } = defineProps<{ chosen: number | undefined }>()
+const emit = defineEmits<{ showRequest: [card: RequestCard] }>()
+const { game, view, lookAt, vCover } = useUi()
+const { cards, reviews, answer } = useRequests()
+const areRequests = computed(() => game.ui.panel === 'requests')
+const inColumns = <Item>(items: Item[]) => [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)].filter((column) => column.length > 0)
+
+const chosenReview = ref<string>()
+/** The board stays open: the player often reads several reviews in a row. */
+function showRoom({ room, key }: ReviewCard): void {
+  chosenReview.value = key
+  const place = game.building.value?.rooms.find(({ id }) => id === room)
+  if (!place) return
+  game.select({ kind: 'room', id: room })
+  game.ui.panel = 'reviews'
+  lookAt(() => view.centerOn(place.x + ROOMS[place.type].width / 2, place.level))
+}
+</script>
+
+<template>
+  <aside v-cover="'right'" class="register" aria-label="Demandes et avis" data-test="register">
+    <RegisterTabs />
+    <div v-if="areRequests" class="columns scrolls" role="tabpanel">
+      <div v-for="(column, index) in inColumns(cards)" :key="index">
+        <RequestTicket v-for="card in column" :key="card.id" :card="card" :is-chosen="card.id === chosen" @answer="(accept) => answer(card.id, accept)" @show="emit('showRequest', card)" />
+      </div>
+      <p v-if="cards.length === 0" class="paper empty">Rien pour le moment.</p>
+    </div>
+    <div v-else class="paper reviews scrolls" role="tabpanel">
+      <p v-if="reviews.length === 0">Les premiers avis arrivent après une journée de visites.</p>
+      <template v-else>
+        <p class="second">Les {{ reviews.length }} derniers avis, notes sur 5. Un clic montre la pièce.</p>
+        <div class="halves"><div v-for="(column, index) in inColumns(reviews)" :key="index" class="lines"><ReviewLine v-for="review in column" :key="review.key" :review="review" :is-chosen="chosenReview === review.key" @click="showRoom(review)" /></div></div>
+      </template>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.register { position: absolute; right: 84px; top: 12px; z-index: 2; width: 652px; max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: 12px; }
+.columns { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; padding: 5px 5px 10px; margin: 0 -5px; }
+.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.empty { grid-column: 1 / -1; padding: 16px 20px 18px; font-size: var(--t-strong); }
+.reviews { min-height: 0; padding: 12px 16px 8px; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 6px; }
+</style>

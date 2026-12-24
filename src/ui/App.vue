@@ -1,85 +1,89 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { DEMOLISH_TEXTS, OVERLAY_TEXTS, STAIRS_TEXTS, floorName } from '../data/texts.ts'
+import { computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import type { Game } from '../game.ts'
-import BuildBar from './BuildBar.vue'
-import Dialogs from './Dialogs.vue'
-import Feed from './Feed.vue'
-import RoomPanel from './RoomPanel.vue'
-import ShaftPanel from './ShaftPanel.vue'
-import TopBar from './TopBar.vue'
+import type { ViewApi } from '../render/viewApi.ts'
+import { settings } from '../storage/settings.ts'
+import NoticeList from './content/NoticeList.vue'
+import { provideUi } from './context.ts'
+import { createCovers } from './covers.ts'
+import DesktopLayout from './desktop/DesktopLayout.vue'
+import TitleScreen from './desktop/TitleScreen.vue'
+import { centerOf } from './building.ts'
+import { ICON_SYMBOLS } from './icons.ts'
+import { layout } from './layout.ts'
+import LoadingScreen from './LoadingScreen.vue'
+import PhoneLayout from './phone/PhoneLayout.vue'
+import PhoneTitle from './phone/PhoneTitle.vue'
+import { followHour, isNight } from './theme.ts'
 
-const { game } = defineProps<{ game: Game }>()
-const emit = defineEmits<{ centerOn: [x: number, level: number] }>()
+const { game, view } = defineProps<{ game: Game; view: ViewApi }>()
+const covers = createCovers(view)
+provideUi({ game, view, ...covers })
 
-const status = computed(() => (game.ui.dialog === 'title' ? undefined : game.status.value))
-const detail = computed(() => status.value?.detail)
-const SIGNS = ['+', '~', '!']
+const isTitle = computed(() => game.ui.dialog === 'title')
+const isPhone = computed(() => layout.kind === 'phone')
+const isReady = computed(() => view.loadProgress.value >= 1)
 
-function showRoom(id: number): void {
-  const room = game.building.value?.rooms.find((other) => other.id === id)
-  if (!room) return
-  game.setTool(undefined)
-  game.select({ kind: 'room', id })
-  emit('centerOn', room.x, room.level)
+watchEffect(() => followHour(isTitle.value ? undefined : game.status.value?.tick))
+watch([isNight, isPhone, () => settings.reduceMotion], () => {
+  const { classList } = document.documentElement
+  classList.toggle('night', isNight.value)
+  classList.toggle('day', !isNight.value)
+  classList.toggle('phone', isPhone.value)
+  classList.toggle('calm-motion', settings.reduceMotion)
+}, { immediate: true })
+
+watch(() => game.ui.selected, (target) => {
+  const building = game.building.value
+  const place = target && building && centerOf(target, building)
+  if (place) covers.keepInSight({ ...target }, place)
+})
+
+/** Escape closes a dialog even from one of its fields, or the panel beside the tower. Tools and the selection are handled with the pointer. */
+function closePanel(event: KeyboardEvent): void {
+  const { dialog, tool, selected, panel } = game.ui
+  if (event.code !== 'Escape' || dialog === 'title') return
+  if (dialog) {
+    event.preventDefault()
+    game.ui.dialog = undefined
+    return
+  }
+  if (tool || selected || !panel) return
+  if (panel === 'views') game.setOverlay('none')
+  if (panel === 'requests') settings.isRequestBoardOpen = false
+  game.openPanel(undefined)
 }
-
-function showLevel(level: number): void {
-  const slab = game.building.value?.slabs[level]
-  if (slab) emit('centerOn', (slab.start + slab.end) / 2, level)
+/** After a click, the space bar must pause the game, not press the same button again. The keyboard keeps its focus. */
+function dropFocus({ detail }: MouseEvent): void {
+  const { activeElement } = document
+  const isFromPointer = detail > 0
+  if (isFromPointer && activeElement instanceof HTMLButtonElement && !activeElement.closest('[role="dialog"]')) activeElement.blur()
 }
-
-async function demolishStairs(id: number): Promise<void> {
-  if (!(await game.command({ type: 'demolish', target: { kind: 'stairs', id } }))) game.select(undefined)
-}
+onMounted(() => {
+  window.addEventListener('keydown', closePanel, { capture: true })
+  window.addEventListener('click', dropFocus)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', closePanel, { capture: true })
+  window.removeEventListener('click', dropFocus)
+})
 </script>
 
 <template>
-  <div v-if="status" class="layout">
-    <TopBar :game="game" :status="status" />
-    <Feed :game="game" :status="status" @show="showRoom" @show-level="showLevel" />
-    <aside v-if="detail" class="detail panel" aria-label="Détail">
-      <button class="close" aria-label="Fermer" @click="game.select(undefined)">✕</button>
-      <RoomPanel v-if="detail.kind === 'room'" :game="game" :detail="detail" />
-      <ShaftPanel v-else-if="detail.kind === 'shaft'" :game="game" :detail="detail" />
-      <template v-else>
-        <h2>{{ STAIRS_TEXTS.name }}</h2>
-        <p class="small">{{ floorName(detail.bottom) }} à {{ floorName(detail.bottom + 1).toLowerCase() }}. {{ STAIRS_TEXTS.about }}</p>
-        <button @click="demolishStairs(detail.id)">{{ DEMOLISH_TEXTS.name }}</button>
-      </template>
-    </aside>
-    <button v-if="game.ui.speed === 0 && !game.ui.dialog" class="paused" @click="game.togglePause()">En pause. Espace pour reprendre</button>
-    <div v-if="game.ui.overlay !== 'none'" class="legend panel">
-      <b>{{ OVERLAY_TEXTS[game.ui.overlay].name }}</b>
-      <span v-for="(text, index) in OVERLAY_TEXTS[game.ui.overlay].levels" :key="text"><i :class="`level${index}`">{{ SIGNS[index] }}</i>{{ text }}</span>
-    </div>
-    <BuildBar :game="game" :status="status" />
-    <div v-if="game.ui.hint" class="hint panel" :class="{ error: game.ui.hint.isError }" :style="{ left: `${game.ui.hint.x + 18}px`, top: `${game.ui.hint.y + 14}px` }">{{ game.ui.hint.isError ? '✕ ' : '' }}{{ game.ui.hint.text }}</div>
-  </div>
-  <Dialogs :game="game" />
-  <div class="toasts" role="status">
-    <p v-for="toast in game.ui.toasts" :key="toast.id" class="panel" :class="{ error: toast.isError }">{{ toast.isError ? '✕ ' : '' }}{{ toast.text }}</p>
-  </div>
+  <svg class="symbols" width="0" height="0" aria-hidden="true" v-html="ICON_SYMBOLS"></svg>
+  <LoadingScreen v-if="!isReady" />
+  <template v-else-if="isTitle">
+    <div class="title-layer" :class="{ compact: layout.isCompact }"><PhoneTitle v-if="isPhone" /><TitleScreen v-else /></div>
+    <NoticeList class="title-notices" :notices="game.ui.toasts" />
+  </template>
+  <template v-else-if="game.status.value"><PhoneLayout v-if="isPhone" /><DesktopLayout v-else /></template>
 </template>
 
-<style scoped>
-.layout { position: fixed; inset: 8px; display: grid; grid-template: auto minmax(0, 1fr) auto / 280px minmax(0, 1fr) 290px; gap: 8px; pointer-events: none; }
-.layout > * { pointer-events: auto; box-sizing: border-box; }
-.detail { grid-area: 2 / 1; align-self: start; max-height: 100%; padding: 10px; overflow-y: auto; }
-.close { float: right; }
-.legend { grid-area: 2 / 2; place-self: start center; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 6px 12px; }
-@media (max-width: 1000px) {
-  .layout { grid-template-columns: 0 minmax(0, 1fr) min(290px, 45%); }
-  .detail { grid-column: 2; }
-}
-.paused { grid-area: 2 / 2; place-self: end center; background: var(--ink); }
-.legend span { display: flex; align-items: center; gap: 6px; }
-.legend i { width: 20px; text-align: center; font-style: normal; font-weight: 800; color: var(--ink); }
-.level0 { background: var(--leaf); }
-.level1 { background: var(--amber); }
-.level2 { background: var(--coral); }
-.hint { position: fixed; padding: 4px 8px; pointer-events: none; max-width: 260px; z-index: 4; }
-.hint.error, .toasts .error { border-color: var(--coral); }
-.toasts { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); display: grid; gap: 6px; z-index: 9; pointer-events: none; }
-.toasts p { margin: 0; padding: 8px 14px; }
+<style>
+.symbols { position: absolute; }
+#ui { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+#ui > :is(.desktop, .phone-layout) { pointer-events: none; }
+.title-layer { position: absolute; inset: 0; }
+.title-notices { position: absolute; left: 50%; bottom: 24px; translate: -50%; z-index: 5; justify-items: center; width: max-content; max-width: calc(100% - 24px); }
 </style>

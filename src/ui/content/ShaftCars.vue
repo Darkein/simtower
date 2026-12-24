@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { formatMoney } from '../../data/texts.ts'
+import type { ShaftDetail } from '../../worker/protocol.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import DigitText from '../parts/DigitText.vue'
+import { useShaft } from '../shafts.ts'
+
+const { detail } = defineProps<{ detail: ShaftDetail }>()
+const { spec, addPrice, removeRefund, setCars } = useShaft(() => detail)
+</script>
+
+<template>
+  <div class="cars">
+    <div class="stepper">
+      <button class="button outlined" :aria-label="`Retirer une cabine, ${formatMoney(removeRefund)} rendus`" data-test="remove-car" :disabled="detail.cars <= 1" @click="setCars(detail.cars - 1)"><AppIcon name="minus" /></button>
+      <DigitText :text="detail.cars" :size="46" data-test="cars" />
+      <button class="button outlined" :aria-label="`Ajouter une cabine, ${formatMoney(addPrice)}`" data-test="add-car" :disabled="detail.cars >= spec.maxCars" @click="setCars(detail.cars + 1)"><AppIcon name="plus" /></button>
+    </div>
+    <p>{{ detail.cars > 1 ? 'cabines' : 'cabine' }}, {{ spec.maxCars }} au plus</p>
+    <p class="second prices"><span>Ajouter : {{ formatMoney(addPrice) }}</span><span>Retirer : +{{ formatMoney(removeRefund) }}</span></p>
+  </div>
+</template>
+
+<style scoped>
+.cars { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.stepper { display: grid; grid-template-columns: 48px 44px 48px; align-items: center; justify-items: center; }
+.button { padding: 0; width: 48px; height: 48px; }
+p { line-height: 1.25; font-weight: 600; font-size: 15px; }
+.prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-weight: 500; }
+.phone .stepper { grid-row: 1 / 3; }
+.phone .cars { gap: 0 14px; }
+.phone .cars > p:not(.prices) { align-self: end; }
+.phone .prices { grid-column: 2; display: grid; }
+</style>

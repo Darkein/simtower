@@ -92,3 +92,10 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
   nour2: { title: 'Premiers réglages', body: 'Avec de bons réglages, on descendrait à {amount} min d\'attente moyenne. On essaie ?' },
   nour3: { title: "L'ascenseur parfait", body: "{amount} min d'attente moyenne sur une journée. Après ça, je peux prendre ma retraite. À 34 ans." },
 }
+
+/** The body of a request with its details, and « 1 boutique » rather than « 1 boutiques ». */
+export function requestBody(template: RequestTemplate, details: Record<'floor' | 'amount' | 'rating' | 'room' | 'public', string>): string {
+  const text = REQUEST_TEXTS[template].body.replace(/\{(floor|amount|rating|room|public)\}/g, (_, name: keyof typeof details) => details[name])
+  const singular = text.replace(/(^|\s)1 (\p{L}+)s(?!\p{L})/gu, (_, before: string, noun: string) => `${before}1 ${noun}`)
+  return singular.charAt(0).toUpperCase() + singular.slice(1)
+}

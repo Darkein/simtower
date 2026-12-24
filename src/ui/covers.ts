@@ -1,0 +1,106 @@
+import type { Directive } from 'vue'
+import type { Insets, ScreenRect, ViewApi } from '../render/viewApi.ts'
+import type { Target } from '../sim/commands.ts'
+
+type Side = keyof Insets
+export type CoverDirective = Directive<HTMLElement, Side>
+
+/** Panels open a moment after the click that asks for them: until then, the view aims again at the same place. */
+const AIM_MS = 900
+/** A part of the tower counts as seen from this many pixels. */
+const SEEN_PX = 40
+/** Room taken by the arrows around the ghost. */
+const ARROWS_PX = 46
+
+/** Knows which panels hide the tower, and keeps what the player asked for out from under them. */
+export function createCovers(view: ViewApi) {
+  const panels = new Map<HTMLElement, Side>()
+  let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
+  let isPlanned = false
+  let aim: { look: () => void; until: number } | undefined
+
+  function tellView(): void {
+    isPlanned = false
+    insets = { top: 0, right: 0, bottom: 0, left: 0 }
+    for (const [panel, side] of panels) {
+      const { top, right, bottom, left } = panel.getBoundingClientRect()
+      const covered = { top: bottom, right: window.innerWidth - left, bottom: window.innerHeight - top, left: right }[side]
+      insets[side] = Math.max(insets[side], Math.round(covered))
+    }
+    view.setInsets(insets)
+    if (aim && performance.now() < aim.until) aim.look()
+  }
+  function plan(): void {
+    if (isPlanned) return
+    isPlanned = true
+    requestAnimationFrame(tellView)
+  }
+  const observer = new ResizeObserver(plan)
+  window.addEventListener('resize', plan)
+
+  const vCover: CoverDirective = {
+    mounted(panel, { value }) {
+      panels.set(panel, value)
+      observer.observe(panel)
+      plan()
+    },
+    updated(panel, { value, oldValue }) {
+      if (value === oldValue) return
+      panels.set(panel, value)
+      plan()
+    },
+    unmounted(panel) {
+      panels.delete(panel)
+      observer.unobserve(panel)
+      plan()
+    },
+  }
+
+  /** Moves the view now, and again if a panel opens just after. The second move may need another way to get there. */
+  function lookAt(look: () => void, lookAgain = look): void {
+    aim = { look: lookAgain, until: performance.now() + AIM_MS }
+    look()
+  }
+
+  /** The cell in the middle of what can be seen. */
+  function centerCell(): { x: number; level: number } {
+    const [origin, next] = [view.screenOf(0, 0), view.screenOf(1, 1)]
+    const middle = { x: (insets.left + window.innerWidth - insets.right) / 2, y: (insets.top + window.innerHeight - insets.bottom) / 2 }
+    return { x: (middle.x - origin.x) / (next.x - origin.x) + 0.5, level: Math.round((middle.y - origin.y) / (next.y - origin.y)) }
+  }
+
+  const isSeen = ({ x, y, width, height }: ScreenRect) => {
+    const across = Math.min(x + width, window.innerWidth - insets.right) - Math.max(x, insets.left)
+    const upright = Math.min(y + height, window.innerHeight - insets.bottom) - Math.max(y, insets.top)
+    return across >= Math.min(width, SEEN_PX) && upright >= Math.min(height, SEEN_PX)
+  }
+
+  /** The room just chosen must not end up behind its own sheet. */
+  function keepInSight(target: Target, center: { x: number; level: number }): void {
+    if (aim && performance.now() < aim.until) return
+    lookAt(() => {
+      const area = view.rectOf(target)
+      if (area && !isSeen(area)) view.centerOn(center.x, center.level)
+    })
+  }
+
+  /** To call after a button has moved the ghost: it stays in sight with its arrows. */
+  function followGhost(): void {
+    const command = view.placement.value?.command
+    const area = view.ghostRect()
+    if (!command || !area) return
+    const free = { left: insets.left + ARROWS_PX, right: window.innerWidth - insets.right - ARROWS_PX, top: insets.top + ARROWS_PX, bottom: window.innerHeight - insets.bottom - ARROWS_PX }
+    const isAcross = area.x >= free.left && area.x + area.width <= free.right
+    const isUpright = area.y >= free.top && (area.y + area.height <= free.bottom || area.height > free.bottom - free.top)
+    if (isAcross && isUpright) return
+    const cell = view.screenOf(1, 1)
+    const origin = view.screenOf(0, 0)
+    const level = (y: number) => (y - origin.y) / (cell.y - origin.y)
+    /** A shaft keeps room for its label at its right. */
+    const labelCells = command.type === 'buildShaft' ? 2.5 : 0
+    lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, Math.round(level(area.y + Math.min(area.height, free.bottom - free.top) / 2))))
+  }
+
+  return { vCover, lookAt, keepInSight, centerCell, followGhost }
+}
+export type Covers = ReturnType<typeof createCovers>

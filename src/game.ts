@@ -17,6 +17,13 @@ import {
 
 export type Tool = { kind: 'room'; room: RoomType } | { kind: 'shaft'; shaft: ShaftKind } | { kind: 'stairs' } | { kind: 'demolish' }
 export type Dialog = 'title' | 'menu' | 'report' | 'policy' | 'finished'
+/** What stands beside the tower without stopping the game. One at a time. */
+export type Panel = 'build' | 'requests' | 'reviews' | 'views' | 'goals'
+export interface Notice {
+  id: number
+  text: string
+  isError: boolean
+}
 
 const TOAST_MS = 4000
 
@@ -30,8 +37,9 @@ export class Game {
     selected: undefined as Target | undefined,
     overlay: 'none' as Overlay,
     dialog: 'title' as Dialog | undefined,
+    panel: undefined as Panel | undefined,
     hint: undefined as { text: string; isError: boolean; x: number; y: number } | undefined,
-    toasts: [] as { id: number; text: string; isError: boolean }[],
+    toasts: [] as Notice[],
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
   })
@@ -154,6 +162,7 @@ export class Game {
   }
 
   select(target: Target | undefined): void {
+    if (target) this.ui.panel = undefined
     this.ui.selected = target
     this.ui.advice = undefined
     this.send({ type: 'select', target })
@@ -162,7 +171,16 @@ export class Game {
   setTool(tool: Tool | undefined): void {
     this.ui.tool = tool
     this.ui.hint = undefined
-    if (tool) this.select(undefined)
+    if (!tool) return
+    this.select(undefined)
+    this.ui.panel = 'build'
+  }
+
+  /** Without a panel, the tower alone: nothing stays selected either. */
+  openPanel(panel: Panel | undefined): void {
+    if (panel !== 'build') this.setTool(undefined)
+    this.select(undefined)
+    this.ui.panel = panel
   }
 
   setOverlay(overlay: Overlay): void {
@@ -202,6 +220,7 @@ export class Game {
         this.current = undefined
         this.ui.selected = undefined
         this.ui.tool = undefined
+        this.ui.panel = settings.isRequestBoardOpen ? 'requests' : undefined
         this.setOverlay('none')
         this.onLoaded?.(true)
         this.onLoaded = undefined

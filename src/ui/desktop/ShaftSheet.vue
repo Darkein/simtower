@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import type { ShaftDetail } from '../../worker/protocol.ts'
+import DemolishRow from '../content/DemolishRow.vue'
+import ShaftAdvice from '../content/ShaftAdvice.vue'
+import ShaftCars from '../content/ShaftCars.vue'
+import ShaftFloors from '../content/ShaftFloors.vue'
+import ShaftIncident from '../content/ShaftIncident.vue'
+import { useDemolition } from '../demolition.ts'
+import { useShaft } from '../shafts.ts'
+import ShaftSlots from './ShaftSlots.vue'
+import SideSheet from './SideSheet.vue'
+
+const { detail } = defineProps<{ detail: ShaftDetail }>()
+const { name, span, waiting, demolitionRefund } = useShaft(() => detail)
+const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
+</script>
+
+<template>
+  <SideSheet :title="name" :subtitle="`${span} ${waiting}`" icon="move" is-wide>
+    <ShaftIncident :detail="detail" class="incident" />
+    <div class="halves">
+      <div>
+        <ShaftSlots :detail="detail" />
+        <ShaftAdvice :detail="detail" />
+      </div>
+      <div>
+        <div class="section first"><p class="title">Cabines</p><ShaftCars :detail="detail" /></div>
+        <ShaftFloors :detail="detail" />
+        <DemolishRow :refund="demolitionRefund" :is-confirming="isConfirming" @demolish="demolish" />
+      </div>
+    </div>
+  </SideSheet>
+</template>
+
+<style scoped>
+.incident { margin-top: 14px; }
+.halves { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 26px; }
+.first { border-top: 0; margin-top: 4px; }
+</style>

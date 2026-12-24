@@ -1,0 +1,75 @@
+import { computed } from 'vue'
+import { PROJECT_DAYS } from '../data/policies.ts'
+import { PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatCount, formatRating } from '../data/texts.ts'
+import { dayOf, isWeekend, timeOfDay } from '../sim/time.ts'
+import type { GameStatus } from '../worker/protocol.ts'
+import { useStatus } from './context.ts'
+import type { IconName } from './icons.ts'
+
+export interface GoalLine {
+  label: string
+  value?: string
+  goal: string
+  about: string
+  isDone: boolean
+}
+
+/** The line of the column, and its shorter form for the header of the phone. */
+interface Aim {
+  title: string
+  short: string
+  details: string[]
+  /** Set when every condition holds. */
+  isReady: boolean
+}
+
+const goalLines = (status: GameStatus): GoalLine[] => status.conditions.map((condition) => ({ ...conditionText(condition), isDone: condition.isDone }))
+
+function aimOf(status: GameStatus, goals: GoalLine[]): Aim {
+  const { star, project, isFinished, population } = status
+  if (isFinished) return { title: 'Tour achevée, jeu libre', short: 'Tour achevée', details: [`Population ${formatCount(population)}`], isReady: false }
+  if (star < 5) return { title: `Vers la ${star + 1}e étoile`, short: `Vers la ${star + 1}e étoile`, details: [], isReady: false }
+  if (!project) return { title: 'Grand projet', short: 'Grand projet', details: ['Choisis tes trois politiques pour le lancer.'], isReady: false }
+  const { name } = ROOM_TEXTS[project.room]
+  const done = goals.filter(({ isDone }) => isDone).length
+  const conditions = `${done} conditions sur ${goals.length}`
+  if (!project.isStarted) return { title: name, short: `${name.split(' ')[0]}, à construire`, details: ['À construire, onglet Grand projet.', conditions], isReady: done === goals.length }
+  return { title: name, short: `${name.split(' ')[0]}, ${project.days} jours sur ${PROJECT_DAYS}`, details: [`Travaux, ${project.days} jours sur ${PROJECT_DAYS}`, conditions], isReady: done === goals.length }
+}
+
+/** No visitor has given an opinion yet: the starting reputation would look like a real one. */
+const hasReviews = (status: GameStatus) => status.establishments.some(({ reviewCount }) => reviewCount > 0)
+
+/** What the player reads at rest, in words. */
+export function useSummary() {
+  const status = useStatus()
+  const goals = computed(() => goalLines(status.value))
+  return {
+    clock: computed(() => {
+      const time = timeOfDay(status.value.tick)
+      return `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`
+    }),
+    day: computed(() => dayOf(status.value.tick) + 1),
+    place: computed(() => PLACE_TEXTS[status.value.place].name),
+    weekPart: computed(() => (isWeekend(dayOf(status.value.tick)) ? 'week-end' : 'semaine')),
+    weather: computed((): { icon: IconName; name: string; short: string; about: string } | undefined => {
+      const { storm, season } = status.value
+      if (storm) return { icon: 'storm', ...STORM_TEXTS[storm] }
+      return season && { icon: 'season', ...SEASON_TEXTS[season] }
+    }),
+    /** Result of the last full day, works excluded. */
+    dailyResult: computed(() => {
+      const ledger = status.value.ledgers[1]
+      return ledger && ledger.rents + ledger.hotel + ledger.clients + ledger.upkeep
+    }),
+    reputation: computed(() => (hasReviews(status.value) ? formatRating(status.value.reputation) : undefined)),
+    neededReputation: computed(() => {
+      const condition = status.value.conditions.find(({ name }) => name === 'reputation')
+      return condition && formatRating(condition.goal)
+    }),
+    goals,
+    /** The reputation has its own block. */
+    otherGoals: computed(() => goals.value.filter((_, index) => status.value.conditions[index].name !== 'reputation')),
+    aim: computed(() => aimOf(status.value, goals.value)),
+  }
+}

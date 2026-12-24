@@ -189,9 +189,10 @@ export class Simulation implements TrafficListener {
     if (!shaft || shaft.isDemolished) return 'invalid-target'
     const { cars, skippedFloors, priorities } = command
     if (cars !== undefined && (cars < 1 || cars > shaft.maxCars)) return 'invalid-shaft'
-    const cost = worksPrice(Math.max(0, (cars ?? shaft.carCount) - shaft.carCount) * SHAFTS[shaft.kind].costPerCar, world.star)
-    if (cost > world.money) return 'not-enough-money'
-    if (cost > 0) spend(world, 'construction', cost)
+    const addedValue = ((cars ?? shaft.carCount) - shaft.carCount) * SHAFTS[shaft.kind].costPerCar
+    const cost = addedValue < 0 ? -refundFor(-addedValue) : worksPrice(addedValue, world.star)
+    if (cost > 0 && cost > world.money) return 'not-enough-money'
+    if (cost !== 0) spend(world, 'construction', cost)
     if (priorities) shaft.priorities = priorities
     if (cars === undefined && !skippedFloors) return undefined
     this.traffic.releasePassengers(shaft, cars ?? shaft.carCount, () => {

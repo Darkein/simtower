@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import NoticeList from '../content/NoticeList.vue'
+import OdetteCard from '../content/OdetteCard.vue'
+import { useUi } from '../context.ts'
+import FirstLiftHint from '../FirstLiftHint.vue'
+import FloorRuler from '../FloorRuler.vue'
+import { layout } from '../layout.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import type { RequestCard } from '../requests.ts'
+import { useWholeTower } from '../wholeTower.ts'
+import TowerPlan from '../TowerPlan.vue'
+import WholeTowerMarks from '../WholeTowerMarks.vue'
+import BuildTray from './BuildTray.vue'
+import GhostQuote from './GhostQuote.vue'
+import MenuDialog from './MenuDialog.vue'
+import OpeningDialog from './OpeningDialog.vue'
+import PolicyDialog from './PolicyDialog.vue'
+import RegisterBoard from './RegisterBoard.vue'
+import ReportDialog from './ReportDialog.vue'
+import RoomSheet from './RoomSheet.vue'
+import ShaftSheet from './ShaftSheet.vue'
+import SideColumn from './SideColumn.vue'
+import StairsSheet from './StairsSheet.vue'
+import TouchBuildButtons from './TouchBuildButtons.vue'
+import ViewBar from './ViewBar.vue'
+
+const { game, view } = useUi()
+const { showPlace } = useWholeTower()
+const isBoardOpen = computed(() => game.ui.panel === 'requests' || game.ui.panel === 'reviews')
+/** The board takes the place of the sheet. */
+const detail = computed(() => (isBoardOpen.value || !game.ui.selected ? undefined : game.status.value?.detail))
+const isRightFree = computed(() => !isBoardOpen.value && !detail.value)
+
+const PLAN_AREA = 86
+/** Messages stay in the middle of what is left of the tower. */
+const footRight = computed(() => {
+  if (isBoardOpen.value) return PLAN_AREA + 664
+  if (!detail.value) return PLAN_AREA
+  return PLAN_AREA + (detail.value.kind === 'shaft' ? (layout.isCompact ? 712 : 756) : 334)
+})
+const PLAN_WIDTH = 34
+/** The plan keeps its proportions from one place to the other: 6.4 pixels per floor of a tall tower, less on a low screen. */
+const planHeight = computed(() => {
+  const size = game.building.value?.size
+  const levels = size ? size.floors + size.basements : 90
+  return Math.round(Math.min(6.4, (layout.height - 330) / 90) * Math.max(levels, 40))
+})
+
+const chosenRequest = ref<number>()
+function showRequest({ id, x, level }: RequestCard): void {
+  chosenRequest.value = id
+  if (x !== undefined && level !== undefined) showPlace(x, level)
+}
+watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
+</script>
+
+<template>
+  <div class="desktop" :class="{ compact: layout.isCompact }">
+    <WholeTowerMarks v-if="view.isWholeTower.value" @show-request="showRequest" />
+    <FloorRuler v-else class="floors" />
+    <FirstLiftHint v-if="!game.ui.tool && !view.isWholeTower.value" />
+    <SideColumn />
+    <TowerPlan class="tower-plan" :width="PLAN_WIDTH" :height="planHeight" />
+    <GhostQuote />
+
+    <template v-if="detail">
+      <RoomSheet v-if="detail.kind === 'room'" :detail="detail" />
+      <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
+      <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
+    </template>
+    <RegisterBoard v-if="isBoardOpen" :chosen="chosenRequest" @show-request="showRequest" />
+    <OdetteCard v-if="isRightFree" class="odette-place" />
+
+    <div class="foot" :style="{ right: `${footRight}px` }">
+      <div class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
+        <NoticeList :notices="game.ui.toasts" />
+        <TouchBuildButtons v-if="view.placement.value" />
+        <button v-if="game.ui.speed === 0 && !game.ui.dialog" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>
+      </div>
+      <BuildTray v-if="game.ui.panel === 'build'" />
+      <ViewBar v-else-if="game.ui.panel === 'views'" />
+    </div>
+
+    <ReportDialog v-if="game.ui.dialog === 'report'" />
+    <MenuDialog v-else-if="game.ui.dialog === 'menu'" />
+    <PolicyDialog v-else-if="game.ui.dialog === 'policy'" />
+    <OpeningDialog v-else-if="game.ui.dialog === 'finished'" />
+  </div>
+</template>
+
+<style scoped>
+.desktop { --column: 216px; --ruler: 38px; position: absolute; inset: 0; pointer-events: none; }
+.desktop.compact { --column: 200px; }
+.desktop > :deep(*) { pointer-events: auto; }
+.desktop > .floors { left: var(--column); z-index: 4; pointer-events: none; }
+.tower-plan { position: absolute; right: 0; top: 0; z-index: 2; width: 72px; }
+.odette-place { position: absolute; right: 86px; top: 12px; z-index: 2; width: 372px; }
+.desktop > .foot { position: absolute; left: calc(var(--column) + var(--ruler) + 14px); bottom: 12px; z-index: 2; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+.foot > :deep(section) { pointer-events: auto; }
+.desktop > .marks, .desktop > .first-lift { pointer-events: none; }
+.notices-place { display: grid; justify-items: center; gap: 10px; }
+.notices-place.aside { justify-items: end; }
+.notices-place > :deep(*) { pointer-events: auto; }
+.pause { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 20px 9px 14px; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.pause:hover { filter: brightness(1.15); }
+.pause .icon { color: var(--lamp); }
+</style>

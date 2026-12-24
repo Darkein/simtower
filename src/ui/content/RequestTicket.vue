@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { formatMoney } from '../../data/texts.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import DigitText from '../parts/DigitText.vue'
+import FineText from '../parts/FineText.vue'
+import ProblemSign from '../parts/ProblemSign.vue'
+import type { RequestCard } from '../requests.ts'
+
+/** A ticket with its stub: the stub, its drawing and the word tell the kind of request. */
+defineProps<{ card: RequestCard; isChosen?: boolean }>()
+const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
+</script>
+
+<template>
+  <article class="paper ticket" :class="[card.kind, { chosen: isChosen }]" :data-test="`request-${card.id}`">
+    <span class="stub"><ProblemSign v-if="card.sign" :kind="card.sign" :size="34" /><AppIcon v-else :name="card.icon" :size="28" /></span>
+    <div>
+      <p class="kind"><b>{{ card.from }}</b><span v-if="card.timeLeft" class="time"><AppIcon name="duration" :size="17" /><span class="hidden-text">Reste </span>{{ card.timeLeft }}</span><span v-else-if="card.kind === 'story'">Histoire</span></p>
+      <h3>{{ card.title }}</h3>
+      <p><FineText :text="card.body" /></p>
+      <p v-if="card.reward" class="reward"><FineText :text="card.reward" /></p>
+      <div v-if="card.repair || card.offer || card.canIgnore || card.isAccepted || card.level !== undefined" class="answers">
+        <span v-if="card.isAccepted" class="second">Intervention en cours.</span>
+        <button v-if="card.repair" class="button urgent" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" :size="27" /></button>
+        <template v-if="card.offer">
+          <button class="button strong" data-test="accept" @click="emit('answer', true)">{{ card.offer.accept }}</button>
+          <button class="button outlined" data-test="decline" @click="emit('answer', false)">{{ card.offer.decline }}</button>
+        </template>
+        <button v-if="card.canIgnore" class="button outlined" data-test="ignore" @click="emit('answer', false)">Ignorer</button>
+        <button v-if="card.level !== undefined" class="button outlined" data-test="show" @click="emit('show')">Voir</button>
+      </div>
+    </div>
+  </article>
+</template>
+
+<style scoped>
+.ticket { display: grid; grid-template-columns: 44px 1fr; border-radius: 4px; }
+.stub { display: grid; justify-items: center; align-content: start; padding-top: 14px; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 4px 0 0 4px; border-right: 2px dotted #e3d3b0; }
+.ticket > div { padding: 12px 14px; min-width: 0; }
+.kind { display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-note); line-height: 1.2; }
+.time { display: flex; gap: 3px; align-items: center; white-space: nowrap; }
+h3 { font: 400 var(--t-title)/1.05 var(--title); margin: 7px 0 6px; }
+.reward { margin-top: 7px; font-size: var(--t-note); color: var(--plus); font-weight: 600; }
+.answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
+.answers .button { flex: 1 1 auto; }
+.desire .stub { color: var(--ink); background: none; border-right: 2px dashed var(--paper-edge); }
+.incident .stub { background: var(--alert-fill); border-right: 3px double var(--rim); }
+.incident { outline: 2px solid var(--alert-fill); outline-offset: 2px; }
+.opportunity .stub { color: var(--lamp); background: #22140c; border-right: 5px double var(--lamp); }
+.story .stub { background: var(--walnut) 0 0 / 300px 1000px; border-right: 2px solid var(--gold); }
+.story .stub .icon { width: 33px !important; height: 33px !important; padding: 5px; border: 1.5px solid var(--lamp); border-radius: 50%; }
+.chosen { outline: 3.5px solid var(--lamp); outline-offset: 0; box-shadow: 0 0 0 5px #14060d, 0 14px 26px #000b; }
+.phone .ticket > div { padding: 9px 12px 12px; }
+.phone h3 { margin: 4px 0; }
+.phone .answers { margin-top: 9px; }
+</style>

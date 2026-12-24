@@ -1,0 +1,89 @@
+@import './fonts.css';
+@import './tokens.css';
+
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #0b0805; overscroll-behavior: none; }
+body { color: var(--ivory); font: 500 var(--t-text)/1.3 var(--text); font-variant-numeric: lining-nums; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+body > canvas { display: block; position: fixed; inset: 0; touch-action: none; image-rendering: pixelated; }
+button, select, input { font: inherit; color: inherit; }
+button { background: none; border: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
+ul, ol { list-style: none; }
+b { font-weight: 700; }
+i { font-style: normal; }
+sup { font-size: max(14px, .6em); vertical-align: .36em; line-height: 0; }
+svg { flex: none; display: block; overflow: visible; }
+h1, h2, h3 { font-weight: 400; }
+table { width: 100%; border-collapse: collapse; }
+th { font-weight: 500; text-align: left; }
+
+.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.title { font: 400 var(--t-title)/1 var(--title); }
+.soft { color: var(--soft); }
+.second { color: var(--second); }
+.gain { color: var(--gain); }
+.loss-on-wood { color: var(--loss-on-wood); }
+.loss { color: var(--loss); }
+.plus { color: var(--plus); }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.section { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--gold); }
+.section > .title { margin: 4px 0 10px; }
+
+/* Keyboard focus: a light ring on dark materials, plum on paper, always doubled by the opposite tone. */
+:is(button, select, input, summary, a, [tabindex]):focus { outline: none; }
+:is(button, select, input, summary, a, [tabindex]):focus-visible { outline: 3px solid var(--ring, #ffe3ab); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ring-back, #150c07), 0 0 0 7px var(--ring-back, #150c07); z-index: 2; }
+:is([role='dialog'], [role='region'], .scrolls)[tabindex]:focus-visible { outline-offset: -4px; box-shadow: none; }
+.paper { --ring: #6b2450; --ring-back: #fff6e2; }
+
+/* ---------- materials: each one brings its ink ---------- */
+.walnut { color: var(--ivory); background: var(--walnut) 0 0 / 300px 1000px; box-shadow: 0 0 0 1px #160c07, var(--shadow-panel); }
+.walnut.flat { background: var(--walnut-flat) 0 0 / 1300px 300px; }
+.leather { color: var(--ivory); background: var(--leather) 0 0 / 256px; }
+.paper { background: var(--paper) 0 0 / 240px; color: var(--ink); border-radius: 3px; box-shadow: inset 0 1px #fff6, 0 1px #b39c70, 0 2px #cbb68c, 0 3px #8f7a54, 0 12px 28px #000a; }
+
+/* ---------- buttons ---------- */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--target); min-width: var(--target); padding: 0 12px; font-weight: 600; white-space: nowrap; border-radius: var(--radius); --hover: #ffe9c414; --press: #0004; }
+.paper .button { --hover: #5a1f4517; --press: #5a1f4530; }
+.button:hover { background-color: var(--hover); }
+.button:active { background-color: var(--press); transform: translateY(2px); }
+.button.wide { width: 100%; justify-content: space-between; }
+.button.wide.centered { justify-content: center; }
+.button .digits { --t: 33px; }
+.button:disabled, .button[aria-disabled='true'] { cursor: not-allowed; background: none; box-shadow: none; transform: none; color: var(--faded); border: 1px dashed currentColor; }
+.paper .button:disabled, .paper .button[aria-disabled='true'] { color: var(--second); }
+/* The main action: once per screen. */
+.major { background: var(--brass); color: var(--ink); font: 400 var(--t-title-l)/1 var(--title); box-shadow: inset 0 1px #fff3d6, 0 2px #a87a36, var(--shadow-raised); }
+.major:hover { background: linear-gradient(#ffeac0, #f8cd84); }
+.major:active, .major[aria-pressed='true'] { background: linear-gradient(#e6b768, #edc584); box-shadow: inset 0 2px 5px #6b430f99; }
+.major.medium { font-size: var(--t-title); min-height: 48px; padding: 0 16px; }
+.major:focus-visible { box-shadow: 0 0 0 2px var(--ring-back, #150c07), 0 0 0 7px var(--ring-back, #150c07); }
+.outlined:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.paper .outlined:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--paper-edge); }
+/* Takes an offer: leather on paper. Brass stays for the main action. */
+.strong { background: var(--leather) 0 0 / 256px; color: var(--ivory); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.strong:hover { background: var(--leather) 0 0 / 256px; filter: brightness(1.15); }
+/* Repairs a problem: the only solid red. */
+.urgent.button:not(:disabled) { background: var(--alert-fill); color: var(--alert-ink); font-size: var(--t-strong); min-height: 50px; padding: 0 14px; }
+.urgent.button:not(:disabled):hover { background: color-mix(in srgb, var(--alert), #3a0a00 12%); }
+.urgent.button:not(:disabled):active { background: color-mix(in srgb, var(--alert), #3a0a00 38%); }
+/* Destroys: paper, hammer and a double red line, never a solid red. */
+.destructive { background: var(--paper) 0 0 / 240px; color: var(--loss); box-shadow: inset 0 0 0 2px var(--loss), inset 0 0 0 4px var(--tag), inset 0 0 0 5px var(--loss); padding: 0 16px; min-height: 50px; white-space: normal; line-height: 1.15; }
+.destructive:hover { background: color-mix(in srgb, var(--tag), var(--loss) 6%); }
+.destructive.wide { justify-content: flex-start; }
+.button:is(.outlined, .destructive, .strong):focus-visible { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--ring-back, #150c07), 0 0 0 7px var(--ring-back, #150c07); }
+.button.link { padding: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.button.bare { padding: 0; }
+
+/* ---------- paper lines ---------- */
+.lines > * { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; min-height: 52px; padding: 5px 0; width: 100%; }
+.lines > * + * { border-top: 1px solid var(--paper-line); }
+.lines b { font-size: var(--t-strong); }
+.lines .second { display: block; line-height: 1.2; }
+.lines button:not(.button):hover { background: #5a1f4517; }
+
+.scrolls { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a67c38aa transparent; }
+
+/* Asked by the player in the menu, or by the system. */
+.calm-motion *, .calm-motion ::before, .calm-motion ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; }
+}

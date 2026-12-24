@@ -1,0 +1,20 @@
+import { expect, test } from 'vitest'
+import { REQUEST_TEXTS, requestBody } from '../src/data/requestTexts.ts'
+import type { RequestTemplate } from '../src/sim/requestTypes.ts'
+
+const details = { floor: '12', amount: '1', rating: '4,2', room: 'café', public: 'touristes' }
+
+test('a quantity of one is followed by a singular', () => {
+  expect(requestBody('moreShops', details)).toContain('Il faudrait 1 boutique en tout.')
+  expect(requestBody('retireeShow', details)).toContain('1 salle de spectacle en tout.')
+  expect(requestBody('cafeNearOffices', details)).toBe("Les bureaux de l'étage 12 veulent un café à 1 étage au plus.")
+  expect(requestBody('moreShops', { ...details, amount: '21' })).toContain('21 boutiques')
+})
+
+test('every request text is complete once filled', () => {
+  for (const template of Object.keys(REQUEST_TEXTS) as RequestTemplate[]) {
+    const body = requestBody(template, details)
+    expect(body).not.toMatch(/[{}]/)
+    expect(body).not.toMatch(/(^|\s)1 \p{L}+s(?!\p{L})/u)
+  }
+})

@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { OVERLAY_TEXTS, formatMoney, formatSigned } from '../../data/texts.ts'
+import type { Panel } from '../../game.ts'
+import { useStatus, useUi } from '../context.ts'
+import { layout } from '../layout.ts'
+import { useOffers } from '../offers.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import ClockFace from '../parts/ClockFace.vue'
+import DigitText from '../parts/DigitText.vue'
+import { useRequests } from '../requests.ts'
+import { useSummary } from '../summary.ts'
+import { useWholeTower } from '../wholeTower.ts'
+import AimBlock from './AimBlock.vue'
+import KeyBoard from './KeyBoard.vue'
+import OfferButtons from './OfferButtons.vue'
+import SpeedButtons from './SpeedButtons.vue'
+
+/** Three zones: the top and the bottom never move, only the aims in between stretch. */
+const { game, vCover } = useUi()
+const status = useStatus()
+const { clock, day, place, weekPart, weather, dailyResult, otherGoals } = useSummary()
+const { canChoosePolicy, canTakeLoan } = useOffers()
+const { cards, placelessIncident } = useRequests()
+const { toggleRequests, closeRequests } = useWholeTower()
+const hasOffer = computed(() => canChoosePolicy.value || canTakeLoan.value)
+const isTight = computed(() => hasOffer.value || (layout.isCompact && otherGoals.value.length > 1))
+/** From 10 000 000 €, the amount no longer fits at full size. */
+const LONG_MONEY = 10_000_000
+const isMoneyLong = computed(() => Math.abs(status.value.money) >= LONG_MONEY)
+
+function toggle(panel: Panel): void {
+  const next = game.ui.panel === panel ? undefined : panel
+  if (game.ui.panel === 'requests') closeRequests()
+  game.openPanel(next)
+}
+const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.dialog === dialog ? undefined : dialog)
+</script>
+
+<template>
+  <aside v-cover="'left'" class="walnut column" aria-label="Commandes">
+    <div class="top">
+      <div class="moment">
+        <ClockFace :tick="status.tick" />
+        <p class="date"><span>{{ place }},</span><span>{{ weekPart }}</span><span class="day" data-test="day">Jour {{ day }}</span></p>
+        <p class="time" data-test="clock"><DigitText :text="clock" /></p>
+        <p class="weather" :title="weather?.about" data-test="weather"><template v-if="weather"><AppIcon :name="weather.icon" />{{ weather.name }}</template></p>
+      </div>
+      <SpeedButtons />
+      <div class="money" title="Argent disponible, et résultat du dernier jour complet hors travaux">
+        <p data-test="money" :class="{ long: isMoneyLong }"><DigitText :text="formatMoney(status.money)" /></p>
+        <p v-if="dailyResult !== undefined" :class="dailyResult < 0 ? 'loss-on-wood' : 'gain'">{{ formatSigned(dailyResult) }}&nbsp;€ par jour</p>
+      </div>
+    </div>
+    <div class="aims" :class="{ tight: isTight }">
+      <AimBlock />
+      <OfferButtons v-if="hasOffer" :is-compact="layout.isCompact" />
+    </div>
+    <div class="bottom">
+      <button class="button major" data-test="open-build" :aria-pressed="game.ui.panel === 'build'" @click="toggle('build')"><AppIcon name="plus" />Construire</button>
+      <KeyBoard />
+      <div>
+        <div class="pile">
+          <button class="rank" data-test="open-requests" :aria-pressed="game.ui.panel === 'requests'" :aria-label="`${cards.length} ${cards.length > 1 ? 'demandes' : 'demande'}${placelessIncident ? `, dont un incident : ${placelessIncident}` : ''}`" @click="toggleRequests"><AppIcon name="requests" /><DigitText :text="cards.length" data-test="request-count" /><span>{{ cards.length > 1 ? 'Demandes' : 'Demande' }}</span><span v-if="placelessIncident" class="placeless" :title="placelessIncident">!</span></button>
+          <button class="rank" data-test="open-reviews" :aria-pressed="game.ui.panel === 'reviews'" @click="toggle('reviews')"><AppIcon name="reviews" /><span>Avis</span></button>
+          <button class="rank" data-test="open-views" :aria-pressed="game.ui.panel === 'views'" @click="toggle('views')"><AppIcon name="views" /><span>Vue {{ OVERLAY_TEXTS[game.ui.overlay].name.toLowerCase() }}</span></button>
+        </div>
+        <div class="pair">
+          <button class="button" data-test="open-report" :aria-pressed="game.ui.dialog === 'report'" @click="toggleDialog('report')">Bilan</button>
+          <button class="button" data-test="open-menu" :aria-pressed="game.ui.dialog === 'menu'" @click="toggleDialog('menu')">Menu</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.column { position: absolute; inset: 0 auto 0 0; z-index: 3; width: var(--column); padding: 12px 14px 4px; display: flex; flex-direction: column; background: var(--column-glow), var(--walnut) 0 0 / 300px 1000px; }
+.top { display: grid; gap: 8px; }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.aims { flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.moment { display: grid; grid-template-columns: auto 1fr; gap: 10px 13px; align-items: center; }
+.date { position: relative; z-index: 1; font: 500 var(--t-note)/1.2 var(--text); }
+.date span { display: block; }
+.date .day { font: 400 var(--t-title-s)/1.1 var(--title); }
+.time { grid-column: 1 / -1; margin-left: -3px; line-height: 0; }
+.time .digits { --t: 86px; }
+/* Keeps its place when it is empty: nothing jumps below. */
+.weather { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; height: 22px; margin: -2px 0 0; font-weight: 600; }
+.weather .icon { color: var(--lamp); }
+.money { height: 60px; }
+.money .digits { --t: 43px; margin: 0 0 8px -1px; }
+.money .long .digits { --t: 37px; }
+.money p { white-space: nowrap; }
+.major { width: 100%; min-height: 56px; }
+.pile { display: grid; grid-template-columns: minmax(0, 1fr); }
+.rank { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--target); padding: 0 6px 0 0; font-size: var(--t-strong); border-radius: var(--radius); }
+.rank + .rank { border-top: 1px solid var(--line); }
+.rank .digits { --t: 40px; margin: -7px 0 0 2px; }
+.rank > .icon { width: 26px; height: 26px; color: var(--lamp); }
+.rank:hover { background: #ffe9c414; }
+.rank:active { background: #0004; }
+.rank[aria-pressed='true'] { color: var(--lamp); background: #0004; box-shadow: inset 3px 0 0 var(--lamp); width: calc(100% + 28px); margin: 0 -14px; padding: 0 14px; border-radius: 0; }
+.placeless { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-left: auto; font: 700 16px/1 var(--text); color: var(--alert-ink); background: var(--alert-fill); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--rim), 0 0 0 3px var(--outline); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.pair .button { font-weight: 500; font-size: var(--t-strong); }
+.pair [aria-pressed='true'] { color: var(--lamp); background: #0004; box-shadow: inset 0 -3px 0 var(--lamp); }
+
+.compact .column { padding: 8px 12px 2px; }
+.compact .top { gap: 3px; }
+.compact .moment { gap: 6px 10px; }
+.compact .clock-face { width: 48px; height: 48px; }
+.compact .date { font-size: 14px; line-height: 1.1; }
+.compact .date .day { font-size: 18px; line-height: 1; }
+.compact .time .digits { --t: 64px; }
+.compact .weather { height: 18px; margin: 0; }
+.compact .weather .icon { width: 20px; height: 20px; }
+.compact .money { height: 48px; }
+.compact .money .digits { --t: 36px; margin-bottom: 4px; }
+.compact .money .long .digits { --t: 33px; }
+.compact .money p + p { line-height: 1; }
+.compact .aims { padding: 2px 0; }
+.compact .bottom { gap: 5px; }
+.compact .major { min-height: 46px; font-size: 28px; }
+.compact .pile { grid-template-columns: 1fr 1fr 1fr; }
+.compact .rank { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-height: 56px; margin: 0; padding: 5px 0 0; font-size: 14px; line-height: 1; text-align: center; }
+.compact .rank + .rank { border-top: 0; }
+.compact .rank .digits { --t: 24px; position: absolute; right: 2px; top: 7px; margin: 0; }
+.compact .rank[aria-pressed='true'] { width: 100%; margin: 0; padding: 5px 0 0; box-shadow: inset 0 -3px 0 var(--lamp); }
+.compact .placeless { position: absolute; left: 2px; top: 2px; margin: 0; width: 18px; height: 18px; font-size: 14px; }
+</style>

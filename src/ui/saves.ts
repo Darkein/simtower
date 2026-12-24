@@ -1,0 +1,63 @@
+import { computed, onMounted, reactive, ref } from 'vue'
+import { PLACE_TEXTS, formatMoney, plural } from '../data/texts.ts'
+import { dayOf } from '../sim/time.ts'
+import { SAVE_SLOTS, listSaves, type SaveSlot, type SavedGame } from '../storage/saves.ts'
+import { useUi } from './context.ts'
+
+const SLOT_NAMES: Record<SaveSlot, string> = { auto: 'Automatique', slot1: 'Emplacement 1', slot2: 'Emplacement 2', slot3: 'Emplacement 3' }
+
+export interface SaveLine {
+  slot: SaveSlot
+  name: string
+  /** Missing when the slot is empty. */
+  summary?: string
+  date?: string
+}
+
+function describe({ summary: { place, tick, star, money }, savedAt }: SavedGame): Pick<SaveLine, 'summary' | 'date'> {
+  const day = `jour ${dayOf(tick) + 1}`
+  return {
+    summary: [place && PLACE_TEXTS[place].name, day, plural(star, 'étoile'), formatMoney(money)].filter(Boolean).join(', '),
+    date: new Date(savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
+  }
+}
+
+export function useSaves() {
+  const { game } = useUi()
+  const saves = reactive<{ list: Partial<Record<SaveSlot, SavedGame>> }>({ list: {} })
+  const slotToOverwrite = ref<SaveSlot>()
+
+  const refresh = async () => {
+    saves.list = await listSaves().catch(() => ({}))
+  }
+  onMounted(refresh)
+
+  return {
+    lines: computed<SaveLine[]>(() => SAVE_SLOTS.map((slot) => {
+      const saved = saves.list[slot]
+      return { slot, name: SLOT_NAMES[slot], ...(saved && describe(saved as SavedGame)) }
+    })),
+    slotToOverwrite,
+    async load(slot: SaveSlot) {
+      const saved = (await listSaves())[slot]
+      if (!saved) return
+      if (!(await game.load(saved.data, saved.checksum))) game.toast("Cette sauvegarde est abîmée, ou vient d'une ancienne version du jeu.", true)
+    },
+    /** Asks twice before replacing another game. */
+    async save(slot: SaveSlot) {
+      if (saves.list[slot] && slotToOverwrite.value !== slot) {
+        slotToOverwrite.value = slot
+        return
+      }
+      await game.save(slot)
+      slotToOverwrite.value = undefined
+      await refresh()
+    },
+    async importFile(event: Event) {
+      const input = event.target as HTMLInputElement
+      const file = input.files?.[0]
+      if (file) await game.importText(await file.text())
+      input.value = ''
+    },
+  }
+}
