@@ -1,0 +1,94 @@
+import type { PlaceId } from '../../../src/data/places.ts'
+import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
+import { mix, seeThrough, tones, type Color } from '../colors.ts'
+import { Pixels } from '../engine.ts'
+
+export type FloorKind = 'plain' | 'hall' | 'basement'
+
+interface Finish {
+  wall: Color
+  slab: Color
+  slabTop: Color
+  slabUnder: Color
+}
+
+/** What the tower is built with. City: pale concrete. Sea: whitewash and pine. Mountain: larch and dark stone. */
+const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
+  city: {
+    day: { wall: '#9c968a', slab: '#cdc7b9', slabTop: '#fbf5e4', slabUnder: '#6d675d' },
+    night: { wall: '#171513', slab: '#37332f', slabTop: '#5c554c', slabUnder: '#12100f' },
+  },
+  sea: {
+    day: { wall: '#b5ab98', slab: '#ebe4d2', slabTop: '#fffcf0', slabUnder: '#8f8570' },
+    night: { wall: '#1a1714', slab: '#443f37', slabTop: '#6d6658', slabUnder: '#14110f' },
+  },
+  mountain: {
+    day: { wall: '#8e7f6c', slab: '#a67b50', slabTop: '#d8b080', slabUnder: '#4e3522' },
+    night: { wall: '#16120f', slab: '#3b2a1c', slabTop: '#614730', slabUnder: '#100b08' },
+  },
+}
+
+const HALL_SLAB = { day: { base: '#c0914a', top: '#f3d28a' }, night: { base: '#c0914a', top: '#f3d28a' } }
+const FLOOR_PX = 2 * CELL_PX
+const WINDOW = { top: 14, height: 26 }
+
+export const finishOf = (place: PlaceId, isNight: boolean): Finish => FINISHES[place][isNight ? 'night' : 'day']
+
+/** The slab under a floor, in the last six rows of a level. */
+export function paintSlab(pixels: Pixels, x: number, width: number, place: PlaceId, isNight: boolean, isHall: boolean): void {
+  const { slab, slabTop, slabUnder } = finishOf(place, isNight)
+  const thickness = LEVEL_PX - ROOM_PX
+  pixels.rect(x, ROOM_PX, width, thickness, slab).rect(x, ROOM_PX, width, 1, slabTop).rect(x, LEVEL_PX - 1, width, 1, slabUnder)
+  if (place === 'mountain') for (let i = 14; i < width; i += 32) pixels.rect(x + i, ROOM_PX + 1, 1, thickness - 2, slabUnder)
+  if (!isHall) return
+  const { base, top } = HALL_SLAB[isNight ? 'night' : 'day']
+  pixels.rect(x, ROOM_PX, width, 3, base).rect(x, ROOM_PX, width, 1, top)
+}
+
+/** A bare floor, the darkest and simplest thing in the tower: a column every two cells, an opening on the city. */
+export function paintFloor(place: PlaceId, kind: FloorKind, isNight: boolean): Pixels {
+  const pixels = new Pixels(FLOOR_PX, LEVEL_PX)
+  const { wall } = finishOf(place, isNight)
+  const base = kind === 'hall' ? (isNight ? '#2b2621' : '#a89f8c') : kind === 'basement' ? mix(wall, isNight ? '#0a0807' : '#5e564b', 0.45) : wall
+  const column = mix(base, isNight ? '#3a352f' : '#968d7d', 0.45)
+  pixels.rect(0, 0, FLOOR_PX, ROOM_PX, base).rect(0, 0, FLOOR_PX, 9, mix(base, '#000000', 0.25)).rect(0, 0, FLOOR_PX, 3, mix(base, '#000000', 0.5))
+  pixels.rect(0, 48, FLOOR_PX, 10, mix(base, isNight ? '#2a2622' : '#8d8576', 0.5)).rect(0, 48, FLOOR_PX, 1, mix(base, '#000000', 0.4))
+  if (kind === 'basement') {
+    for (const y of [15, 27, 39]) pixels.rect(5, y, FLOOR_PX - 5, 1, mix(base, '#000000', 0.16))
+    for (const [x, y] of [[20, 21], [44, 21], [20, 33], [44, 33]]) pixels.rect(x, y, 1, 1, mix(base, '#000000', 0.35))
+    pixels.rect(0, 6, FLOOR_PX, 2, mix(base, '#000000', 0.42)).rect(0, 6, FLOOR_PX, 1, column)
+  } else {
+    pixels.hole(5, WINDOW.top, FLOOR_PX - 5, WINDOW.height)
+    pixels.rect(5, WINDOW.top, FLOOR_PX - 5, WINDOW.height, isNight ? seeThrough('#050302', 0.58) : seeThrough('#786749', 0.3))
+    pixels.rect(34, WINDOW.top, 1, WINDOW.height, mix(base, '#000000', 0.3))
+  }
+  pixels.rect(0, 3, 5, 45, column).rect(4, 3, 1, 45, mix(base, '#000000', 0.4))
+  paintSlab(pixels, 0, FLOOR_PX, place, isNight, kind === 'hall')
+  return pixels
+}
+
+const WALL_PX = 14
+
+/** Outer face on the left of a floor: a strip of glass in its frame, with the slab ending in front of it. */
+export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean): Pixels {
+  const pixels = new Pixels(WALL_PX, LEVEL_PX)
+  const { slab, slabTop, slabUnder } = finishOf(place, isNight)
+  if (isBasement) {
+    const stone = isNight ? '#262220' : '#7d756a'
+    pixels.rect(2, 0, 12, LEVEL_PX, stone).rect(2, 0, 1, LEVEL_PX, mix(stone, '#ffffff', 0.18)).rect(13, 0, 1, LEVEL_PX, mix(stone, '#000000', 0.45))
+    for (let y = 5; y < LEVEL_PX; y += 12) pixels.rect(3, y, 10, 1, mix(stone, '#000000', 0.25))
+    return pixels
+  }
+  const frame = tones(place === 'mountain' ? (isNight ? '#38281b' : '#9a6c42') : isNight ? '#24211e' : place === 'sea' ? '#e2dac6' : '#b9b2a2')
+  const glass = isNight ? '#0d2a33' : place === 'sea' ? '#8fc9cf' : '#79bcd4'
+  const shine = isNight ? '#1a414a' : '#d2ecf0'
+  pixels.rect(2, 0, 12, ROOM_PX, frame.base).rect(2, 0, 1, ROOM_PX, isNight ? slabTop : frame.rim)
+  pixels.rect(3, 4, 8, 50, glass).rect(3, 4, 2, 50, shine).rect(3, 28, 8, 1, frame.dark).rect(11, 4, 1, 50, frame.dark)
+  if (place === 'sea') {
+    pixels.rect(0, 40, 4, 1, frame.rim)
+    for (let y = 41; y < ROOM_PX; y += 1) pixels.dot(1, y, y % 2 ? frame.light : frame.dark)
+  }
+  if (place === 'mountain') for (let y = 6; y < 54; y += 8) pixels.rect(12, y, 2, 1, frame.deep)
+  pixels.rect(0, ROOM_PX, WALL_PX, 6, slab).rect(0, ROOM_PX, WALL_PX, 1, slabTop).rect(0, LEVEL_PX - 1, WALL_PX, 1, slabUnder).rect(0, ROOM_PX, 1, 6, slabTop)
+  return pixels
+}

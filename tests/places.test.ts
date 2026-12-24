@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest'
+import { PLACES, PLACE_IDS, type PlaceId } from '../src/data/places.ts'
+import type { Brush } from '../src/render/places/brush.ts'
+import frames from '../src/render/places/frames.json'
+import { inkNumbers } from '../src/render/places/inks.ts'
+import { InkColors, hourShares, lampLevel, type Weather } from '../src/render/places/light.ts'
+import type { Moment } from '../src/render/places/scenery.ts'
+import { SCENES } from '../src/render/places/scenes.ts'
+import { Viewpoint } from '../src/render/places/viewpoint.ts'
+import { drawWeather, roofHeights } from '../src/render/places/weather.ts'
+import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
+
+const WIDTH = 1600
+const HEIGHT = 960
+
+/** Remembers what is drawn and refuses the names that are not in the sheet. */
+class ListBrush implements Brush {
+  readonly drawn: { name: string; x: number; y: number }[] = []
+  private readonly frames: Record<string, number[]>
+  private readonly inks: Map<string, number>
+
+  constructor(place: PlaceId) {
+    this.frames = (frames as unknown as Record<PlaceId, Record<string, number[]>>)[place]
+    this.inks = inkNumbers(place)
+  }
+
+  picture(name: string, x: number, y: number): void {
+    if (!this.frames[name]) throw new Error(`Unknown picture: ${name}`)
+    this.drawn.push({ name, x, y })
+  }
+
+  fill(ink: string, x: number, y: number): void {
+    if (!this.inks.has(ink)) throw new Error(`Unknown ink: ${ink}`)
+    this.drawn.push({ name: ink, x, y })
+  }
+
+  sizeOf(name: string): { width: number; height: number } {
+    if (!this.frames[name]) throw new Error(`Unknown picture: ${name}`)
+    const [, , width, height] = this.frames[name]
+    return { width, height }
+  }
+}
+
+function momentOf(place: PlaceId, zoom: number, middleFloor: number, tick: number, side = 0): Moment {
+  const size = PLACES[place]
+  const camera = { x: size.width * 16 + side - WIDTH / zoom / 2, y: (size.floors - middleFloor) * 64 - HEIGHT / zoom / 2, zoom }
+  return { view: new Viewpoint(camera, size, WIDTH, HEIGHT, 230), tick, motion: 123_456, season: 'high', outline: [], groundLevel: size.basements }
+}
+
+describe.each(PLACE_IDS)('%s', (place) => {
+  it('only draws pictures and inks of its sheet, everywhere and at any hour', () => {
+    const { floors, basements } = PLACES[place]
+    for (const zoom of [0.15, 0.5, 1, 3]) {
+      for (const floor of [-basements, 0, floors / 2, floors]) {
+        for (const tick of [at(3), at(7), at(13), at(20), at(23)]) {
+          for (const side of [-4000, 0, 4000]) {
+            for (const season of ['high', 'low'] as const) {
+              const brush = new ListBrush(place)
+              const moment = { ...momentOf(place, zoom, floor, tick, side), season }
+              SCENES[place].drawBackdrop(brush, moment)
+              SCENES[place].drawStreet(brush, moment)
+              expect(brush.drawn.length).toBeLessThan(2600)
+              expect(brush.drawn.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true)
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('draws the far lane before the near lane', () => {
+    const brush = new ListBrush(place)
+    SCENES[place].drawStreet(brush, momentOf(place, 0.5, 4, at(12)))
+    const wheels = brush.drawn.filter(({ name }) => name.startsWith('vehicle/')).map(({ name, y }) => y + brush.sizeOf(name).height * 0.5)
+    expect(wheels.length).toBeGreaterThan(3)
+    expect(wheels).toEqual(wheels.toSorted((a, b) => a - b))
+  })
+
+  it('changes its light without any jump', () => {
+    const colors = new InkColors(place)
+    const at = (tick: number) => {
+      colors.update({ tick, glintTurns: 0, season: undefined, weather: undefined })
+      return colors.bytes.slice()
+    }
+    let before = at(TICKS_PER_DAY - 1)
+    for (let tick = 0; tick < TICKS_PER_DAY; tick++) {
+      const now = at(tick)
+      expect(Math.max(...now.map((value, index) => Math.abs(value - before[index])))).toBeLessThan(16)
+      before = now
+    }
+  })
+})
+
+it('always shares the light between the hours', () => {
+  for (let tick = 0; tick < TICKS_PER_DAY; tick++) expect(hourShares(tick).reduce((sum, share) => sum + share)).toBeCloseTo(1)
+  expect(hourShares(at(12))).toEqual([0, 0, 1, 0])
+})
+
+it('keeps the street lamps on after midnight', () => {
+  expect(lampLevel('lamps', at(1))).toBe(1)
+  expect(lampLevel('lamps', at(12))).toBe(0)
+})
+
+it('lets rain and snow fall outside the building only', () => {
+  const { floors, basements, width } = PLACES.city
+  const outline = Array.from({ length: floors + basements }, (_, level) => (level < basements + 6 ? { start: 20, end: 36 } : { start: 0, end: 0 }))
+  const roofs = roofHeights(outline, basements, width)
+  for (const kind of ['rain', 'storm'] as Exclude<Weather, undefined>[]) {
+    for (const zoom of [0.5, 1, 2]) {
+      const { view } = momentOf('city', zoom, 3, at(12))
+      const brush = new ListBrush('city')
+      drawWeather(brush, view, kind, 1, 98_765, roofs)
+      const roof = view.worldY(6 * 64)
+      const isInside = ({ x, y }: { x: number; y: number }) => x > view.worldX(20 * 32) + 8 && x < view.worldX(36 * 32) - 8 && y > roof
+      expect(brush.drawn.length).toBeGreaterThan(40)
+      expect(brush.drawn.filter(isInside)).toEqual([])
+    }
+  }
+})

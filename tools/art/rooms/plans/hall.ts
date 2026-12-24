@@ -1,0 +1,132 @@
+import { PLACE_IDS } from '../../../../src/data/places.ts'
+import { BRASS, BURGUNDY, COGNAC, COPPER, GREEN, MARBLE, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
+import { Surface } from '../../engine.ts'
+import { standInFront, type Designs } from '../design.ts'
+import { suitcase, asFurniture, plant } from '../furniture.ts'
+import { bulb, globeLamp, glow, shine } from '../lamps.ts'
+import type { Scene } from '../scene.ts'
+import { boards, mouldedPanels, skirting, slabFloor, woodFloor } from '../surfaces.ts'
+import { glass, letDaylightIn, reflection } from '../windows.ts'
+
+/** The board of the hall, empty: its number is a part of its own, laid over it. See parts/hallNumbers.ts. */
+export const NUMBER_BOARD = { x: 269, y: 7, width: 32, height: 20 }
+
+interface HallFinish {
+  stone: Color
+  joint: Color
+  rim: Color
+  pillar: Color
+  floor: Color
+  isWooden: boolean
+  desk: Color
+  panel: Color
+  bench: Tones
+  pot: Tones
+}
+
+/** City: honey stone and walnut. Sea: whitewash, pine and terracotta. Mountain: larch, grey stone and copper. */
+const FINISHES: readonly HallFinish[] = [
+  { stone: '#d3c19a', joint: '#bba87f', rim: '#e2d3b0', pillar: '#c4b189', floor: '#b7a47e', isWooden: false, desk: '#8a5630', panel: '#744628', bench: BURGUNDY, pot: BRASS },
+  { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
+  { stone: '#aca08d', joint: '#8f8371', rim: '#c4b9a6', pillar: '#8a5c36', floor: '#93643a', isWooden: true, desk: '#6f4526', panel: '#8f5e36', bench: GREEN, pot: COPPER },
+]
+
+function hallWalls(s: Scene, finish: HallFinish): void {
+  const { pixels, width, random } = s
+  pixels.rect(0, 0, width, 48, finish.stone)
+  for (let y = 3, row = 0; y < 46; y += 11, row++) {
+    pixels.rect(0, y, width, 1, finish.joint)
+    for (let x = row % 2 ? 20 : 0; x < width; x += 40) pixels.rect(x, y, 1, 11, finish.joint).rect(x + 1, y + 1, 1, 10, finish.rim)
+    for (let i = 0; i < 9; i++) pixels.rect(random() * width, y + 2 + random() * 7, 6 + random() * 14, 1, mix(finish.stone, finish.joint, 0.4))
+  }
+  pixels.rect(0, 0, width, 2, '#5a4a30').rect(0, 2, width, 1, BRASS.light)
+  skirting(s, mix(finish.joint, '#5a3a18', 0.45))
+  if (finish.isWooden) woodFloor(s, finish.floor, 15)
+  else slabFloor(s, finish.floor, 26)
+}
+
+function pillars({ pixels }: Scene, finish: HallFinish, positions: readonly number[]): void {
+  const tone = tones(finish.pillar)
+  for (const x of positions) pixels.rect(x, 3, 3, 43, tone.base).rect(x, 3, 1, 43, tone.rim).rect(x + 3, 3, 1, 43, tone.dark).rect(x - 1, 3, 5, 3, BRASS.base)
+}
+
+/** The reception, on the right, under the number of the floor. */
+function reception(s: Scene, finish: HallFinish): void {
+  const { pixels } = s
+  const { x, y, width, height } = NUMBER_BOARD
+  boards(s, 266, 4, 54, 42, finish.panel, 6)
+  pixels.rect(x, y, width, height, '#1b1613').outline(x, y, width, height, BRASS.light)
+  glow(s, x + width / 2, y + height / 2, 26, 22, { strength: 0.4 })
+}
+
+function receptionDesk(s: Scene, finish: HallFinish): void {
+  asFurniture(s, (pixels) => {
+    mouldedPanels(s, 268, 33, 50, 23, finish.desk, 12)
+    pixels.rect(266, 31, 54, 2, MARBLE.rim).rect(266, 33, 54, 1, WALNUT.deep).rect(268, 54, 50, 1, BRASS.light)
+  })
+}
+
+function hallBench(s: Scene, x: number, finish: HallFinish): void {
+  asFurniture(s, (pixels) => {
+    pixels.rect(x, 44, 46, 3, finish.bench.base).rect(x, 44, 46, 1, finish.bench.rim).rect(x + 3, 47, 1, 9, BRASS.base).rect(x + 42, 47, 1, 9, BRASS.base)
+  })
+}
+
+const finishOf = (s: Scene) => FINISHES[s.seed % FINISHES.length]
+
+/** Halls of the 15th floor and above: a window, a bench, a lot of room to wait. */
+function skyLobby(s: Scene): void {
+  const { pixels } = s
+  const finish = finishOf(s)
+  hallWalls(s, finish)
+  pixels.rect(214, 6, 44, 36, BRASS.dark)
+  glass(s, 215, 7, 42, 34)
+  for (const x of [229, 243]) pixels.rect(x, 7, 1, 34, BRASS.base)
+  reflection(s, 229, 7, 14, 34)
+  letDaylightIn(s, 215, 7, 42, 34, 3, 2)
+  // Sun of the glazed doors that stand outside the picture, on the elevators' side.
+  if (!s.isNight) for (const x of [6, 66, 126]) s.sunWindows.push({ x, y: -4, width: 34, height: 60, columns: 2, rows: 3 })
+  for (const x of [24, 74, 124, 172, 236]) globeLamp(s, x, 4)
+  pillars(s, finish, [10, 60, 110, 160])
+  reception(s, finish)
+  hallBench(s, 198, finish)
+  plant(s, 256, 55, 38, 'palm', finish.pot)
+  plant(s, 194, 54, 34, 'olive', finish.pot)
+  standInFront(s)
+  receptionDesk(s, finish)
+}
+
+/** Ground floor: a revolving door on the street, letter boxes and luggage. */
+function streetLobby(s: Scene): void {
+  const { pixels } = s
+  const finish = finishOf(s)
+  hallWalls(s, finish)
+  // Glazed front with its revolving door.
+  pixels.rect(170, 4, 92, 44, BRASS.dark).rect(170, 4, 92, 1, BRASS.rim)
+  glass(s, 172, 6, 88, 40)
+  for (const x of [172, 238]) reflection(s, x, 6, 22, 40)
+  for (const x of [194, 237]) pixels.rect(x, 5, 2, 43, BRASS.base).rect(x, 5, 1, 43, BRASS.rim)
+  pixels.rect(172, 16, 88, 1, BRASS.base)
+  asFurniture(s, () => pixels.rect(196, 9, 41, 6, WALNUT.base).rect(196, 9, 41, 1, BRASS.rim).rect(196, 14, 41, 1, BRASS.base))
+  pixels.rect(215, 15, 2, 34, BRASS.light).rect(203, 15, 1, 33, BRASS.base).rect(229, 15, 1, 33, BRASS.base)
+  pixels.as(Surface.Glass, () => pixels.rect(204, 15, 11, 33, '#dff0e81e').rect(217, 15, 12, 33, '#0b1d2626'))
+  pixels.rect(214, 30, 4, 1, BRASS.rim).rect(196, 48, 41, 2, '#5c4a3a').rect(190, 50, 54, 3, tones(finish.bench.dark).base)
+  letDaylightIn(s, 172, 6, 88, 40, 4, 2)
+  for (const x of [24, 74, 124, 184, 247]) globeLamp(s, x, 4)
+  pillars(s, finish, [10, 60, 110, 160])
+  // Letter boxes.
+  pixels.rect(124, 12, 32, 22, BRASS.dark)
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) pixels.rect(125 + i * 5, 13 + j * 5, 4, 4, BRASS.base).rect(125 + i * 5, 13 + j * 5, 4, 1, BRASS.rim).rect(126 + i * 5, 15 + j * 5, 2, 1, BRASS.deep)
+  shine(s, () => pixels.rect(127, 10, 26, 1, bulb(s)))
+  glow(s, 140, 14, 26, 26, { strength: 0.4 })
+  reception(s, finish)
+  plant(s, 165, 55, 36, 'olive', finish.pot)
+  plant(s, 252, 55, 30, 'palm', finish.pot)
+  standInFront(s)
+  receptionDesk(s, finish)
+  if (!s.isEmpty) suitcase(s, 246, 58, COGNAC)
+}
+
+export const HALL: Designs = {
+  hall: { lampColor: [1, 0.88, 0.64], schemes: PLACE_IDS.length, levels: 'above', plans: [skyLobby, streetLobby] },
+}

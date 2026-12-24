@@ -1,0 +1,499 @@
+import type { PlaceId } from '../../data/places.ts'
+import type { LampGroup } from './light.ts'
+
+/** '#rrggbb', or '#rrggbbaa' for a see-through colour. */
+type Color = string
+/** The same thing at night, at dawn, at midday and at dusk. */
+export type Hours = readonly [night: Color, dawn: Color, day: Color, dusk: Color]
+
+/** One number in a sheet, and what it looks like through the day. */
+export interface Ink {
+  colors: Hours
+  /** Something that lights up in the evening. */
+  lamp?: { group: LampGroup; color: Color }
+  /** Something that sparkles: place in the wave, from 0 to 1, and colour at the top of the wave by hour. */
+  glint?: { phase: number; colors: Hours }
+  /** How much of it bad weather hides, from 0 (near) to 1 (behind the clouds: it disappears). */
+  veil: number
+}
+
+export type Inks = Record<string, Ink>
+
+/** Number of colour bands of the sky, from the top to the horizon. */
+export const SKY_BANDS = 40
+/** Ink 0 is empty, and a sheet has one byte per pixel. */
+export const MAX_INKS = 255
+
+export function channelsOf(color: Color): [number, number, number, number] {
+  const channel = (start: number) => Number.parseInt(color.slice(start, start + 2), 16)
+  return [channel(1), channel(3), channel(5), color.length > 7 ? channel(7) : 255]
+}
+
+const toHex = (channels: number[]) => `#${channels.map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`
+
+function mix(from: Color, to: Color, share: number): Color {
+  const [a, b] = [channelsOf(from), channelsOf(to)]
+  return toHex(a.map((value, index) => value + (b[index] - value) * share))
+}
+
+function lightBy(color: Color, light: Color): Color {
+  const [a, b] = [channelsOf(color), channelsOf(light)]
+  return toHex([(a[0] * b[0]) / 255, (a[1] * b[1]) / 255, (a[2] * b[2]) / 255])
+}
+
+const each = (hours: Hours, change: (color: Color, hour: number) => Color) => hours.map(change) as unknown as Hours
+
+function skyInks(ramps: readonly [Color[], Color[], Color[], Color[]]): Inks {
+  const inks: Inks = {}
+  for (let band = 0; band < SKY_BANDS; band++) {
+    const colors = ramps.map((ramp) => {
+      const position = (band / (SKY_BANDS - 1)) * (ramp.length - 1)
+      const index = Math.min(ramp.length - 2, Math.floor(position))
+      return mix(ramp[index], ramp[index + 1], position - index)
+    }) as unknown as Hours
+    inks[`sky${band}`] = { colors, veil: 0.9 }
+  }
+  return inks
+}
+
+/** Direct light and open shade of a place, by hour. */
+interface Daylight {
+  sun: Hours
+  shade: Hours
+}
+
+/** Three tones of one material: `name`Light in the sun, `name`, and `name`Dark in the shade. */
+function material(name: string, base: Color, { sun, shade }: Daylight, veil = 0.12): Inks {
+  const middle = each(sun, (color, hour) => mix(color, shade[hour], 0.4))
+  return {
+    [`${name}Light`]: { colors: each(sun, (light) => lightBy(mix(base, '#fff4dc', 0.3), light)), veil },
+    [name]: { colors: each(middle, (light) => lightBy(base, light)), veil },
+    [`${name}Dark`]: { colors: each(shade, (light) => lightBy(mix(base, '#0b1820', 0.38), light)), veil },
+  }
+}
+
+const materials = (bases: Record<string, Color>, daylight: Daylight, veil?: number): Inks =>
+  Object.assign({}, ...Object.entries(bases).map(([name, base]) => material(name, base, daylight, veil)))
+
+const plain = (veil: number, entries: Record<string, Hours>): Inks =>
+  Object.fromEntries(Object.entries(entries).map(([name, colors]) => [name, { colors, veil }]))
+
+/** Dark glass by day, a lit window in the evening. */
+const lit = (off: Hours, group: LampGroup, color: Color, veil: number): Ink => ({ colors: off, lamp: { group, color }, veil })
+
+/** Only visible while its lamps are on. */
+const glow = (group: LampGroup, color: Color): Ink => {
+  const off = `${color.slice(0, 7)}00`
+  return { colors: [off, off, off, off], lamp: { group, color }, veil: 0 }
+}
+
+/** Windows of a landscape layer: four habits, so that a city lights up little by little. */
+function windowInks(prefix: string, off: Hours, warm: Color, cool: Color, veil: number): Inks {
+  return {
+    [`${prefix}Early`]: lit(off, 'early', warm, veil),
+    [`${prefix}Middle`]: lit(off, 'middle', mix(warm, '#ffe2a8', 0.25), veil),
+    [`${prefix}Late`]: lit(off, 'late', mix(warm, '#8a5a34', 0.35), veil),
+    [`${prefix}Owl`]: lit(off, 'owl', warm, veil),
+    [`${prefix}Office`]: lit(off, 'office', cool, veil),
+  }
+}
+
+const heavens = (moonGlow: Color, sunGlow: Color): Inks => ({
+  ...plain(1, {
+    star: ['#a8c4bee0', '#ffffff18', '#ffffff00', '#ffffff10'],
+    sun: ['#ffd9a000', '#ffe9c0', '#fffdf0', '#ffdf9a'],
+    sunGlow: ['#ffd9a000', `${sunGlow}2c`, '#fff8d828', `${sunGlow}34`],
+    moon: ['#efe3c4', '#f4ead200', '#ffffff00', '#efe3c440'],
+    moonDark: ['#d3c7a9', '#f4ead200', '#ffffff00', '#d9cdb038'],
+    moonGlow: [`${moonGlow}0c`, `${moonGlow}00`, `${moonGlow}00`, `${moonGlow}08`],
+  }),
+  starTwinkle: {
+    colors: ['#a8c4be70', '#ffffff10', '#ffffff00', '#ffffff08'], veil: 1,
+    glint: { phase: 0.3, colors: ['#e8f4e8ff', '#ffffff20', '#ffffff00', '#ffffff18'] },
+  },
+})
+
+/** Street lamps, headlights and what they throw around. */
+const lampInks = (color: Color): Inks => ({
+  lampGlass: lit(['#59605c', '#8d8f88', '#e4e6da', '#8f8678'], 'lamps', '#fff0c4', 0),
+  lampRim: lit(['#59605c', '#8d8f88', '#c9ccbe', '#8f8678'], 'lamps', color, 0),
+  halo1: glow('lamps', `${color}14`),
+  halo2: glow('lamps', `${color}22`),
+  halo3: glow('lamps', `${color}3c`),
+  pool: glow('lamps', `${color}4a`),
+  headlight: lit(['#c8c4b4', '#cfcab8', '#f0ecdc', '#d8ccb0'], 'lamps', '#fff6d8', 0),
+  taillight: lit(['#5a2320', '#84332c', '#a83c32', '#8a3328'], 'lamps', '#ff5a3a', 0),
+  beam: glow('lamps', '#ffe9b026'),
+  beamFar: glow('lamps', '#ffe9b012'),
+})
+
+const vehicleInks = (daylight: Daylight, bodies: Record<string, Color>): Inks => ({
+  ...materials(bodies, daylight),
+  ...materials({ tyre: '#2a2b2c', chrome: '#aeb2ac' }, daylight),
+  ...plain(0.1, {
+    carGlass: ['#16262e', '#5f7480', '#5b8392', '#4a4650'],
+    carGlassLight: ['#25404a', '#b9a99a', '#b4d2d6', '#c08a62'],
+    shadow: ['#00000050', '#10182040', '#10202850', '#180c1450'],
+  }),
+})
+
+/* ------------------------------ City ------------------------------ */
+
+const CITY_LIGHT: Daylight = {
+  sun: ['#33505c', '#e2bea6', '#fffaee', '#c98a62'],
+  shade: ['#20363f', '#8a96a6', '#b2c8d2', '#5f5c6a'],
+}
+
+const CITY: Inks = {
+  ...skyInks([
+    ['#050f16', '#07151d', '#0a1c26', '#0e2731', '#14343d', '#1c4349', '#2a5353', '#435f55'],
+    ['#2b5a76', '#3d6c86', '#5b8598', '#839da2', '#b0b2a0', '#d8c19c', '#efc992', '#f6d6a2'],
+    ['#3f9ccb', '#54aad3', '#6bb8da', '#86c6df', '#a2d3e2', '#bedee4', '#d8e8e2', '#f0eeda'],
+    ['#143247', '#1f4256', '#365463', '#5c6468', '#8f705f', '#c17c52', '#e2954f', '#f2b465'],
+  ]),
+  ...heavens('#9ec9c0', '#ffb46a'),
+  ...plain(0.9, {
+    cloudTop: ['#1d3f47', '#f6d9b4', '#fdfdf6', '#f0a566'],
+    cloud: ['#163239', '#d8b49c', '#eef4ee', '#a86a56'],
+    cloudShade: ['#10272e', '#9a97a0', '#cfe4e8', '#5c5560'],
+    cloudDeep: ['#0c1f27', '#7c8796', '#b4d4de', '#434955'],
+  }),
+  ...plain(0.72, {
+    farFace: ['#143640', '#d3b09a', '#c3dde0', '#6f6970'],
+    farShade: ['#102d37', '#98a0a6', '#9cc3d0', '#c98e63'],
+    farEdge: ['#1f4c54', '#f3d8b4', '#ddecec', '#8a7c7c'],
+    farGlass: ['#123139', '#bba49a', '#b0cfd9', '#66646e'],
+    farGlassShade: ['#0f2a34', '#84919c', '#8ab3c3', '#b98360'],
+    haze0: ['#2b5a5b', '#e6c9a6', '#d6e8e4', '#d18c5c'],
+  }),
+  ...windowInks('far', ['#123139', '#b3a09a', '#aaccd6', '#66646e'], '#c08a4a', '#5f9089', 0.72),
+  ...plain(0.5, {
+    midFace: ['#0f2a34', '#c79f86', '#e3e2d0', '#4e505c'],
+    midShade: ['#0b212a', '#6d8090', '#7fabbd', '#b87650'],
+    midEdge: ['#1c464d', '#f0cfa8', '#f4f1e2', '#6f6a70'],
+    midGlass: ['#133641', '#a08e88', '#a6c3cc', '#454955'],
+    midGlassShade: ['#0c2530', '#566a7c', '#5f8ba0', '#965f47'],
+    haze1: ['#1f4a4e', '#cfae96', '#c2dcdf', '#9c6a56'],
+  }),
+  ...windowInks('mid', ['#133641', '#9a8a86', '#92b9c6', '#454955'], '#d99a50', '#6fa79c', 0.5),
+  ...plain(0.3, {
+    nearFace: ['#0b1f28', '#b38a70', '#f2e6c8', '#313c49'],
+    nearShade: ['#07161e', '#48606f', '#4f7f97', '#a0603f'],
+    nearEdge: ['#17393f', '#eec79c', '#fbf4e0', '#565a62'],
+    nearGlass: ['#12303a', '#7f7f86', '#7ba6b8', '#2c3642'],
+    nearGlassShade: ['#0a1e27', '#36505f', '#3a6a82', '#7a4a37'],
+    nearRoof: ['#0a1a22', '#6f6f72', '#a9b5ac', '#3a3f48'],
+    haze2: ['#21403f', '#ab8d80', '#9cc4cf', '#6a5450'],
+  }),
+  ...windowInks('near', ['#12303a', '#7f7f86', '#6a9bb0', '#2c3642'], '#f0b05c', '#7fb0a8', 0.3),
+  beacon: { colors: ['#6a2a22', '#a04a3c', '#a8584a', '#8a3a2c'], lamp: { group: 'beacon', color: '#ff5a3c' }, veil: 0.3 },
+
+  /* Neighbours beside the ground. */
+  ...plain(0.12, {
+    stone: ['#10242d', '#c09c80', '#e6d7b2', '#4c4a50'],
+    stoneShade: ['#091820', '#5b6f7c', '#5f8a9e', '#a3694a'],
+    stoneTrim: ['#21414a', '#ecd0a8', '#f8efd6', '#6c6464'],
+    stoneGroove: ['#0b1b23', '#9a7f6c', '#c4b48c', '#3b3b43'],
+    brick: ['#1a2227', '#9c6656', '#b4674a', '#4a3a40'],
+    brickShade: ['#10171c', '#5a4a55', '#6b4a4a', '#8a4a34'],
+    brickLine: ['#141b20', '#865649', '#9a553e', '#3d3138'],
+    brickTrim: ['#2a3a40', '#d3ae90', '#dcc4a0', '#6c5a58'],
+    curtainWall: ['#0e2a33', '#90a0a2', '#8fc0cc', '#4b5863'],
+    curtainShade: ['#0a1f28', '#5b7484', '#4d8297', '#b07a55'],
+    curtainGrid: ['#1c3f49', '#c4b8a6', '#d9e6e0', '#6f6c70'],
+    pane: ['#12303a', '#6d8490', '#6f9fb4', '#38434e'],
+    paneTop: ['#0a1c24', '#4a606e', '#4f7f96', '#262f3a'],
+    paneShade: ['#0d2630', '#3c5566', '#3c6478', '#7d513c'],
+    paneFrame: ['#0c1d25', '#c4a688', '#ece0c0', '#45454d'],
+    roofWet0: ['#2b5a60', '#d8b898', '#e3ebe2', '#a8745a'],
+    roofWet1: ['#214a51', '#b7a196', '#cddcd8', '#7f5f58'],
+    roofWet2: ['#183941', '#948f92', '#b8cfd0', '#5b5056'],
+    roofWet3: ['#11272f', '#767f8a', '#a3bfc6', '#434650'],
+    signBox: ['#0b171d', '#2f3a40', '#2b3a3e', '#1c2128'],
+    signRim: ['#2a4a52', '#6d6f70', '#5f7276', '#4c4a50'],
+  }),
+  paneEarly: lit(['#12303a', '#6d8490', '#6f9fb4', '#38434e'], 'early', '#e2a257', 0),
+  paneMiddle: lit(['#12303a', '#6d8490', '#6f9fb4', '#38434e'], 'middle', '#f3bd72', 0),
+  paneLate: lit(['#12303a', '#6d8490', '#6f9fb4', '#38434e'], 'late', '#c98a4a', 0),
+  paneOwl: lit(['#12303a', '#6d8490', '#6f9fb4', '#38434e'], 'owl', '#8fc0b8', 0),
+  paneFigure: lit(['#12303a', '#6d8490', '#6f9fb4', '#38434e'], 'middle', '#2a1c16', 0),
+  paneBlind: lit(['#0a1c24', '#4a606e', '#4f7f96', '#262f3a'], 'middle', '#c88a4c', 0),
+  shopLight: lit(['#14262c', '#7d8078', '#8fa39a', '#5c4f48'], 'shops', '#ffd48a', 0),
+  shopWarm: lit(['#101f25', '#5f6664', '#6b827e', '#453e3e'], 'shops', '#d8934c', 0),
+  shopDark: lit(['#0a151a', '#3b4448', '#3d5054', '#2b282c'], 'shops', '#5a3222', 0),
+  neonRed: lit(['#5a3a34', '#a8816e', '#c98a6a', '#8a5a4a'], 'neon', '#ffd2b4', 0),
+  neonRedGlow: glow('neon', '#ee5a34a8'),
+  neonRedHalo: glow('neon', '#e2603c22'),
+  neonRedWet: glow('neon', '#e8683e90'),
+  neonRedDeep: lit(['#0b171d', '#2f3a40', '#2b3a3e', '#1c2128'], 'neon', '#2f120d', 0),
+  neonGreen: lit(['#33504a', '#7c9a8a', '#86ab98', '#5f6e64'], 'neon', '#d8fff0', 0),
+  neonGreenGlow: glow('neon', '#34c8a4a0'),
+  neonGreenHalo: glow('neon', '#2fb89a20'),
+  neonAmber: lit(['#5c4c30', '#a8946a', '#c0a878', '#8a7048'], 'neon', '#fff0c0', 0),
+  neonAmberGlow: glow('neon', '#f0a030a0'),
+  neonAmberHalo: glow('neon', '#e8983020'),
+
+  /* Street. */
+  ...plain(0.06, {
+    pavement: ['#24353b', '#a8968a', '#d2ccba', '#64595a'],
+    pavementLight: ['#3f565a', '#d8bfa4', '#f3ecd8', '#9a7a68'],
+    pavementJoint: ['#1a282e', '#87796f', '#aea892', '#4a4448'],
+    kerb: ['#4a5f60', '#c2ab96', '#e8dfc8', '#8a6f64'],
+    kerbShade: ['#141f25', '#6d655f', '#8a8574', '#3a363b'],
+    road: ['#10191e', '#4d5258', '#5b6468', '#2f2e36'],
+    roadLight: ['#1a2a30', '#6a6a6c', '#6f787a', '#4a4146'],
+    roadLine: ['#5a6a66', '#b9aa98', '#e2dcc8', '#93796a'],
+    roadEdge: ['#0a1014', '#33373c', '#3c4246', '#1f1e25'],
+    earth: ['#1c1613', '#4a3a30', '#5b4634', '#33271f'],
+    earthLight: ['#241c18', '#5a4838', '#6b543f', '#3e3026'],
+    earthDark: ['#15100e', '#3b2e27', '#4c3a2b', '#281e19'],
+    earthStone: ['#2a2521', '#6a5d52', '#7f7160', '#4b4038'],
+    earthDeep: ['#110d0b', '#2c221d', '#3a2c21', '#1e1713'],
+    vault: ['#2b1c17', '#6a4436', '#7f4d39', '#4a2f26'],
+    vaultDark: ['#1d1310', '#4a3028', '#5a382b', '#33211b'],
+    pipe: ['#2c3230', '#6c6c62', '#7f8474', '#4c4a44'],
+    pipeLight: ['#414a46', '#94907f', '#a9ac96', '#6c6457'],
+    sewer: ['#0c1214', '#1c2426', '#212c2e', '#14191b'],
+  }),
+  wet0: { colors: ['#25424880', '#d8b89800', '#e8efe600', '#a0705880'], glint: { phase: 0, colors: ['#e8a45ab0', '#f6d6a240', '#ffffff30', '#f0a868b0'] }, veil: 0 },
+  wet1: { colors: ['#1d383e80', '#d8b89800', '#e8efe600', '#80605880'], glint: { phase: 0.35, colors: ['#c87a44a0', '#f6d6a230', '#ffffff24', '#d08a58a0'] }, veil: 0 },
+  wet2: { colors: ['#1d383e80', '#d8b89800', '#e8efe600', '#80605880'], glint: { phase: 0.7, colors: ['#5fa09890', '#f6d6a220', '#ffffff18', '#b0786090'] }, veil: 0 },
+  ...lampInks('#f2b45e'),
+  ...vehicleInks(CITY_LIGHT, { burgundy: '#8a3038', bottle: '#35604f', ivory: '#ddd2b6', graphite: '#4c545a', ochre: '#c08a34' }),
+  ...materials({ iron: '#3f4a4c', leaf: '#6d8a4c', trunk: '#6a5442', wood: '#8a6c4c', zinc: '#9ba79f', awning: '#7c2f34' }, CITY_LIGHT),
+}
+
+/* ------------------------------ Sea ------------------------------ */
+
+const SEA_LIGHT: Daylight = {
+  sun: ['#36485c', '#f2c6b2', '#fff9ea', '#eea06c'],
+  shade: ['#223044', '#9c98b0', '#bcd4da', '#86687a'],
+}
+
+const WATER: Hours[] = [
+  ['#1d3a49', '#b9a5a8', '#7cc0d2', '#c98a66'],
+  ['#173342', '#93959f', '#5bafc8', '#a4726a'],
+  ['#132c3b', '#75899a', '#43a0bf', '#7f6270'],
+  ['#102634', '#5f8094', '#3594b6', '#615870'],
+  ['#0e212f', '#517a8f', '#3090b0', '#4b5068'],
+  ['#0d1f2c', '#4d7c8c', '#3b9db0', '#40495f'],
+  ['#112631', '#6a948f', '#5cb5b6', '#4c5262'],
+  ['#1b343a', '#98aa9c', '#92cfc0', '#756a68'],
+]
+
+const SEA: Inks = {
+  ...skyInks([
+    ['#060f18', '#091825', '#0d2231', '#132d3d', '#1b3745', '#29454d', '#454f4b', '#6b5b49'],
+    ['#3c5a86', '#5a6c94', '#85809e', '#b2939f', '#d8a998', '#efc095', '#f8d29c', '#fbe0b2'],
+    ['#2a86be', '#3892c7', '#4b9fcf', '#62add6', '#7fbddd', '#9fcee4', '#c0dfe8', '#e0ebe4'],
+    ['#27385c', '#41456b', '#6d5570', '#a1656a', '#cf7a5a', '#ea974f', '#f7b55f', '#fcd486'],
+  ]),
+  ...heavens('#f0d8a0', '#ffa860'),
+  ...plain(0.9, {
+    cloudTop: ['#2a4350', '#fbdcc0', '#ffffff', '#ffc27c'],
+    cloud: ['#1f3542', '#e2b0a4', '#f3f6f0', '#d27c5c'],
+    cloudShade: ['#172936', '#a08fa6', '#cfe6ea', '#7d5668'],
+    cloudDeep: ['#11212d', '#7d809e', '#aed4e0', '#55486a'],
+  }),
+  ...Object.fromEntries(WATER.map((colors, index) => [`water${index}`, { colors, veil: 0.75 - index * 0.07 }])),
+  ...Object.fromEntries([0, 0.25, 0.5, 0.75].map((phase, index) => [`sparkle${index}`, {
+    colors: ['#ffffff00', '#ffffff00', '#ffffff00', '#ffffff00'], veil: 0.8,
+    glint: { phase, colors: ['#8fb4b838', '#ffe6cc70', '#ffffffa0', '#ffd09070'] },
+  } as Ink])),
+  ...Object.fromEntries([0, 0.33, 0.66].map((phase, index) => [`path${index}`, {
+    colors: ['#e8d8a828', '#ffdca860', '#fffbe020', '#ffd08a70'], veil: 1,
+    glint: { phase, colors: ['#f4e6bce0', '#fff0ccf0', '#fffbe070', '#fff0b8f8'] },
+  } as Ink])),
+  ...Object.fromEntries([0, 0.3, 0.6].map((phase, index) => [`foam${index}`, {
+    colors: ['#5f8088a0', '#e8d8ccb0', '#f4fbf4c0', '#e8b898b0'], veil: 0.35,
+    glint: { phase, colors: ['#9ab4b4f0', '#fff4e8f8', '#fffffff8', '#ffe0bcf8'] },
+  } as Ink])),
+  ...plain(0.66, {
+    capeFar: ['#1a323f', '#a494a4', '#8dbccb', '#7d5a6a'],
+    capeFarShade: ['#152a37', '#8a86a0', '#78adc1', '#9b6c70'],
+    cape: ['#142a31', '#8f8a80', '#8aa87c', '#6f5552'],
+    capeLight: ['#1c363b', '#c9ac8c', '#b2c08a', '#c07c56'],
+    capeRock: ['#1f343c', '#c4a498', '#d6cbb0', '#584858'],
+    capeRockShade: ['#13232c', '#7f7c8c', '#8ba0a2', '#a86a54'],
+    houses: ['#22363f', '#e6c8b0', '#f4ead4', '#785a64'],
+    housesShade: ['#16262f', '#a08f98', '#b4c0bc', '#b8846a'],
+    haze0: ['#37505a', '#f0cbac', '#d4e8e6', '#eaa06a'],
+  }),
+  capeLit: lit(['#172c36', '#a89aa0', '#9ab0ae', '#785a64'], 'middle', '#f0b464', 0.6),
+  capeLitLate: lit(['#172c36', '#a89aa0', '#9ab0ae', '#785a64'], 'owl', '#d89a54', 0.6),
+  beaconLight: lit(['#c8b890', '#e8dcc0', '#f4eeda', '#f0d8a0'], 'lamps', '#fff2c0', 0.3),
+  beaconBeam: glow('lamps', '#ffedb820'),
+  ...plain(0.2, {
+    sand: ['#343a38', '#d0ae92', '#e6cf9e', '#a87a5e'],
+    sandLight: ['#42463f', '#ecccaa', '#f6e6bc', '#d09a6c'],
+    sandDark: ['#282f31', '#a88f82', '#c9ac7c', '#7c5c54'],
+    sandWet: ['#26343a', '#9f9290', '#b49e80', '#7a5c5a'],
+    sandShadow: ['#1f2628', '#8d7c7c', '#a08a68', '#5e4850'],
+    dune: ['#26322c', '#90906a', '#a3ab6a', '#6a5a48'],
+    duneLight: ['#34403a', '#c4b48a', '#c8c484', '#a07c54'],
+  }),
+  ...materials({ coral: '#c65a48', navy: '#2f4f78', ivory: '#efe6d0', ochre: '#d39a3c', teal: '#2f7f7c', skin: '#b9805c', skinPale: '#e2b48c' }, SEA_LIGHT, 0.2),
+  cabinLit: lit(['#1c2a32', '#6f747c', '#5f8088', '#55444c'], 'shops', '#ffc878', 0),
+
+  /* Neighbours and promenade. */
+  ...plain(0.1, {
+    villa: ['#2a3a44', '#e6c4ac', '#f7efdc', '#64505e'],
+    villaShade: ['#1a2832', '#94909e', '#a9c0c4', '#b07c66'],
+    villaTrim: ['#3c4e56', '#f8dcc0', '#fffaec', '#d89a74'],
+    villaGroove: ['#1f2e38', '#bfa598', '#d4cbb4', '#8a6460'],
+    tile: ['#3a2a2a', '#b87a64', '#c4704c', '#5c3438'],
+    tileShade: ['#271d20', '#74555c', '#8a5040', '#98503e'],
+    pane: ['#1a303a', '#7d92a0', '#74aabc', '#5c4c58'],
+    paneTop: ['#12222b', '#5f7686', '#4f8a9e', '#443a48'],
+    paneFrame: ['#34464e', '#f0d4bc', '#fbf6e6', '#c08a70'],
+    signBox: ['#101e28', '#3f4c58', '#27485a', '#33283a'],
+    promenade: ['#38454a', '#cdb09c', '#e6dcc4', '#a07864'],
+    promenadeLight: ['#53605f', '#f0d2b4', '#fbf4e0', '#d8a078'],
+    promenadeJoint: ['#2a363c', '#a89084', '#c4b89e', '#7a5a54'],
+    kerb: ['#525f5e', '#dcc0a8', '#f3ead4', '#b48468'],
+    kerbShade: ['#1d282e', '#80746f', '#a2977f', '#54424a'],
+    road: ['#1b252b', '#6e6b70', '#80807a', '#4c4048'],
+    roadLight: ['#26343a', '#8a8284', '#93928a', '#6a5252'],
+    roadLine: ['#6a736c', '#d8c0a8', '#f0e8d0', '#b88e70'],
+    roadEdge: ['#10181d', '#4a484e', '#56564f', '#322a33'],
+    earth: ['#2b2620', '#8c7258', '#b08f62', '#6c5040'],
+    earthLight: ['#363027', '#a88c6a', '#c9a876', '#84624a'],
+    earthDark: ['#211d19', '#6f5a48', '#8f724e', '#523d34'],
+    earthStone: ['#3a362e', '#b4a084', '#d8c498', '#8e7058'],
+    earthDeep: ['#191612', '#4a3c30', '#604c34', '#372923'],
+    seep: ['#1a2a2e', '#4f6058', '#5f7a68', '#40403c'],
+  }),
+  paneEarly: lit(['#1a303a', '#7d92a0', '#74aabc', '#5c4c58'], 'early', '#eeb468', 0),
+  paneMiddle: lit(['#1a303a', '#7d92a0', '#74aabc', '#5c4c58'], 'middle', '#fbcb80', 0),
+  paneOwl: lit(['#1a303a', '#7d92a0', '#74aabc', '#5c4c58'], 'owl', '#d09654', 0),
+  shopLight: lit(['#1c2a32', '#98948c', '#a4b8ac', '#80604e'], 'shops', '#ffd896', 0),
+  shopWarm: lit(['#16222a', '#747676', '#7c948c', '#5c484a'], 'shops', '#e09c54', 0),
+  neonAmber: lit(['#6c5c40', '#c4a884', '#d0b88c', '#a88258'], 'neon', '#fff2cc', 0),
+  neonAmberGlow: glow('neon', '#f0a840a0'),
+  neonAmberHalo: glow('neon', '#e8a03820'),
+  ...lampInks('#ffc878'),
+  ...vehicleInks(SEA_LIGHT, { cream: '#eadfc4', olive: '#6d7a4e', brick: '#a84c3c', petrol: '#2f6a78' }),
+  ...materials({ iron: '#4a5658', leaf: '#6f9450', trunk: '#8a6c50', wood: '#a8845c', white: '#f4eede' }, SEA_LIGHT),
+}
+
+/* ------------------------------ Mountain ------------------------------ */
+
+const MOUNTAIN_LIGHT: Daylight = {
+  sun: ['#3e4c6c', '#f8ccc0', '#fffefa', '#f2a78c'],
+  shade: ['#26324e', '#8c9ac0', '#aac4e2', '#7a74a0'],
+}
+
+const MOUNTAIN: Inks = {
+  ...skyInks([
+    ['#060913', '#090f1d', '#0d1728', '#132136', '#1b2e47', '#263e56', '#355064', '#486272'],
+    ['#33548a', '#4f6c9c', '#7688ac', '#a39cb2', '#cfacb0', '#ebbfa8', '#f7d0a4', '#fbdfb4'],
+    ['#2878b8', '#3c88c4', '#559ad0', '#74afda', '#96c4e2', '#b6d6e8', '#d0e4ec', '#e4ede8'],
+    ['#232f58', '#3a4270', '#5f5682', '#8c6a88', '#bb7e80', '#df9670', '#f2b06c', '#f9cb86'],
+  ]),
+  ...heavens('#c4d8f0', '#ffb08a'),
+  ...plain(0.9, {
+    cloudTop: ['#2c3c58', '#fcdccc', '#ffffff', '#ffba94'],
+    cloud: ['#212f48', '#dcb4b4', '#f2f7f8', '#c87f82'],
+    cloudShade: ['#19253b', '#9c94b4', '#d0e2ec', '#7c6286'],
+    cloudDeep: ['#131d30', '#7484ac', '#b0cee2', '#564e78'],
+  }),
+  ...plain(0.93, {
+    peakSnow: ['#6d83a4', '#fbd0c0', '#fdfdf8', '#8a769c'],
+    peakSnowLow: ['#5b7192', '#e4b8b4', '#e8f1f4', '#726690'],
+    peakShade: ['#3a4d6e', '#8796bc', '#a3c4e0', '#f8ae8e'],
+    peakShadeLow: ['#314362', '#7788b0', '#8cb2d2', '#dc9488'],
+    peakRock: ['#2f3d56', '#a08690', '#8d96a0', '#4e4a6c'],
+    peakRockShade: ['#212d44', '#5a688a', '#5d7690', '#9c6c70'],
+    haze0: ['#33486a', '#dcb8b8', '#cfe2ee', '#c88a8c'],
+  }),
+  ...plain(0.62, {
+    ridgeSnow: ['#4a5e80', '#dcb8b8', '#e4eff4', '#685f88'],
+    ridgeSnowShade: ['#2c3c5a', '#7c8cb2', '#a2c2dc', '#c08a8c'],
+    ridgeForest: ['#16233a', '#5c6c88', '#5b7f88', '#4c4666'],
+    ridgeForestDark: ['#101b2f', '#455676', '#456a78', '#363556'],
+    ridgeForestLight: ['#22334c', '#94849a', '#7c9c9c', '#8a5f70'],
+    haze1: ['#293c5a', '#c0a8b4', '#bcd6e4', '#94708a'],
+  }),
+  ...plain(0.36, {
+    valeSnow: ['#5a6e90', '#e8c4c0', '#f4f9f8', '#cc9490'],
+    valeSnowShade: ['#384a6a', '#94a0c0', '#b8d2e6', '#7c6e94'],
+    valeForest: ['#0f1a2c', '#3f5470', '#345c60', '#2e3150'],
+    valeForestDark: ['#0a1322', '#2f4260', '#274a52', '#212644'],
+    valeForestLight: ['#1b2b42', '#7c7c90', '#547c74', '#6f5268'],
+    valeWood: ['#1d1f2a', '#6c5a60', '#7c5a44', '#4c3a48'],
+    valeWoodDark: ['#141722', '#4a4654', '#583f34', '#352b3c'],
+    haze2: ['#24344f', '#a898ac', '#a8c8da', '#705c80'],
+    cable: ['#1a2436', '#6a6c84', '#5c6c7c', '#40385a'],
+  }),
+  valeLitEarly: lit(['#141d2c', '#5c5c70', '#4a4a4c', '#40364a'], 'early', '#f0ae5c', 0.3),
+  valeLitMiddle: lit(['#141d2c', '#5c5c70', '#4a4a4c', '#40364a'], 'middle', '#ffc878', 0.3),
+  valeLitOwl: lit(['#141d2c', '#5c5c70', '#4a4a4c', '#40364a'], 'owl', '#d8924c', 0.3),
+  valeGlow: glow('middle', '#f0a85030'),
+  mist1: { colors: ['#8ca4c418', '#f4dcd838', '#ffffff1c', '#e0b0b024'], veil: 0.3 },
+  mist2: { colors: ['#8ca4c428', '#f8e4dc68', '#ffffff34', '#e8b8b43c'], veil: 0.3 },
+  mist3: { colors: ['#8ca4c43c', '#fcece4a0', '#ffffff50', '#f0c4bc58'], veil: 0.3 },
+
+  /* Neighbours and road. */
+  ...plain(0.12, {
+    snow: ['#6e82a2', '#f8d8d0', '#ffffff', '#e8b0a4'],
+    snowMiddle: ['#566a8c', '#d4bcc4', '#e6f0f6', '#b88c98'],
+    snowShade: ['#3c4e70', '#98a4c4', '#b8d2e6', '#7e7098'],
+    fir: ['#142434', '#48606c', '#38645c', '#34384c'],
+    firDark: ['#0c1826', '#304656', '#264a48', '#22283e'],
+    firLight: ['#20364a', '#80828a', '#548070', '#74586a'],
+    timber: ['#33262a', '#9c705c', '#96643f', '#7c4c40'],
+    timberLight: ['#46343a', '#c89878', '#b98454', '#b06c50'],
+    timberDark: ['#221a20', '#66504e', '#64422e', '#4c3034'],
+    timberLine: ['#1a141a', '#54424a', '#4e3426', '#3a262e'],
+    plaster: ['#3c4860', '#dcc0b4', '#efe8d8', '#6c5c78'],
+    plasterShade: ['#28344c', '#8c8ca4', '#b0c4d0', '#b48884'],
+    masonry: ['#2c364a', '#988890', '#a29c94', '#504458'],
+    masonryDark: ['#1e2638', '#6c6878', '#75736f', '#786470'],
+    pane: ['#182436', '#6c7c94', '#5f88a0', '#484058'],
+    paneTop: ['#101a2a', '#4c5c78', '#3f667e', '#322e48'],
+    paneFrame: ['#3a3038', '#c49c84', '#e8dcc4', '#8c6058'],
+    shutter: ['#1e3230', '#5c7468', '#3f6c54', '#3c4444'],
+    kerbShade: ['#33435f', '#8c98b4', '#a8c4da', '#6c608a'],
+    road: ['#1c2536', '#646a7c', '#707a86', '#463f58'],
+    roadLight: ['#2a364c', '#8c8a98', '#94a2ae', '#6c5a70'],
+    roadLine: ['#7484a0', '#dcc8c8', '#f0f4f4', '#b08c94'],
+    roadEdge: ['#111828', '#444a5c', '#4c5560', '#2c2840'],
+    earth: ['#1c1f29', '#565664', '#6a6a70', '#3c3a48'],
+    earthLight: ['#282c38', '#70707c', '#85858a', '#504c5c'],
+    earthDark: ['#14161f', '#424250', '#53535a', '#2c2a38'],
+    earthStone: ['#323846', '#8c8a92', '#a2a2a2', '#686070'],
+    earthDeep: ['#0e1018', '#2e2e3a', '#3b3b42', '#1e1d29'],
+    vein: ['#2c3e54', '#7c90a8', '#8cb0c4', '#5c5c7c'],
+  }),
+  paneEarly: lit(['#182436', '#6c7c94', '#5f88a0', '#484058'], 'early', '#f2b060', 0),
+  paneMiddle: lit(['#182436', '#6c7c94', '#5f88a0', '#484058'], 'middle', '#ffcc7e', 0),
+  paneOwl: lit(['#182436', '#6c7c94', '#5f88a0', '#484058'], 'owl', '#d4924c', 0),
+  shopLight: lit(['#1c2636', '#8c8c94', '#90a4a8', '#645460'], 'shops', '#ffd48c', 0),
+  shopWarm: lit(['#161f2e', '#6c6c78', '#6c8088', '#4c4050'], 'shops', '#dc944c', 0),
+  ...lampInks('#ffc070'),
+  ...vehicleInks(MOUNTAIN_LIGHT, { rust: '#b05a34', spruce: '#3c6658', cobalt: '#3f5f8c', bone: '#e2dac6' }),
+  ...materials({ iron: '#454c58', trunk: '#5f4a40', zinc: '#a4acb4', plough: '#cc8430' }, MOUNTAIN_LIGHT),
+}
+
+/** Falling water and snow, and the plain colours used for shadows: the same everywhere. */
+const FALLING: Inks = plain(0, {
+  rain: ['#8fb8bc70', '#e0d0c060', '#f0f8f890', '#e0b89870'],
+  splash: ['#8fb8bc90', '#f0e0d080', '#ffffffb0', '#f0c8a890'],
+  flake: ['#c0d0e4c0', '#fff0ecd8', '#fffffff0', '#ffe0d4d8'],
+  flakeFar: ['#90a4c088', '#f0dcdc90', '#ffffffa8', '#e8c0bc90'],
+  gull: ['#7c8c9400', '#d8c8c8', '#fdfdf8', '#e8b898'],
+  gullShade: ['#5c6c7400', '#8c8c9c', '#a8b8c0', '#8c6470'],
+})
+
+export const INKS: Record<PlaceId, Inks> = {
+  city: { ...CITY, ...FALLING },
+  sea: { ...SEA, ...FALLING },
+  mountain: { ...MOUNTAIN, ...FALLING },
+}
+
+/** Number of each ink in the sheet of a place. */
+export function inkNumbers(place: PlaceId): Map<string, number> {
+  const names = Object.keys(INKS[place])
+  if (names.length > MAX_INKS) throw new Error(`Too many inks for ${place}: ${names.length}`)
+  return new Map(names.map((name, index) => [name, index + 1]))
+}

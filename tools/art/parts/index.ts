@@ -1,0 +1,59 @@
+import { HALL_LEVEL_STEP, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
+import { PLACES, PLACE_IDS } from '../../../src/data/places.ts'
+import { atNight, type Pixels } from '../engine.ts'
+import type { Picture } from '../painted.ts'
+import { paintClosedSign, paintDirt, paintGrille, paintHallNumber } from './overlays.ts'
+import { ROOF_ORNAMENTS, paintRoof, paintRoofEnd, paintShaftTop } from './roofs.ts'
+import { paintCar, paintShaft } from './shafts.ts'
+import { SITE_STAGES, paintSite } from './sites.ts'
+import { paintStairRail, paintStairs } from './stairs.ts'
+import { paintFloor, paintWall } from './structure.ts'
+
+const PROJECTS = ['worldSeat', 'palace', 'opera'] satisfies RoomType[]
+const SHAFT_KINDS = ['standard', 'express'] satisfies ShaftKind[]
+const DIRT_VARIANTS = 3
+const HIGHEST_FLOOR = Math.max(...PLACE_IDS.map((place) => PLACES[place].floors))
+/** Dirt and grilles are laid over rooms, which are never as dark as the outside. */
+const INSIDE_NIGHT = [0.62, 0.58, 0.55] as const
+
+/** Every part by name, in its day and night versions. The names are listed in tools/art/parts/README.md. */
+export function paintParts(): Record<string, Picture> {
+  const parts: Record<string, Picture> = {}
+  const add = (name: string, paint: (isNight: boolean) => Picture) => {
+    parts[`${name}.day`] = paint(false)
+    parts[`${name}.night`] = paint(true)
+  }
+  const darkenedBy = (paint: (isNight: boolean) => Pixels) => (isNight: boolean) => (isNight ? atNight(paint(true)) : paint(false))
+
+  for (const place of PLACE_IDS) {
+    const prefix = place === 'city' ? '' : `${place}.`
+    add(`${prefix}floor`, (isNight) => paintFloor(place, 'plain', isNight))
+    add(`${prefix}floor.hall`, (isNight) => paintFloor(place, 'hall', isNight))
+    add(`${prefix}floor.basement`, (isNight) => paintFloor(place, 'basement', isNight))
+    add(`${prefix}wall`, (isNight) => paintWall(place, false, isNight))
+    add(`${prefix}wall.basement`, (isNight) => paintWall(place, true, isNight))
+    add(`${prefix}roof`, darkenedBy(() => paintRoof(place)))
+    add(`${prefix}roof.end`, darkenedBy(() => paintRoofEnd(place)))
+    for (const [ornament, paint] of Object.entries(ROOF_ORNAMENTS[place])) add(`${prefix}roof.${ornament}`, darkenedBy(paint))
+    for (const kind of SHAFT_KINDS) add(`${prefix}shaft.${kind}.top`, darkenedBy((isNight) => paintShaftTop(kind, place, isNight)))
+    add(`${prefix}stairs`, (isNight) => paintStairs(place, isNight))
+  }
+  add('stairs.rail', paintStairRail)
+  for (const kind of SHAFT_KINDS) {
+    add(`shaft.${kind}`, (isNight) => paintShaft(kind, true, isNight))
+    add(`shaft.${kind}.closed`, (isNight) => paintShaft(kind, false, isNight))
+    add(`car.${kind}`, (isNight) => paintCar(kind, 'busy', isNight))
+    add(`car.${kind}.empty`, (isNight) => paintCar(kind, 'empty', isNight))
+    add(`car.${kind}.broken`, (isNight) => paintCar(kind, 'broken', isNight))
+  }
+  for (let floor = 0; floor < HIGHEST_FLOOR; floor += HALL_LEVEL_STEP) add(`hall.number.${floor}`, () => paintHallNumber(floor))
+  for (let variant = 0; variant < DIRT_VARIANTS; variant++) {
+    add(`dirt.${variant}`, (isNight) => (isNight ? atNight(paintDirt(variant), INSIDE_NIGHT) : paintDirt(variant)))
+  }
+  add('closed', (isNight) => (isNight ? atNight(paintGrille(), INSIDE_NIGHT) : paintGrille()))
+  add('closed.sign', paintClosedSign)
+  for (const type of PROJECTS) {
+    for (let stage = 0; stage < SITE_STAGES; stage++) add(`site.${type}.${stage}`, (isNight) => paintSite(type, stage, isNight))
+  }
+  return parts
+}

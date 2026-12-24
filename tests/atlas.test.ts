@@ -1,0 +1,74 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { ROOM_TYPES, roomSpec } from '../src/data/catalog.ts'
+import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
+import { POSTURES } from '../tools/art/people/postures.ts'
+
+const atlas = JSON.parse(readFileSync('src/render/atlas/atlas.json', 'utf8')) as Atlas
+const activities = new Set<string>(Object.values(POSTURES).flat())
+
+function pageSize(file: string): [number, number] {
+  const png = readFileSync(`public/art/${file}`)
+  return [png.readUInt32BE(16), png.readUInt32BE(20)]
+}
+
+describe('atlas', () => {
+  it('has a picture of every room, at its size, above and below ground', () => {
+    for (const type of ROOM_TYPES) {
+      const { width, height = 1, floors } = roomSpec(type)
+      const rooms = atlas.rooms.filter((room) => room.type === type)
+      expect(rooms.some((room) => !room.isBasement), type).toBe(floors !== 'basement')
+      expect(rooms.some((room) => room.isBasement), type).toBe(floors === 'any' || floors === 'basement')
+      for (const room of rooms) {
+        expect(room.width).toBe(width * CELL_PX)
+        expect(room.height).toBe(ROOM_PX + (height - 1) * LEVEL_PX)
+        expect(room.light).toHaveLength(width)
+      }
+    }
+  })
+
+  it('keeps every frame inside its page', () => {
+    const sizes = Object.fromEntries(Object.entries(atlas.pages).map(([page, file]) => {
+      expect(existsSync(`public/art/${file}`), file).toBe(true)
+      return [page, pageSize(file)]
+    }))
+    const frames: Frame[] = [
+      ...atlas.rooms.flatMap(({ back, front }) => LIGHT_STATES.flatMap((state) => [back[state], ...(front ? [front[state]] : [])])),
+      ...atlas.people.flatMap(({ activities }) => Object.values(activities).flatMap(({ frames: pictures }) => pictures)),
+      ...Object.values(atlas.parts),
+    ]
+    for (const { page, x, y, w, h } of frames) {
+      const [pageWidth, pageHeight] = sizes[page]
+      expect(x + w <= pageWidth && y + h <= pageHeight && pageWidth <= 2048 && pageHeight <= 2048).toBe(true)
+    }
+  })
+
+  it('gives every person a place of their own, with known activities', () => {
+    for (const { type, plan, width, height, spots } of atlas.rooms) {
+      const places = new Set(spots.map(({ x, y }) => `${x},${y}`))
+      const names = new Set(spots.map(({ name }) => name))
+      expect(places.size, `${type} ${plan}`).toBe(spots.length)
+      expect(names.size, `${type} ${plan}`).toBe(spots.length)
+      for (const spot of spots) {
+        expect(spot.x > 0 && spot.x < width && spot.y > 0 && spot.y <= height, `${type} ${plan} ${spot.name}`).toBe(true)
+        expect(spot.activities.length).toBeGreaterThan(0)
+        for (const activity of spot.activities) expect(activities.has(activity), activity).toBe(true)
+      }
+    }
+  })
+
+  it('has enough places for those who live, work or sleep in a room', () => {
+    for (const type of ['office', 'apartment', 'studio', 'hotelRoom', 'suite'] as const) {
+      for (const room of atlas.rooms.filter((other) => other.type === type)) {
+        const adults = room.spots.filter(({ name }) => !name.startsWith('child'))
+        expect(adults.length, `${type} ${room.plan}`).toBeGreaterThanOrEqual(roomSpec(type).capacity)
+      }
+    }
+  })
+
+  it('shows the works of each great project', () => {
+    for (const type of ROOM_TYPES.filter((type) => roomSpec(type).use === 'project')) {
+      for (const stage of [0, 1, 2]) expect(atlas.parts[`site.${type}.${stage}.day`]).toBeDefined()
+    }
+  })
+})

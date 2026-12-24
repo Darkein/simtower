@@ -1,0 +1,26 @@
+# Parts of the tower in the atlas
+
+`parts` of `atlas.json`, by name. Every name ends with `.day` or `.night`, except those of `tools/art/places`. Prefix with `sea.` or `mountain.` for the materials of these places; without prefix, the city. "All" below: exists for the three places.
+
+| Name | Size | What |
+|---|---|---|
+| `floor`, `floor.hall`, `floor.basement` (all) | 64 × 64 | Bare floor and its slab (last 6 rows). A column at its left: put it on even cells. Windows are holes |
+| `wall`, `wall.basement` (all) | 14 × 64 | Left outer face; its right side touches the first cell. Mirror it for the right |
+| `roof` (all), `roof.end` (all) | 32 × 20, 12 × 28 | One cell of roof, and the left end. Both rest on the top of the floor below |
+| `roof.tank`, `roof.antenna`, `roof.vent`, `roof.skylight` (all) | free | Stand on `roof`. By the sea: parasol, mast, pergola. In the mountains: chimney, weather vane, dormer |
+| `shaft.standard`, `shaft.express`, and `.closed` | 64 or 128 × 64 | One level of a shaft; `.closed`: the cars do not stop there |
+| `shaft.standard.top`, `shaft.express.top` (all) | 64 or 128 × 64 | Machinery, in the level above the highest one |
+| `car.standard`, `car.express`, and `.empty`, `.broken` | 64 or 128 × 64 | The floor of the car is at row 60. People stand in front of the picture |
+| `stairs` (all), `stairs.rail` | 64 × 128 | Two floors, going up to the right. The rail goes over the people who climb |
+| `hall.number.0`, `.15` ... `.75` | box of the hall | Laid over a `hall` room at the same place: its board is painted empty |
+| `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |
+| `closed`, `closed.sign` | 32 × 58, 43 × 24 | Grille over a closed room, cell by cell; the sign hangs once, in the middle, from row 8 |
+| `site.palace.0` to `.2`, same for `worldSeat` and `opera` | 320 × 186 | The works, from the foundations to the last scaffolding, instead of the room |
+
+## Rooms
+
+- `isBasement`: painted without window, for floors below ground. Rooms that can stand anywhere have both kinds.
+- `scheme`: hotel decor (4), wallpaper (5), and for `hall` the place: 0 city, 1 sea, 2 mountain. `hall` plan 0 is for the 15th floor and above, plan 1 for the ground floor.
+- To fade between lit and unlit, or between day and night, put the picture that goes away on top and fade only that one: the holes of an unlit room are always inside those of the lit one.
+- `café` and `parking` have letters: do not mirror them. Every other room can be mirrored, with its spots.
+- Spots whose name starts with `staff` are for the staff, those that start with `child` for children. Plane 0 is behind counters and tables, 2 in front of everything.
