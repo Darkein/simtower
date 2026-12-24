@@ -1,0 +1,25 @@
+:root {
+  --ink: #1b1726; --night: #2a2440; --slate: #443f5e; --steel: #6b6a86; --silver: #9c9db3; --cream: #f4ecd8; --amber: #f2b542;
+  --lemon: #f8e07a; --coral: #f0846f; --leaf: #6aa35a; --lime: #a9cc6e; --sky: #5fa0cf; --pink: #e394b0;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); }
+body { color: var(--cream); font: 15px/1.35 ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif; user-select: none; }
+canvas { display: block; touch-action: none; image-rendering: pixelated; }
+.panel { background: #1b1726f0; border: 2px solid var(--steel); box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px #1b172666; }
+.panel h2 { margin: 0 0 4px; font-size: 17px; color: var(--amber); }
+.panel h3 { margin: 10px 0 3px; font-size: 15px; }
+.panel p { margin: 0 0 4px; }
+.small, .label { font-size: 14px; color: #cfd0d6; font-weight: 400; }
+.warning { color: var(--lemon); }
+.good { color: var(--lime); }
+.bad { color: var(--coral); }
+button, select { font: inherit; font-weight: 600; color: var(--cream); background: var(--slate); border: 2px solid var(--steel); padding: 4px 9px; cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--cream); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+button[aria-pressed='true'], button[aria-selected='true'] { background: var(--amber); color: var(--ink); border-color: var(--lemon); }
+button[aria-pressed='true'] .small, button[aria-pressed='true'] .price { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--lemon); outline-offset: 1px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 6px 0; }
+dt { color: #cfd0d6; }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }

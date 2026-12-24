@@ -1,0 +1,138 @@
+import type { PolicyId } from './policies.ts'
+
+export const PUBLICS = ['executive', 'tourist', 'retiree', 'student', 'family', 'artist'] as const
+export type Public = (typeof PUBLICS)[number]
+
+export type Noise = 'low' | 'medium' | 'high'
+/** rental: tenants pay every day; hotel: guests pay per night; client: visitors pay per visit; project: ends the game. */
+export type RoomUse = 'hall' | 'rental' | 'hotel' | 'client' | 'service' | 'project'
+export type FloorRule = 'any' | 'above' | 'basement' | 'hall'
+
+export interface RoomSpec {
+  width: number
+  /** Floors taken, 1 when missing. */
+  height?: number
+  cost: number
+  upkeep: number
+  star: number
+  use: RoomUse
+  floors: FloorRule
+  noise: Noise
+  /** Tenants, guests or clients per day. */
+  capacity: number
+  /** Full rent per day, or price per guest or client. */
+  income: number
+  policy?: PolicyId
+  isFood?: boolean
+  /** Opening periods in hours, picked with equal chances. */
+  openings?: readonly (readonly [number, number])[]
+  stayMinutes?: readonly [number, number]
+}
+
+const service = { use: 'service', noise: 'low', capacity: 0, income: 0 } as const
+const project = { use: 'project', floors: 'above', noise: 'low', capacity: 0, income: 0, width: 10, height: 3, cost: 3_000_000, upkeep: 0, star: 5 } as const
+
+export const ROOMS = {
+  hall: { ...service, use: 'hall', floors: 'hall', width: 10, cost: 60_000, upkeep: 400, star: 1 },
+  janitor: { ...service, floors: 'any', width: 4, cost: 30_000, upkeep: 800, star: 1 },
+  technical: { ...service, floors: 'any', width: 4, cost: 40_000, upkeep: 900, star: 2 },
+  security: { ...service, floors: 'any', width: 4, cost: 50_000, upkeep: 1_000, star: 2 },
+  garden: { ...service, floors: 'above', width: 6, cost: 30_000, upkeep: 300, star: 1 },
+  parking: { ...service, floors: 'basement', width: 4, cost: 20_000, upkeep: 100, star: 2 },
+  office: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 24_000, upkeep: 300, star: 1, capacity: 6, income: 1_900 },
+  apartment: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 22_000, upkeep: 200, star: 1, capacity: 3, income: 1_650 },
+  headquarters: { use: 'rental', floors: 'above', noise: 'low', width: 12, cost: 160_000, upkeep: 2_000, star: 4, capacity: 40, income: 15_500, policy: 'businessDistrict' },
+  studio: { use: 'rental', floors: 'above', noise: 'medium', width: 4, cost: 19_000, upkeep: 150, star: 1, capacity: 2, income: 1_450 },
+  hotelRoom: { use: 'hotel', floors: 'above', noise: 'low', width: 3, cost: 18_000, upkeep: 350, star: 1, capacity: 2, income: 800 },
+  suite: { use: 'hotel', floors: 'above', noise: 'low', width: 5, cost: 42_000, upkeep: 600, star: 3, capacity: 2, income: 1_850, policy: 'grandStanding' },
+  cafe: {
+    use: 'client', floors: 'any', noise: 'medium', width: 4, cost: 28_000, upkeep: 500, star: 1, capacity: 80, income: 30,
+    isFood: true, openings: [[8, 10], [12, 14], [15, 18]], stayMinutes: [15, 35],
+  },
+  restaurant: {
+    use: 'client', floors: 'any', noise: 'high', width: 8, cost: 70_000, upkeep: 1_200, star: 2, capacity: 80, income: 70,
+    isFood: true, openings: [[12, 14], [19, 21]], stayMinutes: [45, 80],
+  },
+  shop: {
+    use: 'client', floors: 'any', noise: 'medium', width: 6, cost: 48_000, upkeep: 850, star: 1, capacity: 90, income: 45,
+    openings: [[10, 13], [14, 19]], stayMinutes: [15, 40],
+  },
+  coworking: {
+    use: 'client', floors: 'above', noise: 'low', width: 8, cost: 75_000, upkeep: 1_200, star: 2, capacity: 100, income: 60,
+    policy: 'innovation', openings: [[8, 11], [13, 15]], stayMinutes: [90, 200],
+  },
+  spa: {
+    use: 'client', floors: 'any', noise: 'low', width: 8, cost: 80_000, upkeep: 1_400, star: 2, capacity: 60, income: 110,
+    policy: 'wellness', openings: [[10, 13], [14, 19]], stayMinutes: [60, 120],
+  },
+  gallery: {
+    use: 'client', floors: 'any', noise: 'low', width: 8, cost: 70_000, upkeep: 1_000, star: 2, capacity: 120, income: 45,
+    policy: 'openTower', openings: [[10, 13], [14, 18]], stayMinutes: [30, 70],
+  },
+  conference: {
+    use: 'client', floors: 'above', noise: 'medium', width: 16, cost: 185_000, upkeep: 2_400, star: 3, capacity: 120, income: 140,
+    policy: 'connectedTower', openings: [[9, 11], [14, 16]], stayMinutes: [100, 180],
+  },
+  library: {
+    use: 'client', floors: 'any', noise: 'low', width: 10, cost: 75_000, upkeep: 1_150, star: 3, capacity: 170, income: 32,
+    policy: 'sharedKnowledge', openings: [[9, 12], [13, 18]], stayMinutes: [45, 120],
+  },
+  skyBar: {
+    use: 'client', floors: 'above', noise: 'high', width: 10, cost: 125_000, upkeep: 2_000, star: 4, capacity: 100, income: 100,
+    isFood: true, policy: 'skyView', openings: [[17, 22]], stayMinutes: [50, 100],
+  },
+  theater: {
+    use: 'client', floors: 'any', noise: 'high', width: 20, cost: 260_000, upkeep: 5_200, star: 4, capacity: 200, income: 95,
+    policy: 'livingStage', openings: [[14, 16], [19, 21]], stayMinutes: [90, 130],
+  },
+  worldSeat: project,
+  palace: project,
+  opera: project,
+} as const satisfies Record<string, RoomSpec>
+
+export type RoomType = keyof typeof ROOMS
+export const ROOM_TYPES = Object.keys(ROOMS) as RoomType[]
+export const roomSpec = (type: RoomType): RoomSpec => ROOMS[type]
+
+/** Who lives, works or sleeps in the rooms that have occupants. */
+export const OCCUPANTS: Partial<Record<RoomType, readonly Public[]>> = {
+  office: ['executive'],
+  headquarters: ['executive'],
+  apartment: ['retiree', 'student', 'family'],
+  studio: ['artist'],
+  hotelRoom: ['tourist'],
+  suite: ['tourist'],
+}
+
+export interface ShaftSpec {
+  width: number
+  levelsPerTick: number
+  maxSpan: number
+  maxCars: number
+  carCapacity: number
+  star: number
+  cost: number
+  costPerFloor: number
+  costPerCar: number
+  upkeepPerCar: number
+}
+
+export const SHAFTS = {
+  standard: {
+    width: 2, levelsPerTick: 2, maxSpan: 30, maxCars: 8, carCapacity: 20,
+    star: 1, cost: 40_000, costPerFloor: 2_000, costPerCar: 15_000, upkeepPerCar: 200,
+  },
+  express: {
+    width: 4, levelsPerTick: 4, maxSpan: Infinity, maxCars: 8, carCapacity: 40,
+    star: 3, cost: 120_000, costPerFloor: 5_000, costPerCar: 40_000, upkeepPerCar: 500,
+  },
+} as const satisfies Record<string, ShaftSpec>
+
+export type ShaftKind = keyof typeof SHAFTS
+
+export const STAIRS = { width: 2, ticksPerLevel: 3, cost: 5_000, upkeep: 20 } as const
+
+export const SLAB_COST_PER_CELL = 300
+export const HALL_LEVEL_STEP = 15
+export const IMPATIENT_AFTER_TICKS = 5
+export const FURIOUS_AFTER_TICKS = 10

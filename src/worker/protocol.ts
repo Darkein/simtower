@@ -1,0 +1,206 @@
+import type { StressOptions } from '../data/scenes.ts'
+import type { Public, RoomType, ShaftKind } from '../data/catalog.ts'
+import type { Price } from '../data/balance.ts'
+import type { FigureName } from '../data/figures.ts'
+import type { PlaceId } from '../data/places.ts'
+import type { PolicyId, Vocation } from '../data/policies.ts'
+import type { Advice } from '../sim/advisor.ts'
+import type { Stairs } from '../sim/building.ts'
+import type { BuildCommand, Command, CommandError, Priorities, Target, WorldSize } from '../sim/commands.ts'
+import type { MoodFactor } from '../sim/moods.ts'
+import type { Condition } from '../sim/progress.ts'
+import type { Request } from '../sim/requestTypes.ts'
+import type { SaveData } from '../sim/save.ts'
+import { MAX_SHAFTS } from '../sim/shaft.ts'
+import type { Season } from '../sim/weather.ts'
+import type { GameEvent, Ledger, Review } from '../sim/world.ts'
+
+export const TICKS_PER_SECOND_AT_X1 = 4
+export const MAX_CARS_PER_SHAFT = 8
+export const SNAPSHOT_BUFFERS = 4
+/** Vertical positions are sent in thirds of a level, the progress of one tick on stairs. */
+export const Y_UNITS_PER_LEVEL = 3
+
+export const OVERLAYS = ['none', 'traffic', 'mood', 'noise', 'dirt'] as const
+export type Overlay = (typeof OVERLAYS)[number]
+
+export type ToWorker =
+  | { type: 'newGame'; seed: number; place: PlaceId; hasTutorial: boolean }
+  | { type: 'loadGame'; data: SaveData; checksum: string }
+  | { type: 'startStress'; seed: number; stress: StressOptions }
+  | { type: 'setTicksPerSecond'; value: number }
+  | { type: 'command'; id: number; command: Command }
+  | { type: 'quote'; id: number; command: BuildCommand }
+  | { type: 'advise'; id: number; shaft: number }
+  | { type: 'save'; id: number }
+  | { type: 'select'; target: Target | undefined }
+  | { type: 'setOverlay'; overlay: Overlay }
+  | { type: 'returnBuffer'; buffer: ArrayBuffer }
+  | { type: 'measureDay' }
+  /** Test builds only: a bot plays until the given star, or until the great project is over. */
+  | { type: 'playBot'; vocation: Vocation; untilStar: number }
+
+export interface RoomView {
+  id: number
+  type: RoomType
+  x: number
+  level: number
+}
+
+export interface ShaftView {
+  id: number
+  kind: ShaftKind
+  x: number
+  bottom: number
+  top: number
+  carCount: number
+  served: boolean[]
+}
+
+export interface BuildingView {
+  place: PlaceId
+  size: WorldSize
+  rooms: RoomView[]
+  stairs: (Stairs & { id: number })[]
+  shafts: ShaftView[]
+  slabs: { start: number; end: number }[]
+}
+
+export interface RoomDetail {
+  kind: 'room'
+  id: number
+  type: RoomType
+  floor: number
+  price: Price
+  isReachable: boolean
+  closedMinutes: number
+  occupants: number
+  /** Who lives, works or sleeps here. */
+  audience: Public | undefined
+  clientsToday: number
+  clientsYesterday: number
+  revenueToday: number
+  revenueYesterday: number
+  rating: number
+  reviewCount: number
+  dirt: number
+  mood: number | undefined
+  factors: MoodFactor[]
+}
+
+export interface ShaftDetail {
+  kind: 'shaft'
+  id: number
+  shaftKind: ShaftKind
+  bottom: number
+  top: number
+  cars: number
+  brokenCars: number
+  skippedFloors: number[]
+  priorities: Priorities
+  /** Average minutes per time slot, for the last full day. */
+  slotWait: number[]
+  boardings: number
+  busiestFloor: number | undefined
+  busiestWait: number
+  waiting: number
+}
+
+export type Detail = RoomDetail | ShaftDetail | { kind: 'stairs'; id: number; bottom: number }
+
+export interface DemandView {
+  type: RoomType
+  wanted: number
+  offered: number
+}
+
+export interface GameStatus {
+  tick: number
+  money: number
+  debt: number
+  star: number
+  population: number
+  reputation: number
+  place: PlaceId
+  /** For the next star, then for the great project. */
+  conditions: Condition[]
+  vocation: Vocation | undefined
+  /** The great project of this tower, once its three policies are chosen. */
+  project: { room: RoomType; isStarted: boolean; days: number } | undefined
+  isFinished: boolean
+  bonuses: FigureName[]
+  season: Season | undefined
+  storm: 'coming' | 'now' | undefined
+  policies: PolicyId[]
+  availablePolicies: PolicyId[]
+  canTakeLoan: boolean
+  canUndo: boolean
+  ledgers: Ledger[]
+  reviews: Review[]
+  requests: Request[]
+  demand: DemandView[]
+  unlocked: RoomType[]
+  establishments: { key: string; room: number; rating: number; reviewCount: number; served: number }[]
+  averageMood: { public: Public; mood: number; count: number }[]
+  averageWait: number
+  detail: Detail | undefined
+  /** One byte per room id, see packRoomLook(). */
+  roomLooks: Uint8Array
+  /** One byte per room id: 0 no data, 1 good, 2 average, 3 bad. */
+  overlayLevels: Uint8Array
+  brokenCars: number[]
+  events: GameEvent[]
+}
+
+export interface DayMeasure {
+  meanMs: number
+  p95Ms: number
+  maxMs: number
+}
+
+export type FromWorker =
+  | { type: 'started'; isLoaded: boolean }
+  | { type: 'loadFailed' }
+  | { type: 'building'; view: BuildingView }
+  | { type: 'tick'; tick: number; peopleCount: number; buffer: ArrayBuffer }
+  | { type: 'status'; status: GameStatus }
+  | { type: 'commandResult'; id: number; error: CommandError | undefined }
+  | { type: 'quoted'; id: number; cost: number; error: CommandError | undefined }
+  | { type: 'advised'; id: number; advice: Advice }
+  | { type: 'saved'; id: number; data: SaveData; checksum: string }
+  | { type: 'dayMeasured'; measure: DayMeasure }
+
+const CAR_SLOTS = MAX_SHAFTS * MAX_CARS_PER_SHAFT
+const BYTES_PER_CAR = 2
+const BYTES_PER_PERSON = 6
+
+/** Typed views over one transferable snapshot buffer. */
+export class Snapshot {
+  readonly buffer: ArrayBuffer
+  readonly carLevel: Int16Array
+  readonly x: Int16Array
+  readonly y: Int16Array
+  readonly look: Uint16Array
+
+  constructor(buffer: ArrayBuffer) {
+    const carBytes = CAR_SLOTS * BYTES_PER_CAR
+    const capacity = (buffer.byteLength - carBytes) / BYTES_PER_PERSON
+    this.buffer = buffer
+    this.carLevel = new Int16Array(buffer, 0, CAR_SLOTS)
+    this.x = new Int16Array(buffer, carBytes, capacity)
+    this.y = new Int16Array(buffer, carBytes + capacity * 2, capacity)
+    this.look = new Uint16Array(buffer, carBytes + capacity * 4, capacity)
+  }
+
+  static forCapacity(maxPeople: number): Snapshot {
+    return new Snapshot(new ArrayBuffer(CAR_SLOTS * BYTES_PER_CAR + maxPeople * BYTES_PER_PERSON))
+  }
+}
+
+/** The kind is the public, then one value for each named figure. */
+export const packLook = (state: number, kind: number, patience: number) => state | (kind << 3) | (patience << 7)
+export const lookState = (look: number) => look & 7
+export const lookKind = (look: number) => (look >> 3) & 15
+export const lookPatience = (look: number) => look >> 7
+
+export const RoomFlag = { Occupied: 1, Present: 2, Dirty: 4, Closed: 8, Unreachable: 16 } as const

@@ -1,0 +1,126 @@
+export const DEFAULT_MAX_PEOPLE = 12_000
+export const MAX_LEGS = 3
+export const UNITS_PER_CELL = 4
+export const NOBODY = -1
+export const OUTSIDE_ROOM = -1
+
+export const PersonState = {
+  Outside: 0,
+  Walking: 1,
+  Waiting: 2,
+  Riding: 3,
+  Climbing: 4,
+  InRoom: 5,
+  Free: 6,
+} as const
+
+export const Parking = { None: 0, Parked: 1, UsedToday: 2 } as const
+
+export const Role = { Employee: 0, Resident: 1, Guest: 2, Visitor: 3, Leaving: 4, Figure: 5 } as const
+
+/** Structure of arrays: one slot per person, reused once the person is gone. */
+export class People {
+  /** Number of slots ever used; free slots below it have the Free state. */
+  count = 0
+  freeSlots: number[] = []
+  readonly capacity: number
+  readonly state: Uint8Array
+  readonly role: Uint8Array
+  readonly public: Uint8Array
+  /** 0 for the crowd, otherwise 1 + index of the named figure. */
+  readonly figure: Uint8Array
+  readonly phase: Uint8Array
+  readonly level: Int16Array
+  readonly x: Int16Array
+  readonly targetX: Int16Array
+  readonly home: Int32Array
+  readonly destination: Int32Array
+  readonly nextActionTick: Int32Array
+  readonly waitStart: Int32Array
+  readonly climbLeft: Uint8Array
+  readonly legIndex: Uint8Array
+  readonly legCount: Uint8Array
+  readonly legLink: Int16Array
+  readonly legExit: Int16Array
+  readonly nextInQueue: Int32Array
+  readonly tripStart: Int32Array
+  readonly tripWait: Int16Array
+  /** Minutes waited beyond what people accept for each elevator. */
+  readonly tripOverwait: Int16Array
+  readonly tripWalk: Int16Array
+  readonly waitPenalty: Int16Array
+  readonly longestWait: Int16Array
+  readonly longestTrip: Int16Array
+  readonly longestWalk: Int16Array
+  /** See Parking: kept after leaving, for the mood of the evening. */
+  readonly parking: Uint8Array
+  readonly mood: Uint8Array
+  readonly moodSum: Int16Array
+  readonly moodDays: Uint8Array
+
+  constructor(capacity: number) {
+    this.capacity = capacity
+    this.state = new Uint8Array(capacity)
+    this.role = new Uint8Array(capacity)
+    this.public = new Uint8Array(capacity)
+    this.figure = new Uint8Array(capacity)
+    this.phase = new Uint8Array(capacity)
+    this.level = new Int16Array(capacity)
+    this.x = new Int16Array(capacity)
+    this.targetX = new Int16Array(capacity)
+    this.home = new Int32Array(capacity)
+    this.destination = new Int32Array(capacity)
+    this.nextActionTick = new Int32Array(capacity)
+    this.waitStart = new Int32Array(capacity)
+    this.climbLeft = new Uint8Array(capacity)
+    this.legIndex = new Uint8Array(capacity)
+    this.legCount = new Uint8Array(capacity)
+    this.legLink = new Int16Array(capacity * MAX_LEGS)
+    this.legExit = new Int16Array(capacity * MAX_LEGS)
+    this.nextInQueue = new Int32Array(capacity).fill(NOBODY)
+    this.tripStart = new Int32Array(capacity)
+    this.tripWait = new Int16Array(capacity)
+    this.tripOverwait = new Int16Array(capacity)
+    this.tripWalk = new Int16Array(capacity)
+    this.waitPenalty = new Int16Array(capacity)
+    this.longestWait = new Int16Array(capacity)
+    this.longestTrip = new Int16Array(capacity)
+    this.longestWalk = new Int16Array(capacity)
+    this.parking = new Uint8Array(capacity)
+    this.mood = new Uint8Array(capacity)
+    this.moodSum = new Int16Array(capacity)
+    this.moodDays = new Uint8Array(capacity)
+  }
+
+  /** Returns a clean slot, or NOBODY when the tower is full. */
+  add(role: number, publicIndex: number, home: number, startMood: number): number {
+    const person = this.freeSlots.pop() ?? (this.count < this.capacity ? this.count++ : NOBODY)
+    if (person === NOBODY) return NOBODY
+    this.state[person] = PersonState.Outside
+    this.role[person] = role
+    this.public[person] = publicIndex
+    this.figure[person] = 0
+    this.phase[person] = 0
+    this.home[person] = home
+    this.destination[person] = OUTSIDE_ROOM
+    this.nextInQueue[person] = NOBODY
+    this.mood[person] = startMood
+    this.moodSum[person] = 0
+    this.moodDays[person] = 0
+    this.parking[person] = Parking.None
+    this.resetDay(person)
+    return person
+  }
+
+  remove(person: number): void {
+    this.state[person] = PersonState.Free
+    this.freeSlots.push(person)
+  }
+
+  resetDay(person: number): void {
+    this.waitPenalty[person] = 0
+    this.longestWait[person] = 0
+    this.longestTrip[person] = 0
+    this.longestWalk[person] = 0
+  }
+}

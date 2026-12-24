@@ -1,0 +1,24 @@
+import { reactive, watch } from 'vue'
+
+const KEY = 'tower-game-settings'
+
+const DEFAULTS = {
+  musicVolume: 0.4,
+  effectsVolume: 0.7,
+  reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  slowOnIncident: false,
+  hasTutorial: true,
+  /** Opens the other places. */
+  finishedTowers: 0,
+}
+
+function readStored(): Partial<typeof DEFAULTS> {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<typeof DEFAULTS>
+  } catch {
+    return {}
+  }
+}
+
+export const settings = reactive({ ...DEFAULTS, ...readStored() })
+watch(settings, (value) => localStorage.setItem(KEY, JSON.stringify(value)))

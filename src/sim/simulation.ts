@@ -1,0 +1,547 @@
+import { DIRT_PER_DAY, JANITOR_ROOMS, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
+import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { FIGURES, FIGURE_BONUS, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
+import { PLACES, type PlaceId } from '../data/places.ts'
+import type { Room } from './building.ts'
+import type { BuildCommand, Command, CommandError, Target } from './commands.ts'
+import { findClientRoom, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
+import { canTakeLoan, clientIncome, earn, refundFor, settleDay, spend, takeLoan, worksPrice } from './economy.ts'
+import { settleFigures } from './figures.ts'
+import { hashBuffers } from './hash.ts'
+import { maybeReview, moodFactors, moodFrom, waitPenalty } from './moods.ts'
+import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Role } from './people.ts'
+import { advanceProject, availablePolicies, isUnlocked, reachableRooms, starConditions } from './progress.ts'
+import { answerRequest, runRequests } from './requests.ts'
+import { plainState } from './save.ts'
+import { surveyRooms } from './survey.ts'
+import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
+import { Traffic, type TrafficListener } from './traffic.ts'
+import { isStormy, planStorms } from './weather.ts'
+import { World, emptyLedger, type WorldConfig } from './world.ts'
+
+const Phase = { Away: 0, Home: 1, Out: 2, Afternoon: 3, Leaving: 4 } as const
+
+const LUNCH_OUT_PERCENT = 70
+const OUTING_PERCENT = 60
+const DINNER_PERCENT = 60
+const SECOND_VISIT_PERCENT = 25
+const LEDGER_DAYS = DAYS_PER_CYCLE * 3
+const CLEANING_TIME = at(3)
+const PLANNING_TIME = at(6)
+const REVIEW_TIME = at(22)
+const REQUEST_CHECK_MINUTES = 10
+/** Odette stands at the reception of the hall. */
+const ODETTE_FIGURE = FIGURES.indexOf('odette') + 1
+const CAR_OWNERS = ['executive', 'family']
+
+export const defaultConfig = (seed: number, place: PlaceId = 'city'): WorldConfig => ({
+  place: PLACES[place], seed, maxPeople: DEFAULT_MAX_PEOPLE, money: START_MONEY, star: 1, demandPercent: 100, hasTutorial: true,
+})
+
+export class Simulation implements TrafficListener {
+  readonly world: World
+  private readonly traffic: Traffic
+  private surveyedVersion = -1
+  private hasNewRooms = false
+
+  constructor(world: World) {
+    this.world = world
+    this.traffic = new Traffic(world, this)
+  }
+
+  /** A new game: the tower only has its entrance hall. */
+  static create(config: WorldConfig): Simulation {
+    const simulation = new Simulation(new World(config))
+    const { world } = simulation
+    world.building.build({ type: 'buildRoom', room: 'hall', x: config.place.hallX, floor: 0 }, world.tick)
+    simulation.traffic.refreshRoutes()
+    const odette = world.addPerson(Role.Figure, PUBLICS.indexOf('retiree'), 0)
+    world.people.figure[odette] = ODETTE_FIGURE
+    world.people.nextActionTick[odette] = Number.MAX_SAFE_INTEGER
+    simulation.traffic.place(odette, world.building.rooms[0])
+    world.figures = FIGURES.map((name) => ({ name, step: 0, nextStepAt: FIGURE_SPECS[name].day * TICKS_PER_DAY, person: NOBODY }))
+    world.figures[0].person = odette
+    if (!config.hasTutorial) {
+      world.figures[0].step = STORY_STEPS
+      world.bonuses.push('odette')
+    }
+    planStorms(world)
+    runRequests(world, simulation.traffic)
+    return simulation
+  }
+
+  get tick(): number {
+    return this.world.tick
+  }
+
+  step(): void {
+    const { world } = this
+    world.tick++
+    this.refresh()
+    this.openNewRooms()
+    const time = timeOfDay(world.tick)
+    if (time === 0) this.closeDay()
+    if (time === CLEANING_TIME) this.cleanRooms()
+    if (time === PLANNING_TIME) {
+      planDay(world)
+      settleFigures(world)
+    }
+    if (time === REVIEW_TIME) this.concludeDays()
+    if (time % REQUEST_CHECK_MINUTES === 0) runRequests(world, this.traffic)
+    this.traffic.step()
+  }
+
+  hash(): string {
+    const { people, building, rng } = this.world
+    const plain = new TextEncoder().encode(JSON.stringify(plainState(this.world)))
+    return hashBuffers([
+      plain, rng.state, building.slabStart, building.slabEnd,
+      ...typedArrays(people), ...building.shafts.flatMap((shaft) => typedArrays(shaft)),
+    ])
+  }
+
+  /** What a construction would cost, or why it is refused. */
+  quote(command: BuildCommand): { cost: number; error: CommandError | undefined } {
+    const { building } = this.world
+    const error = this.isLocked(command) ? 'locked' : building.check(command)
+    if (error) return { cost: 0, error }
+    const cost = worksPrice(building.cost(command), this.world.star)
+    return { cost, error: cost > this.world.money ? 'not-enough-money' : undefined }
+  }
+
+  apply(command: Command): CommandError | undefined {
+    const { world } = this
+    const { building } = world
+    switch (command.type) {
+      case 'buildRoom':
+      case 'buildShaft':
+      case 'buildStairs':
+        return this.build(command)
+      case 'extendShaft':
+        return this.extendShaft(command)
+      case 'configureShaft':
+        return this.configureShaft(command)
+      case 'demolish':
+        return this.demolish(command.target)
+      case 'undo':
+        return this.undo()
+      case 'setPrice': {
+        const room = building.rooms[command.room]
+        if (!room || room.isDemolished || roomSpec(room.type).income === 0) return 'invalid-target'
+        room.price = command.price
+        return undefined
+      }
+      case 'takeLoan':
+        if (!canTakeLoan(world)) return 'unavailable'
+        takeLoan(world)
+        return undefined
+      case 'choosePolicy':
+        if (!availablePolicies(world).includes(command.policy)) return 'unavailable'
+        world.policies.push(command.policy)
+        return undefined
+      case 'answerRequest':
+        return answerRequest(world, command.request, command.accept) ? undefined : 'unavailable'
+    }
+  }
+
+  private isLocked(command: BuildCommand): boolean {
+    if (command.type === 'buildRoom') return !isUnlocked(this.world, command.room)
+    return command.type === 'buildShaft' && SHAFTS[command.kind].star > this.world.star
+  }
+
+  private build(command: BuildCommand): CommandError | undefined {
+    const { world } = this
+    const { building } = world
+    const { cost, error } = this.quote(command)
+    if (error) return error
+    const slabStart = building.slabStart.slice()
+    const slabEnd = building.slabEnd.slice()
+    const target = building.build(command, world.tick)
+    spend(world, 'construction', cost)
+    world.lastBuild = { target, tick: world.tick, cost, slabStart, slabEnd }
+    world.events.push({ type: 'built' })
+    this.traffic.refreshRoutes()
+    return undefined
+  }
+
+  private extendShaft(command: Extract<Command, { type: 'extendShaft' }>): CommandError | undefined {
+    const { world } = this
+    const { building } = world
+    const shaft = building.shafts[command.shaft]
+    if (!shaft || shaft.isDemolished) return 'invalid-target'
+    const bottom = building.toLevel(command.bottom)
+    const top = building.toLevel(command.top)
+    const error = building.checkExtension(shaft, bottom, top)
+    if (error) return error
+    const cost = worksPrice(building.extensionCost(shaft, bottom, top), world.star)
+    if (cost > world.money) return 'not-enough-money'
+    building.extend(shaft, bottom, top)
+    spend(world, 'construction', cost)
+    world.lastBuild = undefined
+    world.events.push({ type: 'built' })
+    this.traffic.refreshRoutes()
+    return undefined
+  }
+
+  private configureShaft(command: Extract<Command, { type: 'configureShaft' }>): CommandError | undefined {
+    const { world } = this
+    const shaft = world.building.shafts[command.shaft]
+    if (!shaft || shaft.isDemolished) return 'invalid-target'
+    const { cars, skippedFloors, priorities } = command
+    if (cars !== undefined && (cars < 1 || cars > shaft.maxCars)) return 'invalid-shaft'
+    const cost = worksPrice(Math.max(0, (cars ?? shaft.carCount) - shaft.carCount) * SHAFTS[shaft.kind].costPerCar, world.star)
+    if (cost > world.money) return 'not-enough-money'
+    if (cost > 0) spend(world, 'construction', cost)
+    if (priorities) shaft.priorities = priorities
+    if (cars === undefined && !skippedFloors) return undefined
+    this.traffic.releasePassengers(shaft, cars ?? shaft.carCount, () => {
+      if (cars !== undefined) {
+        shaft.carLevel.fill(shaft.bottom, shaft.carCount, Math.max(cars, shaft.carCount))
+        shaft.carCount = cars
+        shaft.brokenCars = Math.min(shaft.brokenCars, cars - 1)
+      }
+      if (skippedFloors) shaft.skippedLevels = skippedFloors.map((floor) => world.building.toLevel(floor))
+      world.building.refreshServedLevels(shaft)
+      world.building.version++
+    })
+    return undefined
+  }
+
+  private demolish(target: Target): CommandError | undefined {
+    const { world } = this
+    if (!this.isDemolishable(target)) return 'invalid-target'
+    const refund = refundFor(world.building.valueOf(target))
+    this.remove(target)
+    spend(world, 'construction', -refund)
+    world.lastBuild = undefined
+    world.events.push({ type: 'demolished' })
+    return undefined
+  }
+
+  private isDemolishable({ kind, id }: Target): boolean {
+    const { building } = this.world
+    if (kind === 'shaft') return building.shafts[id]?.isDemolished === false
+    if (kind === 'stairs') return building.stairs[id]?.isDemolished === false
+    const room = building.rooms[id]
+    const isEntrance = room?.type === 'hall' && room.level === building.groundLevel
+    return room?.isDemolished === false && !isEntrance
+  }
+
+  private undo(): CommandError | undefined {
+    const { world } = this
+    const { lastBuild, building } = world
+    if (!lastBuild || lastBuild.tick !== world.tick) return 'nothing-to-undo'
+    this.remove(lastBuild.target)
+    building.slabStart.set(lastBuild.slabStart)
+    building.slabEnd.set(lastBuild.slabEnd)
+    spend(world, 'construction', -lastBuild.cost)
+    world.lastBuild = undefined
+    world.events.push({ type: 'demolished' })
+    return undefined
+  }
+
+  /** Demolishes an item and sends away the people who depend on it. */
+  private remove(target: Target): void {
+    const { building, people, requests } = this.world
+    if (target.kind === 'shaft') {
+      this.traffic.releasePassengers(building.shafts[target.id], 0, () => building.demolish(target))
+      this.world.requests = requests.filter(({ shaft }) => shaft !== target.id)
+    } else {
+      if (target.kind === 'room') {
+        for (let person = 0; person < people.count; person++) {
+          if (people.state[person] === PersonState.Free) continue
+          if (people.home[person] === target.id && people.role[person] !== Role.Leaving) sendAway(this.world, person)
+          else if (people.destination[person] === target.id && people.state[person] === PersonState.InRoom) {
+            people.nextActionTick[person] = this.world.tick
+          }
+        }
+        this.world.requests = requests.filter(({ room }) => room !== target.id)
+      }
+      building.demolish(target)
+      this.traffic.refreshRoutes()
+    }
+  }
+
+  /** Updates the surroundings of the rooms after a change. Safe to call at any time, even in pause. */
+  refresh(): void {
+    const { building } = this.world
+    if (this.surveyedVersion === building.version) return
+    surveyRooms(this.world, this.traffic.router)
+    this.surveyedVersion = building.version
+    this.hasNewRooms = true
+  }
+
+  private openNewRooms(): void {
+    if (!this.hasNewRooms) return
+    this.hasNewRooms = false
+    for (const room of this.world.building.rooms) {
+      if (room.builtAt === -1 || room.isDemolished || !room.isReachable) continue
+      room.builtAt = -1
+      openRoom(this.world, room)
+    }
+  }
+
+  private closeDay(): void {
+    const { world } = this
+    settleDay(world)
+    const { rooms, shafts } = world.building
+    const settled = rooms.reduce((sum, { occupants }) => sum + occupants, 0)
+    world.populations.unshift(settled + world.visitorsToday / 4)
+    world.populations.length = Math.min(world.populations.length, DAYS_PER_CYCLE)
+    for (const room of rooms) {
+      const isUsed = room.occupants > 0 || room.clientsToday > 0
+      if (roomSpec(room.type).use === 'rental' && room.occupants > 0) world.establishmentOf(room).attendance[0] += room.occupants
+      if (isUsed) room.dirt = Math.min(100, room.dirt + DIRT_PER_DAY)
+      room.clientsYesterday = room.clientsToday
+      room.revenueYesterday = room.revenueToday
+      room.clientsToday = 0
+      room.revenueToday = 0
+      room.bookedToday = 0
+    }
+    for (const { attendance } of Object.values(world.establishments)) {
+      attendance.unshift(0)
+      attendance.length = DAYS_PER_CYCLE + 1
+    }
+    for (const shaft of shafts) shaft.closeDay()
+    world.visitorsToday = 0
+    this.awardStar()
+    advanceProject(world)
+    planStorms(world)
+    world.ledgers.unshift(emptyLedger())
+    world.ledgers.length = Math.min(world.ledgers.length, LEDGER_DAYS + 1)
+    world.events.push({ type: 'dayEnd' })
+  }
+
+  private awardStar(): void {
+    const { world } = this
+    const conditions = starConditions(world)
+    if (conditions.length === 0 || !conditions.every(({ isDone }) => isDone)) return
+    world.star++
+    world.events.push({ type: 'star', star: world.star })
+  }
+
+  private cleanRooms(): void {
+    const { world } = this
+    if (world.isCleaningUnpaid) return
+    const bonus = world.bonuses.includes('odette') ? FIGURE_BONUS.cleaningPercent : 0
+    const cleaned = Math.floor((reachableRooms(world, 'janitor').length * JANITOR_ROOMS * (100 + bonus)) / 100)
+    world.building.rooms
+      .filter((room) => !room.isDemolished && room.dirt > 0 && room.isReachable && room.closedUntil <= world.tick)
+      .sort((a, b) => b.dirt - a.dirt || a.id - b.id)
+      .slice(0, cleaned)
+      .forEach((room) => (room.dirt = 0))
+  }
+
+  onDepartureDue(person: number): void {
+    const { people } = this.world
+    const isEntering = people.state[person] === PersonState.Outside
+    if (isEntering && people.role[person] !== Role.Leaving) this.parkCar(person)
+    const destination = this.nextDestination(person)
+    if (isEntering && destination === OUTSIDE_ROOM) this.onLeftTower(person)
+    else this.traffic.sendTo(person, destination)
+  }
+
+  private parkCar(person: number): void {
+    const { world } = this
+    const { people } = world
+    if (!CAR_OWNERS.includes(PUBLICS[people.public[person]]) || people.parking[person] === Parking.Parked) return
+    people.parking[person] = Parking.None
+    const places = reachableRooms(world, 'parking').length * PARKING_PLACES
+    if (world.parkedCars >= places) return
+    people.parking[person] = Parking.Parked
+    world.parkedCars++
+  }
+
+  private nextDestination(person: number): number {
+    const { world } = this
+    const { people, rng, building } = world
+    const { phase } = people
+    const home = people.home[person]
+    switch (people.role[person]) {
+      case Role.Employee: {
+        if (phase[person] === Phase.Home) {
+          phase[person] = Phase.Out
+          return this.orHome(findClientRoom(world, people.level[person], true), person)
+        }
+        if (phase[person] === Phase.Afternoon) return OUTSIDE_ROOM
+        phase[person] = phase[person] === Phase.Away ? Phase.Home : Phase.Afternoon
+        return home
+      }
+      case Role.Resident:
+        if (phase[person] === Phase.Home) {
+          phase[person] = Phase.Out
+          const visit = rng.chance(OUTING_PERCENT) ? findClientRoom(world, people.level[person], false) : OUTSIDE_ROOM
+          return visit
+        }
+        phase[person] = Phase.Home
+        return home
+      case Role.Guest:
+        if (phase[person] === Phase.Leaving) return OUTSIDE_ROOM
+        if (phase[person] === Phase.Home) {
+          phase[person] = Phase.Out
+          return this.orHome(findClientRoom(world, people.level[person], true), person)
+        }
+        if (phase[person] === Phase.Away) {
+          phase[person] = Phase.Home
+          building.rooms[home].occupants++
+        } else phase[person] = Phase.Afternoon
+        return home
+      case Role.Visitor: {
+        if (phase[person] === Phase.Leaving) return OUTSIDE_ROOM
+        if (phase[person] === Phase.Out) {
+          phase[person] = Phase.Leaving
+          return findClientRoom(world, people.level[person], false)
+        }
+        const target = building.rooms[home]
+        if (target.isDemolished || target.closedUntil > world.tick) return OUTSIDE_ROOM
+        phase[person] = rng.chance(SECOND_VISIT_PERCENT) ? Phase.Out : Phase.Leaving
+        return home
+      }
+      default:
+        return OUTSIDE_ROOM
+    }
+  }
+
+  /** People who find no free table go back to their room. */
+  private orHome(room: number, person: number): number {
+    if (room !== OUTSIDE_ROOM) return room
+    this.world.people.phase[person] = Phase.Afternoon
+    return this.world.people.home[person]
+  }
+
+  onArrived(person: number, room: Room): void {
+    const { world } = this
+    const { people, rng, tick } = world
+    this.recordTrip(person)
+    const role = people.role[person]
+    const { use, stayMinutes } = roomSpec(room.type)
+    if (use === 'client' && role !== Role.Leaving) this.serveClient(room, role)
+    if (role === Role.Employee) this.planEmployee(person, room)
+    else if (role === Role.Resident) {
+      const isHome = room.id === people.home[person]
+      people.nextActionTick[person] = isHome ? this.nextOuting() : tick + rng.between(...(stayMinutes ?? [20, 40]))
+    } else if (role === Role.Guest) this.planGuest(person, room)
+    else people.nextActionTick[person] = role === Role.Leaving ? tick : tick + rng.between(...(stayMinutes ?? [120, 200]))
+  }
+
+  /** During a storm, those who live here spend twice as much on the spot. */
+  private serveClient(room: Room, role: number): void {
+    const spending = isStormy(this.world) && role !== Role.Visitor ? 2 : 1
+    room.clientsToday++
+    this.world.establishmentOf(room).attendance[0]++
+    earn(this.world, 'clients', clientIncome(room) * spending, room)
+  }
+
+  private planEmployee(person: number, room: Room): void {
+    const { people, rng, tick } = this.world
+    const dayStart = dayOf(tick) * TICKS_PER_DAY
+    if (room.id !== people.home[person]) {
+      people.nextActionTick[person] = tick + rng.between(...(roomSpec(room.type).stayMinutes ?? [20, 40]))
+      return
+    }
+    const lunch = dayStart + rng.between(at(12), at(13, 30))
+    const eatsOut = people.phase[person] === Phase.Home && lunch > tick && rng.chance(LUNCH_OUT_PERCENT)
+    if (eatsOut) {
+      people.nextActionTick[person] = lunch
+      return
+    }
+    people.phase[person] = Phase.Afternoon
+    people.nextActionTick[person] = Math.max(tick + 1, dayStart + rng.between(at(17), at(19)))
+  }
+
+  private planGuest(person: number, room: Room): void {
+    const { world } = this
+    const { people, rng, tick } = world
+    const { phase, nextActionTick } = people
+    if (room.id !== people.home[person]) {
+      nextActionTick[person] = tick + rng.between(...(roomSpec(room.type).stayMinutes ?? [20, 40]))
+      return
+    }
+    if (phase[person] === Phase.Home) {
+      world.establishmentOf(room).attendance[0]++
+      earn(world, 'hotel', clientIncome(room), room)
+      const dinner = dayOf(tick) * TICKS_PER_DAY + rng.between(at(19), at(20, 30))
+      if (dinner > tick && rng.chance(DINNER_PERCENT)) {
+        nextActionTick[person] = dinner
+        return
+      }
+    }
+    phase[person] = Phase.Leaving
+    nextActionTick[person] = (dayOf(tick) + 1) * TICKS_PER_DAY + rng.between(at(7, 30), at(10, 30))
+  }
+
+  /** Residents go out once in the day, then come back for the night. */
+  private nextOuting(): number {
+    const { rng, tick } = this.world
+    const day = dayOf(tick) + (timeOfDay(tick) < at(9) ? 0 : 1)
+    return day * TICKS_PER_DAY + rng.between(at(9), at(17))
+  }
+
+  private recordTrip(person: number): void {
+    const { people, tick } = this.world
+    people.waitPenalty[person] += waitPenalty(people.tripOverwait[person])
+    people.longestWait[person] = Math.max(people.longestWait[person], people.tripWait[person])
+    people.longestTrip[person] = Math.max(people.longestTrip[person], tick - people.tripStart[person])
+    people.longestWalk[person] = Math.max(people.longestWalk[person], people.tripWalk[person])
+  }
+
+  onLeftTower(person: number): void {
+    const { world } = this
+    const { people, tick, rng } = world
+    if (people.parking[person] === Parking.Parked) {
+      people.parking[person] = Parking.UsedToday
+      world.parkedCars--
+    }
+    const role = people.role[person]
+    const hasEntered = people.phase[person] !== Phase.Away
+    if (role === Role.Visitor || role === Role.Leaving || role === Role.Guest) {
+      const room = world.building.rooms[people.home[person]]
+      if (role !== Role.Leaving && hasEntered && !room.isDemolished) this.concludeStay(person, room)
+      if (role === Role.Visitor && hasEntered) world.visitorsToday++
+      if (role === Role.Guest && hasEntered) sendAway(world, person)
+      else people.remove(person)
+      return
+    }
+    this.recordTrip(person)
+    people.phase[person] = Phase.Away
+    if (role === Role.Employee) {
+      let day = dayOf(tick) + 1
+      if (isWeekend(day)) day++
+      people.nextActionTick[person] = day * TICKS_PER_DAY + rng.between(at(7, 30), at(10))
+    } else {
+      people.nextActionTick[person] = tick + rng.between(60, 180)
+    }
+  }
+
+  private concludeStay(person: number, room: Room): void {
+    const { world } = this
+    const factors = moodFactors(world, person, room)
+    const mood = moodFrom(factors)
+    world.people.mood[person] = mood
+    maybeReview(world, person, room, mood, factors)
+  }
+
+  /** Every evening, tenants sum up their day. Each of them may review once per cycle. */
+  private concludeDays(): void {
+    const { world } = this
+    const { people, tick } = world
+    const day = dayOf(tick)
+    for (let person = 0; person < people.count; person++) {
+      const role = people.role[person]
+      const isAway = role === Role.Employee && isWeekend(day)
+      if (people.state[person] === PersonState.Free || !isRentalOccupant(role) || isAway) continue
+      const room = world.building.rooms[people.home[person]]
+      const factors = moodFactors(world, person, room)
+      people.mood[person] = moodFrom(factors)
+      people.moodSum[person] += people.mood[person]
+      people.moodDays[person]++
+      people.resetDay(person)
+      if ((day + person) % DAYS_PER_CYCLE !== 0) continue
+      maybeReview(world, person, room, Math.round(people.moodSum[person] / people.moodDays[person]), factors)
+      people.moodSum[person] = 0
+      people.moodDays[person] = 0
+    }
+  }
+}
+
+const typedArrays = (owner: object) => Object.values(owner).filter((value): value is Uint8Array => ArrayBuffer.isView(value))

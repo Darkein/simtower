@@ -1,0 +1,74 @@
+import {
+  DEMOLITION_REFUND_PERCENT, LOAN_DELAY_DAYS, LOAN_MAX_DEBT, LOAN_REPAY_PERCENT, LOAN_TARGET, OVERDRAFT_LIMIT, PRICES, WORKS_PERCENT,
+} from '../data/balance.ts'
+import { SHAFTS, STAIRS, roomSpec } from '../data/catalog.ts'
+import { FIGURE_BONUS } from '../data/figures.ts'
+import type { Room } from './building.ts'
+import { TICKS_PER_DAY } from './time.ts'
+import type { LedgerLine, World } from './world.ts'
+
+export function earn(world: World, line: LedgerLine, amount: number, room?: Room): void {
+  world.money += amount
+  world.ledgers[0][line] += amount
+  if (room) room.revenueToday += amount
+  const repaid = Math.min(world.debt, Math.floor((amount * LOAN_REPAY_PERCENT) / 100))
+  if (repaid === 0) return
+  world.debt -= repaid
+  world.money -= repaid
+  world.ledgers[0].repayment -= repaid
+}
+
+export function spend(world: World, line: LedgerLine, amount: number): void {
+  world.money -= amount
+  world.ledgers[0][line] -= amount
+}
+
+export function clientIncome(room: Room): number {
+  return Math.round((roomSpec(room.type).income * PRICES[room.price].income) / 100)
+}
+
+export function dailyRent(world: World, room: Room): number {
+  const { income, capacity } = roomSpec(room.type)
+  const bonus = room.type === 'office' && world.bonuses.includes('malik') ? 100 + FIGURE_BONUS.officeRentPercent : 100
+  return Math.round((income * room.occupants * PRICES[room.price].income * bonus) / (capacity * 10_000))
+}
+
+export function dailyUpkeep(world: World): number {
+  const { rooms, shafts, stairs } = world.building
+  let total = 0
+  for (const room of rooms) if (!room.isDemolished) total += roomSpec(room.type).upkeep
+  for (const shaft of shafts) total += shaft.carCount * SHAFTS[shaft.kind].upkeepPerCar
+  for (const flight of stairs) if (!flight.isDemolished) total += STAIRS.upkeep
+  return Math.round((total * world.config.place.upkeepPercent) / 100)
+}
+
+/** Collects rents and pays the upkeep. The part that would exceed the overdraft is cancelled. */
+export function settleDay(world: World): void {
+  for (const room of world.building.rooms) {
+    if (!room.isDemolished && roomSpec(room.type).use === 'rental' && room.occupants > 0) {
+      earn(world, 'rents', dailyRent(world, room), room)
+    }
+  }
+  const upkeep = dailyUpkeep(world)
+  const affordable = Math.max(0, Math.min(upkeep, world.money - OVERDRAFT_LIMIT))
+  spend(world, 'upkeep', affordable)
+  world.isCleaningUnpaid = affordable < upkeep
+}
+
+export function canTakeLoan(world: World): boolean {
+  const isDelayOver = world.lastLoanTick === -1 || world.tick - world.lastLoanTick >= LOAN_DELAY_DAYS * TICKS_PER_DAY
+  return world.money < 0 && isDelayOver
+}
+
+export function takeLoan(world: World): void {
+  const amount = LOAN_TARGET - world.money
+  world.money = LOAN_TARGET
+  world.ledgers[0].loan += amount
+  world.debt = Math.min(LOAN_MAX_DEBT, world.debt + amount)
+  world.lastLoanTick = world.tick
+}
+
+export const refundFor = (value: number) => Math.floor((value * DEMOLITION_REFUND_PERCENT) / 100)
+
+/** What a construction of this value costs a tower that has so many stars. */
+export const worksPrice = (value: number, star: number) => Math.round((value * WORKS_PERCENT[star - 1]) / 100)

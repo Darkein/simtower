@@ -1,0 +1,286 @@
+import type { Price } from '../data/balance.ts'
+import type { Amenity } from '../data/tastes.ts'
+import {
+  HALL_LEVEL_STEP, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
+} from '../data/catalog.ts'
+import type { BuildCommand, CommandError, Target, WorldSize } from './commands.ts'
+import { MAX_SHAFTS, Shaft } from './shaft.ts'
+
+export const MAX_ROOMS = 12_288
+
+export interface Room {
+  id: number
+  type: RoomType
+  x: number
+  level: number
+  isDemolished: boolean
+  builtAt: number
+  price: Price
+  dirt: number
+  /** Who rents or sleeps here; chosen when the room is empty if several publics are possible. */
+  audience: Public | undefined
+  /** Tenants or guests of the night. */
+  occupants: number
+  /** People inside right now. */
+  present: number
+  /** Clients expected or served today. */
+  bookedToday: number
+  clientsToday: number
+  clientsYesterday: number
+  revenueToday: number
+  revenueYesterday: number
+  closedUntil: number
+  /** Computed by the survey after each change of the building. */
+  isReachable: boolean
+  noise: Noise
+  amenities: Amenity[]
+}
+
+export interface Stairs {
+  x: number
+  bottom: number
+  isDemolished: boolean
+}
+
+interface Area {
+  x: number
+  width: number
+  bottom: number
+  top: number
+}
+
+const FREE = 0
+const USED = 1
+
+export class Building {
+  readonly size: WorldSize
+  readonly levels: number
+  readonly groundLevel: number
+  /** Demolished items stay in place so that ids never change. */
+  rooms: Room[] = []
+  shafts: Shaft[] = []
+  stairs: Stairs[] = []
+  /** Incremented by every change that affects routes, surroundings or the display. */
+  version = 0
+  readonly slabStart: Int16Array
+  readonly slabEnd: Int16Array
+  private readonly cells: Uint8Array
+
+  constructor(size: WorldSize) {
+    this.size = size
+    this.levels = size.floors + size.basements
+    this.groundLevel = size.basements
+    this.slabStart = new Int16Array(this.levels).fill(size.width)
+    this.slabEnd = new Int16Array(this.levels)
+    this.cells = new Uint8Array(this.levels * size.width)
+  }
+
+  toLevel(floor: number): number {
+    return floor + this.size.basements
+  }
+
+  toFloor(level: number): number {
+    return level - this.size.basements
+  }
+
+  isHallLevel(level: number): boolean {
+    return this.rooms.some((room) => room.type === 'hall' && room.level === level && !room.isDemolished)
+  }
+
+  get entranceX(): number {
+    const hall = this.rooms.find((room) => room.type === 'hall' && room.level === this.groundLevel)
+    return hall ? hall.x + ROOMS.hall.width / 2 : 0
+  }
+
+  activeRooms(type: RoomType): Room[] {
+    return this.rooms.filter((room) => room.type === type && !room.isDemolished)
+  }
+
+  /** Checks the location only: money and unlocked items are up to the caller. */
+  check(command: BuildCommand): CommandError | undefined {
+    if (command.type === 'buildRoom') {
+      if (this.rooms.length === MAX_ROOMS) return 'too-many-rooms'
+      const rule = roomSpec(command.room).floors
+      const isAllowed =
+        rule === 'any' ||
+        (rule === 'above' && command.floor > 0) ||
+        (rule === 'basement' && command.floor < 0) ||
+        (rule === 'hall' && command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0)
+      if (!isAllowed) return 'invalid-floor'
+    }
+    if (command.type === 'buildShaft') {
+      if (this.shafts.length === MAX_SHAFTS) return 'too-many-shafts'
+      const spec = SHAFTS[command.kind]
+      const span = command.top - command.bottom
+      if (span < 1 || span > spec.maxSpan || command.cars < 1 || command.cars > spec.maxCars) return 'invalid-shaft'
+    }
+    return this.checkArea(this.areaOf(command))
+  }
+
+  cost(command: BuildCommand): number {
+    return this.ownCost(command) + this.missingSlabCells(this.areaOf(command)) * SLAB_COST_PER_CELL
+  }
+
+  /** Builds a command already accepted by check(). */
+  build(command: BuildCommand, tick: number): Target {
+    const area = this.areaOf(command)
+    this.occupy(area, USED)
+    this.version++
+    if (command.type === 'buildRoom') {
+      this.rooms.push(newRoom(this.rooms.length, command.room, area.x, area.bottom, tick))
+      if (command.room === 'hall') this.serveNewHall(area.bottom)
+      return { kind: 'room', id: this.rooms.length - 1 }
+    }
+    if (command.type === 'buildShaft') {
+      const shaft = new Shaft(this.shafts.length, command.kind, area.x, area.bottom, area.top, this.levels, command.cars)
+      this.shafts.push(shaft)
+      this.refreshServedLevels(shaft)
+      return { kind: 'shaft', id: shaft.id }
+    }
+    this.stairs.push({ x: area.x, bottom: area.bottom, isDemolished: false })
+    return { kind: 'stairs', id: this.stairs.length - 1 }
+  }
+
+  checkExtension(shaft: Shaft, bottom: number, top: number): CommandError | undefined {
+    if (bottom > shaft.bottom || top < shaft.top || top - bottom > SHAFTS[shaft.kind].maxSpan) return 'invalid-shaft'
+    const { width } = SHAFTS[shaft.kind]
+    if (bottom < shaft.bottom) {
+      const error = this.checkArea({ x: shaft.x, width, bottom, top: shaft.bottom - 1 })
+      if (error) return error
+    }
+    return top > shaft.top ? this.checkArea({ x: shaft.x, width, bottom: shaft.top + 1, top }) : undefined
+  }
+
+  extensionCost(shaft: Shaft, bottom: number, top: number): number {
+    const { width, costPerFloor } = SHAFTS[shaft.kind]
+    const addedLevels = top - bottom - (shaft.top - shaft.bottom)
+    return addedLevels * costPerFloor + this.missingSlabCells({ x: shaft.x, width, bottom, top }) * SLAB_COST_PER_CELL
+  }
+
+  extend(shaft: Shaft, bottom: number, top: number): void {
+    this.occupy({ x: shaft.x, width: SHAFTS[shaft.kind].width, bottom, top }, USED)
+    shaft.bottom = bottom
+    shaft.top = top
+    this.refreshServedLevels(shaft)
+    this.version++
+  }
+
+  /** Price paid for the item itself, without slabs. */
+  valueOf(target: Target): number {
+    if (target.kind === 'room') return roomSpec(this.rooms[target.id].type).cost
+    if (target.kind === 'stairs') return STAIRS.cost
+    const { kind, bottom, top, carCount } = this.shafts[target.id]
+    return shaftCost(kind, top - bottom + 1, carCount)
+  }
+
+  demolish(target: Target): void {
+    this.version++
+    if (target.kind === 'room') {
+      const room = this.rooms[target.id]
+      room.isDemolished = true
+      this.occupy({ x: room.x, width: ROOMS[room.type].width, bottom: room.level, top: room.level + heightOf(room.type) - 1 }, FREE)
+      if (room.type === 'hall') for (const shaft of this.shafts) this.refreshServedLevels(shaft)
+    } else if (target.kind === 'stairs') {
+      const stairs = this.stairs[target.id]
+      stairs.isDemolished = true
+      this.occupy({ x: stairs.x, width: STAIRS.width, bottom: stairs.bottom, top: stairs.bottom + 1 }, FREE)
+    } else {
+      const shaft = this.shafts[target.id]
+      shaft.isDemolished = true
+      shaft.carCount = 0
+      shaft.brokenCars = 0
+      shaft.served.fill(0)
+      this.occupy({ x: shaft.x, width: SHAFTS[shaft.kind].width, bottom: shaft.bottom, top: shaft.top }, FREE)
+    }
+  }
+
+  refreshServedLevels(shaft: Shaft): void {
+    if (shaft.isDemolished) return
+    for (let level = shaft.bottom; level <= shaft.top; level++) {
+      const canServe = shaft.kind === 'standard' || this.isHallLevel(level)
+      shaft.served[level] = canServe && !shaft.skippedLevels.includes(level) ? 1 : 0
+    }
+  }
+
+  private ownCost(command: BuildCommand): number {
+    if (command.type === 'buildRoom') return roomSpec(command.room).cost
+    if (command.type === 'buildStairs') return STAIRS.cost
+    return shaftCost(command.kind, command.top - command.bottom + 1, command.cars)
+  }
+
+  private areaOf(command: BuildCommand): Area {
+    if (command.type === 'buildRoom') {
+      const level = this.toLevel(command.floor)
+      return { x: command.x, width: ROOMS[command.room].width, bottom: level, top: level + heightOf(command.room) - 1 }
+    }
+    if (command.type === 'buildStairs') {
+      const bottom = this.toLevel(command.floor)
+      return { x: command.x, width: STAIRS.width, bottom, top: bottom + 1 }
+    }
+    return {
+      x: command.x, width: SHAFTS[command.kind].width, bottom: this.toLevel(command.bottom), top: this.toLevel(command.top),
+    }
+  }
+
+  private serveNewHall(level: number): void {
+    for (const shaft of this.shafts) {
+      if (shaft.kind === 'express' && level >= shaft.bottom && level <= shaft.top) this.refreshServedLevels(shaft)
+    }
+  }
+
+  private checkArea({ x, width, bottom, top }: Area): CommandError | undefined {
+    if (x < 0 || x + width > this.size.width || bottom < 0 || top >= this.levels) return 'out-of-bounds'
+    for (let level = bottom; level <= top; level++) {
+      for (let cell = x; cell < x + width; cell++) {
+        if (this.cells[level * this.size.width + cell] !== FREE) return 'occupied'
+      }
+    }
+    return undefined
+  }
+
+  private occupy({ x, width, bottom, top }: Area, value: number): void {
+    for (let level = bottom; level <= top; level++) {
+      this.cells.fill(value, level * this.size.width + x, level * this.size.width + x + width)
+    }
+    if (value === FREE) return
+    this.forEachSlabLevel(bottom, top, (level) => {
+      this.slabStart[level] = Math.min(this.slabStart[level], x)
+      this.slabEnd[level] = Math.max(this.slabEnd[level], x + width)
+    })
+  }
+
+  private missingSlabCells({ x, width, bottom, top }: Area): number {
+    let missing = 0
+    this.forEachSlabLevel(bottom, top, (level) => {
+      const start = this.slabStart[level]
+      const end = this.slabEnd[level]
+      const isEmpty = end === 0
+      const covered = isEmpty ? 0 : end - start
+      const needed = isEmpty ? width : Math.max(end, x + width) - Math.min(start, x)
+      const isPartOfItem = level >= bottom && level <= top
+      const alreadySlab = Math.max(0, Math.min(end, x + width) - Math.max(start, x))
+      missing += needed - covered - (isPartOfItem ? width - alreadySlab : 0)
+    })
+    return missing
+  }
+
+  /** Every level that must be walkable for the area to rest on the ground. */
+  private forEachSlabLevel(bottom: number, top: number, visit: (level: number) => void): void {
+    const first = Math.min(bottom, this.groundLevel)
+    const last = Math.max(top, this.groundLevel)
+    for (let level = first; level <= last; level++) visit(level)
+  }
+}
+
+export const heightOf = (type: RoomType) => roomSpec(type).height ?? 1
+
+export const shaftCost = (kind: Shaft['kind'], levels: number, cars: number) =>
+  SHAFTS[kind].cost + levels * SHAFTS[kind].costPerFloor + cars * SHAFTS[kind].costPerCar
+
+function newRoom(id: number, type: RoomType, x: number, level: number, tick: number): Room {
+  return {
+    id, type, x, level, isDemolished: false, builtAt: tick, price: 'normal', dirt: 0, occupants: 0, present: 0,
+    bookedToday: 0, clientsToday: 0, clientsYesterday: 0, revenueToday: 0, revenueYesterday: 0, closedUntil: 0,
+    isReachable: false, noise: 'low', amenities: [], audience: OCCUPANTS[type]?.[0],
+  }
+}

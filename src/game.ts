@@ -1,0 +1,253 @@
+import { reactive, shallowRef } from 'vue'
+import { ERROR_TEXTS, STORM_TEXTS } from './data/texts.ts'
+import type { Advice } from './sim/advisor.ts'
+import type { RoomType, ShaftKind } from './data/catalog.ts'
+import type { PlaceId } from './data/places.ts'
+import type { Vocation } from './data/policies.ts'
+import type { StressOptions } from './data/scenes.ts'
+import type { BuildCommand, Command, CommandError, Target } from './sim/commands.ts'
+import { fromSaveFile, toSaveFile, type SaveData } from './sim/save.ts'
+import type { GameEvent } from './sim/world.ts'
+import { Sound } from './audio/sound.ts'
+import { settings } from './storage/settings.ts'
+import { writeSave, type SaveSlot, type SavedGame } from './storage/saves.ts'
+import {
+  Snapshot, TICKS_PER_SECOND_AT_X1, type BuildingView, type DayMeasure, type FromWorker, type GameStatus, type Overlay, type ToWorker,
+} from './worker/protocol.ts'
+
+export type Tool = { kind: 'room'; room: RoomType } | { kind: 'shaft'; shaft: ShaftKind } | { kind: 'stairs' } | { kind: 'demolish' }
+export type Dialog = 'title' | 'menu' | 'report' | 'policy' | 'finished'
+
+const TOAST_MS = 4000
+
+/** Links the simulation worker, the display and the panels. */
+export class Game {
+  readonly status = shallowRef<GameStatus>()
+  readonly building = shallowRef<BuildingView>()
+  readonly ui = reactive({
+    speed: 0,
+    tool: undefined as Tool | undefined,
+    selected: undefined as Target | undefined,
+    overlay: 'none' as Overlay,
+    dialog: 'title' as Dialog | undefined,
+    hint: undefined as { text: string; isError: boolean; x: number; y: number } | undefined,
+    toasts: [] as { id: number; text: string; isError: boolean }[],
+    advice: undefined as (Advice & { shaft: number }) | undefined,
+    isAdvising: false,
+  })
+  readonly sound = new Sound()
+  previous: Snapshot | undefined
+  current: Snapshot | undefined
+  tick = 0
+  peopleCount = 0
+  tickReceivedAt = 0
+  ticksPerSecond = 0
+  onStarted: (() => void) | undefined
+  onEvent: ((event: GameEvent) => void) | undefined
+  private readonly worker = new Worker(new URL('./worker/simWorker.ts', import.meta.url), { type: 'module' })
+  private readonly answers = new Map<number, (message: FromWorker) => void>()
+  private nextId = 0
+  private speedBeforePause = 1
+  private onLoaded: ((isLoaded: boolean) => void) | undefined
+
+  constructor() {
+    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data)
+  }
+
+  newGame(place: PlaceId): void {
+    this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial })
+  }
+
+  startStress(stress: StressOptions): void {
+    this.send({ type: 'startStress', seed: 1, stress })
+  }
+
+  /** Resolves to false when the save is damaged; the current game is then untouched. */
+  load(data: SaveData, checksum: string): Promise<boolean> {
+    this.send({ type: 'loadGame', data, checksum })
+    return new Promise((resolve) => (this.onLoaded = resolve))
+  }
+
+  async command(command: Command): Promise<CommandError | undefined> {
+    const answer = await this.ask((id) => ({ type: 'command', id, command }))
+    const error = answer.type === 'commandResult' ? answer.error : undefined
+    if (error) {
+      this.toast(ERROR_TEXTS[error], true)
+      this.sound.refuse()
+    }
+    return error
+  }
+
+  async quote(command: BuildCommand): Promise<{ cost: number; error: CommandError | undefined }> {
+    const answer = await this.ask((id) => ({ type: 'quote', id, command }))
+    return answer.type === 'quoted' ? answer : { cost: 0, error: undefined }
+  }
+
+  async advise(shaft: number): Promise<void> {
+    this.ui.isAdvising = true
+    const answer = await this.ask((id) => ({ type: 'advise', id, shaft }))
+    this.ui.isAdvising = false
+    if (answer.type === 'advised') this.ui.advice = { ...answer.advice, shaft }
+  }
+
+  async save(slot: SaveSlot): Promise<void> {
+    const saved = await this.capture()
+    if (!saved) return
+    try {
+      await writeSave(slot, saved)
+      if (slot !== 'auto') this.toast('Partie sauvegardée.')
+    } catch {
+      this.toast('Sauvegarde impossible : le navigateur refuse le stockage.', true)
+    }
+  }
+
+  async exportFile(): Promise<void> {
+    const saved = await this.capture()
+    if (!saved) return
+    const url = URL.createObjectURL(new Blob([toSaveFile(saved.data, saved.checksum)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `tour-jour-${Math.floor(saved.summary.tick / 1440) + 1}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async importText(text: string): Promise<boolean> {
+    try {
+      const { data, checksum } = fromSaveFile(text)
+      if (await this.load(data, checksum)) return true
+    } catch {
+      // The message below covers both a foreign file and a damaged one.
+    }
+    this.toast("Ce fichier n'est pas une sauvegarde valide. La partie en cours n'a pas changé.", true)
+    return false
+  }
+
+  playBot(vocation: Vocation, untilStar: number): void {
+    this.send({ type: 'playBot', vocation, untilStar })
+  }
+
+  measureDay(): Promise<DayMeasure> {
+    this.send({ type: 'measureDay' })
+    return new Promise((resolve) => (this.onDayMeasured = resolve))
+  }
+  private onDayMeasured: ((measure: DayMeasure) => void) | undefined
+
+  setSpeed(speed: number): void {
+    if (this.ui.speed > 0) this.speedBeforePause = this.ui.speed
+    this.ui.speed = speed
+    this.setTicksPerSecond(speed * TICKS_PER_SECOND_AT_X1)
+  }
+
+  setTicksPerSecond(value: number): void {
+    this.ticksPerSecond = value
+    this.send({ type: 'setTicksPerSecond', value })
+  }
+
+  togglePause(): void {
+    this.setSpeed(this.ui.speed === 0 ? this.speedBeforePause : 0)
+  }
+
+  showTitle(): void {
+    this.setSpeed(0)
+    this.ui.dialog = 'title'
+  }
+
+  select(target: Target | undefined): void {
+    this.ui.selected = target
+    this.ui.advice = undefined
+    this.send({ type: 'select', target })
+  }
+
+  setTool(tool: Tool | undefined): void {
+    this.ui.tool = tool
+    this.ui.hint = undefined
+    if (tool) this.select(undefined)
+  }
+
+  setOverlay(overlay: Overlay): void {
+    this.ui.overlay = overlay
+    this.send({ type: 'setOverlay', overlay })
+  }
+
+  toast(text: string, isError = false): void {
+    if (this.ui.toasts.some((toast) => toast.text === text)) return
+    const id = this.nextId++
+    this.ui.toasts.push({ id, text, isError })
+    setTimeout(() => (this.ui.toasts = this.ui.toasts.filter((toast) => toast.id !== id)), TOAST_MS)
+  }
+
+  private send(message: ToWorker, transfer: Transferable[] = []): void {
+    this.worker.postMessage(message, { transfer })
+  }
+
+  private ask(message: (id: number) => ToWorker): Promise<FromWorker> {
+    const id = this.nextId++
+    this.send(message(id))
+    return new Promise((resolve) => this.answers.set(id, resolve))
+  }
+
+  private async capture(): Promise<SavedGame | undefined> {
+    const status = this.status.value
+    const answer = await this.ask((id) => ({ type: 'save', id }))
+    if (answer.type !== 'saved' || !status) return undefined
+    const { tick, star, money, population, place } = status
+    return { data: answer.data, checksum: answer.checksum, savedAt: Date.now(), summary: { tick, star, money, population, place } }
+  }
+
+  private receive(message: FromWorker): void {
+    switch (message.type) {
+      case 'started':
+        this.previous = undefined
+        this.current = undefined
+        this.ui.selected = undefined
+        this.ui.tool = undefined
+        this.setOverlay('none')
+        this.onLoaded?.(true)
+        this.onLoaded = undefined
+        this.onStarted?.()
+        break
+      case 'loadFailed':
+        this.onLoaded?.(false)
+        this.onLoaded = undefined
+        break
+      case 'building':
+        this.building.value = message.view
+        break
+      case 'tick':
+        if (this.previous) this.send({ type: 'returnBuffer', buffer: this.previous.buffer }, [this.previous.buffer])
+        this.previous = this.current
+        this.current = new Snapshot(message.buffer)
+        this.tick = message.tick
+        this.peopleCount = message.peopleCount
+        this.tickReceivedAt = performance.now()
+        break
+      case 'status':
+        this.status.value = message.status
+        for (const event of message.status.events) this.react(event)
+        break
+      case 'dayMeasured':
+        this.onDayMeasured?.(message.measure)
+        break
+      default:
+        this.answers.get(message.id)?.(message)
+        this.answers.delete(message.id)
+    }
+  }
+
+  private finish(): void {
+    settings.finishedTowers++
+    this.setSpeed(0)
+    this.ui.dialog = 'finished'
+  }
+
+  private react(event: GameEvent): void {
+    this.sound.play(event)
+    if (event.type === 'dayEnd') void this.save('auto')
+    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces sont disponibles.`)
+    if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
+    if (event.type === 'finished') this.finish()
+    if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)
+    this.onEvent?.(event)
+  }
+}

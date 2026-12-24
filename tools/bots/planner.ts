@@ -1,0 +1,448 @@
+import { GARDEN_FLOORS, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
+import { HALL_LEVEL_STEP, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
+import type { PlaceId } from '../../src/data/places.ts'
+import { POLICIES, PROJECTS, PROJECT_PEOPLE, type Vocation } from '../../src/data/policies.ts'
+import { GOALS } from '../../src/data/requests.ts'
+import { AMENITIES, TASTES, type Amenity } from '../../src/data/tastes.ts'
+import type { Room } from '../../src/sim/building.ts'
+import type { BuildCommand } from '../../src/sim/commands.ts'
+import { demandBalance } from '../../src/sim/demand.ts'
+import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf } from '../../src/sim/progress.ts'
+import type { Shaft } from '../../src/sim/shaft.ts'
+import type { Simulation } from '../../src/sim/simulation.ts'
+import { at, dayOf, timeOfDay } from '../../src/sim/time.ts'
+
+interface Layout {
+  /** Columns of the elevators, in building order. */
+  locals: number[]
+  express: number[]
+  /** Farthest walk accepted from the entrance, in cells, then the one accepted once the tower cannot grow. */
+  reach: number
+  farReach: number
+}
+
+const LAYOUTS: Record<PlaceId, Layout> = {
+  city: { locals: [21, 19], express: [15, 11, 7], reach: 56, farReach: 56 },
+  sea: { locals: [63, 75, 61, 77], express: [57, 79], reach: 40, farReach: 70 },
+  mountain: { locals: [43, 55, 41, 57], express: [37, 59], reach: 40, farReach: 50 },
+}
+
+const ZONE_FLOORS = HALL_LEVEL_STEP
+/** Kept free for the great project, just above the second hall. */
+const PROJECT_FLOORS = [ZONE_FLOORS + 1, ZONE_FLOORS + 2, ZONE_FLOORS + 3]
+const CASH_RESERVE = 25_000
+const MAX_WAIT_MINUTES = 2
+const MIN_BOARDINGS = 40
+const NOISE_MARGIN = 5
+const LACKING_PEOPLE = 40
+/** Tenants and guests for each café or restaurant of a zone. */
+const PEOPLE_PER_TABLE_ROOM = 30
+const REPUTATION_MARGIN = 0.15
+
+export interface BotStyle {
+  /** Builds as much, but never cleans nor improves the elevators. */
+  isCareless?: boolean
+  ignoresRequests?: boolean
+  /** Highest prices, no cleaning, a single car for each elevator. */
+  isWrecker?: boolean
+  /** The only room built, besides the infrastructure. */
+  onlyRoom?: RoomType
+}
+
+interface Wish {
+  type: RoomType
+  /** Floor of the people who miss it, and how far away it still counts. */
+  near: { floor: number; floors: number }
+}
+
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+
+/** Plays like a careful player: follows the demand, answers the tastes of each public and keeps the elevators short. */
+export class Bot {
+  private readonly simulation: Simulation
+  private readonly vocation: Vocation
+  private readonly style: BotStyle
+  private readonly layout: Layout
+  private elevatorsCheckedOn = -1
+  private reach: number
+
+  constructor(simulation: Simulation, vocation: Vocation, style: BotStyle = {}) {
+    this.simulation = simulation
+    this.vocation = vocation
+    this.style = style
+    this.layout = LAYOUTS[simulation.world.config.place.id]
+    this.reach = this.layout.reach
+  }
+
+  private get world() {
+    return this.simulation.world
+  }
+
+  private get isNegligent(): boolean {
+    return Boolean(this.style.isCareless || this.style.isWrecker)
+  }
+
+  private get spendable(): number {
+    return this.world.money - CASH_RESERVE
+  }
+
+  /** To call once per hour of game. */
+  play(): void {
+    const { world } = this
+    const time = timeOfDay(world.tick)
+    if (time < at(6) || time > at(21)) return
+    if (!this.style.ignoresRequests) this.answerRequests()
+    if (world.building.shafts.length === 0) {
+      this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: -1, top: 8, cars: this.style.isWrecker ? 1 : 2 })
+    }
+    if (world.money < 0) this.simulation.apply({ type: 'takeLoan' })
+    const policy = availablePolicies(world).find((candidate) => POLICIES[candidate].vocation === this.vocation)
+    if (policy) this.simulation.apply({ type: 'choosePolicy', policy })
+    if (time < at(7)) this.setPrices()
+    for (let action = 0; action < 3; action++) if (!this.buildSomething()) return
+  }
+
+  private answerRequests(): void {
+    for (const { id, kind, cost, template, room } of [...this.world.requests]) {
+      const isWorthIt = kind === 'opportunity' || (kind === 'incident' && this.world.money > cost + CASH_RESERVE)
+      if (isWorthIt) this.simulation.apply({ type: 'answerRequest', request: id, accept: true })
+      if (template in GOALS && GOALS[template as keyof typeof GOALS].goal.kind === 'price') this.simulation.apply({ type: 'setPrice', room, price: 'low' })
+    }
+  }
+
+  /** Low prices where the ratings hold the tower back, normal ones elsewhere. */
+  private setPrices(): void {
+    const { world } = this
+    if (this.style.isWrecker) {
+      for (const { id, isDemolished, type } of world.building.rooms) if (!isDemolished && roomSpec(type).income > 0) this.simulation.apply({ type: 'setPrice', room: id, price: 'high' })
+    }
+    if (this.isNegligent) return
+    const goal = STAR_RULES[world.star + 1]?.reputation ?? 4
+    const target = goal + REPUTATION_MARGIN
+    const isHeldBack = world.reputation < target
+    const moods = world.star === 5 ? projectConditions(world).filter(({ name, isDone }) => name === 'mood' && !isDone).map((mood) => mood.public) : []
+    for (const room of world.building.rooms) {
+      if (room.isDemolished || roomSpec(room.type).income === 0) continue
+      const isUnhappy = moods.includes(room.audience) || (isHeldBack && world.ratingOf(room) < target)
+      this.simulation.apply({ type: 'setPrice', room: room.id, price: isUnhappy ? 'low' : 'normal' })
+    }
+  }
+
+  private buildSomething(): boolean {
+    if (!this.isNegligent && this.improveElevators()) return true
+    const project = projectType(this.world)
+    if (project && isUnlocked(this.world, project)) return this.place(project) || this.grow()
+    const service = this.missingService()
+    if (service) return this.place(service) || this.grow()
+    const lacking = this.style.onlyRoom ? undefined : this.lackingAmenity()
+    if (lacking && this.place(lacking.type, lacking.near)) return true
+    const noisyFloor = this.style.onlyRoom ? undefined : this.noisiestFloor()
+    if (noisyFloor !== undefined && this.place('garden', { floor: noisyFloor, floors: 2 })) return true
+    const zone = this.hungriestZone()
+    const isHungry = !this.style.onlyRoom && this.world.star >= 3 && zone.crowd > PEOPLE_PER_TABLE_ROOM
+    if (isHungry && this.place('cafe', zone)) return true
+    const wanted = this.nextRooms()
+    if (wanted.length === 0) return false
+    const near = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar' ? zone : undefined
+    return (near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.grow() || wanted.some((type) => this.place(type, undefined, false))
+  }
+
+  /** Once a day, relieves every elevator with a long wait, the worst first. */
+  private improveElevators(): boolean {
+    const { building, tick } = this.world
+    if (this.elevatorsCheckedOn === dayOf(tick)) return false
+    this.elevatorsCheckedOn = dayOf(tick)
+    for (const { id, priorities } of building.shafts) {
+      if (priorities[0] !== 'up') this.simulation.apply({ type: 'configureShaft', shaft: id, priorities: ['up', 'balanced', 'balanced', 'balanced'] })
+    }
+    const slow = building.shafts
+      .map((shaft) => ({ shaft, ...waitOf(shaft) }))
+      .filter(({ minutes, boardings }) => boardings >= MIN_BOARDINGS && minutes > MAX_WAIT_MINUTES)
+      .sort((a, b) => b.minutes * b.boardings - a.minutes * a.boardings)
+    for (const { shaft } of slow) {
+      const { costPerCar } = SHAFTS[shaft.kind]
+      if (this.spendable < costPerCar) break
+      if (this.simulation.apply({ type: 'configureShaft', shaft: shaft.id, cars: shaft.carCount + 1 })) this.addShaftBeside(shaft)
+    }
+    return false
+  }
+
+  private addShaftBeside(shaft: Shaft): boolean {
+    const { building } = this.world
+    const columns = shaft.kind === 'standard' ? this.layout.locals : this.layout.express
+    const [bottom, top] = [building.toFloor(shaft.bottom), building.toFloor(shaft.top)]
+    const isBuilt = columns.some((x) => this.tryToBuild({ type: 'buildShaft', kind: shaft.kind, x, bottom, top, cars: 3 }) === 'built')
+    if (isBuilt && shaft.kind === 'express') this.keepForLowZones(building.shafts.at(-1)!)
+    return isBuilt
+  }
+
+  /** A second express skips the highest halls, so that the low zones are not passed by full cars. */
+  private keepForLowZones(shaft: Shaft): void {
+    const halls = range(1, Math.floor(this.world.building.toFloor(shaft.top) / ZONE_FLOORS)).map((zone) => zone * ZONE_FLOORS)
+    this.simulation.apply({ type: 'configureShaft', shaft: shaft.id, skippedFloors: halls.slice(Math.ceil(halls.length / 2)) })
+  }
+
+  /** A garden calms five floors around it: finds the floor where it would help enough people. */
+  private noisiestFloor(): number | undefined {
+    const { building } = this.world
+    const disturbed = range(0, this.top + GARDEN_FLOORS).map(() => 0)
+    for (const room of building.rooms) {
+      const floor = building.toFloor(room.level)
+      if (room.isDemolished || floor <= 0 || room.noise === 'low' || room.occupants === 0 || roomSpec(room.type).noise !== 'low') continue
+      for (const near of range(Math.max(1, floor - GARDEN_FLOORS), floor + GARDEN_FLOORS)) disturbed[near] += room.occupants
+    }
+    const gardens = building.activeRooms('garden').map(({ level }) => building.toFloor(level))
+    const candidates = range(1, this.top).filter((floor) => gardens.every((other) => Math.abs(other - floor) > GARDEN_FLOORS))
+    const best = candidates.reduce((worst, floor) => (disturbed[floor] > disturbed[worst] ? floor : worst), 0)
+    return disturbed[best] >= LACKING_PEOPLE ? best : undefined
+  }
+
+  /** The zone with the most people for each of its tables, so that nobody crosses the tower for lunch. */
+  private hungriestZone(): Wish['near'] & { crowd: number } {
+    const { building } = this.world
+    const zones = range(0, Math.floor(this.top / ZONE_FLOORS)).map((zone) => {
+      const rooms = building.rooms.filter((room) => !room.isDemolished && Math.max(0, Math.floor(building.toFloor(room.level) / ZONE_FLOORS)) === zone)
+      const people = rooms.reduce((sum, { occupants }) => sum + occupants, 0)
+      const crowd = people / (1 + rooms.filter(({ type }) => roomSpec(type).isFood).length)
+      return { floor: zone * ZONE_FLOORS + 7, floors: 8, crowd }
+    })
+    return zones.sort((a, b) => b.crowd - a.crowd)[0]
+  }
+
+  private count(type: RoomType): number {
+    return this.world.building.activeRooms(type).length
+  }
+
+  private missingService(): RoomType | undefined {
+    const { world } = this
+    const used = world.building.rooms.filter((room) => !room.isDemolished && roomSpec(room.type).use !== 'service').length
+    const cars = world.building.shafts.reduce((sum, { carCount }) => sum + carCount, 0)
+    if (!this.isNegligent && used > 5 && used > this.count('janitor') * 38) return 'janitor'
+    if (world.star >= 2 && this.count('security') === 0) return 'security'
+    if (world.star >= 2 && cars > this.count('technical') * 10) return 'technical'
+    return undefined
+  }
+
+  /** The best room first, then the ones to fall back on when the tower is full. */
+  private nextRooms(): RoomType[] {
+    const { world } = this
+    if (this.style.onlyRoom) return [this.style.onlyRoom]
+    const drivers = tenantsOf(world, 'executive') * (this.vocation === 'business' ? 0.9 : 0.2)
+    if (world.star >= 2 && this.count('parking') * PARKING_PLACES < drivers && this.hasPlaceFor('parking')) return ['parking']
+    const hasEnoughPeople = world.star === 5 || (world.star === 4 && world.population > STAR_RULES[5].population * 1.05)
+    if (hasEnoughPeople && this.publicsToGather().length === 0) return []
+    for (const policy of world.policies) if (this.count(POLICIES[policy].unlocks) === 0) return [POLICIES[policy].unlocks]
+    return this.usefulRooms()
+  }
+
+  /** The amenity missed by the most people, near the floor where they are. */
+  private lackingAmenity(): Wish | undefined {
+    const { world } = this
+    const missing = new Map<Amenity, { people: number; levels: number }>()
+    for (const room of world.building.rooms) {
+      if (room.isDemolished || !room.audience || room.occupants === 0) continue
+      for (const sought of TASTES[room.audience].seeks) {
+        if (!(sought in AMENITIES) || room.amenities.includes(sought as Amenity)) continue
+        const entry = missing.get(sought as Amenity) ?? { people: 0, levels: 0 }
+        entry.people += room.occupants
+        entry.levels += room.occupants * room.level
+        missing.set(sought as Amenity, entry)
+      }
+    }
+    const [worst] = [...missing].sort(([, a], [, b]) => b.people - a.people)
+      .filter(([name, { people }]) => people >= LACKING_PEOPLE && AMENITIES[name].rooms.some((type) => isUnlocked(world, type)))
+    if (!worst) return undefined
+    const [name, { people, levels }] = worst
+    const type = AMENITIES[name].rooms.find((candidate) => isUnlocked(world, candidate))!
+    return { type, near: { floor: world.building.toFloor(Math.round(levels / people)), floors: AMENITIES[name].floors } }
+  }
+
+  /** Best daily income for its price, among the rooms that people still ask for. */
+  private usefulRooms(): RoomType[] {
+    const { world } = this
+    const needed = this.publicsToGather()
+    const gains: { type: RoomType; gain: number }[] = []
+    for (const type of ROOM_TYPES) {
+      const { capacity, income, cost, use, upkeep } = roomSpec(type)
+      if (income === 0 || !isUnlocked(world, type)) continue
+      const { wanted, offered } = demandBalance(world, type)
+      const extra = Math.min(capacity, wanted - offered)
+      if (extra < capacity / 2) continue
+      const revenue = use === 'rental' ? (income * extra) / capacity : income * extra
+      const isNeeded = OCCUPANTS[type]?.some((audience) => needed.includes(audience))
+      const gain = ((revenue - upkeep) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
+      if (gain > 0) gains.push({ type, gain })
+    }
+    return gains.sort((a, b) => b.gain - a.gain).map(({ type }) => type)
+  }
+
+  private publicsToGather(): Public[] {
+    if (this.world.star < 4) return []
+    const { moods } = PROJECTS[this.vocation]
+    return (moods ?? []).filter((audience) => {
+      const rooms = this.world.building.rooms.filter((room) => !room.isDemolished && room.audience === audience)
+      return rooms.reduce((sum, { occupants }) => sum + occupants, 0) < PROJECT_PEOPLE * 1.2
+    })
+  }
+
+  private get top(): number {
+    const { building } = this.world
+    return Math.max(...building.shafts.filter(({ kind }) => kind === 'standard').map((shaft) => building.toFloor(shaft.top)))
+  }
+
+  private get bottom(): number {
+    const { building } = this.world
+    return Math.min(...building.shafts.map((shaft) => building.toFloor(shaft.bottom)))
+  }
+
+  /** Puts a room in the best free place. True as soon as a place exists, even when the money is still missing. */
+  private place(type: RoomType, near?: Wish['near'], isQuiet = true): boolean {
+    const distance = (floor: number) => Math.abs(floor - near!.floor)
+    const served = this.floorsFor(type).filter((floor) => floor >= this.bottom && floor <= this.top)
+    const floors = near ? served.filter((floor) => distance(floor) <= near.floors).sort((a, b) => distance(a) - distance(b)) : served
+    for (const floor of floors) {
+      for (const x of this.columnsFor(type)) {
+        const command: BuildCommand = { type: 'buildRoom', room: type, x, floor }
+        if (this.isReserved(type, x, floor) || this.world.building.check(command)) continue
+        if (isQuiet && this.disturbs(type, x, floor)) continue
+        return this.tryToBuild(command) !== 'refused'
+      }
+    }
+    return false
+  }
+
+  private hasPlaceFor(type: RoomType): boolean {
+    const { building, config } = this.world
+    return range(-config.place.basements, -1).some((floor) => this.columnsFor(type).some((x) =>
+      !this.isReserved(type, x, floor) && !building.check({ type: 'buildRoom', room: type, x, floor })))
+  }
+
+  private tryToBuild(command: BuildCommand): 'built' | 'too-expensive' | 'refused' {
+    const { cost, error } = this.simulation.quote(command)
+    if (error && error !== 'not-enough-money') return 'refused'
+    if (cost > this.spendable) return 'too-expensive'
+    return this.simulation.apply(command) ? 'refused' : 'built'
+  }
+
+  /** From the elevators outwards. */
+  private columnsFor(type: RoomType): number[] {
+    const { width, hallX } = this.world.config.place
+    const roomWidth = ROOMS[type].width
+    const center = hallX + ROOMS.hall.width / 2
+    const walk = (x: number) => Math.abs(x + roomWidth / 2 - center)
+    return range(0, width - roomWidth).filter((x) => walk(x) <= this.reach).sort((a, b) => walk(a) - walk(b))
+  }
+
+  /** Keeps the columns of the elevators, the places of the halls and the one of the great project free. */
+  private isReserved(type: RoomType, x: number, floor: number): boolean {
+    const { hallX } = this.world.config.place
+    const { width } = ROOMS[type]
+    const overlaps = (from: number, size: number) => x < from + size && from < x + width
+    const levels = range(floor, floor + (roomSpec(type).height ?? 1) - 1)
+    const isProject = roomSpec(type).use === 'project'
+    const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
+    return this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
+      this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || (isHallFloor && overlaps(hallX, ROOMS.hall.width))
+  }
+
+  /** Would this room annoy a quiet neighbour, or be annoyed by a noisy one? */
+  private disturbs(type: RoomType, x: number, floor: number): boolean {
+    const { building } = this.world
+    const isQuiet = roomSpec(type).noise === 'low'
+    const { width } = ROOMS[type]
+    const suffers = (quiet: RoomType) => roomSpec(quiet).income > 0
+    return building.rooms.some((other: Room) => {
+      const distance = Math.abs(building.toFloor(other.level) - floor)
+      if (other.isDemolished || distance > 1 || (roomSpec(other.type).noise === 'low') === isQuiet) return false
+      if (!suffers(isQuiet ? type : other.type)) return false
+      const margin = distance === 0 ? NOISE_MARGIN : 0
+      return other.x < x + width + margin && other.x + ROOMS[other.type].width > x - margin
+    })
+  }
+
+  /** The business tower keeps its first floors, the fastest to reach, for the offices. */
+  private floorsFor(type: RoomType): number[] {
+    const floors = this.usualFloors(type)
+    const isOffice = type === 'office' || type === 'headquarters'
+    if (this.vocation !== 'business' || this.top < ZONE_FLOORS || isOffice || roomSpec(type).income === 0) return floors
+    return [...floors.filter((floor) => floor >= ZONE_FLOORS || floor <= 0), ...floors.filter((floor) => floor > 0 && floor < ZONE_FLOORS && this.world.star === 5)]
+  }
+
+  private usualFloors(type: RoomType): number[] {
+    const { floors, use, noise } = roomSpec(type)
+    const { streetNoiseUpTo } = this.world.config.place
+    const quietFrom = Math.max(1, streetNoiseUpTo + 1)
+    /** The business tower keeps its basements for the cars. */
+    const below = this.vocation === 'business' && this.world.star >= 3 && use === 'client' ? [] : range(this.bottom, -1).reverse()
+    const low = floors === 'above' ? [] : [0]
+    if (floors === 'basement') return range(this.bottom, -1)
+    if (use === 'hotel' || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
+    const isHome = type === 'apartment' || type === 'studio'
+    if (isHome) return [...range(quietFrom, this.top).reverse(), ...range(1, quietFrom - 1)]
+    if (floors === 'above' && noise === 'low') return [...range(quietFrom, this.top), ...range(1, quietFrom - 1)]
+    if (floors === 'above') return range(1, this.top)
+    if (use === 'service' && type !== 'garden') return [...below.reverse(), 0, ...range(1, this.top)]
+    if (type === 'garden') return range(1, this.top)
+    return [...low, ...range(1, quietFrom - 1), ...below, ...range(quietFrom, this.top)]
+  }
+
+  /** Opens new floors: digs, raises the elevators of the zone, then opens the next zone with its hall. */
+  private grow(): boolean {
+    const { building, config, star } = this.world
+    const { basements, floors } = config.place
+    const { top, bottom } = this
+    const zone = Math.floor(top / ZONE_FLOORS)
+    const zoneTop = Math.min(floors - 1, (zone + 1) * ZONE_FLOORS - 1)
+    const locals = building.shafts.filter((shaft) => !shaft.isDemolished && shaft.kind === 'standard' && building.toFloor(shaft.top) === top)
+    if (top < zoneTop) {
+      return this.extendAll(locals, undefined, Math.min(zoneTop, top + 4))
+    }
+    if (bottom > -basements) {
+      const first = building.shafts.filter((shaft) => shaft.kind === 'standard' && building.toFloor(shaft.bottom) === bottom)
+      return this.extendAll(first, bottom - 1, undefined)
+    }
+    const hallFloor = zoneTop + 1
+    if (hallFloor >= floors) {
+      this.reach = this.layout.farReach
+      return false
+    }
+    if (star < SHAFTS.express.star) return false
+    return this.openZone(hallFloor)
+  }
+
+  private extendAll(shafts: Shaft[], bottom: number | undefined, top: number | undefined): boolean {
+    const { building } = this.world
+    if (this.spendable < 40_000) return true
+    return shafts.map((shaft) => this.simulation.apply({
+      type: 'extendShaft', shaft: shaft.id, bottom: bottom ?? building.toFloor(shaft.bottom), top: top ?? building.toFloor(shaft.top),
+    })).some((error) => !error)
+  }
+
+  private openZone(hallFloor: number): boolean {
+    const { building, config } = this.world
+    const { costPerFloor, cost, costPerCar } = SHAFTS.express
+    const budget = ROOMS.hall.cost + cost + costPerFloor * hallFloor + costPerCar * 2 + 120_000
+    if (this.spendable < budget) return true
+    const express = building.shafts.filter((shaft) => !shaft.isDemolished && shaft.kind === 'express')
+    if (express.length === 0) {
+      this.simulation.apply({ type: 'buildShaft', kind: 'express', x: this.layout.express[0], bottom: 0, top: hallFloor, cars: 2 })
+    } else this.extendAll(express, undefined, hallFloor)
+    this.simulation.apply({ type: 'buildRoom', room: 'hall', x: config.place.hallX, floor: hallFloor })
+    const top = Math.min(config.place.floors - 1, hallFloor + 6)
+    return !this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: hallFloor, top, cars: 3 })
+  }
+
+  /** What still holds the tower back, for the logs of the balance runs. */
+  blockers(): string {
+    const conditions = this.world.star === 5 ? projectConditions(this.world) : starConditions(this.world)
+    return conditions.filter(({ isDone }) => !isDone).map(({ name, value, goal, public: audience, room }) =>
+      `${name}${audience ?? room ?? ''} ${value.toFixed(1)}/${goal}`).join(', ')
+  }
+}
+
+function waitOf(shaft: Shaft): { minutes: number; boardings: number } {
+  const half = shaft.slotWait.length / 2
+  const sum = (values: Int32Array) => values.subarray(half).reduce((total, value) => total + value, 0)
+  const boardings = sum(shaft.slotBoardings)
+  return { minutes: boardings === 0 ? 0 : sum(shaft.slotWait) / boardings, boardings }
+}

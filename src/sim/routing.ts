@@ -1,0 +1,179 @@
+import { STAIRS } from '../data/catalog.ts'
+import type { Building } from './building.ts'
+import { MAX_LEGS, UNITS_PER_CELL, type People } from './people.ts'
+
+export const WALK_UNITS_PER_TICK = 4 * UNITS_PER_CELL
+const MAX_CANDIDATES = 8
+const ROUND_TRIP_ESTIMATE = 20
+const STOP_TICKS = 2
+
+interface Route {
+  links: number[]
+  exits: number[]
+  rideTicks: number
+}
+
+/** A link is a shaft (id >= 0) or stairs (id < 0, encoded as -1 - index). */
+export const stairsLink = (index: number) => -1 - index
+export const stairsIndex = (link: number) => -1 - link
+
+export class Router {
+  private readonly building: Building
+  private cache: (Route[] | undefined)[] = []
+  private linksAt: number[][] = []
+  private hallLevels: boolean[] = []
+
+  constructor(building: Building) {
+    this.building = building
+    this.reset()
+  }
+
+  reset(): void {
+    const { levels, shafts, stairs } = this.building
+    this.cache = new Array(levels * levels)
+    this.linksAt = Array.from({ length: levels }, () => [])
+    this.hallLevels = Array.from({ length: levels }, (_, level) => this.building.isHallLevel(level))
+    for (const shaft of shafts) {
+      for (let level = shaft.bottom; level <= shaft.top; level++) {
+        if (shaft.served[level]) this.linksAt[level].push(shaft.id)
+      }
+    }
+    stairs.forEach((flight, index) => {
+      if (flight.isDemolished) return
+      this.linksAt[flight.bottom].push(stairsLink(index))
+      this.linksAt[flight.bottom + 1].push(stairsLink(index))
+    })
+  }
+
+  linkX(link: number): number {
+    const { x } = link >= 0 ? this.building.shafts[link] : this.building.stairs[stairsIndex(link)]
+    return x * UNITS_PER_CELL
+  }
+
+  serves(link: number, level: number): boolean {
+    if (link >= 0) return this.building.shafts[link].served[level] === 1
+    const { bottom, isDemolished } = this.building.stairs[stairsIndex(link)]
+    return !isDemolished && (level === bottom || level === bottom + 1)
+  }
+
+  isReachable(level: number): boolean {
+    const { groundLevel } = this.building
+    return level === groundLevel || this.routesBetween(groundLevel, level).length > 0
+  }
+
+  /**
+   * Writes the cheapest route into the person's legs. Returns false when none exists.
+   * A lower maxLegs at each transfer guarantees that replanning never loops.
+   */
+  plan(people: People, person: number, toLevel: number, toX: number, maxLegs = MAX_LEGS): boolean {
+    const fromLevel = people.level[person]
+    people.legIndex[person] = 0
+    people.legCount[person] = 0
+    if (fromLevel === toLevel) return true
+
+    let best: Route | undefined
+    let bestCost = Infinity
+    for (const route of this.routesBetween(fromLevel, toLevel)) {
+      if (route.links.length > maxLegs) continue
+      const cost = this.currentCost(route, fromLevel, people.x[person], toX)
+      if (cost < bestCost) {
+        best = route
+        bestCost = cost
+      }
+    }
+    if (!best) return false
+
+    people.legCount[person] = best.links.length
+    for (let leg = 0; leg < best.links.length; leg++) {
+      people.legLink[person * MAX_LEGS + leg] = best.links[leg]
+      people.legExit[person * MAX_LEGS + leg] = best.exits[leg]
+    }
+    return true
+  }
+
+  private currentCost(route: Route, fromLevel: number, fromX: number, toX: number): number {
+    let walked = 0
+    let x = fromX
+    for (const link of route.links) {
+      const nextX = this.linkX(link)
+      walked += Math.abs(nextX - x)
+      x = nextX
+    }
+    walked += Math.abs(toX - x)
+    return route.rideTicks + walked / WALK_UNITS_PER_TICK + this.waitTicks(route.links[0], fromLevel, Math.sign(route.exits[0] - fromLevel))
+  }
+
+  /** Expected wait now: the next car that comes this way, and the people already in line. Spreads the crowd over twin shafts. */
+  private waitTicks(link: number, level: number, direction: number): number {
+    if (link < 0) return 0
+    const shaft = this.building.shafts[link]
+    const { activeCars, speed } = shaft
+    let nextCar = ROUND_TRIP_ESTIMATE
+    for (let car = 0; car < activeCars; car++) {
+      const distance = level - shaft.carLevel[car]
+      const carDirection = shaft.carDirection[car]
+      const isComing = carDirection === 0 || (carDirection === direction && distance * direction >= 0)
+      const levelsAway = Math.abs(distance) + (isComing ? 0 : shaft.top - shaft.bottom)
+      nextCar = Math.min(nextCar, levelsAway / speed)
+    }
+    return nextCar + (shaft.waitingTotal * ROUND_TRIP_ESTIMATE) / (Math.max(1, activeCars) * shaft.capacity)
+  }
+
+  private routesBetween(from: number, to: number): Route[] {
+    const key = from * this.building.levels + to
+    return (this.cache[key] ??= this.findRoutes(from, to))
+  }
+
+  private findRoutes(from: number, to: number): Route[] {
+    const routes: Route[] = []
+    for (let legs = 1; legs <= MAX_LEGS; legs++) {
+      const hasShorterRoute = routes.length > 0
+      if (legs === MAX_LEGS && hasShorterRoute) break
+      this.extend(routes, from, to, [], [], legs, false)
+    }
+    return routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES)
+  }
+
+  private extend(
+    routes: Route[],
+    from: number,
+    to: number,
+    links: number[],
+    exits: number[],
+    legsLeft: number,
+    mustUseStairs: boolean,
+  ): void {
+    const level = exits.at(-1) ?? from
+    for (const link of this.linksAt[level]) {
+      if (links.includes(link) || (mustUseStairs && link >= 0)) continue
+      if (legsLeft === 1) {
+        if (this.serves(link, to)) routes.push(this.makeRoute(from, [...links, link], [...exits, to]))
+        continue
+      }
+      for (let transfer = 0; transfer < this.building.levels; transfer++) {
+        if (transfer === level || transfer === to || !this.serves(link, transfer)) continue
+        const canChangeLift = link < 0 || this.hallLevels[transfer]
+        const hasStairs = this.linksAt[transfer].some((other) => other < 0)
+        if (!canChangeLift && !hasStairs) continue
+        this.extend(routes, from, to, [...links, link], [...exits, transfer], legsLeft - 1, !canChangeLift)
+      }
+    }
+  }
+
+  private makeRoute(from: number, links: number[], exits: number[]): Route {
+    let rideTicks = 0
+    let level = from
+    links.forEach((link, leg) => {
+      const distance = Math.abs(exits[leg] - level)
+      if (link < 0) {
+        rideTicks += STAIRS.ticksPerLevel
+      } else {
+        const shaft = this.building.shafts[link]
+        const transferTicks = leg === 0 ? 0 : ROUND_TRIP_ESTIMATE / 2 / Math.max(1, shaft.activeCars)
+        rideTicks += STOP_TICKS + distance / shaft.speed + transferTicks
+      }
+      level = exits[leg]
+    })
+    return { links, exits, rideTicks }
+  }
+}

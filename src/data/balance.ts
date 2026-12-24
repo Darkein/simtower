@@ -1,0 +1,117 @@
+import type { Public, RoomType } from './catalog.ts'
+
+export type Price = 'low' | 'normal' | 'high'
+
+/** Percentages applied to demand and income for each price. */
+export const PRICES: Record<Price, { demand: number; income: number; mood: number }> = {
+  low: { demand: 140, income: 70, mood: 8 },
+  normal: { demand: 100, income: 100, mood: 0 },
+  high: { demand: 70, income: 135, mood: -8 },
+}
+
+export const START_MONEY = 500_000
+
+/** Price of the works from 1 to 5 stars: craftsmen charge more to a famous tower. */
+export const WORKS_PERCENT = [100, 115, 165, 220, 280] as const
+
+/**
+ * People who want each room type, for the whole tower, from 1 to 5 stars.
+ * Shared between all the rooms of the type: building more of them does not create demand.
+ */
+export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly number[]>>>> = {
+  office: { executive: [36, 120, 300, 620, 1050] },
+  headquarters: { executive: [0, 0, 0, 340, 720] },
+  apartment: { retiree: [20, 60, 130, 260, 450], student: [14, 45, 100, 200, 350], family: [14, 45, 100, 200, 350] },
+  studio: { artist: [10, 40, 110, 220, 380] },
+  hotelRoom: { tourist: [28, 100, 230, 380, 610] },
+  suite: { tourist: [0, 0, 60, 120, 200] },
+  cafe: {
+    executive: [40, 110, 220, 400, 650], tourist: [50, 110, 230, 400, 650], retiree: [30, 60, 110, 200, 330],
+    student: [20, 50, 110, 200, 330], family: [10, 30, 60, 110, 180], artist: [10, 40, 90, 160, 260],
+  },
+  restaurant: {
+    executive: [0, 90, 200, 350, 550], tourist: [0, 130, 280, 480, 780], retiree: [0, 50, 100, 180, 300], family: [0, 40, 90, 160, 260],
+  },
+  shop: {
+    executive: [20, 50, 110, 200, 330], tourist: [60, 140, 300, 500, 800], retiree: [30, 70, 130, 230, 380],
+    student: [10, 30, 60, 100, 160], family: [30, 80, 170, 300, 480],
+  },
+  coworking: { executive: [0, 200, 400, 650, 1000], student: [0, 60, 140, 240, 380] },
+  conference: { executive: [0, 0, 300, 600, 1000] },
+  spa: { tourist: [0, 80, 180, 300, 480], retiree: [0, 50, 110, 190, 300] },
+  skyBar: { tourist: [0, 0, 0, 350, 700], executive: [0, 0, 0, 150, 300] },
+  gallery: { tourist: [0, 90, 200, 320, 500], retiree: [0, 90, 190, 310, 480], artist: [0, 60, 140, 230, 360] },
+  library: { student: [0, 0, 250, 420, 680], retiree: [0, 0, 150, 250, 400], family: [0, 0, 120, 200, 320] },
+  theater: { retiree: [0, 0, 0, 300, 600], tourist: [0, 0, 0, 200, 400], family: [0, 0, 0, 150, 300], artist: [0, 0, 0, 100, 200] },
+}
+export const LAST_STAR = 5
+export const WEEKEND_VISITORS_PERCENT: Record<Public, number> = {
+  executive: 50, tourist: 130, retiree: 110, student: 110, family: 160, artist: 110,
+}
+
+/** Places of cafés and restaurants that visitors may book: the others wait for the people of the tower. */
+export const VISITORS_FOOD_PERCENT = 65
+
+/** Demand multiplier for ratings 1 to 5, linear in between. */
+export const RATING_DEMAND = [0.4, 0.65, 1, 1.3, 1.6] as const
+export const REPUTATION_DEMAND = [0.7, 0.85, 1, 1.15, 1.3] as const
+
+export const START_RATING = 3.5
+export const RATING_WEIGHT = 0.08
+export const REVIEW_PERCENT = 20
+export const ANGRY_REVIEW_PERCENT = 40
+export const ANGRY_MOOD = 40
+
+export const MOOD = {
+  start: 60,
+  /** For each elevator taken; the sign of impatience appears at the same moment. */
+  waitFreeMinutes: 5,
+  waitPerMinute: 2,
+  waitMaxPerTrip: 40,
+  walkFreeCells: 40,
+  walkCellsPerPoint: 5,
+  walkMax: 15,
+  dirty: 15,
+  noise: { low: 0, medium: 5, high: 12 },
+  sought: 8,
+  soughtMax: 24,
+  rejectedPercent: 150,
+} as const
+
+export const SHORT_TRIP_MINUTES = 30
+export const HIGH_FLOOR = 10
+/** Farther rooms take more than 15 minutes to reach. */
+export const REACHABLE_FLOORS = 20
+export const NOISE_CELLS = 5
+export const GARDEN_FLOORS = 5
+export const PARKING_PLACES = 8
+
+export const JANITOR_ROOMS = 40
+export const TECHNICAL_ROOM_CARS = 10
+export const MAINTAINED_BREAKDOWN_PERCENT = 25
+export const DIRT_PER_DAY = 40
+export const DIRTY_FROM = 80
+
+export const OVERDRAFT_LIMIT = -50_000
+export const LOAN_TARGET = 40_000
+export const LOAN_MAX_DEBT = 90_000
+export const LOAN_DELAY_DAYS = 9
+export const LOAN_REPAY_PERCENT = 20
+export const DEMOLITION_REFUND_PERCENT = 50
+
+export interface StarRule {
+  population: number
+  reputation: number
+  needsSecurity?: boolean
+  /** At least one car, all of them covered by technical rooms. */
+  needsMaintenance?: boolean
+  usedFloors?: number
+}
+
+/** Conditions to reach each star. */
+export const STAR_RULES: Record<number, StarRule> = {
+  2: { population: 150, reputation: 3 },
+  3: { population: 500, reputation: 3.3, needsSecurity: true },
+  4: { population: 1_200, reputation: 3.6, needsMaintenance: true },
+  5: { population: 2_500, reputation: 4, usedFloors: 20 },
+}

@@ -1,0 +1,306 @@
+import { MOOD } from '../data/balance.ts'
+import { ROOMS, STAIRS } from '../data/catalog.ts'
+import type { Room } from './building.ts'
+import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL } from './people.ts'
+import { Router, WALK_UNITS_PER_TICK } from './routing.ts'
+import { DOWN, UP, callIndex, type Shaft } from './shaft.ts'
+import { slotIndex } from './time.ts'
+import type { World } from './world.ts'
+
+const ROOM_EDGE_UNITS = 2
+const QUEUE_SPACING_UNITS = 2
+const MAX_QUEUE_SLOTS = 24
+
+export interface TrafficListener {
+  /** The planned time to go somewhere has come. Must call sendTo() or remove the person. */
+  onDepartureDue(person: number): void
+  onArrived(person: number, room: Room): void
+  onLeftTower(person: number): void
+}
+
+/** Moves people and elevator cars, without knowing why they travel. */
+export class Traffic {
+  readonly router: Router
+  private readonly world: World
+  private readonly listener: TrafficListener
+  private entranceX = 0
+
+  constructor(world: World, listener: TrafficListener) {
+    this.world = world
+    this.listener = listener
+    this.router = new Router(world.building)
+    this.refreshRoutes()
+  }
+
+  refreshRoutes(): void {
+    this.entranceX = this.world.building.entranceX * UNITS_PER_CELL
+    this.router.reset()
+  }
+
+  step(): void {
+    this.movePeople()
+    for (const shaft of this.world.building.shafts) this.moveCars(shaft)
+  }
+
+  /** Starts a new trip to a room, or out of the tower with OUTSIDE_ROOM. */
+  sendTo(person: number, destination: number): void {
+    const { people, building } = this.world
+    this.leaveRoom(person)
+    people.destination[person] = destination
+    people.tripStart[person] = this.world.tick
+    people.tripWait[person] = 0
+    people.tripOverwait[person] = 0
+    people.tripWalk[person] = 0
+    if (people.state[person] === PersonState.Outside) {
+      people.level[person] = building.groundLevel
+      people.x[person] = this.entranceX
+    }
+    this.continueTrip(person, MAX_LEGS)
+  }
+
+  /** Puts a person straight into a room, without a trip. */
+  place(person: number, room: Room): void {
+    const { people } = this.world
+    people.destination[person] = room.id
+    people.level[person] = room.level
+    people.x[person] = this.destinationX(person)
+    people.state[person] = PersonState.InRoom
+    room.present++
+  }
+
+  /** Takes everybody out of the queues of a shaft and of its cars from the given one, then replans their trips. */
+  releasePassengers(shaft: Shaft, fromCar: number, applyChange: () => void): void {
+    const displaced = this.emptyQueues(shaft)
+    for (let car = fromCar; car < shaft.carCount; car++) displaced.push(...this.emptyCar(shaft, car))
+    applyChange()
+    this.refreshRoutes()
+    for (const person of displaced) this.continueTrip(person, MAX_LEGS)
+  }
+
+  private leaveRoom(person: number): void {
+    const { people, building } = this.world
+    if (people.state[person] === PersonState.InRoom) building.rooms[people.destination[person]].present--
+  }
+
+  private emptyQueues(shaft: Shaft): number[] {
+    const { people, tick } = this.world
+    const displaced: number[] = []
+    for (let call = 0; call < shaft.queueHead.length; call++) {
+      for (let person = shaft.queueHead[call]; person !== NOBODY; ) {
+        displaced.push(person)
+        this.addWait(person, tick - people.waitStart[person])
+        const next = people.nextInQueue[person]
+        people.nextInQueue[person] = NOBODY
+        person = next
+      }
+    }
+    shaft.queueHead.fill(NOBODY)
+    shaft.queueTail.fill(NOBODY)
+    shaft.queueSize.fill(0)
+    shaft.waitingTotal = 0
+    return displaced
+  }
+
+  private emptyCar(shaft: Shaft, car: number): number[] {
+    const first = car * shaft.capacity
+    const displaced = Array.from(shaft.passengers.subarray(first, first + shaft.carLoad[car]))
+    for (const person of displaced) this.world.people.level[person] = shaft.carLevel[car]
+    shaft.releaseClaim(car)
+    shaft.passengers.fill(NOBODY, first, first + shaft.capacity)
+    shaft.exitsAt.fill(0, car * shaft.levels, (car + 1) * shaft.levels)
+    shaft.carLoad[car] = 0
+    shaft.carDirection[car] = 0
+    return displaced
+  }
+
+  private movePeople(): void {
+    const { people, tick } = this.world
+    const { state, x, targetX, nextActionTick, climbLeft } = people
+    for (let person = 0; person < people.count; person++) {
+      switch (state[person]) {
+        case PersonState.Outside:
+        case PersonState.InRoom:
+          if (nextActionTick[person] <= tick) this.listener.onDepartureDue(person)
+          break
+        case PersonState.Walking: {
+          const distance = targetX[person] - x[person]
+          if (Math.abs(distance) > WALK_UNITS_PER_TICK) {
+            x[person] += distance > 0 ? WALK_UNITS_PER_TICK : -WALK_UNITS_PER_TICK
+          } else {
+            x[person] = targetX[person]
+            this.finishWalk(person)
+          }
+          break
+        }
+        case PersonState.Climbing:
+          if (--climbLeft[person] === 0) this.finishLeg(person)
+          break
+      }
+    }
+  }
+
+  private continueTrip(person: number, maxLegs: number): void {
+    const { people, building, stats } = this.world
+    const room = this.destinationRoom(person)
+    const toLevel = room ? room.level : building.groundLevel
+    if (!this.router.plan(people, person, toLevel, this.destinationX(person), maxLegs)) {
+      stats.strandedTrips++
+      this.leaveTower(person)
+      return
+    }
+    this.walkToNextLeg(person)
+  }
+
+  private destinationRoom(person: number): Room | undefined {
+    const destination = this.world.people.destination[person]
+    return destination === OUTSIDE_ROOM ? undefined : this.world.building.rooms[destination]
+  }
+
+  private destinationX(person: number): number {
+    const room = this.destinationRoom(person)
+    if (!room) return this.entranceX
+    const usableUnits = ROOMS[room.type].width * UNITS_PER_CELL - ROOM_EDGE_UNITS * 2
+    return room.x * UNITS_PER_CELL + ROOM_EDGE_UNITS + ((person * 3) % usableUnits)
+  }
+
+  private walkToNextLeg(person: number): void {
+    const { people } = this.world
+    const leg = people.legIndex[person]
+    const hasLeg = leg < people.legCount[person]
+    const target = hasLeg ? this.router.linkX(people.legLink[person * MAX_LEGS + leg]) : this.destinationX(person)
+    people.targetX[person] = target
+    people.tripWalk[person] += Math.abs(target - people.x[person]) / UNITS_PER_CELL
+    people.state[person] = PersonState.Walking
+  }
+
+  private finishWalk(person: number): void {
+    const { people, building } = this.world
+    const leg = people.legIndex[person]
+    if (leg === people.legCount[person]) {
+      this.finishTrip(person)
+      return
+    }
+    const link = people.legLink[person * MAX_LEGS + leg]
+    const exit = people.legExit[person * MAX_LEGS + leg]
+    const isStillServed = this.router.serves(link, people.level[person]) && this.router.serves(link, exit)
+    if (!isStillServed) this.continueTrip(person, MAX_LEGS)
+    else if (link >= 0) this.joinQueue(person, building.shafts[link], exit)
+    else {
+      people.state[person] = PersonState.Climbing
+      people.climbLeft[person] = STAIRS.ticksPerLevel
+    }
+  }
+
+  private finishLeg(person: number): void {
+    const { people } = this.world
+    const leg = people.legIndex[person]
+    people.level[person] = people.legExit[person * MAX_LEGS + leg]
+    this.continueTrip(person, people.legCount[person] - leg - 1)
+  }
+
+  private finishTrip(person: number): void {
+    const { stats, people } = this.world
+    stats.trips++
+    const room = this.destinationRoom(person)
+    if (!room) {
+      this.leaveTower(person)
+      return
+    }
+    people.state[person] = PersonState.InRoom
+    room.present++
+    this.listener.onArrived(person, room)
+  }
+
+  private leaveTower(person: number): void {
+    const { people } = this.world
+    people.state[person] = PersonState.Outside
+    people.destination[person] = OUTSIDE_ROOM
+    this.listener.onLeftTower(person)
+  }
+
+  private joinQueue(person: number, shaft: Shaft, exit: number): void {
+    const { people, tick } = this.world
+    const call = callIndex(people.level[person], exit > people.level[person] ? UP : DOWN)
+    const tail = shaft.queueTail[call]
+    if (tail === NOBODY) {
+      shaft.queueHead[call] = person
+      shaft.callStart[call] = tick
+    } else {
+      people.nextInQueue[tail] = person
+    }
+    shaft.waitingTotal++
+    shaft.queueTail[call] = person
+    const slot = shaft.queueSize[call]++ % MAX_QUEUE_SLOTS
+    people.x[person] = Math.max(0, (shaft.x - 0.5) * UNITS_PER_CELL - slot * QUEUE_SPACING_UNITS)
+    people.waitStart[person] = tick
+    people.state[person] = PersonState.Waiting
+  }
+
+  private moveCars(shaft: Shaft): void {
+    for (let car = 0; car < shaft.activeCars; car++) {
+      const target = shaft.chooseTarget(car, this.world.tick)
+      if (target === shaft.carLevel[car]) this.exchangePassengers(shaft, car)
+      else if (target !== -1) this.moveCarToward(shaft, car, target)
+      else this.parkCar(shaft, car)
+    }
+  }
+
+  private moveCarToward(shaft: Shaft, car: number, target: number): void {
+    const distance = target - shaft.carLevel[car]
+    shaft.carLevel[car] += Math.max(-shaft.speed, Math.min(shaft.speed, distance))
+  }
+
+  private parkCar(shaft: Shaft, car: number): void {
+    const priority = shaft.priorities[slotIndex(this.world.tick)]
+    const parking = { up: shaft.served.indexOf(1), down: shaft.served.lastIndexOf(1), balanced: shaft.spreadLevel(car) }[priority]
+    if (parking !== -1) this.moveCarToward(shaft, car, parking)
+  }
+
+  private exchangePassengers(shaft: Shaft, car: number): void {
+    const { people } = this.world
+    const level = shaft.carLevel[car]
+    const firstSeat = car * shaft.capacity
+    let load = 0
+    for (let seat = 0; seat < shaft.carLoad[car]; seat++) {
+      const person = shaft.passengers[firstSeat + seat]
+      const exit = people.legExit[person * MAX_LEGS + people.legIndex[person]]
+      if (exit === level) this.finishLeg(person)
+      else shaft.passengers[firstSeat + load++] = person
+    }
+    shaft.exitsAt[car * shaft.levels + level] = 0
+
+    const call = callIndex(level, shaft.carBoardDirection[car])
+    while (load < shaft.capacity && shaft.queueHead[call] !== NOBODY) {
+      const person = shaft.queueHead[call]
+      shaft.queueHead[call] = people.nextInQueue[person]
+      people.nextInQueue[person] = NOBODY
+      shaft.queueSize[call]--
+      shaft.waitingTotal--
+      shaft.passengers[firstSeat + load++] = person
+      shaft.exitsAt[car * shaft.levels + people.legExit[person * MAX_LEGS + people.legIndex[person]]]++
+      people.state[person] = PersonState.Riding
+      people.x[person] = shaft.x * UNITS_PER_CELL
+      this.recordWait(person, shaft, level)
+    }
+    if (shaft.queueHead[call] === NOBODY) shaft.queueTail[call] = NOBODY
+    else shaft.callStart[call] = people.waitStart[shaft.queueHead[call]]
+    shaft.carLoad[car] = load
+    shaft.releaseClaim(car)
+  }
+
+  private addWait(person: number, minutes: number): void {
+    const { people } = this.world
+    people.tripWait[person] += minutes
+    people.tripOverwait[person] += Math.max(0, minutes - MOOD.waitFreeMinutes)
+  }
+
+  private recordWait(person: number, shaft: Shaft, level: number): void {
+    const { people, stats, tick } = this.world
+    const minutes = tick - people.waitStart[person]
+    this.addWait(person, minutes)
+    shaft.recordWait(slotIndex(tick), level, minutes)
+    stats.boardings++
+    stats.waitTicks += minutes
+    stats.longestWait = Math.max(stats.longestWait, minutes)
+  }
+}
