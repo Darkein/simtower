@@ -4,6 +4,8 @@ import DigitText from './DigitText.vue'
 defineProps<{ label: string }>()
 /** From 0 to 1. */
 const volume = defineModel<number>({ required: true })
+/** A finger that starts here to scroll the menu changes nothing. */
+let before = volume.value
 const percent = () => Math.round(volume.value * 100)
 </script>
 
@@ -11,14 +13,14 @@ const percent = () => Math.round(volume.value * 100)
   <label class="slider">
     <span>{{ label }}</span>
     <output><DigitText :text="percent()" :size="26" /> sur 100</output>
-    <input type="range" :aria-label="label" min="0" max="100" step="5" :value="percent()" :style="{ '--value': `${percent()}%` }" @input="volume = Number(($event.target as HTMLInputElement).value) / 100" />
+    <input type="range" :aria-label="label" min="0" max="100" step="5" :value="percent()" :style="{ '--value': `${percent()}%` }" @pointerdown="before = volume" @pointercancel="volume = before" @input="volume = Number(($event.target as HTMLInputElement).value) / 100" />
   </label>
 </template>
 
 <style scoped>
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 12px; margin-top: 10px; }
 output { font-weight: 600; }
-input { grid-column: 1 / -1; appearance: none; width: 100%; height: 44px; background: none; cursor: pointer; border-radius: var(--radius); }
+input { grid-column: 1 / -1; appearance: none; width: 100%; height: 44px; background: none; touch-action: pan-y; cursor: pointer; border-radius: var(--radius); }
 input:focus-visible { outline: none; box-shadow: none; }
 input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--ring); outline-offset: 2px; }
 input:focus-visible::-moz-range-thumb { outline: 3px solid var(--ring); outline-offset: 2px; }

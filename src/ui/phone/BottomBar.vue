@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { plural } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -15,7 +16,7 @@ const toggle = (panel: 'build' | 'views' | 'requests') => game.openPanel(game.ui
     <SpeedKey />
     <button data-test="open-views" :aria-expanded="game.ui.panel === 'views'" @click="toggle('views')"><AppIcon name="views" />Vues</button>
     <button class="button major" data-test="open-build" @click="toggle('build')"><AppIcon name="plus" />Construire</button>
-    <button data-test="open-requests" :aria-label="`Demandes, ${cards.length}${placelessIncident ? ', dont un incident sans étage' : ''}`" @click="toggle('requests')"><AppIcon name="requests" /><DigitText :text="cards.length" data-test="request-count" /><span>Demandes</span><i v-if="placelessIncident" class="placeless">!</i></button>
+    <button data-test="open-requests" :aria-label="`${plural(cards.length, 'demande')}${placelessIncident ? ', dont un incident sans étage' : ''}`" @click="toggle('requests')"><AppIcon name="requests" /><DigitText :text="cards.length" data-test="request-count" /><span>{{ cards.length > 1 ? 'Demandes' : 'Demande' }}</span><i v-if="placelessIncident" class="placeless">!</i></button>
     <button data-test="open-menu" @click="game.ui.dialog = 'menu'"><AppIcon name="menu" />Menu</button>
   </nav>
 </template>

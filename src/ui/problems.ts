@@ -1,34 +1,43 @@
 import { computed, shallowRef, watch } from 'vue'
 import { SHAFTS } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
-import { PROBLEM_NAMES, formatFloor, plural } from '../data/texts.ts'
+import { PROBLEM_NAMES, floorName, plural } from '../data/texts.ts'
 import { PROBLEM_KINDS, type Problem, type ProblemGroup, type ProblemKind } from '../render/viewApi.ts'
 import type { Target } from '../sim/commands.ts'
 import type { ShaftView } from '../worker/protocol.ts'
 import { useUi } from './context.ts'
 
+/** A power cut hits many rooms, and is still one incident. */
+function describeIncident(problems: Problem[]): string | undefined {
+  const { incident } = problems[0]
+  if (!incident || problems.some((other) => other.incident?.request !== incident.request)) return undefined
+  const { title } = REQUEST_TEXTS[incident.template]
+  return problems.length === 1 ? title : `${title}, ${plural(problems.length, 'pièce')}`
+}
+
 /** What is wrong, said once for the whole group: « 5 pièces sales ». */
-function describeGroup({ kind, problems: [first, ...others] }: ProblemGroup): string {
-  const count = others.length + 1
+function describeGroup({ kind, problems }: ProblemGroup): string {
+  const [first] = problems
+  const count = problems.length
+  const incident = describeIncident(problems)
+  if (incident) return incident
   if (kind === 'dirt') return plural(count, 'pièce sale', 'pièces sales')
-  if (kind === 'wait' && count === 1) return first.minutes ? `${plural(first.minutes, 'minute')} d'attente` : 'trop longue'
+  if (kind === 'wait' && count === 1) return first.minutes ? `${plural(first.minutes, 'minute')} d’attente` : 'trop longue'
   if (kind === 'wait') return `trop longue à ${count} étages`
-  if (kind === 'noise' && !first.incident) return plural(count, 'pièce mécontente du bruit', 'pièces mécontentes du bruit')
-  return count === 1 && first.incident ? REQUEST_TEXTS[first.incident.template].title : plural(count, 'problème')
+  return kind === 'noise' ? plural(count, 'pièce mécontente du bruit', 'pièces mécontentes du bruit') : plural(count, 'problème')
 }
 
 /** Two or three words, for the labels of the whole tower. */
 export function describeShortly({ kind, problems }: ProblemGroup): string {
   const [first] = problems
   if (kind === 'wait' && first.minutes) return `${first.minutes} min`
-  if (problems.length === 1 && first.incident) return REQUEST_TEXTS[first.incident.template].title
-  return plural(problems.length, kind === 'breakdown' || kind === 'wait' ? 'problème' : 'pièce')
+  return describeIncident(problems) ?? plural(problems.length, kind === 'breakdown' || kind === 'wait' ? 'problème' : 'pièce')
 }
 
 const PATH_WORDS = { up: 'plus haut', down: 'plus bas', left: 'plus à gauche', right: 'plus à droite' }
 
 function pathOf({ direction, distance }: ProblemGroup): string {
-  if (!direction) return "à l'écran"
+  if (!direction) return 'à l’écran'
   const isVertical = direction === 'up' || direction === 'down'
   return isVertical ? `${plural(distance, 'étage')} ${PATH_WORDS[direction]}` : PATH_WORDS[direction]
 }
@@ -36,11 +45,10 @@ function pathOf({ direction, distance }: ProblemGroup): string {
 /** Everything the key shows, for screen readers. */
 export function groupLabel(group: ProblemGroup, shown: Problem): string {
   const isOneOfMany = group.problems.length > 1
-  const floor = shown.floor < 0 ? `moins ${-shown.floor}` : String(shown.floor)
-  return [PROBLEM_NAMES[group.kind], group.isUrgent && 'urgent', describeGroup(group), `étage ${floor}${isOneOfMany ? " d'abord" : ''}`, pathOf(group)].filter(Boolean).join(', ')
+  return [PROBLEM_NAMES[group.kind], group.isUrgent && 'urgent', describeGroup(group), `${floorName(shown.floor).toLowerCase()}${isOneOfMany ? ' d’abord' : ''}`, pathOf(group)].filter(Boolean).join(', ')
 }
 
-export const problemTitle = ({ kind, floor }: Problem) => `${PROBLEM_NAMES[kind]}, étage ${formatFloor(floor)}`
+export const problemTitle = ({ kind, floor }: Problem) => `${PROBLEM_NAMES[kind]}, ${floorName(floor).toLowerCase()}`
 
 /** The problem the player was last taken to, and what was selected for it. Shared by the keys and by « Problème suivant ». */
 const shown = shallowRef<{ key: string; target?: Target }>()

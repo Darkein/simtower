@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { PROJECT_DAYS } from '../data/policies.ts'
-import { PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatCount, formatRating } from '../data/texts.ts'
+import { PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatCount, formatRating, plural } from '../data/texts.ts'
 import { dayOf, isWeekend, timeOfDay } from '../sim/time.ts'
 import type { GameStatus } from '../worker/protocol.ts'
 import { useStatus } from './context.ts'
@@ -23,7 +23,14 @@ interface Aim {
   isReady: boolean
 }
 
-const goalLines = (status: GameStatus): GoalLine[] => status.conditions.map((condition) => ({ ...conditionText(condition), isDone: condition.isDone }))
+/** No visitor has given an opinion yet: the starting reputation would look like a real one. */
+const hasReviews = (status: GameStatus) => status.establishments.some(({ reviewCount }) => reviewCount > 0)
+
+const goalLines = (status: GameStatus): GoalLine[] => status.conditions.map((condition) => {
+  const line = { ...conditionText(condition), isDone: condition.isDone }
+  if (condition.name !== 'reputation' || hasReviews(status)) return line
+  return { ...line, value: undefined, goal: `pas encore d’avis, ${line.goal}`, isDone: false }
+})
 
 function aimOf(status: GameStatus, goals: GoalLine[]): Aim {
   const { star, project, isFinished, population } = status
@@ -32,13 +39,10 @@ function aimOf(status: GameStatus, goals: GoalLine[]): Aim {
   if (!project) return { title: 'Grand projet', short: 'Grand projet', details: ['Choisis tes trois politiques pour le lancer.'], isReady: false }
   const { name } = ROOM_TEXTS[project.room]
   const done = goals.filter(({ isDone }) => isDone).length
-  const conditions = `${done} conditions sur ${goals.length}`
+  const conditions = `${plural(done, 'condition')} sur ${goals.length}`
   if (!project.isStarted) return { title: name, short: `${name.split(' ')[0]}, à construire`, details: ['À construire, onglet Grand projet.', conditions], isReady: done === goals.length }
-  return { title: name, short: `${name.split(' ')[0]}, ${project.days} jours sur ${PROJECT_DAYS}`, details: [`Travaux, ${project.days} jours sur ${PROJECT_DAYS}`, conditions], isReady: done === goals.length }
+  return { title: name, short: `${name.split(' ')[0]}, ${plural(project.days, 'jour')} sur ${PROJECT_DAYS}`, details: [`Travaux, ${plural(project.days, 'jour')} sur ${PROJECT_DAYS}`, conditions], isReady: done === goals.length }
 }
-
-/** No visitor has given an opinion yet: the starting reputation would look like a real one. */
-const hasReviews = (status: GameStatus) => status.establishments.some(({ reviewCount }) => reviewCount > 0)
 
 /** What the player reads at rest, in words. */
 export function useSummary() {

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { LAST_STAR } from '../data/balance.ts'
+import { HALL_LEVEL_STEP } from '../data/catalog.ts'
 import { PROJECT_DAYS } from '../data/policies.ts'
-import { PROBLEM_NAMES, ROOM_TEXTS, formatFloor } from '../data/texts.ts'
+import { PROBLEM_NAMES, ROOM_TEXTS, floorName, formatFloor, plural } from '../data/texts.ts'
 import type { FloorMark, ProblemGroup } from '../render/viewApi.ts'
 import { useStatus, useUi } from './context.ts'
 import { layout } from './layout.ts'
@@ -19,10 +20,12 @@ const status = useStatus()
 const { groups, show } = useProblems()
 const { cards } = useRequests()
 
-const HALL_STEP = 15
 const isPhone = computed(() => layout.kind === 'phone')
 /** The board of the requests takes the right side: the problems go to the left. */
 const areRequestsOpen = computed(() => !isPhone.value && game.ui.panel === 'requests')
+/** Below this width, the tower needs the place of the problem labels. The keys and the board name them too. */
+const FLAGS_BESIDE_BOARD_FROM_PX = 1700
+const hasFlags = computed(() => !areRequestsOpen.value || (layout.width >= FLAGS_BESIDE_BOARD_FROM_PX && groups.value.length > 0))
 const FLAG_GAP = 14
 /** Room kept for the aim above the labels, and for the buttons below. */
 const PHONE_MARGINS = { top: 240, bottom: 236 }
@@ -40,7 +43,7 @@ function update(): void {
   const [ground, above] = [view.screenOf(0, 0).y, view.screenOf(0, 1).y]
   const cell = view.screenOf(1, 0).x - view.screenOf(0, 0).x
   edges.value = { left: view.screenOf(start, 0).x - cell / 2, right: view.screenOf(end, 0).x - cell / 2, ground, floorHeight: ground - above, bottom: ground, top: 0 }
-  floors.value = view.floorMarks().filter(({ floor }) => floor % HALL_STEP === 0)
+  floors.value = view.floorMarks().filter(({ floor }) => floor % HALL_LEVEL_STEP === 0)
 }
 let stop = () => {}
 onMounted(() => {
@@ -70,7 +73,7 @@ function spread<Item extends { level: number }>(items: Item[], height: number) {
 }
 const flags = computed(() => spread(groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level })), flagHeight.value))
 const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
-const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { left: `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
+const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { '--left': `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
 
 const project = computed(() => {
   const { project: current, isFinished } = status.value
@@ -82,18 +85,18 @@ const project = computed(() => {
 <template>
   <div class="marks">
     <template v-if="areRequestsOpen">
-      <i v-cover="'left'" class="room at-start" :class="{ slim: layout.isCompact }"></i>
+      <i v-cover="'left'" class="room at-start" :class="{ slim: !hasFlags }"></i>
       <i v-cover="'right'" class="room at-end"></i>
     </template>
     <span v-for="{ floor, bottom, height } in floors" :key="floor" class="floor" :style="{ left: `${edges.left - (isPhone ? 34 : 52)}px`, top: `${bottom - height / 2}px` }" aria-hidden="true"><DigitText :text="formatFloor(floor)" /></span>
-    <div v-if="!areRequestsOpen || !layout.isCompact" role="group" aria-label="Problèmes">
+    <div v-if="hasFlags" role="group" aria-label="Problèmes">
       <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? 'at-left' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
         <ProblemSign :kind="group.kind" :size="isPhone ? 24 : 32" /><DigitText :text="formatFloor(group.problems[0].floor)" /><span><b>{{ PROBLEM_NAMES[group.kind] }}</b><span>{{ describeShortly(group) }}</span></span>
       </button>
     </div>
-    <button v-if="project && !isPhone && !areRequestsOpen" class="walnut flat flag at-left site" :style="{ right: `${layout.width - edges.left + 60}px`, top: `${project.y}px`, '--shift': '0px' }" data-test="flag-project" @click="view.centerOn(project.room.x + 5, project.room.level + 1)"><AppIcon name="project" :size="32" /><span><b>{{ project.name }}</b><span>Travaux, {{ project.days }} jours sur {{ PROJECT_DAYS }}</span></span></button>
+    <button v-if="project && !isPhone && !areRequestsOpen" class="walnut flat flag at-left site" :style="{ right: `${layout.width - edges.left + 60}px`, top: `${project.y}px`, '--shift': '0px' }" data-test="flag-project" @click="view.centerOn(project.room.x + 5, project.room.level + 1)"><AppIcon name="project" :size="32" /><span><b>{{ project.name }}</b><span>Travaux, {{ plural(project.days, 'jour') }} sur {{ PROJECT_DAYS }}</span></span></button>
     <div v-if="areRequestsOpen" role="group" aria-label="Lieux des demandes">
-      <button v-for="{ card, y } in tickets" :key="card.id" class="walnut flat ticket" :style="{ left: `${edges.right + 6}px`, top: `${y}px` }" :aria-label="`${card.title}, étage ${card.floor}`" @click="emit('showRequest', card)"><AppIcon :name="card.icon" :size="22" /><DigitText :text="formatFloor(card.floor!)" /></button>
+      <button v-for="{ card, y } in tickets" :key="card.id" class="walnut flat ticket" :style="{ left: `${edges.right + 6}px`, top: `${y}px` }" :aria-label="`${card.title}, ${floorName(card.floor!).toLowerCase()}`" @click="emit('showRequest', card)"><AppIcon :name="card.icon" :size="22" /><DigitText :text="formatFloor(card.floor!)" /></button>
     </div>
   </div>
 </template>
@@ -113,6 +116,8 @@ button { pointer-events: auto; }
 .flag b { display: block; font: 400 24px/1.05 var(--title); }
 .flag > span > span { display: block; line-height: 1.25; }
 .flag::before { content: ''; position: absolute; top: calc(50% - 7px + clamp(-20px, var(--shift), 20px)); width: 14px; height: 14px; background: inherit; rotate: 45deg; }
+/* Beside the tower, or over its edge rather than out of the screen. */
+.at-right { left: var(--left); transform: translate(min(0px, 100vw - 8px - var(--left) - 100%), -50%); }
 .at-right::before { left: -6px; }
 .at-left::before { right: -6px; }
 .urgent { background: var(--alert-fill); color: var(--alert-ink); box-shadow: 0 0 0 1.5px var(--rim), 0 0 0 3px var(--outline), var(--shadow-raised); }

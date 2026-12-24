@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { PLACE_IDS, type PlaceId } from '../../data/places.ts'
 import { PLACE_LOCKS, PLACE_TEXTS } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
@@ -13,6 +13,12 @@ const { game } = useUi()
 const isOpen = computed(() => settings.finishedTowers >= PLACE_IDS.indexOf(place))
 const FOLDED_PERKS = 2
 const perks = computed(() => (isFolded ? PLACE_TEXTS[place].perks.slice(0, FOLDED_PERKS) : PLACE_TEXTS[place].perks))
+/** Asks twice before leaving the current game. */
+const isConfirming = ref(false)
+function start(): void {
+  if (game.status.value && !isConfirming.value) isConfirming.value = true
+  else void game.newGame(place)
+}
 /** Relative to the page: the game may be served from a subfolder. */
 const picture = `./ui/place-${place}.png`
 </script>
@@ -24,7 +30,7 @@ const picture = `./ui/place-${place}.png`
       <slot name="head"><h3 class="title">{{ PLACE_TEXTS[place].name }}</h3></slot>
       <p v-if="!isFolded" class="about">{{ PLACE_TEXTS[place].about }}</p>
       <ul><li v-for="perk in perks" :key="perk"><FineText :text="perk" /></li></ul>
-      <button v-if="isOpen" class="button strong" :data-test="`new-${place}`" @click="game.newGame(place)">Bâtir ici<span class="hidden-text">, {{ PLACE_TEXTS[place].name }}</span></button>
+      <button v-if="isOpen" class="button strong" :data-test="`new-${place}`" @click="start">{{ isConfirming ? 'Quitter la partie ?' : 'Bâtir ici' }}<span class="hidden-text">, {{ PLACE_TEXTS[place].name }}</span></button>
       <p v-else class="lock" :data-test="`locked-${place}`"><AppIcon name="key" :size="20" /><span>{{ PLACE_LOCKS[place] }}</span></p>
     </div>
   </article>

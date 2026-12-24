@@ -4,6 +4,7 @@ import { ROOMS } from '../../data/catalog.ts'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
 import { useUi } from '../context.ts'
+import { layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -49,7 +50,7 @@ function showRoom({ room, key }: ReviewCard): void {
           <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" :size="30" /></button>
           <button class="tab" role="tab" data-test="tab-reviews" :aria-selected="!areRequests" @click="showReviews">Avis</button>
         </div>
-        <FoldButton v-model="isUnfolded" folded-label="Agrandir" />
+        <FoldButton v-if="!layout.isLandscape" v-model="isUnfolded" folded-label="Agrandir" />
       </div>
     </template>
     <div class="content" role="tabpanel">
@@ -65,7 +66,7 @@ function showRoom({ room, key }: ReviewCard): void {
       <template v-else>
         <p v-if="reviews.length === 0" class="empty">Les premiers avis arrivent après une journée de visites.</p>
         <template v-else>
-          <p class="help">Les {{ reviews.length }} derniers avis, notes sur 5. Un appui montre la pièce.</p>
+          <p class="help">{{ reviews.length === 1 ? 'Le dernier avis, note' : `Les ${reviews.length} derniers avis, notes` }} sur 5. Un appui montre la pièce.</p>
           <div class="paper lines"><ReviewLine v-for="review in reviews" :key="review.key" :review="review" :is-chosen="chosenReview === review.key" @click="showRoom(review)" /></div>
         </template>
       </template>

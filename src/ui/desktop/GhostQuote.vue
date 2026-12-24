@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { requestAnsweredBy } from '../requests.ts'
-import { toolName } from '../building.ts'
+import { formatMoney, floorName } from '../../data/texts.ts'
+import { designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -26,6 +27,11 @@ const parts = computed(() => {
   const amount = rest.join(' : ')
   return { place, amount, isPrice: /\d.*€$/.test(amount) }
 })
+/** What a click would demolish, and what it gives back. */
+const condemned = computed(() => {
+  const { target } = game.ui.hint ?? {}
+  return target && game.building.value ? designate(target, game.building.value) : undefined
+})
 const position = computed(() => {
   const { hint } = game.ui
   const area = rect.value ?? (hint && { x: hint.x, y: hint.y, width: 18, height: 0 })
@@ -37,15 +43,22 @@ const position = computed(() => {
 
 <template>
   <div v-if="game.ui.tool && position && (game.ui.hint || view.placement.value)" class="paper quote" :style="position" data-test="quote" role="status">
-    <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" :size="30" /></p>
-    <p><FineText :text="parts.place" /></p>
-    <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
-    <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
+    <template v-if="condemned">
+      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" :size="30" /></p>
+      <p>{{ floorName(condemned.floor) }}</p>
+      <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.isConfirming ? 'Clique encore pour démolir.' : game.ui.hint?.text }}</p>
+    </template>
+    <template v-else>
+      <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" :size="30" /></p>
+      <p><FineText :text="parts.place" /></p>
+      <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
+      <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.quote { position: absolute; z-index: 3; padding: 9px 14px 11px; line-height: 1.3; pointer-events: none; }
+.quote { position: absolute; z-index: 3; padding: 9px 14px 11px; line-height: 1.3; pointer-events: none !important; }
 .row { gap: 22px; }
 .refusal, .answer { display: flex; align-items: center; gap: 5px; margin: 4px 0 0 -2px; font-weight: 600; line-height: 1.2; }
 .answer { color: var(--plus); }

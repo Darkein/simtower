@@ -16,14 +16,15 @@
   --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 }
 
+/* Each material has its own colour until its picture arrives. */
 .night {
   --second: #57432e; --loss: #97220f; --plus: #29552f; --tag: #e9d9b6; --card-off: #f6f0e5;
-  --walnut: url('/ui/walnut-night.webp'); --walnut-flat: url('/ui/walnut-flat-night.webp'); --leather: url('/ui/leather-night.webp'); --paper: url('/ui/paper-night.webp');
+  --walnut: #362115 url('/ui/walnut-night.webp'); --walnut-flat: #362115 url('/ui/walnut-flat-night.webp'); --leather: #3e1b2d url('/ui/leather-night.webp'); --paper: #dfcfaf url('/ui/paper-night.webp');
   --column-glow: radial-gradient(190px 250px at 42% 84px, #ffc77a47, #ffc77a00), linear-gradient(#0c060300 45%, #0c060352);
   --header-glow: radial-gradient(240px 90px at 30% 100%, #ffc77a33, #ffc77a00), linear-gradient(#0c0603 20px, #0c060300 60px);
 }
 .day {
   --second: #65503a; --loss: #b02a12; --plus: #2c6137; --tag: #f6ecd5; --card-off: #f8f3ea;
-  --walnut: url('/ui/walnut-day.webp'); --walnut-flat: url('/ui/walnut-flat-day.webp'); --leather: url('/ui/leather-day.webp'); --paper: url('/ui/paper-day.webp');
+  --walnut: #4d301e url('/ui/walnut-day.webp'); --walnut-flat: #4d301e url('/ui/walnut-flat-day.webp'); --leather: #4e2439 url('/ui/leather-day.webp'); --paper: #f2ead9 url('/ui/paper-day.webp');
   --column-glow: linear-gradient(#0000, #0000); --header-glow: linear-gradient(#0000, #0000);
 }

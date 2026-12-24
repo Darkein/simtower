@@ -53,7 +53,7 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
       </div>
     </div>
     <div class="aims" :class="{ tight: isTight }">
-      <AimBlock />
+      <div class="goals scrolls"><AimBlock /></div>
       <OfferButtons v-if="hasOffer" :is-compact="layout.isCompact" />
     </div>
     <div class="bottom">
@@ -78,7 +78,10 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
 .column { position: absolute; inset: 0 auto 0 0; z-index: 3; width: var(--column); padding: 12px 14px 4px; display: flex; flex-direction: column; background: var(--column-glow), var(--walnut) 0 0 / 300px 1000px; }
 .top { display: grid; gap: 8px; }
 .bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.aims { flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.aims { flex: 1; min-height: 0; padding: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+/* On a very low window the goals scroll: they never go under the buttons. */
+.goals { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.goals > :deep(*) { flex: none; }
 .moment { display: grid; grid-template-columns: auto 1fr; gap: 10px 13px; align-items: center; }
 .date { position: relative; z-index: 1; font: 500 var(--t-note)/1.2 var(--text); }
 .date span { display: block; }
@@ -119,13 +122,19 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
 .compact .money .digits { --t: 36px; margin-bottom: 4px; }
 .compact .money .long .digits { --t: 33px; }
 .compact .money p + p { line-height: 1; }
-.compact .aims { padding: 2px 0; }
+.compact .aims { padding: 0; gap: 4px; }
 .compact .bottom { gap: 5px; }
 .compact .major { min-height: 46px; font-size: 28px; }
 .compact .pile { grid-template-columns: 1fr 1fr 1fr; }
-.compact .rank { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-height: 56px; margin: 0; padding: 5px 0 0; font-size: 14px; line-height: 1; text-align: center; }
+.compact .rank { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 62px; margin: 0; padding: 2px 0 0; font-size: 14px; line-height: 1; text-align: center; }
 .compact .rank + .rank { border-top: 0; }
-.compact .rank .digits { --t: 24px; position: absolute; right: 2px; top: 7px; margin: 0; }
-.compact .rank[aria-pressed='true'] { width: 100%; margin: 0; padding: 5px 0 0; box-shadow: inset 0 -3px 0 var(--lamp); }
+.compact .rank .digits { --t: 24px; position: absolute; right: 2px; top: 4px; margin: 0; }
+.compact .rank[aria-pressed='true'] { width: 100%; margin: 0; padding: 2px 0 0; box-shadow: inset 0 -3px 0 var(--lamp); }
 .compact .placeless { position: absolute; left: 2px; top: 2px; margin: 0; width: 18px; height: 18px; font-size: 14px; }
+@media (max-height: 719px) {
+  .clock-face, .date span:first-child { display: none; }
+  .compact .moment { grid-template-columns: auto 1fr; }
+  .compact .time { grid-area: 1 / 1; }
+  .compact .time .digits { --t: 48px; }
+}
 </style>

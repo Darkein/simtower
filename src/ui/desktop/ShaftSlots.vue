@@ -16,7 +16,7 @@ const scale = () => Math.max(WAIT_LIMIT * 2, ...detail.slotWait)
 <template>
   <div class="section">
     <p class="title">Attente moyenne et priorité</p>
-    <p class="legend"><span class="second"><template v-if="detail.boardings > 0">Moyennes d'hier.<br />Le trait marque {{ WAIT_LIMIT }} min.</template><template v-else>Pas encore de trajet mesuré.</template></span><span>Priorité des<br />cabines libres</span></p>
+    <p class="legend"><span class="second"><template v-if="detail.boardings > 0">Moyennes d’hier.<br />Le trait marque {{ WAIT_LIMIT }} min.</template><template v-else>Pas encore de trajet mesuré.</template></span><span>Priorité des<br />cabines libres</span></p>
     <ul>
       <li v-for="{ index, name, hours, minutes, wait, isLong, priority } in slots" :key="index">
         <span><b>{{ name }}</b><span class="second">{{ hours }}</span></span>

@@ -19,7 +19,7 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 <template>
   <button v-if="item.lock" class="closed" aria-disabled="true" :title="item.about" :data-test="`build-${item.id}`"><AppIcon name="key" :size="34" /><span class="title">{{ item.name }}</span><span><template v-for="(line, index) in item.lock" :key="line"><br v-if="index > 0" /><FineText :text="line" /></template></span></button>
   <button v-else class="paper card" :aria-pressed="isChosen" :aria-disabled="item.isTooExpensive || undefined" :title="item.about" :data-test="`build-${item.id}`" @click="!item.isTooExpensive && emit('choose')">
-    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="scale" /><span v-if="item.isTooExpensive" class="missing">Pas assez d'argent</span></span>
+    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="scale" /><span v-if="item.isTooExpensive" class="missing">Pas assez d’argent</span></span>
     <span class="name">{{ item.name }}</span>
     <DigitText :text="formatMoney(item.price)" class="price" />
     <span v-if="item.demand" class="pair"><span><DigitText :text="formatCount(item.demand.wanted)" />Demande</span><span><DigitText :text="formatCount(item.demand.offered)" />Places</span></span>
@@ -41,13 +41,15 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 .closed { flex: none; width: 132px; align-self: center; display: grid; gap: 7px; padding-left: 8px; line-height: 1.25; color: #d5bcc7; cursor: not-allowed; }
 .closed .icon { margin-left: -3px; }
 .closed .title { color: var(--ivory); overflow-wrap: anywhere; }
-.night .card:not([aria-pressed='true'], [aria-disabled='true'], :hover) { filter: brightness(.93); }
-.card:hover:not([aria-disabled='true']) { translate: 0 -3px; }
+.night .card:not([aria-pressed='true'], [aria-disabled='true']) { filter: brightness(.93); }
+@media (hover: hover) { .card:hover:not([aria-disabled='true']) { translate: 0 -3px; filter: none; } }
 .card[aria-pressed='true'] { translate: 0 -7px; box-shadow: 0 0 0 3.5px var(--lamp), 0 0 0 5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a4d; }
 .card[aria-disabled='true'] { cursor: not-allowed; background-color: var(--card-off); background-blend-mode: multiply; box-shadow: 0 0 0 1px #0006; }
 .card[aria-disabled='true'] .price { color: var(--loss); }
 .card[aria-disabled='true'] .painted { filter: grayscale(.7) brightness(.55); }
 .compact .card { width: 166px; }
+.compact .name { font-size: 21px; }
+.compact .per-floor { font-stretch: 88%; }
 .compact .price { --t: 38px !important; }
 .compact .window { height: 68px; }
 
@@ -57,7 +59,7 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 .phone .name { font-size: 19px; margin-top: 7px; }
 .phone .card > .price { --t: 30px; margin: 3px 0 7px 5px; }
 .phone .pair { grid-template-columns: 67px 1fr; font-size: var(--t-legend); }
-.phone .per-floor { font-stretch: 85%; margin-bottom: 4px; letter-spacing: -.01em; }
+.phone .per-floor { font-stretch: 85%; margin-bottom: 4px; letter-spacing: -.01em; white-space: normal; }
 .phone .per-floor .digits { --t: 20px; }
 .phone .closed { width: auto; padding: 0 4px; align-self: center; }
 </style>

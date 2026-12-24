@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { floorName } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import { requestAnsweredBy } from '../requests.ts'
+import type { BuildCommand } from '../../sim/commands.ts'
 
 /** Arrows around the ghost. A shaft has a handle at each end, which also slides under the finger. */
-const { game, view, followGhost } = useUi()
+const { game, view, followGhost, freeHeight, scrollAtEdge } = useUi()
 const { rect, floors } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
 const NOTE_WIDTH = 210
+/** Three lines of it. */
+const NOTE_HEIGHT = 68
 
 const placement = computed(() => view.placement.value)
 const isShaft = computed(() => placement.value?.command?.type === 'buildShaft')
@@ -29,16 +33,20 @@ const note = computed(() => {
 })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? 80 + Math.min(400, window.innerWidth * 0.56) : 0)
-/** On the side where there is room. */
+/** On the side where there is room: a room has its label below, or above. */
 const notePlace = computed(() => {
   if (!rect.value) return {}
   const { x, y, width, height } = rect.value
   const right = window.innerWidth - sheetWidthOf()
   const room = { left: x - 38, right: right - x - width }
   const isRight = room.right >= room.left
-  const top = `${isShaft.value ? y + 14 : y + height + (isShaft.value ? 0 : 36)}px`
   const free = { from: 38 + NOTE_WIDTH / 2, to: right - 6 - NOTE_WIDTH / 2 }
-  if (!isShaft.value) return { left: `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`, translate: '-50%', top }
+  if (!isShaft.value) {
+    const isBelow = y + height + ARROW + NOTE_HEIGHT <= freeHeight().bottom
+    const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
+    return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${y - ARROW}px`, translate: '-50% -100%' }
+  }
+  const top = `${y + 14}px`
   const maxWidth = `${Math.min(NOTE_WIDTH, Math.max(room.left, room.right) - 58)}px`
   return isRight ? { left: `${x + width + 50}px`, top, maxWidth } : { right: `${window.innerWidth - x + 50}px`, top, maxWidth }
 })
@@ -52,20 +60,55 @@ function stretch(end: 'top' | 'bottom', by: number): void {
   followGhost()
 }
 
-let dragStart: { y: number; floors: number } | undefined
-function startDrag(event: PointerEvent): void {
+/** The end that a finger pulls, and how far the finger is from its middle. */
+let pulled: { end: 'top' | 'bottom'; y: number; offset: number } | undefined
+let timer = 0
+const EDGE_SCROLL_MS = 90
+/** The pulled end goes to the floor under the finger, even when only the view moves. */
+function followFinger(): void {
+  const current = placement.value
+  if (!pulled || !current) return
+  const basements = game.building.value?.size.basements ?? 0
+  const [ground, above] = [view.screenOf(0, 0).y, view.screenOf(0, 1).y]
+  const floor = (pulled.y - pulled.offset - ground) / (above - ground) - basements
+  const change = pulled.end === 'top' ? floor - 0.5 - current.topFloor : floor + 0.5 - current.bottomFloor
+  const floorsMoved = Math.round(change / step.value) * step.value
+  if (floorsMoved !== 0) view.stretchGhost(pulled.end, floorsMoved)
+}
+function startPull(event: PointerEvent, end: 'top' | 'bottom', y: number): void {
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  dragStart = { y: event.clientY, floors: 0 }
+  pulled = { end, y: event.clientY, offset: event.clientY - y }
+  timer = window.setInterval(() => {
+    if (!pulled) return
+    scrollAtEdge(pulled.y)
+    followFinger()
+  }, EDGE_SCROLL_MS)
 }
-function drag(event: PointerEvent, end: 'top' | 'bottom'): void {
-  if (!dragStart || !rect.value) return
-  const height = rect.value.height / (floors.value.top - floors.value.bottom + 1)
-  const wanted = Math.round((dragStart.y - event.clientY) / height / step.value) * step.value
-  if (wanted === dragStart.floors) return
-  view.stretchGhost(end, wanted - dragStart.floors)
-  dragStart.floors = wanted
+function pull({ clientY }: PointerEvent): void {
+  if (!pulled) return
+  const { top, bottom } = freeHeight()
+  pulled.y = Math.max(top + HALF, Math.min(bottom - HALF, clientY))
+  followFinger()
 }
-const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.y, name: `Étage du haut, ${floors.value.top}` }, { end: 'bottom' as const, y: rect.value.y + rect.value.height, name: `Étage du bas, ${floors.value.bottom}` }] : []))
+function stopPull(): void {
+  clearInterval(timer)
+  pulled = undefined
+}
+
+/** After a tap or a drag on the tower, the ghost, its arrows and its label come out from under the panels. */
+let commandBefore: BuildCommand | undefined
+const noteCommand = () => (commandBefore = placement.value?.command)
+const showMoved = ({ target }: PointerEvent) => target instanceof HTMLCanvasElement && placement.value?.command !== commandBefore && followGhost()
+onMounted(() => {
+  window.addEventListener('pointerdown', noteCommand)
+  window.addEventListener('pointerup', showMoved)
+})
+onBeforeUnmount(() => {
+  stopPull()
+  window.removeEventListener('pointerdown', noteCommand)
+  window.removeEventListener('pointerup', showMoved)
+})
+const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.y, name: `En haut, ${floorName(floors.value.top).toLowerCase()}` }, { end: 'bottom' as const, y: rect.value.y + rect.value.height, name: `En bas, ${floorName(floors.value.bottom).toLowerCase()}` }] : []))
 </script>
 
 <template>
@@ -73,7 +116,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
     <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="at(rect.x - 26, middle.y)" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
     <button class="arrow" aria-label="Vers la droite" data-test="ghost-right" :style="at(rect.x + rect.width + 26, middle.y)" @click="nudge(1, 0)"><AppIcon name="right" :size="28" /></button>
     <template v-if="isShaft">
-      <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startDrag" @pointermove="drag($event, end)" @pointerup="dragStart = undefined" @pointercancel="dragStart = undefined" @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
+      <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startPull($event, end, y)" @pointermove="pull" @pointerup="stopPull" @pointercancel="stopPull" @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
     </template>
     <template v-else>
       <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="at(middle.x, rect.y - 26)" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>

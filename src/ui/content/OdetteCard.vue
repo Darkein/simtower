@@ -34,5 +34,11 @@ const FIGURE_SCALE = 2
 .kind { font-size: var(--t-note); line-height: 1.2; padding-right: 36px; }
 h3 { font: 400 var(--t-title)/1.05 var(--title); margin: 7px 0 6px; }
 .reward { margin-top: 7px; font-size: var(--t-note); font-weight: 600; color: var(--plus); }
+@media (max-width: 599px) {
+  .odette { grid-template-columns: 68px 1fr; }
+  .odette > div { padding: 9px 12px 10px; }
+  h3 { margin: 3px 0 4px; }
+  .reward { margin-top: 4px; }
+}
 .fold { position: absolute; right: 0; top: 0; }
 </style>

@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#150c07" />
     <meta name="description" content="Bâtis une tour. Fais-la vivre. Soigne sa réputation." />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -10,9 +10,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="data:," />
     <title>Gratte-ciel</title>
+    <link rel="preload" href="/fonts/libre-caslon-display.ttf" as="font" type="font/ttf" crossorigin />
+    <style>
+      /* Shown until the script has arrived; LoadingScreen.vue takes over with the same look. */
+      html, body { margin: 0; height: 100%; background: #0b0805; }
+      #splash { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: 18px; color: #c2b295; font: 500 17px/1.3 Cabin, system-ui, sans-serif; }
+      #splash b { color: #f1e6cf; font: 400 clamp(56px, 14vw, 100px)/1 'Libre Caslon Display', Georgia, serif; }
+      #splash i { width: min(280px, 70vw); height: 6px; background: #2a1a10; border-radius: 3px; }
+    </style>
   </head>
   <body>
-    <div id="ui"></div>
+    <div id="ui"><div id="splash"><b>Gratte-ciel</b><span>La tour se prépare…</span><i></i></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

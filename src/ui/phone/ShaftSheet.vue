@@ -32,9 +32,9 @@ watch(() => detail.id, () => (isUnfolded.value = false))
     <div class="stack">
       <ShaftIncident :detail="detail" />
       <div class="waits">
-        <p class="row"><b>Attente moyenne d'hier</b><span class="second">Trop longue dès {{ WAIT_LIMIT }} min</span></p>
+        <p class="row"><b>Attente moyenne d’hier</b><span class="second">Trop longue au-delà de {{ WAIT_LIMIT }} min</span></p>
         <p v-if="detail.boardings === 0" class="second">Pas encore de trajet mesuré.</p>
-        <ul v-else><li v-for="{ index, name: slot, minutes, isLong } in slots" :key="index" :class="{ loss: isLong }"><span><DigitText :text="minutes" :size="34" /> min</span><span class="slot"><ProblemSign v-if="isLong" kind="wait" :size="18" />{{ slot }}</span></li></ul>
+        <ul v-else><li v-for="{ index, name: slot, minutes, isLong } in slots" :key="index" :class="{ loss: isLong }"><span><DigitText :text="minutes" :size="30" /> <span class="unit">min</span></span><span class="slot"><ProblemSign v-if="isLong" kind="wait" :size="18" />{{ slot }}</span></li></ul>
       </div>
       <p v-if="isUnfolded && busiest" class="busiest">{{ busiest }}</p>
       <ShaftAdvice v-if="isUnfolded" :detail="detail" />
@@ -56,10 +56,13 @@ watch(() => detail.id, () => (isUnfolded.value = false))
 
 <style scoped>
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.waits ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 9px; }
+.waits ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
 .waits li { display: grid; gap: 5px; padding-left: 8px; line-height: 1; border-left: 1px solid var(--paper-line); white-space: nowrap; }
 .waits .row { white-space: nowrap; }
 .narrow .waits .row { font-size: 14px; gap: 6px; }
+.narrow .waits li { padding-left: 5px; font-size: 14px; }
+.narrow .waits .digits { --t: 27px !important; }
+.unit { font-size: 14px; font-stretch: 80%; }
 .waits li.loss { font-weight: 600; }
 .slot { display: flex; align-items: center; gap: 4px; }
 li:not(.loss) .slot { color: var(--second); }

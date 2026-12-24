@@ -18,7 +18,7 @@ const { floors, extensions, toggleFloor, extend } = useShaft(() => detail)
   <div class="section extensions">
     <p class="title">Prolonger</p>
     <div>
-      <button v-for="{ id, floor, bottom, top, refusal } in extensions" :key="id" class="button outlined" :data-test="id" :disabled="Boolean(refusal)" @click="extend(bottom, top)">Jusqu'au {{ formatFloor(floor) }}</button>
+      <button v-for="{ id, floor, bottom, top, refusal } in extensions" :key="id" class="button outlined" :data-test="id" :disabled="Boolean(refusal)" @click="extend(bottom, top)">Jusqu’au {{ formatFloor(floor) }}</button>
     </div>
     <p v-for="refusal in new Set(extensions.flatMap((extension) => extension.refusal ?? []))" :key="refusal" class="second">{{ refusal }}</p>
   </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { formatMoney } from '../../data/texts.ts'
+import { floorName, formatMoney } from '../../data/texts.ts'
 import type { RoomDetail } from '../../worker/protocol.ts'
 import DemolishRow from '../content/DemolishRow.vue'
 import MoodBlock from '../content/MoodBlock.vue'
@@ -11,6 +11,7 @@ import RoomProblems from '../content/RoomProblems.vue'
 import { useUi } from '../context.ts'
 import { useDemolition } from '../demolition.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import FineText from '../parts/FineText.vue'
 import { useRoom } from '../rooms.ts'
 import BottomSheet from './BottomSheet.vue'
 import DecisionFoot from './DecisionFoot.vue'
@@ -30,11 +31,11 @@ function showNoise(): void {
 </script>
 
 <template>
-  <BottomSheet v-model:unfolded="isUnfolded" :label="`${name}, étage ${floorNumber}`" @close="game.select(undefined)">
+  <BottomSheet v-model:unfolded="isUnfolded" :label="`${name}, ${floorName(detail.floor).toLowerCase()}`" @close="game.select(undefined)">
     <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
     <div class="stack">
       <template v-if="isUnfolded">
-        <p class="second">{{ about }}</p>
+        <p class="second"><FineText :text="about" /></p>
         <RoomProblems :detail="detail" />
         <MoodBlock :detail="detail" />
         <button v-if="isNoisy" class="button link" data-test="show-noise" @click="showNoise"><AppIcon name="noise" />Voir le bruit dans la tour<AppIcon name="right" :size="18" /></button>
@@ -47,7 +48,7 @@ function showNoise(): void {
         <MoodBlock :detail="detail" is-short />
         <RoomProblems :detail="detail" is-short />
         <PriceChoice v-if="spec.income > 0" :detail="detail" is-short />
-        <p v-if="spec.income === 0" class="second">{{ about }}</p>
+        <p v-if="spec.income === 0" class="second"><FineText :text="about" /></p>
       </template>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>

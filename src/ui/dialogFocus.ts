@@ -2,9 +2,9 @@ import { onBeforeUnmount, onMounted, type ShallowRef } from 'vue'
 
 const FOCUSABLE = 'button:not(:disabled), select, input, [tabindex="0"]'
 
-/** The keyboard goes into the dialog, stays there, and comes back where it was. */
+/** The keyboard goes into the dialog, stays there, and comes back where it was. After a click it does not: the space bar must pause the game, not press the same button again. */
 export function useDialogFocus(dialog: Readonly<ShallowRef<HTMLElement | null>>): void {
-  const before = document.activeElement as HTMLElement | null
+  const before = document.querySelector<HTMLElement>(':focus-visible')
 
   function keepInside(event: KeyboardEvent): void {
     if (event.key !== 'Tab' || !dialog.value) return

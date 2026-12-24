@@ -37,7 +37,7 @@ export function useRoom(detail: () => RoomDetail) {
     const text = `${taken} sur ${spec.value.capacity}`
     return audience ? `${PUBLIC_NAMES[audience]}, ${text}` : text.replace(/^./, (letter) => letter.toUpperCase())
   })
-  const clients = computed(() => `${plural(detail().clientsToday, 'client')} aujourd'hui, ${detail().clientsYesterday} hier sur ${spec.value.capacity}`)
+  const clients = computed(() => `${plural(detail().clientsToday, 'client')} aujourd’hui, ${detail().clientsYesterday} hier`)
   const place = computed(() => {
     const { floor, type } = detail()
     const top = floor + heightOf(type) - 1
@@ -61,16 +61,16 @@ export function useRoom(detail: () => RoomDetail) {
     /** Under the name, at the top of the sheet. */
     subtitle: computed(() => (isLet.value ? occupancy.value : spec.value.use === 'client' ? clients.value : place.value)),
     floorNumber: computed(() => formatFloor(detail().floor)),
-    closedText: computed(() => (detail().closedMinutes > 0 ? `Fermé encore ${Math.ceil(detail().closedMinutes / 60)} h.` : undefined)),
+    closedText: computed(() => (detail().closedMinutes > 0 ? `Rouvre dans ${Math.ceil(detail().closedMinutes / 60)} h.` : undefined)),
     facts: computed<Fact[]>(() => {
       const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, rating, reviewCount, dirt } = detail()
       const { use, capacity, income, upkeep } = spec.value
       const facts: Fact[] = []
-      if (use === 'client') facts.push({ value: String(clientsToday), label: "Clients aujourd'hui" }, { value: String(clientsYesterday), label: `Clients hier sur ${capacity}` })
+      if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Places par jour' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
       if (upkeep > 0) facts.push({ value: formatMoney(upkeep), label: 'Charges par jour' })
       if (income > 0) {
-        facts.push(reviewCount > 0 ? { value: formatRating(rating), label: `Note sur 5, ${formatCount(reviewCount)} avis` } : { word: 'Aucune', label: "Note, pas encore d'avis" })
+        facts.push(reviewCount > 0 ? { value: formatRating(rating), label: `Note sur 5, ${formatCount(reviewCount)} avis` } : { word: 'Aucune', label: 'Note, pas encore d’avis' })
         facts.push({ word: dirt >= DIRTY_FROM ? 'Sale' : dirt > 0 ? 'Bientôt sale' : 'Propre', label: 'Propreté' })
       }
       return facts

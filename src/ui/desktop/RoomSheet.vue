@@ -6,6 +6,7 @@ import PriceChoice from '../content/PriceChoice.vue'
 import ProjectProgress from '../content/ProjectProgress.vue'
 import RoomFacts from '../content/RoomFacts.vue'
 import RoomProblems from '../content/RoomProblems.vue'
+import FineText from '../parts/FineText.vue'
 import { useDemolition } from '../demolition.ts'
 import { useRoom } from '../rooms.ts'
 import SideSheet from './SideSheet.vue'
@@ -17,7 +18,7 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
 
 <template>
   <SideSheet :title="name" :subtitle="isLet ? subtitle : place" :floor="floorNumber">
-    <p class="about">{{ about }}</p>
+    <p class="about"><FineText :text="about" /></p>
     <RoomProblems :detail="detail" class="problems" />
     <MoodBlock :detail="detail" />
     <ProjectProgress v-if="project" />

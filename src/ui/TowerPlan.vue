@@ -75,7 +75,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: pointer; image-rende
 .zoom { display: grid; justify-items: center; margin-top: 10px; }
 .zoom .button { padding: 0; }
 .whole { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; min-height: 66px; text-align: center; font-size: var(--t-note); line-height: 1.05; border-radius: var(--radius); }
-.whole:hover { background: #ffe9c414; }
+@media (hover: hover) { .whole:hover { background: #ffe9c414; } }
 .whole[aria-pressed='true'] { color: var(--ink); background: var(--brass); }
 .compact .plan { padding-top: 12px; }
 .bare { padding-top: 9px; border-radius: 5px 0 0 0; }

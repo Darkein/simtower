@@ -11,7 +11,7 @@ const percent = computed(() => Math.round(view.loadProgress.value * 100))
   <main class="loading">
     <h1>{{ GAME_NAME }}</h1>
     <template v-if="view.loadError.value">
-      <p role="alert">Les dessins du jeu n'ont pas pu être chargés. Vérifie ta connexion.</p>
+      <p role="alert">Les dessins du jeu n’ont pas pu être chargés. Vérifie ta connexion.</p>
       <button class="button major medium" data-test="retry" @click="view.retryLoading()">Réessayer</button>
     </template>
     <template v-else>

@@ -19,13 +19,15 @@ const incident = computed(() => {
 <template>
   <div v-if="detail.brokenCars > 0">
     <p><ProblemSign kind="breakdown" :size="32" /><span>Une cabine est en panne.</span></p>
-    <button v-if="incident?.repair" class="button urgent wide" data-test="repair" @click="answer(incident.id, true)">{{ incident.repair.label }}<DigitText :text="formatMoney(incident.repair.cost)" /></button>
+    <button v-if="incident?.repair" class="button urgent wide" :disabled="incident.repair.isTooExpensive" data-test="repair" @click="answer(incident.id, true)">{{ incident.repair.label }}<DigitText :text="formatMoney(incident.repair.cost)" /></button>
     <p v-else-if="incident?.isAccepted" class="second plain">Intervention en cours.</p>
+    <p v-if="incident?.repair?.isTooExpensive" class="lacking loss">Pas assez d’argent.</p>
   </div>
 </template>
 
 <style scoped>
 p { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; font-weight: 600; }
 .plain { display: block; margin-top: 8px; }
+.lacking { display: block; margin-top: 6px; }
 .button { margin-top: 10px; }
 </style>

@@ -10,7 +10,7 @@ defineProps<{ floor?: string; icon?: IconName }>()
 <template>
   <span class="key-tag">
     <svg class="string" viewBox="0 0 24 28" aria-hidden="true"><path d="M9 0Q7 16 12 27M16 0Q17 16 12 27" /></svg>
-    <DigitText v-if="floor" :text="floor" /><AppIcon v-else-if="icon" :name="icon" />
+    <DigitText v-if="floor" :text="floor" :class="{ long: floor.length > 2 }" /><AppIcon v-else-if="icon" :name="icon" />
   </span>
 </template>
 
@@ -19,13 +19,16 @@ defineProps<{ floor?: string; icon?: IconName }>()
 .key-tag::after { content: ''; position: absolute; inset: 4px; border: 1px solid #d9b26f80; border-radius: inherit; }
 .string { position: absolute; left: 39px; top: -18px; width: 24px; height: 28px; z-index: 1; fill: none; stroke: var(--cord); stroke-width: 2.4; stroke-linecap: round; }
 .digits { --t: 84px; margin-bottom: 13px; }
+.digits.long { --t: 62px; margin-bottom: 20px; }
 .icon { width: 58px; height: 58px; margin-bottom: 16px; }
 .phone .key-tag { width: 60px; height: 54px; margin-top: 14px; }
 .phone .string { left: 18px; top: -20px; }
 .phone .digits { --t: 38px; margin-bottom: 7px; }
+.phone .digits.long { --t: 34px; margin-bottom: 9px; }
 .phone .icon { width: 30px; height: 30px; margin-bottom: 7px; }
 .phone .unfolded .key-tag { width: 76px; height: 78px; margin-top: 15px; }
 .phone .unfolded .string { left: 26px; top: -18px; }
 .phone .unfolded .digits { --t: 58px; margin-bottom: 10px; }
+.phone .unfolded .digits.long { --t: 45px; margin-bottom: 15px; }
 .phone .unfolded .icon { width: 40px; height: 40px; margin-bottom: 11px; }
 </style>

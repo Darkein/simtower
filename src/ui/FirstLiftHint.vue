@@ -26,8 +26,8 @@ let stop = () => {}
 onMounted(() => {
   /** On a phone the hall alone would fill the screen. */
   const { basements } = game.building.value!.size
-  const middleFloor = Math.ceil((request.value?.amount ?? 0) / 2)
-  if (isShown.value && layout.kind === 'phone') lookAt(() => view.centerOn(PLACES[status.value.place].hallX + 3, basements + middleFloor))
+  const middleFloor = (request.value?.amount ?? 0) / 2
+  if (isShown.value && layout.kind === 'phone') lookAt(() => view.centerOn(PLACES[status.value.place].hallX + 4, basements + middleFloor))
   update()
   stop = view.onMove(update)
 })
@@ -37,12 +37,12 @@ onBeforeUnmount(() => stop())
 <template>
   <div v-if="isShown && request" class="first-lift" aria-hidden="true">
     <i :style="{ left: `${area.x}px`, top: `${area.y}px`, width: `${area.width}px`, height: `${area.height}px` }"></i>
-    <span class="paper" :style="{ left: `${area.x + area.width + 14}px`, top: `${area.y + 14}px` }">Jusqu'à l'étage {{ request.amount }} au moins</span>
+    <span class="paper" :style="{ left: `${area.x + area.width + 14}px`, top: `${area.y + area.height / 2}px` }">Jusqu’à l’étage {{ request.amount }} au moins</span>
   </div>
 </template>
 
 <style scoped>
 .first-lift { position: absolute; inset: 0; pointer-events: none; }
 i { position: absolute; border: 3px dashed var(--lamp-light); border-radius: 3px; background: #ffc77a1f; box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1px var(--outline); }
-span { position: absolute; padding: 5px 10px; font-weight: 600; font-size: var(--t-note); white-space: nowrap; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
+span { position: absolute; translate: 0 -50%; padding: 5px 10px; font-weight: 600; font-size: var(--t-note); white-space: nowrap; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
 </style>

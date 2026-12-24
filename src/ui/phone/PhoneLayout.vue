@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { FIRST_STEP_REMINDERS } from '../../data/texts.ts'
 import NoticeList from '../content/NoticeList.vue'
 import OdetteCard from '../content/OdetteCard.vue'
@@ -8,7 +8,9 @@ import FirstLiftHint from '../FirstLiftHint.vue'
 import FloorRuler from '../FloorRuler.vue'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import { useOffers } from '../offers.ts'
 import { figureOf, useRequests } from '../requests.ts'
+import { useShortcuts } from '../shortcuts.ts'
 import TowerPlan from '../TowerPlan.vue'
 import WholeTowerMarks from '../WholeTowerMarks.vue'
 import BottomBar from './BottomBar.vue'
@@ -29,9 +31,11 @@ import StairsSheet from './StairsSheet.vue'
 import ViewPicker from './ViewPicker.vue'
 import WholeTowerPanel from './WholeTowerPanel.vue'
 
+useShortcuts()
 const { game, view, vCover } = useUi()
 const status = useStatus()
 const { odette } = useRequests()
+const { canChoosePolicy, canTakeLoan } = useOffers()
 const NARROW = 375
 const PLAN = { width: 28, pixelsPerFloor: 2 }
 
@@ -48,6 +52,8 @@ const reminder = computed(() => {
   const request = status.value.requests.find((other) => figureOf(other) === 'odette')
   return panel.value === 'build' && request ? FIRST_STEP_REMINDERS[request.template] : undefined
 })
+/** Without its legend, a view would look like a dark tower. */
+watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
 const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
 </script>
 
@@ -65,10 +71,10 @@ const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
       <ViewPicker v-if="panel === 'views'" />
       <template v-else>
         <DecisionStrip />
-        <div class="low">
+        <div class="low" :class="{ raised: canChoosePolicy || canTakeLoan }">
           <NoticeList :notices="game.ui.toasts" />
-          <div v-if="canUndo" class="resume-row">
-            <button class="button leather" data-test="undo" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Annuler</button>
+          <div v-if="canUndo && !isWhole" class="resume-row" :class="{ 'beside-plan': !odette && !layout.isLandscape }">
+            <button class="button leather" data-test="undo" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
             <button class="button leather" data-test="paused" @click="game.togglePause()"><AppIcon name="pause" />En pause. Reprendre</button>
           </div>
           <div v-if="!isWhole" v-cover="'bottom'" class="odette-place"><OdetteCard /></div>
@@ -88,7 +94,7 @@ const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
         <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
         <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
       </template>
-      <div class="high" :class="{ calm: view.problems.value.length === 0 }"><p v-if="reminder" class="leather reminder" role="status">{{ reminder }}</p><NoticeList :notices="game.ui.toasts" /></div>
+      <div class="high" :class="{ calm: view.problems.value.length === 0 }"><p v-if="reminder" v-cover="'top'" class="leather reminder" role="status">{{ reminder }}</p><NoticeList :notices="game.ui.toasts" /></div>
     </template>
     <PhoneOpening v-if="dialog === 'finished'" />
   </div>
@@ -103,16 +109,21 @@ const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
 .phone-layout > .strip:not(.leather), .phone-layout > .handles { pointer-events: none; }
 .tower-plan { position: absolute; right: 0; bottom: calc(62px + var(--safe-bottom)); z-index: 1; width: 48px; }
 .low { position: absolute; left: 12px; right: 12px; bottom: calc(76px + var(--safe-bottom)); z-index: 2; display: grid; justify-items: center; gap: 12px; }
+/* Above what waits for a decision. */
+.low.raised { bottom: calc(118px + var(--safe-bottom)); }
 .low > :deep(.notices) { margin-bottom: 40px; }
 .low > .resume-row, .odette-place { pointer-events: auto; }
 .odette-place { width: 100%; max-width: 420px; }
 .resume-row { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+.beside-plan { justify-self: start; width: calc(100% - 48px); }
 .resume-row .button { padding: 0 14px; gap: 8px; box-shadow: 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.narrow .resume-row .button { padding: 0 8px; gap: 5px; }
 .resume-row .button:last-child { flex: 1; }
 .resume-row .icon { color: var(--lamp); }
 .high { position: absolute; left: 12px; right: 12px; top: calc(var(--head) + 54px); z-index: 4; display: grid; justify-items: center; gap: 8px; }
 .high.calm { top: calc(var(--head) + 8px); }
 .reminder { padding: 8px 14px; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
 .landscape .low { justify-items: end; right: calc(var(--bar) + 12px); left: calc(var(--ruler) + 12px); bottom: 12px; }
+.landscape .low.raised { bottom: 58px; }
 .landscape .high { right: calc(var(--bar) + 412px); left: var(--ruler); }
 </style>

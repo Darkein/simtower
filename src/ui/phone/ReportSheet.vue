@@ -32,11 +32,11 @@ const { goals, aim, place, weekPart } = useSummary()
     <div class="section">
       <p class="title">Humeur</p><p class="second under">Sur 100. Mécontents sous {{ MOOD_LIMIT }}.</p>
       <ul class="moods"><li v-for="{ public: audience, name, mood, count, people } in moods" :key="audience"><DigitText :text="count > 0 ? mood : '–'" :class="{ loss: count > 0 && mood < MOOD_LIMIT }" /><span><b>{{ name }}</b><span class="second">{{ people }}</span></span></li></ul>
-      <p class="row wait"><span>Attente moyenne d'hier</span><span><DigitText :text="averageWait" :size="26" /> min</span></p>
+      <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" :size="26" /> min</span></p>
     </div>
     <div v-if="ratings.length > 0" class="section">
       <p class="title">Notes</p><p class="second under">Sur 5</p>
-      <ul class="lines"><li v-for="{ name, average, lowest, served } in ratings" :key="name"><span><b>{{ name }}</b><span class="second">{{ served }} passages<template v-if="lowest">, la plus basse {{ lowest }}</template></span></span><DigitText :text="average" :size="32" /></li></ul>
+      <ul class="lines"><li v-for="{ name, average, lowest, served } in ratings" :key="name"><span><b>{{ name }}</b><span class="second">{{ plural(served, 'passage') }}<template v-if="lowest">, la plus basse {{ lowest }}</template></span></span><DigitText :text="average" :size="32" /></li></ul>
     </div>
   </BottomSheet>
 </template>

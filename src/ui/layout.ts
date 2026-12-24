@@ -5,7 +5,7 @@ export type LayoutKind = 'desktop' | 'phone'
 const MIN_DESKTOP = { width: 1100, height: 600 }
 /** Fingers need more room for the same panels. */
 const MIN_TOUCH_DESKTOP = { width: 1180, height: 700 }
-const ROOMY = { width: 1400, height: 800 }
+const ROOMY = { width: 1400, height: 960 }
 
 const coarsePointer = matchMedia('(pointer: coarse)')
 

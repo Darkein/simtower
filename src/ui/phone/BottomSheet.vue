@@ -8,7 +8,7 @@ import SheetFoot from './SheetFoot.vue'
  * A sheet above the thumb. Short, it leaves several floors in sight; unfolded, only one.
  * Its handle slides: up unfolds, down folds, and down again closes.
  */
-const { canFold = true } = defineProps<{ label: string; material?: 'paper' | 'leather'; canFold?: boolean; closeLabel?: string }>()
+const { canFold = true } = defineProps<{ label: string; material?: 'paper' | 'leather'; canFold?: boolean }>()
 const isUnfolded = defineModel<boolean>('unfolded', { default: false })
 const emit = defineEmits<{ close: [] }>()
 const { vCover } = useUi()
@@ -33,7 +33,7 @@ defineExpose({ scrollToTop: () => body.value?.scrollTo({ top: 0 }) })
     <div class="grip" @pointerdown="press" @pointerup="release" @pointercancel="startY = undefined"><i class="handle" aria-hidden="true"></i><slot name="head" /></div>
     <div ref="body" class="body scrolls"><slot /></div>
   </section>
-  <slot name="foot"><SheetFoot :close-label="closeLabel" @close="emit('close')" /></slot>
+  <slot name="foot"><SheetFoot @close="emit('close')" /></slot>
 </template>
 
 <style scoped>

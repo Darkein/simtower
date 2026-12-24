@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { VOCATION_NAMES } from '../../data/texts.ts'
+import { VOCATION_NAMES, VOCATION_RULE } from '../../data/texts.ts'
 import FineText from '../parts/FineText.vue'
 import { usePolicyChoice } from '../policies.ts'
 import BottomSheet from './BottomSheet.vue'
@@ -14,7 +14,7 @@ const takenText = computed(() => taken.value.map(({ name, vocation }) => `${name
 <template>
   <BottomSheet label="Politique de la tour" :can-fold="false" @close="close">
     <template #head><SheetHead title="Quelle tour veux-tu bâtir ?" /></template>
-    <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. Deux politiques de la même vocation fixent le grand projet de la tour.</p>
+    <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. {{ VOCATION_RULE }}</p>
     <p v-if="taken.length > 0" class="second taken">{{ taken.length > 1 ? 'Déjà choisies' : 'Déjà choisie' }} : <b>{{ takenText }}</b>.</p>
     <div class="cards" role="group" aria-label="Politiques">
       <button v-for="{ id, name, about, vocation, unlocks, effect } in options" :key="id" :aria-pressed="picked === id" :data-test="`policy-${id}`" @click="picked = id"><span class="row"><b class="title">{{ name }}</b><span>{{ vocation }}</span></span><span>{{ about }}</span><span class="effect"><FineText :text="`Débloque : ${unlocks}. ${effect}`" /></span></button>

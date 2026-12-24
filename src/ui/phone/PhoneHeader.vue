@@ -33,8 +33,8 @@ const LONG_MONEY = 10_000_000
       <span v-if="left !== undefined">Reste <b>{{ formatMoney(left) }}</b></span>
       <span v-else :class="result < 0 ? 'loss-on-wood' : result > 0 ? 'gain' : 'soft'">{{ formatSigned(result) }}&nbsp;€ par jour</span>
     </p>
-    <button class="aim" data-test="open-goals" :aria-expanded="game.ui.panel === 'goals'" :aria-label="`${reputation ? `Réputation ${reputation} sur 5` : `Réputation, pas encore d'avis`}. ${aim.title}. Voir les objectifs`" @click="game.openPanel(game.ui.panel === 'goals' ? undefined : 'goals')">
-      <span class="fame"><template v-if="reputation"><DigitText :text="reputation" :size="30" />Réputation</template><template v-else>Pas encore d'avis</template></span>
+    <button class="aim" data-test="open-goals" :aria-expanded="game.ui.panel === 'goals'" :aria-label="`${reputation ? `Réputation ${reputation} sur 5` : `Réputation, pas encore d’avis`}. ${aim.title}. Voir les objectifs`" @click="game.openPanel(game.ui.panel === 'goals' ? undefined : 'goals')">
+      <span class="fame"><template v-if="reputation"><DigitText :text="reputation" :size="30" />Réputation</template><template v-else>Pas encore d’avis</template></span>
       <span class="target" data-test="goal-title"><FineText :text="aim.short" /><AppIcon name="right" :size="11" /></span>
     </button>
     <p v-if="weather" class="weather" :title="weather.about" data-test="weather"><AppIcon :name="weather.icon" :size="20" />{{ layout.isLandscape ? weather.name : weather.short }}</p>

@@ -10,7 +10,7 @@ import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 
-const NEW_SHAFT_CARS = 2
+export const NEW_SHAFT_CARS = 2
 
 export const FAMILIES = [
   { id: 'move', name: 'Circulation', short: 'Circulation', icon: 'move' },
@@ -52,7 +52,7 @@ export function toolName(tool: Tool): string {
 const family = ref<FamilyId>('move')
 
 export function useBuildItems() {
-  const { game } = useUi()
+  const { game, view } = useUi()
   const status = useStatus()
   const priceOf = (value: number) => worksPrice(value, status.value.star)
   const lockBefore = (star: number) => (star > status.value.star ? [`Dès la ${star}e étoile`] : undefined)
@@ -80,7 +80,7 @@ export function useBuildItems() {
     const { cost, costPerCar, costPerFloor, star } = SHAFTS[kind]
     const price = priceOf(cost + NEW_SHAFT_CARS * costPerCar)
     return {
-      id: kind, tool: { kind: 'shaft', shaft: kind }, name: SHAFT_NAMES[kind], about: SHAFT_ABOUT[kind], price,
+      id: kind, tool: { kind: 'shaft', shaft: kind }, name: SHAFT_NAMES[kind], about: SHAFT_ABOUT[kind][view.input.value], price,
       perFloor: priceOf(costPerFloor), lock: lockBefore(star), isTooExpensive: price > status.value.money,
     }
   }
@@ -131,8 +131,8 @@ export function designate({ kind, id }: Target, building: BuildingView): Designa
   return shaft && { name: SHAFT_NAMES[shaft.kind], floor: shaft.bottom - size.basements, refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
 }
 
-/** The middle of a room or stairs; for a shaft, the middle of its height. */
-export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: BuildingView): { x: number; level: number } | undefined {
+/** The middle of a room or stairs; for a shaft, the part of it nearest to the level looked at. */
+export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: BuildingView, lookedLevel: number): { x: number; level: number } | undefined {
   if (kind === 'room') {
     const room = rooms.find((other) => other.id === id)
     return room && { x: room.x + ROOMS[room.type].width / 2, level: room.level }
@@ -142,7 +142,7 @@ export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: Buildi
     return flight && { x: flight.x + STAIRS.width / 2, level: flight.bottom }
   }
   const shaft = shafts.find((other) => other.id === id)
-  return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.round((shaft.bottom + shaft.top) / 2) }
+  return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.max(shaft.bottom, Math.min(shaft.top, lookedLevel)) }
 }
 
 export const shaftRefund = (kind: ShaftKind, floors: number, cars: number) => refundFor(shaftCost(kind, floors, cars))

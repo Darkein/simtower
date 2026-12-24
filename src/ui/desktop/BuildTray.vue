@@ -6,6 +6,7 @@ import { useStatus, useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
+import FineText from '../parts/FineText.vue'
 import { useRail } from '../rail.ts'
 import BuildCard from '../content/BuildCard.vue'
 
@@ -34,7 +35,7 @@ function moveTab(step: 1 | -1): void {
         </div>
         <div class="tools">
           <button class="button" data-test="demolish" :aria-pressed="isDemolishing" :title="DEMOLISH_TEXTS.about" @click="game.setTool(isDemolishing ? undefined : { kind: 'demolish' })"><AppIcon name="demolish" />{{ DEMOLISH_TEXTS.name }}</button>
-          <button class="button" data-test="undo" :disabled="!status.canUndo" title="Annuler la dernière construction, tant que la partie est en pause (Ctrl ou Cmd + Z)" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Annuler</button>
+          <button class="button" data-test="undo" :disabled="!status.canUndo" title="Défaire la dernière construction, tant que la partie est en pause (Ctrl ou Cmd + Z)" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
           <button class="button" aria-label="Fermer" data-test="close-build" @click="game.openPanel(undefined)"><AppIcon name="close" /></button>
         </div>
       </div>
@@ -45,7 +46,7 @@ function moveTab(step: 1 | -1): void {
         </div>
         <button v-if="hidden.after > 0" class="more" :aria-label="`${plural(hidden.after, 'autre pièce', 'autres pièces')}`" @click="scroll(1)"><DigitText :text="hidden.after" /><span>autres<AppIcon name="right" :size="18" /></span></button>
       </div>
-      <p class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b v-if="chosen">{{ chosen.name }}. </b>{{ advice }}</template></p>
+      <p class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b v-if="chosen">{{ chosen.name }}. </b><FineText :text="advice" /></template></p>
     </div>
   </section>
 </template>
@@ -62,7 +63,7 @@ function moveTab(step: 1 | -1): void {
 .tools { display: flex; gap: 4px; margin-left: auto; }
 .tools [aria-pressed='true'] { color: var(--ink); background: var(--brass); }
 .shelf { display: flex; align-items: stretch; gap: 8px; margin: 0 -8px; }
-.rail { flex: 1; display: flex; align-items: stretch; gap: 13px; padding: 12px 8px 8px; overflow-x: auto; scrollbar-width: none; }
+.rail { flex: 1; display: flex; align-items: stretch; gap: 13px; padding: 12px 8px 8px; overflow-x: auto; touch-action: pan-x pan-y; scrollbar-width: none; }
 /* The cut card fades: the number beside it tells there are more. */
 .shelf:has(.more:last-child) .rail { mask-image: linear-gradient(90deg, #000 calc(100% - 60px), #0000); }
 .more { flex: none; display: grid; justify-items: center; align-content: center; gap: 12px; min-width: 64px; border-radius: var(--radius); }

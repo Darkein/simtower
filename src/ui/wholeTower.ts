@@ -1,8 +1,8 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { settings } from '../storage/settings.ts'
 import { useUi } from './context.ts'
 
-/** Where the player was before the whole tower. */
+/** Where the player was before asking for the whole tower. Forgotten when it is left, whatever the way. */
 let before: { x: number; level: number } | undefined
 /** Set when opening the requests has moved the view away: closing them brings it back. */
 const isShownForRequests = ref(false)
@@ -13,11 +13,18 @@ export function useWholeTower() {
 
   function show(): void {
     before = centerCell()
-    view.fitTower()
+    lookAt(() => view.fitTower())
+    const stop = watch(view.isWholeTower, (isWhole) => {
+      if (isWhole) return
+      before = undefined
+      stop()
+    })
   }
   function leave(): void {
+    const hasPlace = before !== undefined
     const { x, level } = before ?? centerCell()
-    lookAt(() => view.leaveWholeTower(), () => view.centerOn(x, level))
+    const goBack = () => view.centerOn(x, level)
+    lookAt(hasPlace ? () => view.leaveWholeTower() : goBack, goBack)
   }
 
   function closeRequests(): void {
@@ -36,9 +43,8 @@ export function useWholeTower() {
       }
       game.openPanel('requests')
       settings.isRequestBoardOpen = true
-      if (view.isWholeTower.value) return
-      isShownForRequests.value = true
-      show()
+      isShownForRequests.value = !view.isWholeTower.value
+      if (isShownForRequests.value) show()
     },
     /** From a request to its place: the board stays open beside the tower. */
     showPlace(x: number, level: number) {

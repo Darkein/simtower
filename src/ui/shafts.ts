@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { HALL_LEVEL_STEP, IMPATIENT_AFTER_TICKS, ROOMS, SHAFTS, STAIRS } from '../data/catalog.ts'
-import { ERROR_TEXTS, PRIORITY_NAMES, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes } from '../data/texts.ts'
+import { ERROR_TEXTS, PRIORITY_NAMES, SHAFT_LIMIT_RULE, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes } from '../data/texts.ts'
 import { heightOf } from '../sim/building.ts'
 import type { Priorities, Priority } from '../sim/commands.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
@@ -21,7 +21,10 @@ export function useShaft(detail: () => ShaftDetail) {
 
   function isTaken(fromFloor: number, toFloor: number): boolean {
     const { rooms, shafts, stairs, size } = game.building.value!
-    const { x } = shafts.find(({ id }) => id === detail().id)!
+    const own = shafts.find(({ id }) => id === detail().id)
+    // Just demolished: the building arrives before the end of the selection.
+    if (!own) return true
+    const { x } = own
     const [low, high] = [fromFloor + size.basements, toFloor + size.basements]
     const isInTheWay = (otherX: number, width: number, bottom: number, top: number) => otherX < x + spec.value.width && otherX + width > x && bottom <= high && top >= low
     return (
@@ -34,7 +37,7 @@ export function useShaft(detail: () => ShaftDetail) {
   function refusal(bottom: number, top: number): string | undefined {
     const { size } = game.building.value!
     if (top >= size.floors || bottom < -size.basements) return ERROR_TEXTS['out-of-bounds']
-    if (top - bottom > spec.value.maxSpan) return `${spec.value.maxSpan} étages au plus.`
+    if (top - bottom > spec.value.maxSpan) return SHAFT_LIMIT_RULE
     const isBlocked = top > detail().top ? isTaken(detail().top + 1, top) : isTaken(bottom, detail().bottom - 1)
     return isBlocked ? ERROR_TEXTS.occupied : undefined
   }
@@ -47,7 +50,7 @@ export function useShaft(detail: () => ShaftDetail) {
     span: computed(() => `${floorName(detail().bottom)} à ${floorName(detail().top).toLowerCase()}.`),
     waiting: computed(() => {
       const { waiting } = detail()
-      return waiting === 0 ? "Personne n'attend." : waiting === 1 ? '1 personne attend.' : `${waiting} personnes attendent.`
+      return waiting === 0 ? 'Personne n’attend.' : waiting === 1 ? '1 personne attend.' : `${waiting} personnes attendent.`
     }),
     slots: computed(() => detail().slotWait.map((wait, index) => ({ index, name: SLOT_NAMES[index], hours: SLOT_HOURS[index], minutes: formatMinutes(wait), wait, isLong: wait > WAIT_LIMIT, priority: detail().priorities[index] }))),
     busiest: computed(() => {

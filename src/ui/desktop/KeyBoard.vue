@@ -54,7 +54,7 @@ button.hook:active .key, button.hook:active .digits { translate: 0 2px; }
 .empty .name { color: var(--faded); font-weight: 500; }
 .calm { position: absolute; left: 0; right: 0; top: 82px; text-align: center; font: 400 var(--t-title-s)/1.15 var(--title); }
 .compact .board { grid-template-columns: repeat(4, 45px); padding: 5px 2px 2px; margin: 0 -5px; }
-.compact .hook { height: 143px; }
+.compact .hook { height: 141px; }
 .compact .name { margin-top: 0; font-stretch: 85%; letter-spacing: -.02em; }
 .compact .key, .compact .pile { width: 40px; height: 83px; }
 .compact .pile { top: 42px; }

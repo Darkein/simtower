@@ -6,7 +6,6 @@ import { problemTitle, useProblems } from '../problems.ts'
 import SpeedKey from './SpeedKey.vue'
 
 /** Under every sheet, at the thumb: speed, next problem, close. */
-const { closeLabel = 'Fermer' } = defineProps<{ closeLabel?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const { game } = useUi()
 const { next, groups, show } = useProblems()
@@ -17,11 +16,11 @@ function showNext(): void {
 </script>
 
 <template>
-  <nav class="leather sheet-foot" aria-label="Commandes de la feuille" data-test="foot">
+  <nav class="leather sheet-foot" aria-label="Commandes" data-test="foot">
     <SpeedKey />
     <button v-if="next" class="next" data-test="next-problem" @click="showNext"><ProblemSign :kind="next.kind" :size="30" /><span><b>Problème suivant</b><span>{{ problemTitle(next) }}</span></span></button>
     <button v-else class="next none" aria-disabled="true"><span><b>Problème suivant</b><span>{{ groups.length === 0 ? 'Aucun : tout est calme' : "Aucun autre que celui-ci" }}</span></span></button>
-    <button class="close" data-test="close-sheet" @click="emit('close')"><AppIcon name="close" />{{ closeLabel }}</button>
+    <button class="close" data-test="close-sheet" @click="emit('close')"><AppIcon name="close" />Fermer</button>
   </nav>
 </template>
 

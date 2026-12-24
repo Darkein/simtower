@@ -8,6 +8,7 @@ import FloorRuler from '../FloorRuler.vue'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import type { RequestCard } from '../requests.ts'
+import { useShortcuts } from '../shortcuts.ts'
 import { useWholeTower } from '../wholeTower.ts'
 import TowerPlan from '../TowerPlan.vue'
 import WholeTowerMarks from '../WholeTowerMarks.vue'
@@ -25,7 +26,8 @@ import StairsSheet from './StairsSheet.vue'
 import TouchBuildButtons from './TouchBuildButtons.vue'
 import ViewBar from './ViewBar.vue'
 
-const { game, view } = useUi()
+useShortcuts()
+const { game, view, vCover } = useUi()
 const { showPlace } = useWholeTower()
 const isBoardOpen = computed(() => game.ui.panel === 'requests' || game.ui.panel === 'reviews')
 /** The board takes the place of the sheet. */
@@ -61,7 +63,7 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
     <FloorRuler v-else class="floors" />
     <FirstLiftHint v-if="!game.ui.tool && !view.isWholeTower.value" />
     <SideColumn />
-    <TowerPlan class="tower-plan" :width="PLAN_WIDTH" :height="planHeight" />
+    <TowerPlan v-cover="'right'" class="tower-plan" :width="PLAN_WIDTH" :height="planHeight" />
     <GhostQuote />
 
     <template v-if="detail">
@@ -74,7 +76,7 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
 
     <div class="foot" :style="{ right: `${footRight}px` }">
       <div class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
-        <NoticeList :notices="game.ui.toasts" />
+        <NoticeList v-if="!game.ui.dialog" :notices="game.ui.toasts" />
         <TouchBuildButtons v-if="view.placement.value" />
         <button v-if="game.ui.speed === 0 && !game.ui.dialog" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>
       </div>
@@ -86,6 +88,7 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
     <MenuDialog v-else-if="game.ui.dialog === 'menu'" />
     <PolicyDialog v-else-if="game.ui.dialog === 'policy'" />
     <OpeningDialog v-else-if="game.ui.dialog === 'finished'" />
+    <NoticeList v-if="game.ui.dialog" class="dialog-notices" :notices="game.ui.toasts" />
   </div>
 </template>
 
@@ -102,6 +105,8 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
 .notices-place { display: grid; justify-items: center; gap: 10px; }
 .notices-place.aside { justify-items: end; }
 .notices-place > :deep(*) { pointer-events: auto; }
+/* Above the veil. */
+.desktop > .dialog-notices { position: absolute; left: var(--column); right: 0; bottom: 20px; z-index: 5; justify-items: center; pointer-events: none; }
 .pause { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 20px 9px 14px; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
 .pause:hover { filter: brightness(1.15); }
 .pause .icon { color: var(--lamp); }

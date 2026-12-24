@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
+import { VOCATION_RULE } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { useDialogFocus } from '../dialogFocus.ts'
 import FineText from '../parts/FineText.vue'
@@ -18,7 +19,7 @@ useDialogFocus(dialog)
     <section ref="dialog" class="walnut flat frame scrolls" role="dialog" aria-modal="true" tabindex="-1" aria-label="Politique de la tour" data-test="dialog">
       <div class="leather">
         <h1>Quelle tour veux-tu bâtir ?</h1>
-        <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. Deux politiques de la même colonne fixent la vocation de la tour, et son grand projet.</p>
+        <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. {{ VOCATION_RULE }}</p>
         <div class="cards" role="group" aria-label="Politiques">
           <button v-for="{ id, room, name, about, vocation, unlocks, effect, already } in options" :key="id" class="paper card" :aria-pressed="picked === id" :data-test="`policy-${id}`" @click="picked = id">
             <span class="window"><PaintedCanvas :subject="room" :paint="(canvas) => view.drawRoomPicture(canvas, room)" :scale="2" /></span>

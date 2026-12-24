@@ -8,5 +8,5 @@ import VolumeSlider from '../parts/VolumeSlider.vue'
   <VolumeSlider v-model="settings.musicVolume" label="Musique" data-test="music" />
   <VolumeSlider v-model="settings.effectsVolume" label="Effets et ambiance" data-test="effects" />
   <CheckBox v-model="settings.reduceMotion" label="Réduire les animations" data-test="reduce-motion" />
-  <CheckBox v-model="settings.slowOnIncident" label="Revenir en ×1 lors d'un incident" data-test="slow-on-incident" />
+  <CheckBox v-model="settings.slowOnIncident" label="Revenir en ×1 lors d’un incident" data-test="slow-on-incident" />
 </template>

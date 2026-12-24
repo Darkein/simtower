@@ -11,7 +11,7 @@ import CheckBox from '../parts/CheckBox.vue'
 import { useSaves } from '../saves.ts'
 
 const { game } = useUi()
-const { lines, load, importFile } = useSaves()
+const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
 const sentences = TAGLINE.split(/(?<=\.) /)
@@ -26,7 +26,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
       <button v-else-if="automatic" class="button major resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="walnut flat saves">
         <h2 v-if="others.length > 0" class="title">Sauvegardes</h2>
-        <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ summary }}</span></span><AppIcon name="right" :size="20" /></button>
+        <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ slotToLoad === slot ? 'Quitter la partie en cours et charger celle-ci ?' : summary }}</span></span><AppIcon name="right" :size="20" /></button>
         <FileButton label="Importer une sauvegarde…" class="import" @pick="importFile" />
       </div>
     </div>
@@ -63,5 +63,5 @@ header h2 { font: 400 38px/1 var(--title); }
 .compact .tagline { font-size: 22px; margin: 12px 0 24px; }
 .compact .resume { min-height: 76px; }
 .compact .new .leather { padding: 14px 18px; gap: 10px; }
-.compact .places { gap: 12px; --picture: 24vh; }
+.compact .places { gap: 12px; --picture: clamp(110px, 100vh - 480px, 420px); }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { PROJECT_DAYS } from '../../data/policies.ts'
-import { ROOM_TEXTS, plural } from '../../data/texts.ts'
+import { ROOM_TEXTS, formatCount, plural } from '../../data/texts.ts'
 import LedgerTable from '../content/LedgerTable.vue'
 import { useStatus } from '../context.ts'
 import DigitText from '../parts/DigitText.vue'
@@ -34,10 +34,10 @@ const { goals, aim } = useSummary()
         <ul class="moods">
           <li v-for="{ public: audience, name, mood, count, people } in moods" :key="audience"><span>{{ name }}</span><template v-if="count > 0"><MoodGauge :value="mood" :limit="MOOD_LIMIT" :is-good="mood >= MOOD_LIMIT" :label="`${mood} sur 100`" /><DigitText :text="mood" :class="{ loss: mood < MOOD_LIMIT }" /></template><span class="second people">{{ people }}</span></li>
         </ul>
-        <p class="row wait"><span>Attente moyenne d'hier</span><span><DigitText :text="averageWait" :size="27" /> min</span></p>
+        <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" :size="27" /> min</span></p>
         <table v-if="ratings.length > 0" class="ratings">
           <thead><tr><th scope="col"><h2>Notes</h2></th><th scope="col">Moyenne sur 5</th><th scope="col">La plus basse</th><th scope="col">Passages</th></tr></thead>
-          <tbody><tr v-for="{ name, average, lowest, served } in ratings" :key="name"><th scope="row">{{ name }}</th><td><DigitText :text="average" /></td><td><DigitText v-if="lowest" :text="lowest" /></td><td><DigitText :text="served" /></td></tr></tbody>
+          <tbody><tr v-for="{ name, average, lowest, served } in ratings" :key="name"><th scope="row">{{ name }}</th><td><DigitText :text="average" /></td><td><DigitText v-if="lowest" :text="lowest" /></td><td><DigitText :text="formatCount(served)" /></td></tr></tbody>
         </table>
       </div>
     </div>

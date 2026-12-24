@@ -3,7 +3,7 @@ import { ROOMS, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
 import { GOALS, type Goal } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
-import { FIGURE_TEXTS, PUBLIC_NAMES, REVIEW_TEXTS, ROOM_TEXTS, floorName, formatFloor, formatMoney, formatRating, plural, reviewerName } from '../data/texts.ts'
+import { FIGURE_TEXTS, PUBLIC_NAMES, REVIEW_TEXTS, ROOM_TEXTS, floorName, formatMoney, formatRating, plural, reviewerName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import type { Request, RequestKind } from '../sim/requestTypes.ts'
@@ -32,7 +32,7 @@ export interface RequestCard {
   timeLeft?: string
   reward?: string
   isAccepted: boolean
-  repair?: { label: string; cost: number }
+  repair?: { label: string; cost: number; isTooExpensive: boolean }
   offer?: { accept: string; decline: string }
   canIgnore: boolean
   /** Missing when the request concerns no place. */
@@ -100,20 +100,20 @@ export function useRequests() {
     const figure = kind === 'story' ? figureOf(request) : undefined
     const isFromPublic = (kind === 'demand' || kind === 'desire') && group
     const isIncidentOnFloor = kind === 'incident' && floor !== undefined
-    const detail = isFromPublic ? `, ${group}` : isIncidentOnFloor ? `, étage ${formatFloor(floor)}` : ''
+    const detail = isFromPublic ? `, ${group}` : isIncidentOnFloor ? `, ${floorName(floor).toLowerCase()}` : ''
     return {
       id, kind, title, isAccepted,
       sign: kind === 'incident' ? INCIDENT_KINDS[template] : undefined,
       icon: KIND_ICONS[kind],
       from: figure ? FIGURE_TEXTS[figure].name : KIND_NAMES[kind] + detail,
       body: requestBody(template, {
-        floor: formatFloor(request.level - basements.value), amount: String(amount), rating: formatRating(amount / 10),
+        floor: request.level - basements.value, amount: String(amount), rating: formatRating(amount / 10),
         public: template === 'lostItem' && audience ? PUBLIC_NAMES[audience] : group,
         room: type ? ROOM_TEXTS[type].name.toLowerCase() : 'une pièce',
       }),
       timeLeft: timeLeft(request, status.value.tick),
       reward: rewardOf(request),
-      repair: kind === 'incident' && accept && !isAccepted ? { label: accept, cost } : undefined,
+      repair: kind === 'incident' && accept && !isAccepted ? { label: accept, cost, isTooExpensive: cost > status.value.money } : undefined,
       offer: kind === 'opportunity' && accept && decline ? { accept, decline } : undefined,
       canIgnore: kind === 'demand' || kind === 'desire',
       x: place?.x, level: place?.level, floor,

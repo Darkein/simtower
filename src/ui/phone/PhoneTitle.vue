@@ -13,7 +13,7 @@ import { useSaves } from '../saves.ts'
 
 /** The three places slide sideways; a touch on their name tells everything about them. */
 const { game } = useUi()
-const { lines, load, importFile } = useSaves()
+const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
 const openPlace = ref<PlaceId>()
@@ -35,7 +35,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
       </div>
       <button v-if="others.length > 0 && !areSavesOpen" class="button outlined wide centered" data-test="open-saves" @click="areSavesOpen = true">Ouvrir ou importer une sauvegarde…</button>
       <div v-else class="saves">
-        <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ summary }}</span></span><AppIcon name="right" :size="18" /></button>
+        <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ slotToLoad === slot ? 'Quitter la partie en cours et charger celle-ci ?' : summary }}</span></span><AppIcon name="right" :size="18" /></button>
         <FileButton label="Importer une sauvegarde…" class="wide centered" @pick="importFile" />
       </div>
     </main>
@@ -53,7 +53,7 @@ h1 { font: 400 clamp(58px, 19vw, 90px)/1 var(--title); letter-spacing: -.01em; }
 .heads { align-items: center; margin: 8px 2px 6px; }
 .heads h2 { font-size: 26px; white-space: nowrap; }
 .heads .check { font-size: 15px; gap: 8px; }
-.places { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 14px 16px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.places { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 14px 16px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scrollbar-width: none; }
 .places > * { scroll-snap-align: center; }
 .name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; border-radius: var(--radius); }
 .saves { display: grid; gap: 8px; }

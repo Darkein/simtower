@@ -19,7 +19,7 @@ const isEmpty = computed(() => groups.value.length === 0)
     <template v-for="{ kind, group } in hooks" :key="kind">
       <button v-if="group" class="key" :class="{ urgent: group.isUrgent }" :aria-pressed="shownKind === kind" :aria-label="groupLabel(group, problemOnKey(group))" :data-test="`key-${kind}`" @click="showKind(kind)">
         <span class="plate">
-          <span v-if="group.problems.length > 1" class="count">×{{ group.problems.length }}</span>
+          <span v-if="group.problems.length > 1" class="count" :class="{ long: group.problems.length > 9 }">{{ group.problems.length > 99 ? '99+' : `×${group.problems.length}` }}</span>
           <span><ProblemSign :kind="kind" :size="20" /><span class="name">{{ PROBLEM_NAMES[kind] }}</span></span>
           <span><DigitText :text="formatFloor(problemOnKey(group).floor)" /><span class="path"><template v-if="group.direction"><AppIcon name="arrow" :size="11" :data-toward="group.direction" /><template v-if="group.direction === 'up' || group.direction === 'down'">{{ group.distance }}</template></template><template v-else>ici</template></span></span>
         </span>
@@ -42,6 +42,7 @@ const isEmpty = computed(() => groups.value.length === 0)
 [data-toward='right'] { rotate: 90deg; }
 [data-toward='left'] { rotate: -90deg; }
 .count { position: absolute; z-index: 1; top: 9px; left: 28px; padding: 0 3px; font: 700 14px/17px var(--text); font-stretch: 85%; color: var(--ivory); background: #2a0f1f; border-radius: 10px; box-shadow: 0 0 0 1.5px var(--rim); }
+.count.long { left: 21px; font-stretch: 75%; }
 .count ~ span .sign { translate: -12px; }
 .urgent .plate { color: var(--alert-ink); background: radial-gradient(circle at 50% 6px, #2b0a04 0 2.3px, #0000 2.9px), var(--alert-fill); box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1.3px var(--rim), 0 3px 6px #0009; }
 .key[aria-pressed='true'] .plate { box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px var(--outline); }

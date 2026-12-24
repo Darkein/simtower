@@ -44,7 +44,6 @@ export function useReport() {
           }
         })
         .toSorted((one, two) => two.served - one.served)
-        .map((line) => ({ ...line, served: formatCount(line.served) }))
     }),
   }
 }

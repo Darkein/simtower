@@ -21,7 +21,8 @@ const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
       <p v-if="card.reward" class="reward"><FineText :text="card.reward" /></p>
       <div v-if="card.repair || card.offer || card.canIgnore || card.isAccepted || card.level !== undefined" class="answers">
         <span v-if="card.isAccepted" class="second">Intervention en cours.</span>
-        <button v-if="card.repair" class="button urgent" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" :size="27" /></button>
+        <button v-if="card.repair" class="button urgent" :disabled="card.repair.isTooExpensive" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" :size="27" /></button>
+        <span v-if="card.repair?.isTooExpensive" class="lacking loss">Pas assez d’argent.</span>
         <template v-if="card.offer">
           <button class="button strong" data-test="accept" @click="emit('answer', true)">{{ card.offer.accept }}</button>
           <button class="button outlined" data-test="decline" @click="emit('answer', false)">{{ card.offer.decline }}</button>
@@ -43,6 +44,7 @@ h3 { font: 400 var(--t-title)/1.05 var(--title); margin: 7px 0 6px; }
 .reward { margin-top: 7px; font-size: var(--t-note); color: var(--plus); font-weight: 600; }
 .answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
 .answers .button { flex: 1 1 auto; }
+.lacking { flex-basis: 100%; font-weight: 600; }
 .desire .stub { color: var(--ink); background: none; border-right: 2px dashed var(--paper-edge); }
 .incident .stub { background: var(--alert-fill); border-right: 3px double var(--rim); }
 .incident { outline: 2px solid var(--alert-fill); outline-offset: 2px; }

@@ -1,5 +1,6 @@
 import { reactive, shallowRef } from 'vue'
-import { ERROR_TEXTS, STORM_TEXTS } from './data/texts.ts'
+import { REQUEST_TEXTS } from './data/requestTexts.ts'
+import { ERROR_TEXTS, STORM_TEXTS, formatMoney } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
@@ -10,7 +11,7 @@ import { fromSaveFile, toSaveFile, type SaveData } from './sim/save.ts'
 import type { GameEvent } from './sim/world.ts'
 import { Sound } from './audio/sound.ts'
 import { settings } from './storage/settings.ts'
-import { writeSave, type SaveSlot, type SavedGame } from './storage/saves.ts'
+import { readSave, writeSave, type SaveSlot, type SavedGame } from './storage/saves.ts'
 import {
   Snapshot, TICKS_PER_SECOND_AT_X1, type BuildingView, type DayMeasure, type FromWorker, type GameStatus, type Overlay, type ToWorker,
 } from './worker/protocol.ts'
@@ -26,6 +27,7 @@ export interface Notice {
 }
 
 const TOAST_MS = 4000
+const SAVE_DELAY_MS = 3000
 
 /** Links the simulation worker, the display and the panels. */
 export class Game {
@@ -38,7 +40,8 @@ export class Game {
     overlay: 'none' as Overlay,
     dialog: 'title' as Dialog | undefined,
     panel: undefined as Panel | undefined,
-    hint: undefined as { text: string; isError: boolean; x: number; y: number } | undefined,
+    /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
+    hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean } | undefined,
     toasts: [] as Notice[],
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
@@ -56,13 +59,17 @@ export class Game {
   private readonly answers = new Map<number, (message: FromWorker) => void>()
   private nextId = 0
   private speedBeforePause = 1
+  private saveTimer: number | undefined
   private onLoaded: ((isLoaded: boolean) => void) | undefined
 
   constructor() {
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data)
+    document.addEventListener('visibilitychange', () => document.hidden && void this.saveAuto())
+    window.addEventListener('popstate', () => this.goBack())
   }
 
-  newGame(place: PlaceId): void {
+  async newGame(place: PlaceId): Promise<void> {
+    await this.keepAsPrevious(await this.latestSave())
     this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial })
   }
 
@@ -71,9 +78,23 @@ export class Game {
   }
 
   /** Resolves to false when the save is damaged; the current game is then untouched. */
-  load(data: SaveData, checksum: string): Promise<boolean> {
+  async load(data: SaveData, checksum: string): Promise<boolean> {
+    const left = await this.latestSave()
     this.send({ type: 'loadGame', data, checksum })
-    return new Promise((resolve) => (this.onLoaded = resolve))
+    const isLoaded = await new Promise<boolean>((resolve) => (this.onLoaded = resolve))
+    if (isLoaded && left?.checksum !== checksum) await this.keepAsPrevious(left)
+    return isLoaded
+  }
+
+  /** The automatic save, brought up to date when a game is open. */
+  private async latestSave(): Promise<SavedGame | undefined> {
+    if (this.status.value) await this.saveAuto()
+    return readSave('auto').catch(() => undefined)
+  }
+
+  /** The next automatic save will not erase it. */
+  private async keepAsPrevious(left: SavedGame | undefined): Promise<void> {
+    if (left) await writeSave('previous', left).catch(() => this.toastSaveFailure())
   }
 
   async command(command: Command): Promise<CommandError | undefined> {
@@ -82,6 +103,11 @@ export class Game {
     if (error) {
       this.toast(ERROR_TEXTS[error], true)
       this.sound.refuse()
+    } else {
+      this.saveTimer ??= window.setTimeout(() => {
+        this.saveTimer = undefined
+        void this.saveAuto()
+      }, SAVE_DELAY_MS)
     }
     return error
   }
@@ -105,8 +131,19 @@ export class Game {
       await writeSave(slot, saved)
       if (slot !== 'auto') this.toast('Partie sauvegardée.')
     } catch {
-      this.toast('Sauvegarde impossible : le navigateur refuse le stockage.', true)
+      this.toastSaveFailure()
     }
+  }
+
+  /** An empty ground must not erase the last tower. */
+  private async saveAuto(): Promise<void> {
+    const building = this.building.value
+    const isEmpty = !building || building.rooms.length + building.shafts.length + building.stairs.length <= 1
+    if (!isEmpty) await this.save('auto')
+  }
+
+  private toastSaveFailure(): void {
+    this.toast('Sauvegarde impossible : le navigateur refuse le stockage.', true)
   }
 
   async exportFile(): Promise<void> {
@@ -127,7 +164,7 @@ export class Game {
     } catch {
       // The message below covers both a foreign file and a damaged one.
     }
-    this.toast("Ce fichier n'est pas une sauvegarde valide. La partie en cours n'a pas changé.", true)
+    this.toast('Ce fichier n’est pas une sauvegarde valide. La partie en cours n’a pas changé.', true)
     return false
   }
 
@@ -158,6 +195,7 @@ export class Game {
 
   showTitle(): void {
     this.setSpeed(0)
+    void this.saveAuto()
     this.ui.dialog = 'title'
   }
 
@@ -181,6 +219,27 @@ export class Game {
     if (panel !== 'build') this.setTool(undefined)
     this.select(undefined)
     this.ui.panel = panel
+  }
+
+  /** The Back key of a phone closes what is open, or opens the menu. From the title screen, it leaves the page. */
+  private goBack(): void {
+    const { dialog, panel, tool, selected } = this.ui
+    if (dialog === 'title') {
+      history.back()
+      return
+    }
+    if (dialog) this.ui.dialog = undefined
+    else if (panel || tool || selected) {
+      if (panel === 'views') this.setOverlay('none')
+      if (panel === 'requests') settings.isRequestBoardOpen = false
+      this.openPanel(undefined)
+    } else this.ui.dialog = 'menu'
+    this.holdBackKey()
+  }
+
+  /** One more entry in the history: Back removes it instead of leaving the page. */
+  private holdBackKey(): void {
+    if (!history.state?.isPlaying) history.pushState({ isPlaying: true }, '')
   }
 
   setOverlay(overlay: Overlay): void {
@@ -222,6 +281,7 @@ export class Game {
         this.ui.tool = undefined
         this.ui.panel = settings.isRequestBoardOpen ? 'requests' : undefined
         this.setOverlay('none')
+        this.holdBackKey()
         this.onLoaded?.(true)
         this.onLoaded = undefined
         this.onStarted?.()
@@ -262,8 +322,12 @@ export class Game {
 
   private react(event: GameEvent): void {
     this.sound.play(event)
-    if (event.type === 'dayEnd') void this.save('auto')
-    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces s'ouvrent, et les travaux coûtent plus cher.`)
+    if (event.type === 'dayEnd') void this.saveAuto()
+    if (event.type === 'success') {
+      const result = event.money > 0 ? `+${formatMoney(event.money)}` : 'c’est fait !'
+      this.toast(`« ${REQUEST_TEXTS[event.template].title} » : ${result}`)
+    }
+    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces s’ouvrent, et les travaux coûtent plus cher.`)
     if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
     if (event.type === 'finished') this.finish()
     if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)

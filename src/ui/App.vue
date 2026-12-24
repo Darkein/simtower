@@ -14,7 +14,8 @@ import { layout } from './layout.ts'
 import LoadingScreen from './LoadingScreen.vue'
 import PhoneLayout from './phone/PhoneLayout.vue'
 import PhoneTitle from './phone/PhoneTitle.vue'
-import { followHour, isNight } from './theme.ts'
+import { figureOf } from './requests.ts'
+import { followHour, isNight, loadMaterials } from './theme.ts'
 
 const { game, view } = defineProps<{ game: Game; view: ViewApi }>()
 const covers = createCovers(view)
@@ -22,8 +23,10 @@ provideUi({ game, view, ...covers })
 
 const isTitle = computed(() => game.ui.dialog === 'title')
 const isPhone = computed(() => layout.kind === 'phone')
-const isReady = computed(() => view.loadProgress.value >= 1)
+const isReady = computed(() => (isTitle.value ? view.isTitleReady.value : view.loadProgress.value >= 1))
 
+loadMaterials('night')
+watch(view.loadProgress, (progress) => progress === 1 && loadMaterials('day'), { immediate: true })
 watchEffect(() => followHour(isTitle.value ? undefined : game.status.value?.tick))
 watch([isNight, isPhone, () => settings.reduceMotion], () => {
   const { classList } = document.documentElement
@@ -35,38 +38,23 @@ watch([isNight, isPhone, () => settings.reduceMotion], () => {
 
 watch(() => game.ui.selected, (target) => {
   const building = game.building.value
-  const place = target && building && centerOf(target, building)
+  const place = target && building && centerOf(target, building, view.aimedLevel())
   if (place) covers.keepInSight({ ...target }, place)
 })
 
-/** Escape closes a dialog even from one of its fields, or the panel beside the tower. Tools and the selection are handled with the pointer. */
-function closePanel(event: KeyboardEvent): void {
-  const { dialog, tool, selected, panel } = game.ui
-  if (event.code !== 'Escape' || dialog === 'title') return
-  if (dialog) {
-    event.preventDefault()
-    game.ui.dialog = undefined
-    return
-  }
-  if (tool || selected || !panel) return
-  if (panel === 'views') game.setOverlay('none')
-  if (panel === 'requests') settings.isRequestBoardOpen = false
-  game.openPanel(undefined)
-}
+/** What is open would hide the next step of Odette. */
+watch(() => game.status.value?.requests.find((request) => figureOf(request) === 'odette')?.id, (step) => {
+  if (step !== undefined && game.ui.selected) game.select(undefined)
+})
+
 /** After a click, the space bar must pause the game, not press the same button again. The keyboard keeps its focus. */
 function dropFocus({ detail }: MouseEvent): void {
   const { activeElement } = document
   const isFromPointer = detail > 0
   if (isFromPointer && activeElement instanceof HTMLButtonElement && !activeElement.closest('[role="dialog"]')) activeElement.blur()
 }
-onMounted(() => {
-  window.addEventListener('keydown', closePanel, { capture: true })
-  window.addEventListener('click', dropFocus)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', closePanel, { capture: true })
-  window.removeEventListener('click', dropFocus)
-})
+onMounted(() => window.addEventListener('click', dropFocus))
+onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
 </script>
 
 <template>

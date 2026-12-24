@@ -11,6 +11,10 @@ const AIM_MS = 900
 const SEEN_PX = 40
 /** Room taken by the arrows around the ghost. */
 const ARROWS_PX = 46
+/** With less room than this at both ends, a shaft only shows its top handle. */
+const HANDLE_SEEN_PX = 15
+/** A finger this near the edge asks for the floors beyond. */
+const EDGE_PX = 40
 
 /** Knows which panels hide the tower, and keeps what the player asked for out from under them. */
 export function createCovers(view: ViewApi) {
@@ -69,6 +73,8 @@ export function createCovers(view: ViewApi) {
     return { x: (middle.x - origin.x) / (next.x - origin.x) + 0.5, level: Math.round((middle.y - origin.y) / (next.y - origin.y)) }
   }
 
+  const freeHeight = () => ({ top: insets.top, bottom: window.innerHeight - insets.bottom })
+
   const isSeen = ({ x, y, width, height }: ScreenRect) => {
     const across = Math.min(x + width, window.innerWidth - insets.right) - Math.max(x, insets.left)
     const upright = Math.min(y + height, window.innerHeight - insets.bottom) - Math.max(y, insets.top)
@@ -84,23 +90,34 @@ export function createCovers(view: ViewApi) {
     })
   }
 
+  /** While a finger pulls something against the edge of what can be seen, the view goes on, floor by floor. */
+  function scrollAtEdge(y: number): void {
+    const { top, bottom } = freeHeight()
+    const step = y < top + EDGE_PX ? 1 : y > bottom - EDGE_PX ? -1 : 0
+    const { x, level } = centerCell()
+    if (step !== 0) view.centerOn(x, level + step)
+  }
+
   /** To call after a button has moved the ghost: it stays in sight with its arrows. */
   function followGhost(): void {
     const command = view.placement.value?.command
     const area = view.ghostRect()
     if (!command || !area) return
-    const free = { left: insets.left + ARROWS_PX, right: window.innerWidth - insets.right - ARROWS_PX, top: insets.top + ARROWS_PX, bottom: window.innerHeight - insets.bottom - ARROWS_PX }
+    const { top, bottom } = freeHeight()
+    const roomAtEnds = (bottom - top - area.height) / 2
+    const margin = roomAtEnds >= HANDLE_SEEN_PX ? Math.min(ARROWS_PX, roomAtEnds) : ARROWS_PX
+    const free = { left: insets.left + ARROWS_PX, right: window.innerWidth - insets.right - ARROWS_PX, top: top + margin, bottom: bottom - margin }
     const isAcross = area.x >= free.left && area.x + area.width <= free.right
-    const isUpright = area.y >= free.top && (area.y + area.height <= free.bottom || area.height > free.bottom - free.top)
+    const isUpright = area.y >= free.top - 1 && (area.y + area.height <= free.bottom + 1 || area.height > free.bottom - free.top)
     if (isAcross && isUpright) return
     const cell = view.screenOf(1, 1)
     const origin = view.screenOf(0, 0)
     const level = (y: number) => (y - origin.y) / (cell.y - origin.y)
     /** A shaft keeps room for its label at its right. */
     const labelCells = command.type === 'buildShaft' ? 2.5 : 0
-    lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, Math.round(level(area.y + Math.min(area.height, free.bottom - free.top) / 2))))
+    lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + Math.min(area.height, free.bottom - free.top) / 2)))
   }
 
-  return { vCover, lookAt, keepInSight, centerCell, followGhost }
+  return { vCover, lookAt, keepInSight, centerCell, freeHeight, scrollAtEdge, followGhost }
 }
 export type Covers = ReturnType<typeof createCovers>

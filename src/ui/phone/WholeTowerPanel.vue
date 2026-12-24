@@ -30,8 +30,8 @@ const { aim } = useSummary()
 .at-start { left: 0; width: 38px; }
 .at-end { right: 0; width: 162px; }
 .landscape .at-end { width: calc(var(--bar) + 162px); }
-.aim { position: absolute; right: 0; top: var(--head); width: 152px; padding: 11px 8px 12px 12px; font-size: 15px; line-height: 1.2; white-space: nowrap; font-stretch: 90%; }
-.aim .title { white-space: normal; font-size: 22px; margin-bottom: 6px; }
+.aim { position: absolute; right: 0; top: var(--head); width: 152px; padding: 11px 8px 12px 12px; font-size: 15px; line-height: 1.2; font-stretch: 90%; }
+.aim .title { font-size: 22px; margin-bottom: 6px; }
 .ready { display: flex; align-items: center; gap: 5px; margin: 5px 0 0 -3px; font-weight: 600; font-stretch: 92%; }
 .ready .icon { color: var(--gain); }
 .help { position: absolute; right: 12px; bottom: calc(136px + var(--safe-bottom)); padding: 6px 10px; font-weight: 600; font-size: 15px; line-height: 1.25; background: #150c07d9; border-radius: 3px; pointer-events: none !important; }

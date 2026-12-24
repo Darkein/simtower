@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { SHAFTS } from '../../data/catalog.ts'
-import { DEMOLISH_TEXTS, formatFloor, formatMoney, plural } from '../../data/texts.ts'
+import { DEMOLISH_TEXTS, floorName, formatMoney, plural } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
 import { FAMILIES, designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
@@ -9,6 +9,7 @@ import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
+import FineText from '../parts/FineText.vue'
 import { useRail } from '../rail.ts'
 import BottomSheet from './BottomSheet.vue'
 import DecisionFoot from './DecisionFoot.vue'
@@ -39,8 +40,13 @@ function placeNear(): void {
   else view.placeGhost()
   followGhost()
 }
+/** The next one is proposed under the same finger: a double tap must not build it. */
+const DOUBLE_TAP_MS = 500
+const hasJustBuilt = ref(false)
 async function confirm(): Promise<void> {
+  hasJustBuilt.value = true
   if (await view.confirmGhost()) followGhost()
+  setTimeout(() => (hasJustBuilt.value = false), DOUBLE_TAP_MS)
 }
 function openFamily(id: FamilyId): void {
   if (isDemolishing.value) game.setTool(undefined)
@@ -52,6 +58,7 @@ function giveUp(): void {
   else game.openPanel(undefined)
 }
 const placement = computed(() => view.placement.value)
+const LONG_PRICE = 100_000
 const condemned = computed(() => {
   const building = game.building.value
   return placement.value?.target && building ? designate(placement.value.target, building) : undefined
@@ -69,7 +76,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
       </div>
     </template>
     <div v-if="isDemolishing" class="paper condemned">
-      <p class="title">{{ condemned ? `${condemned.name}, étage ${formatFloor(condemned.floor)}` : 'Que veux-tu démolir ?' }}</p>
+      <p class="title">{{ condemned ? `${condemned.name}, ${floorName(condemned.floor).toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
       <p class="second">{{ condemned ? DEMOLISH_TEXTS.about : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
     </div>
     <template v-else>
@@ -78,12 +85,12 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
         <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countHidden"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1.5" @choose="pick(item.tool)" /></div>
         <button class="more" :class="{ gone: hidden.after === 0 }" :tabindex="hidden.after === 0 ? -1 : 0" :aria-label="`${plural(hidden.after, 'pièce')} après`" @click="scroll(1)"><DigitText :text="hidden.after" :size="34" /><AppIcon name="right" :size="18" /></button>
       </div>
-      <p class="about">{{ advice }}</p>
+      <p class="about"><FineText :text="advice" /></p>
     </template>
     <template #foot>
       <DecisionFoot :cancel-label="game.ui.tool && !isDemolishing ? 'Annuler' : 'Fermer'" @cancel="giveUp">
         <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" /><span>{{ condemned ? `Démolir et récupérer ${formatMoney(condemned.refund)}` : 'Démolir' }}</span></button>
-        <button v-else class="button major" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
+        <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>
     </template>
   </BottomSheet>
@@ -95,7 +102,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 .families .icon { width: 28px; height: 28px; }
 .families [aria-selected='true'] { color: var(--lamp); font-weight: 700; box-shadow: inset 0 -2px var(--lamp); }
 .shelf { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: stretch; }
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6px) / 2); gap: 6px; padding: 9px 5px; margin: 0 -2px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 5px; scrollbar-width: none; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6px) / 2); gap: 6px; padding: 9px 5px; margin: 0 -2px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x mandatory; scroll-padding: 5px; scrollbar-width: none; }
 .rail > * { scroll-snap-align: start; }
 .more { display: grid; justify-items: center; align-content: center; gap: 10px; min-width: 44px; border-radius: var(--radius); }
 .gone { visibility: hidden; }

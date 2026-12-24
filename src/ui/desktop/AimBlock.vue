@@ -14,7 +14,7 @@ const { reputation, neededReputation, otherGoals, aim } = useSummary()
 <template>
   <div class="fame" data-test="reputation" title="Note moyenne de la tour sur 3 jours, selon le nombre de passages">
     <template v-if="reputation"><DigitText :text="reputation" /><div><p>Réputation</p><p class="soft">sur 5<template v-if="neededReputation">, il faut {{ neededReputation }}</template></p></div></template>
-    <div v-else><p class="title">Pas encore d'avis</p><p class="soft">Réputation<template v-if="neededReputation">, il faut {{ neededReputation }}</template></p></div>
+    <div v-else><p class="title">Pas encore d’avis</p><p class="soft">Réputation<template v-if="neededReputation">, il faut {{ neededReputation }}</template></p></div>
   </div>
   <div class="aim">
     <p class="rank">Tour<StarRow :star="status.star" /></p>

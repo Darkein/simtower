@@ -39,7 +39,7 @@ function showRoom({ room, key }: ReviewCard): void {
     <div v-else class="paper reviews scrolls" role="tabpanel">
       <p v-if="reviews.length === 0">Les premiers avis arrivent après une journée de visites.</p>
       <template v-else>
-        <p class="second">Les {{ reviews.length }} derniers avis, notes sur 5. Un clic montre la pièce.</p>
+        <p class="second">{{ reviews.length === 1 ? 'Le dernier avis, note' : `Les ${reviews.length} derniers avis, notes` }} sur 5. Un clic montre la pièce.</p>
         <div class="halves"><div v-for="(column, index) in inColumns(reviews)" :key="index" class="lines"><ReviewLine v-for="review in column" :key="review.key" :review="review" :is-chosen="chosenReview === review.key" @click="showRoom(review)" /></div></div>
       </template>
     </div>

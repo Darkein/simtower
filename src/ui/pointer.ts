@@ -8,6 +8,7 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
+import { NEW_SHAFT_CARS } from './building.ts'
 
 const CLICK_TOLERANCE_PX = 5
 const TAP_TOLERANCE_PX = 10
@@ -15,13 +16,15 @@ const TAP_TOLERANCE_PX = 10
 const LONGEST_TAP_MS = 500
 /** A finger may grab the ghost, or the end of a shaft, from this far. */
 const GRAB_PX = 28
-const NEW_SHAFT_CARS = 2
 const NEW_SHAFT_FLOORS = 3
 const SNAP_OFFSETS = [0, -1, 1, -2, 2]
 const SEARCH_REACH = { cells: 14, floors: 8 }
 /** An elevator is of little use away from a hall: it rather goes to the side than up. */
 const SHAFT_FLOOR_WEIGHT = 15
 const KEY_MOVE_PX_PER_MS = 0.85
+/** A finger that brings the ghost this near the edge of the free area asks for what is beyond. */
+const EDGE_PX = 40
+const EDGE_MOVE_PX_PER_MS = 0.4
 const WHEEL_STEP = 1.35
 const PINCH_WHEEL_SPEED = 0.012
 
@@ -44,13 +47,14 @@ export class PointerControls {
   ghost: Ghost | undefined
   readonly input = ref<'mouse' | 'touch'>(matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
   readonly placement = shallowRef<Placement>()
-  onNextProblem: (() => void) | undefined
   private readonly game: Game
   private readonly camera: Camera
   private pressed: Press | undefined
   private readonly fingers = new Map<number, Point>()
   private quoteNumber = 0
   private quotedCommand = ''
+  /** Clicked once with the demolition tool: a second click demolishes it. */
+  private condemned: Target | undefined
   private readonly heldKeys = new Set<string>()
 
   constructor(game: Game, camera: Camera, canvas: HTMLCanvasElement) {
@@ -79,13 +83,28 @@ export class PointerControls {
     window.addEventListener('blur', () => this.heldKeys.clear())
   }
 
-  /** To call at every frame, for the keys that move the view. */
-  moveWithKeys(elapsed: number): void {
+  /** To call at every frame, for the keys and the edges that move the view. */
+  moveView(elapsed: number): void {
+    this.moveAtEdge(elapsed)
     const isHeld = (...codes: string[]) => codes.some((code) => this.heldKeys.has(code))
     const x = Number(isHeld('ArrowRight', 'KeyD')) - Number(isHeld('ArrowLeft', 'KeyA'))
     const y = Number(isHeld('ArrowDown', 'KeyS')) - Number(isHeld('ArrowUp', 'KeyW'))
     const distance = (KEY_MOVE_PX_PER_MS * elapsed) / this.camera.zoom
     if (x || y) this.camera.moveBy(x * distance, y * distance)
+  }
+
+  /** The view goes on while a finger holds the ghost against the edge. */
+  private moveAtEdge(elapsed: number): void {
+    const { pressed, camera } = this
+    const [finger] = this.fingers.values()
+    if (!finger || !pressed?.grip || !pressed.hasMoved) return
+    const { x: left, y: top, width, height } = camera.freeArea
+    const x = Number(finger.x > left + width - EDGE_PX) - Number(finger.x < left + EDGE_PX)
+    const y = Number(finger.y > top + height - EDGE_PX) - Number(finger.y < top + EDGE_PX)
+    if (x === 0 && y === 0) return
+    const distance = (EDGE_MOVE_PX_PER_MS * elapsed) / camera.zoom
+    camera.moveBy(x * distance, y * distance)
+    this.dragGhost(pressed, camera.cellAt(finger.x, finger.y))
   }
 
   /** To call when another tool is chosen. On a touch screen the ghost appears at once, near the middle. */
@@ -99,6 +118,7 @@ export class PointerControls {
     this.ghost = undefined
     this.placement.value = undefined
     this.game.ui.hint = undefined
+    this.condemned = undefined
     this.quotedCommand = ''
     this.quoteNumber++
   }
@@ -144,8 +164,7 @@ export class PointerControls {
       return
     }
     if (tool.kind === 'demolish') {
-      const target = this.targetAt(cell)
-      if (target) await game.command({ type: 'demolish', target })
+      await this.clickToDemolish(this.targetAt(cell), offsetX, offsetY)
       return
     }
     const command = this.commandAt(cell, pressed.cell)
@@ -155,11 +174,26 @@ export class PointerControls {
     if (!error && tool.kind === 'shaft') this.selectNewestShaft()
   }
 
+  private async clickToDemolish(target: Target | undefined, screenX: number, screenY: number): Promise<void> {
+    if (target && isSameTarget(target, this.condemned)) {
+      this.clearGhost()
+      await this.game.command({ type: 'demolish', target })
+      return
+    }
+    this.condemned = target
+    this.showDemolition(target, screenX, screenY)
+  }
+
+  private showDemolition(target: Target | undefined, x: number, y: number): void {
+    this.ghost = target && this.ghostOf(target)
+    this.game.ui.hint = { text: target ? DEMOLISH_TEXTS.about : 'Choisis quoi démolir.', isError: false, x, y, target, isConfirming: this.condemned !== undefined }
+  }
+
   /** Selects what is there; in the far view, goes there. */
   private choose(cell: Cell): void {
     this.game.select(this.targetAt(cell))
     const { size } = this.game.building.value ?? {}
-    if (size && this.camera.zoom * devicePixelRatio < 1) this.camera.centerOn(cell.x, cell.floor + size.basements)
+    if (size && this.camera.farShare > 0) this.camera.centerOn(cell.x, cell.floor + size.basements)
   }
 
   private selectNewestShaft(): void {
@@ -174,8 +208,8 @@ export class PointerControls {
     if (game.ui.hint) Object.assign(game.ui.hint, { x: screenX, y: screenY })
     if (game.ui.tool?.kind === 'demolish') {
       const target = this.targetAt(cell)
-      this.ghost = target && this.ghostOf(target)
-      game.ui.hint = { text: target ? DEMOLISH_TEXTS.about : 'Choisir quoi démolir.', isError: false, x: screenX, y: screenY }
+      if (!isSameTarget(target, this.condemned)) this.condemned = undefined
+      this.showDemolition(target, screenX, screenY)
       return
     }
     const command = this.commandAt(cell, pressed?.cell)
@@ -188,7 +222,7 @@ export class PointerControls {
     if (number !== this.quoteNumber) return
     const isWaitingForDrag = command.type === 'buildShaft' && command.top === command.bottom
     this.ghost = { ...shapeOf(command), isAllowed: !error || isWaitingForDrag, room: command.type === 'buildRoom' ? command.room : undefined }
-    const text = isWaitingForDrag ? `${floorName(command.bottom)} : Cliquer, puis glisser vers le haut` : sentence(command, cost, error)
+    const text = isWaitingForDrag ? `${floorName(command.bottom)} : Clique, puis glisse vers le haut.` : sentence(command, cost, error)
     game.ui.hint = { text, isError: Boolean(error) && !isWaitingForDrag, x: screenX, y: screenY }
   }
 
@@ -513,10 +547,11 @@ export class PointerControls {
     else if (event.key === '+' || event.key === '=') this.camera.zoomBySteps(1)
     else if (event.key === '-') this.camera.zoomBySteps(-1)
     else if (code === 'Digit0' || code === 'Home') this.camera.fitTower()
-    else if (code === 'KeyN') this.onNextProblem?.()
     else this.heldKeys.add(code)
   }
 }
+
+const isSameTarget = (one: Target | undefined, two: Target | undefined) => one?.kind === two?.kind && one?.id === two?.id
 
 function shapeOf(command: BuildCommand): Omit<Ghost, 'isAllowed'> {
   if (command.type === 'buildRoom') {

@@ -49,4 +49,8 @@ Déjà repérés :
 - [ ] Musique trop courte et répétitive : 4 accords et une seule mélodie, soit 13 s en ville, 10 s à la mer, 11 s à la montagne. Garder l'ambiance calme, qui plaît ; plusieurs parties qui s'enchaînent sur 2 à 3 min sans boucle audible, des variantes selon l'heure et le remplissage de la tour, et des silences (`SONGS` et `scheduleMusic`, `src/audio/sound.ts`).
 - [x] Retirer une cabine ne rendait rien : la moitié du prix de base est rendue, comme pour une démolition, et le panneau affiche les deux montants.
 
+- [x] Essai du propriétaire sur Galaxy S23 : très fluide. « Au début le jeu n'affiche pas grand-chose » : écran noir de 4 à 5 s pendant le chargement, puis un hall coupé et une carte d'Odette trop grande. Écran d'attente immédiat, vue de départ plus large, carte plus compacte.
+
+Accord donné d'avance par le propriétaire pour remplacer l'ancienne version en ligne, une fois la passe finale contrôlée.
+
 À contrôler écran par écran : ordre des plans (façade, toits, escaliers, cabines, gens, sélection), alignement des pièces de 3 étages, panneaux qui se chevauchent, textes coupés, contrastes, états vides, fermés, sales et de nuit.

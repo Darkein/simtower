@@ -1,7 +1,8 @@
 import type { PlaceId } from '../data/places.ts'
 import type { SaveData } from '../sim/save.ts'
 
-export const SAVE_SLOTS = ['auto', 'slot1', 'slot2', 'slot3'] as const
+/** `previous` keeps the last game that was left for another one. */
+export const SAVE_SLOTS = ['auto', 'previous', 'slot1', 'slot2', 'slot3'] as const
 export type SaveSlot = (typeof SAVE_SLOTS)[number]
 
 export interface SavedGame {

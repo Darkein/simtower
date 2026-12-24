@@ -11,7 +11,7 @@ const areBoth = computed(() => canChoosePolicy.value && canTakeLoan.value)
 
 <template>
   <div v-if="canChoosePolicy || canTakeLoan" class="leather strip" role="group" aria-label="À décider">
-    <button v-if="canTakeLoan" data-test="take-loan" @click="takeLoan">{{ loanText }}</button>
+    <button v-if="canTakeLoan" data-test="take-loan" :aria-label="loanText" @click="takeLoan">{{ areBoth ? 'Prêt de relance' : loanText }}</button>
     <button v-if="canChoosePolicy" data-test="open-policy" aria-label="Choisir une politique" @click="openPolicies"><StarIcon />{{ areBoth ? 'Politique' : 'Choisir une politique' }}<AppIcon v-if="!areBoth" name="right" :size="18" /></button>
   </div>
 </template>
