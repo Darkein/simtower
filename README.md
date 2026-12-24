@@ -2,7 +2,7 @@
 
 Jeu de gestion de tour en vue de coupe, en pixel art, jouable dans le navigateur : **https://darkein.github.io/simtower/**
 
-Bâtis une tour, règle ses ascenseurs, écoute ses habitants et mène-la jusqu'à son grand projet. Trois vocations, trois lieux, aucune image ni aucun son importé : tout est dessiné et joué par le code.
+Bâtis une tour, règle ses ascenseurs, écoute ses habitants et mène-la jusqu'à son grand projet. Trois vocations, trois lieux, jouable sur ordinateur et téléphone. Aucune image ni aucun son importé : tout est dessiné et joué par le code ; seules les trois polices, libres, viennent d'ailleurs.
 
 ![Tour de centre-ville](docs/centre-ville.png)
 
@@ -18,8 +18,10 @@ Node 26 ou plus récent.
 - `npm test` : tests de la simulation, des dessins et de la musique
 - `npm run e2e` : partie jouée dans Chrome
 - `npm run balance` : bots d'équilibrage
+- `npm run art` : repeint les planches de dessins après un changement dans `tools/art/`
+- `npm run deploy:preview` : publie un aperçu sous `/apercu`
 - `npm run deploy` : met le jeu en ligne sur GitHub Pages
 
-[SPEC.md](SPEC.md) décrit le jeu, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
+[SPEC.md](SPEC.md) décrit le jeu, [SPEC-REFONTE.md](SPEC-REFONTE.md) son dessin et son interface, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
 
 Projet indépendant, sans lien avec les ayants droit de SimTower.

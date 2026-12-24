@@ -136,3 +136,18 @@ Mémoire après 86 400 ticks sur la tour 5★ : 11,8 puis 9,9 Mo, aucune croissa
 - Navigateur intégré : serveur `game-test-build`, page `/?scene=stress&blocks=1&floors=60`, fonctions dans `window.testApi`
 
 Captures : `captures/`
+
+## Refonte : dessin, interface, téléphone (24 décembre 2026)
+
+Contrôlée sur la version publiée, critères de [SPEC-REFONTE.md](SPEC-REFONTE.md). Sept relecteurs ont relevé 106 défauts : les 54 bloquants et importants sont traités, les mineurs restants sont dans [REFONTE.md](REFONTE.md).
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 91 réussis, équilibrage et déterminisme compris |
+| Parties dans Chrome | 1★ à 3★ jouée, partie du premier jour au grand projet, gestes au doigt, bouton Retour : réussies |
+| Partie de l'ancienne version | Enregistrée sur l'ancien site, reprise dans le nouveau au même montant |
+| 10 000 personnes, au moins 2 671 visibles | 60 images/s, 7,2 ms au 95e centile à ×6 (limite 8) |
+| Tour 5★ réelle | 3,3 à 4,1 ms sur ordinateur ; 1,5 à 2,8 ms en taille de téléphone, processeur ralenti 4 fois |
+| Galaxy S23 | « Très fluide », essai du propriétaire |
+
+Non vérifié : la musique n'a pas été écoutée par le développeur, seulement mesurée ; aucune partie complète jouée au doigt par un humain.
