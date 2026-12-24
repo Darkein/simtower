@@ -39,6 +39,30 @@ export interface Body {
 
 type Sources = Map<string, TextureSource>
 
+/** Everything outside the tower, for `PlaceView.showPlace`. */
+export class PlaceSheets {
+  private readonly data: Atlas
+  private readonly pages = new Map<string, Promise<TextureSource>>()
+
+  constructor(data: Atlas) {
+    this.data = data
+  }
+
+  /** After a failure, the next call tries again. */
+  async load(place: PlaceId): Promise<{ source: TextureSource; frame: Frame } | undefined> {
+    const frame = this.data.parts[`place.${place}`]
+    if (!frame) return undefined
+    const page = this.pages.get(frame.page) ?? loadPage(this.data.pages[frame.page], { format: 'r8unorm' })
+    this.pages.set(frame.page, page)
+    try {
+      return { source: await page, frame }
+    } catch (error) {
+      this.pages.delete(frame.page)
+      throw error
+    }
+  }
+}
+
 /** The atlas once its pages are on the graphics card. */
 export class TowerAtlas {
   readonly bodies: Body[]
@@ -69,14 +93,6 @@ export class TowerAtlas {
     return this.parts.get(name)
   }
 
-  /** Everything outside the tower, for `PlaceView.showPlace`. */
-  async loadSheet(place: PlaceId): Promise<{ source: TextureSource; frame: Frame } | undefined> {
-    const frame = this.data.parts[`place.${place}`]
-    if (!frame) return undefined
-    if (!this.sources.has(frame.page)) this.sources.set(frame.page, await loadPage(this.data.pages[frame.page]))
-    return { source: this.sources.get(frame.page)!, frame }
-  }
-
   private allStates(frames: Record<LightState, Frame>): Record<LightState, Picture> {
     return Object.fromEntries(LIGHT_STATES.map((state) => [state, this.picture(frames[state])])) as Record<LightState, Picture>
   }
@@ -96,11 +112,14 @@ export class TowerAtlas {
   }
 }
 
-/** Reads the index, then every page but the sheets of the places. `onProgress` goes from 0 to 1. */
-export async function loadAtlas(onProgress: (progress: number) => void): Promise<TowerAtlas> {
-  const index = await fetch(new URL('./atlas.json', import.meta.url))
-  if (!index.ok) throw new Error(`atlas.json: ${index.status}`)
-  const data = (await index.json()) as Atlas
+export async function loadIndex(): Promise<Atlas> {
+  const response = await fetch(new URL('./atlas.json', import.meta.url))
+  if (!response.ok) throw new Error(`atlas.json: ${response.status}`)
+  return response.json()
+}
+
+/** Every page but the sheets of the places. `onProgress` goes from 0 to 1. */
+export async function loadTowerAtlas(data: Atlas, onProgress: (progress: number) => void): Promise<TowerAtlas> {
   const usedPages = new Set<string>()
   for (const { back, front } of data.rooms) for (const state of LIGHT_STATES) usedPages.add(back[state].page).add(front?.[state].page ?? back[state].page)
   for (const { activities } of data.people) for (const { frames } of Object.values(activities)) for (const { page } of frames) usedPages.add(page)
@@ -108,14 +127,17 @@ export async function loadAtlas(onProgress: (progress: number) => void): Promise
 
   const pages = [...usedPages]
   const progress = new Float64Array(pages.length)
-  const loaded = await Promise.all(pages.map((page, index) => loadPage(data.pages[page], (share) => {
-    progress[index] = share
-    onProgress(progress.reduce((sum, value) => sum + value, 0) / pages.length)
+  const loaded = await Promise.all(pages.map((page, index) => loadPage(data.pages[page], {
+    onProgress(share) {
+      progress[index] = share
+      onProgress(progress.reduce((sum, value) => sum + value, 0) / pages.length)
+    },
   })))
   return new TowerAtlas(data, new Map(pages.map((page, index) => [page, loaded[index]])))
 }
 
-async function loadPage(file: string, onProgress?: (share: number) => void): Promise<TextureSource> {
+/** The sheet of a place holds ink numbers, all in its red channel: one channel is enough on the graphics card. */
+async function loadPage(file: string, { format = 'rgba8unorm', onProgress }: { format?: 'rgba8unorm' | 'r8unorm'; onProgress?: (share: number) => void }): Promise<TextureSource> {
   const response = await fetch(`${import.meta.env.BASE_URL}art/${file}`)
   if (!response.ok || !response.body) throw new Error(`${file}: ${response.status}`)
   const size = Number(response.headers.get('content-length')) || Infinity
@@ -128,7 +150,7 @@ async function loadPage(file: string, onProgress?: (share: number) => void): Pro
     received += value.length
     onProgress?.(Math.min(0.95, received / size))
   }
-  const resource = await createImageBitmap(new Blob(chunks, { type: 'image/png' }), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })
+  const resource = await createImageBitmap(new Blob(chunks, { type: `image/${file.split('.').at(-1)}` }), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' })
   onProgress?.(1)
-  return new ImageSource({ resource, alphaMode: 'premultiplied-alpha', scaleMode: 'nearest' })
+  return new ImageSource({ resource, format, alphaMode: 'premultiplied-alpha', scaleMode: 'nearest' })
 }

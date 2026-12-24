@@ -8,7 +8,7 @@
 | `wall`, `wall.basement` (all) | 14 × 64 | Left outer face; its right side touches the first cell. Mirror it for the right |
 | `roof` (all), `roof.end` (all) | 32 × 20, 12 × 28 | One cell of roof, and the left end. Both rest on the top of the floor below |
 | `roof.tank`, `roof.antenna`, `roof.vent`, `roof.skylight` (all) | free | Stand on `roof`. By the sea: parasol, mast, pergola. In the mountains: chimney, weather vane, dormer |
-| `shaft.standard`, `shaft.express`, and `.closed` | 64 or 128 × 64 | One level of a shaft; `.closed`: the cars do not stop there |
+| `shaft.standard`, `shaft.express`, and `.closed` (all) | 64 or 128 × 64 | One level of a shaft; `.closed`: the cars do not stop there |
 | `shaft.standard.top`, `shaft.express.top` (all) | 64 or 128 × 64 | Machinery, in the level above the highest one |
 | `car.standard`, `car.express`, and `.empty`, `.broken` | 64 or 128 × 64 | The floor of the car is at row 60. People stand in front of the picture |
 | `stairs` (all), `stairs.rail` | 64 × 128 | Two floors, going up to the right. The rail goes over the people who climb |

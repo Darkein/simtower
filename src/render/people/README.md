@@ -1,6 +1,14 @@
 # People on screen: what the display expects from `crowd.ts`
 
-Team Habitants owns this folder. `crowd.ts` is a simple working version written by team Affichage; replace its inside, keep its outside. Everything is decided from the snapshots: nothing here may be read by `src/sim`, and nothing in `src/sim` or `src/worker` changes.
+| File | Content |
+|---|---|
+| `crowd.ts` | Gives everybody a place, a gesture and a light |
+| `casting.ts` | Who looks like whom |
+| `staff.ts` | The staff, who exist on screen only, and their rounds |
+| `postures.ts` | Every activity by posture, and what replaces one that a body has not learnt |
+| `light.ts` | Tints |
+
+Everything is decided from the snapshots: nothing here may be read by `src/sim`, and nothing in `src/sim` or `src/worker` changes.
 
 ```ts
 export class Crowd {
@@ -9,6 +17,8 @@ export class Crowd {
   reset(): void
   /** After each change of the building. Rooms keep their id and their furniture. */
   showRooms(rooms: readonly PlacedRoom[], view: BuildingView): void
+  /** The mood of the rooms shows in some postures. */
+  showStatus(status: GameStatus): void
   /** Once per snapshot; some are skipped at high speed. Ask `isAsleep(room, tick)` who is in bed. */
   readTick(snapshot: Snapshot, peopleCount: number, tick: number): void
   /** Once per frame, never in the far view. */
@@ -36,12 +46,17 @@ export class Crowd {
 ## Rules
 
 - A person inside a room keeps one `Spot` as long as they stay. A spot has one person at most. The order in which spots fill differs from room to room (`hash(room.id, spot)`).
-- `spot.activities` are the only gestures allowed there. A body that lacks one takes another of the same posture.
-- Spots whose name starts with `staff` are for the staff, who exist on screen only: they are there when the room is lit. Spots that start with `child` are for children first.
+- `spot.activities` are the only gestures allowed there. A body that lacks one takes another of the same posture. Beds, water, sauna and games have no replacement: whoever has not learnt them goes elsewhere, or counts in "+n".
+- Nobody looks like somebody in the same room or in the nearest one on each side. A twin changes as it comes in, even while the player is watching. Out of sight, people also differ from those two rooms away, above and below. The first riders of a car all differ too. Figures always keep their own body.
+- Spots whose name starts with `staff` are for the staff: one person of the right trade each, there when the room is lit. At the opera they are musicians, `MUSICIANS` in `staff.ts`. From time to time they swap places, bring a tray to a table or take a few steps.
+- Spots that start with `child` are for the children who come with seven family members out of ten. A child is drawn beside the parent elsewhere, is not counted, and is not shown asleep.
+- About once a minute, everybody awake may go to another free spot of the same storey and plane: 45 % do when standing, 15 % when seated.
+- In a room with a mood of 80 or more, or under 40, about a third of the people show it.
 - Nobody moves at the same time: every person has their own phase. Nobody changes place while the tower is paused.
 - Tint: `PersonLight.color` never goes under three quarters of the painted color.
-- When a room, a car or a queue has more people than places, the rest becomes "+n". Asleep, the people without a bed are not shown and not counted.
+- When a room, a car or a queue has more people than places, the rest becomes "+n". Asleep, the people without a bed are not shown and not counted: homes have a bed or a spare mattress for everybody, hotels do not.
+- A queue stops at the next shaft, served or not, and at the upper levels of a room of several floors. Nobody is drawn in front of those levels: people fade at the edges.
+- Nobody is drawn in a closed room.
 - Waiting: calm, then a look at the watch, then arms wide, from `lookPatience`.
 - `readTick` + `draw` must stay under 3 ms at the 95th percentile with 10 000 people of whom 2 000 are visible.
 
-A body may be chosen as you like from `atlas.bodies` (`art.group`), as long as it is stable for a person.

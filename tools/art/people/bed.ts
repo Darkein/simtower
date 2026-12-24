@@ -1,3 +1,4 @@
+import { IVORY, tones } from '../colors.ts'
 import { Pixels } from '../engine.ts'
 import { ANCHOR_X, ANCHOR_Y, PICTURE_PX, paintRows } from './grid.ts'
 import { paintHead } from './head.ts'
@@ -7,6 +8,7 @@ import { SKINS, cloth, paletteOf } from './palette.ts'
 import { SLEEPERS } from './sleepers.ts'
 
 const BLANKETS = ['#d9a23a', '#2f7a6a', '#b8453a', '#e6d8bc', '#7a4a8a', '#5a7aa8']
+const TICKING = tones('#8f8069')
 const SLEEPING_POSES = ['onBack', 'onSide', 'turnedAway', 'armUp']
 
 /** Lying in a bed seen from the side, the head on the left. The anchor is on the mattress. `variant` chooses the pose and the blanket. */
@@ -19,6 +21,15 @@ export function paintSleeper(look: Look, breath: 1 | 2, variant: number): Pixels
   else if (look.hair === 'bald') Object.assign(palette, { G: palette.S, H: palette.S, h: palette.s })
   const { rows } = mapNamed(SLEEPERS, `${SLEEPING_POSES[variant % SLEEPING_POSES.length]}.${breath}`)
   paintRows(picture, rows, 12, ANCHOR_Y - rows.length + 1, palette)
+  return picture
+}
+
+/** On a spare mattress, laid down for the night. The anchor is on the floor. */
+export function paintSleeperOnFloor(look: Look, breath: 1 | 2, variant: number): Pixels {
+  const picture = new Pixels(PICTURE_PX, PICTURE_PX)
+  picture.rect(11, ANCHOR_Y - 3, 41, 4, TICKING.base).rect(11, ANCHOR_Y - 3, 41, 1, TICKING.rim).rect(11, ANCHOR_Y, 41, 1, TICKING.dark)
+  picture.rect(11, ANCHOR_Y - 6, 12, 3, IVORY.base).rect(11, ANCHOR_Y - 6, 12, 1, IVORY.rim)
+  picture.draw(paintSleeper(look, breath, variant), 0, -3)
   return picture
 }
 

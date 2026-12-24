@@ -23,7 +23,7 @@ export function paintPeople(): PaintedPerson[]
 | `repertoire.ts` | Who learns which gesture. This is what sets the size of the atlas |
 | `painter.ts`, then `legs.ts`, `head.ts`, `held.ts`, `bed.ts`, `childPainter.ts`, `grid.ts`, `palette.ts` | Paint one person in one picture |
 | `spots.ts` | `spotsOf(type, plan)`: where people stand, sit and sleep in each room |
-| `postures.ts` | Every activity, by posture |
+| `postures.ts` | Every activity, by posture: the list itself is in `src/render/people/postures.ts` |
 
 To add a person: an entry in `people.ts`. To add a gesture: an entry in `gestures.ts`, its name in `postures.ts`, and who knows it in `repertoire.ts`.
 
@@ -54,4 +54,5 @@ The spots of the rooms use these names. No body knows them all: the display repl
 | Seated | `watchShow` | theater, opera, conference |
 | Seated | `sauna` (bare, with a towel) | spa |
 | Lying | `sleep` (bed from the side, anchor on the mattress), `sleepFront` (bed from its foot, anchor on the edge of the sheet) | hotel, suite, apartment |
+| Lying | `sleepOnFloor` (with its spare mattress, anchor on the floor) | apartment, studio |
 | In water | `swim`, `bathe` (anchor on the surface) | spa, suite |

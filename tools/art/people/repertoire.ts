@@ -7,8 +7,8 @@ import type { Activity } from './postures.ts'
 const EVERYDAY: readonly Activity[] = [
   'idle', 'idleFront', 'calm', 'talk', 'listen', 'checkWatch', 'openArms', 'angry', 'phone', 'walk', 'browse', 'back', 'order',
   'sit', 'sitHappy', 'chat', 'drink', 'eat', 'read',
-  // Nothing can stand in for these: a seated picture in a bed or in the water would look wrong.
-  'sleep', 'sleepFront', 'swim', 'bathe',
+  // Nothing can stand in for these: a seated picture in a bed, in the water or in the sauna would look wrong.
+  'sleep', 'sleepFront', 'sleepOnFloor', 'swim', 'bathe', 'sauna',
 ]
 
 /** Extras are seen in fewer places than the cast: at work, at home or on holiday. */
@@ -26,7 +26,7 @@ const LEISURE: readonly Activity[] = [
   ...EVERYDAY,
   'idlePocket', 'idleSide', 'happy', 'tired', 'lean', 'readStanding', 'drinkStanding', 'applaud', 'lookAtArt', 'enterLift', 'present', 'cook',
   'exercise', 'liftWeights', 'run', 'walkPhone', 'pullSuitcase',
-  'type', 'readPaper', 'watchTv', 'watchShow', 'slouch', 'doze', 'sulk', 'sitAngry', 'sitTired', 'sauna',
+  'type', 'readPaper', 'watchTv', 'watchShow', 'slouch', 'doze', 'sulk', 'sitAngry', 'sitTired',
 ]
 
 const ON_DUTY: readonly Activity[] = ['idle', 'idleFront', 'calm', 'talk', 'tired', 'walk', 'enterLift', 'browse', 'type', 'drink', 'sitTired', 'sit']
@@ -42,7 +42,7 @@ const KITCHEN: readonly Activity[] = ['cook', 'serve']
 const ART: readonly Activity[] = ['paint', 'sketch', 'sculpt']
 const TRADES: Readonly<Record<string, readonly Activity[]>> = {
   waiter: WAITING, staff1: WAITING, barista: COUNTER, staff3: COUNTER, housekeeper: CLEANING, staff4: SPA, technician: REPAIRS,
-  bellhop: DOOR, staff5: DOOR, staff2: KITCHEN,
+  staff6: REPAIRS, staff7: REPAIRS, bellhop: DOOR, staff5: DOOR, staff10: DOOR, staff2: KITCHEN, staff8: KITCHEN, staff9: CLEANING,
   odette: CLEANING, bruno: KITCHEN, nour: REPAIRS, salome: ART, painter: ART, leatherApron: ART, redStole: ART,
 }
 

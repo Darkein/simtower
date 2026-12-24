@@ -35,13 +35,15 @@ export function paintParts(): Record<string, Picture> {
     add(`${prefix}roof`, darkenedBy(() => paintRoof(place)))
     add(`${prefix}roof.end`, darkenedBy(() => paintRoofEnd(place)))
     for (const [ornament, paint] of Object.entries(ROOF_ORNAMENTS[place])) add(`${prefix}roof.${ornament}`, darkenedBy(paint))
-    for (const kind of SHAFT_KINDS) add(`${prefix}shaft.${kind}.top`, darkenedBy((isNight) => paintShaftTop(kind, place, isNight)))
+    for (const kind of SHAFT_KINDS) {
+      add(`${prefix}shaft.${kind}`, (isNight) => paintShaft(kind, place, true, isNight))
+      add(`${prefix}shaft.${kind}.closed`, (isNight) => paintShaft(kind, place, false, isNight))
+      add(`${prefix}shaft.${kind}.top`, darkenedBy((isNight) => paintShaftTop(kind, place, isNight)))
+    }
     add(`${prefix}stairs`, (isNight) => paintStairs(place, isNight))
   }
   add('stairs.rail', paintStairRail)
   for (const kind of SHAFT_KINDS) {
-    add(`shaft.${kind}`, (isNight) => paintShaft(kind, true, isNight))
-    add(`shaft.${kind}.closed`, (isNight) => paintShaft(kind, false, isNight))
     add(`car.${kind}`, (isNight) => paintCar(kind, 'busy', isNight))
     add(`car.${kind}.empty`, (isNight) => paintCar(kind, 'empty', isNight))
     add(`car.${kind}.broken`, (isNight) => paintCar(kind, 'broken', isNight))

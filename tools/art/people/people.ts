@@ -428,6 +428,29 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     top: '#3a4a6a', collar: '#fff3de', belt: '#16121a', cut: 'trousers', bottom: '#2a3248', shoes: '#3a2822',
     worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
   },
+  staff6: {
+    group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'black', skin: 5, hat: { shape: 'hardHat', color: '#f4ead2' },
+    top: '#f0c9a0', hasShortSleeves: true, bib: '#2f5f8a', cut: 'trousers', bottom: '#2f5f8a', shoes: '#3a2822', isSlim: true,
+    worn: [{ shape: 'toolBelt', colors: { 7: '#8a5a28' } }],
+  },
+  staff7: {
+    group: 'staff', isExtra: true, hair: 'bald', hairColor: 'grey', skin: 1, beard: 'long', top: '#6a8a4a', sleeves: '#8a2f3a',
+    bib: '#6a8a4a', belt: '#3a2822', cut: 'trousers', bottom: '#4a6636', shoes: '#2b1a16', extraWidth: 1,
+  },
+  staff8: {
+    group: 'staff', isExtra: true, hair: 'lowBun', hairColor: 'red', skin: 1, hat: { shape: 'chefHat', color: '#fffaf0' },
+    top: '#fff6ea', apron: '#a8322e', cut: 'trousers', bottom: '#3a3642', shoes: '#3a2822', isSlim: true,
+    worn: [{ shape: 'buttons', colors: { A: '#a8322e' } }],
+  },
+  staff9: {
+    group: 'staff', isExtra: true, hair: 'short', hairColor: 'chestnut', skin: 2, top: '#c9a24a', hasShortSleeves: true,
+    apron: '#fff6ea', cut: 'trousers', bottom: '#5a4a3a', shoes: '#fff6ea',
+  },
+  staff10: {
+    group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
+    top: '#3a4a6a', collar: '#fff3de', belt: '#16121a', cut: 'trousers', bottom: '#2a3248', shoes: '#16121a', isSlim: true,
+    worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
+  },
 }
 
 export const CHILDREN: Readonly<Record<string, Child>> = {

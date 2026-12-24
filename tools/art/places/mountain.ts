@@ -326,11 +326,11 @@ const TILE = 256
 
 function snowRoad(picture: NewPicture): Pictures {
   const next = random(44)
-  const pavement = picture(TILE, 7)
-  pavement.rect(0, 0, TILE, 7, 'kerbShade').rect(0, 0, TILE, 5, 'snowMiddle').rect(0, 0, TILE, 2, 'snow')
-  for (let print = 6; print < TILE; print += 9 + next() * 12) pavement.rect(print, 2 + (print % 2), 3, 1, 'snowShade')
-  const road = picture(TILE, 13).rect(0, 0, TILE, 13, 'road').rect(0, 11, TILE, 2, 'roadEdge')
-  for (let trace = 0; trace < 34; trace++) road.rect(next() * TILE, [1, 2, 6, 7, 10][Math.floor(next() * 5)], 14 + next() * 40, 1, next() < 0.5 ? 'roadLine' : 'roadLight')
+  const pavement = picture(TILE, 3)
+  pavement.rect(0, 0, TILE, 1, 'snow').rect(0, 1, TILE, 1, 'snowMiddle').rect(0, 2, TILE, 1, 'kerbShade')
+  for (let print = 6; print < TILE; print += 9 + next() * 12) pavement.rect(print, 1, 3, 1, 'snowShade')
+  const road = picture(TILE, 3).rect(0, 0, TILE, 2, 'road').rect(0, 2, TILE, 1, 'roadEdge')
+  for (let trace = 0; trace < 8; trace++) road.rect(next() * TILE, next() * 2, 14 + next() * 40, 1, next() < 0.5 ? 'roadLine' : 'roadLight')
   const fence = picture(TILE, 34)
   for (let x = 0; x < TILE; x++) {
     const drift = Math.round(11 + 4 * Math.sin((x / TILE) * Math.PI * 4) + 2 * Math.sin((x / TILE) * Math.PI * 10))
@@ -403,7 +403,7 @@ export function paintMountain(picture: NewPicture): Pictures {
     'chalet/0': chalet(picture, 236, 2, 5), 'chalet/1': chalet(picture, 196, 3, 12), lodge: lodge(picture),
     'fir/0': fir(picture, 168, 4), 'fir/1': fir(picture, 128, 7), 'fir/2': fir(picture, 98, 9), drift: drift(picture),
     ...snowRoad(picture), ...rock(picture),
-    lamp: lantern(picture), lampPool: picture(96, 7).ellipse(48, 3.5, 48, 3.5, 'halo2').ellipse(48, 3, 30, 2.5, 'pool'), ...halos(picture), beam: beam(picture),
+    lamp: lantern(picture), lampPool: picture(96, 6).ellipse(48, 3, 48, 3, 'halo2').ellipse(48, 2.5, 30, 2, 'pool'), ...halos(picture), beam: beam(picture),
     'vehicle/0': skiRack(wagon(picture, 'rust', 'bone')), 'vehicle/1': plough(picture), 'vehicle/2': bus(picture, 'bone', 'spruce'),
     'vehicle/3': wagon(picture, 'spruce'), 'vehicle/4': sedan(picture, 'cobalt'), 'vehicle/5': van(picture, 'bone'),
   }

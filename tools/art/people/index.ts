@@ -1,5 +1,5 @@
 import type { PaintedPerson, Picture } from '../painted.ts'
-import { paintSleeper, paintSleeperFromFront } from './bed.ts'
+import { paintSleeper, paintSleeperFromFront, paintSleeperOnFloor } from './bed.ts'
 import { paintChild, type ChildFrame } from './childPainter.ts'
 import { GESTURES } from './gestures.ts'
 import type { Child, Look } from './look.ts'
@@ -42,6 +42,7 @@ function paintActivity(look: Look, activity: Activity, variant: number): Painted
   const breaths = [1, 2] as const
   if (activity === 'sleep') return painted(breaths.map((breath) => paintSleeper(look, breath, variant)), [BREATH_MS, BREATH_MS])
   if (activity === 'sleepFront') return painted(breaths.map((breath) => paintSleeperFromFront(look, breath, variant)), [BREATH_MS, BREATH_MS])
+  if (activity === 'sleepOnFloor') return painted(breaths.map((breath) => paintSleeperOnFloor(look, breath, variant)), [BREATH_MS, BREATH_MS])
   return paintGesture(look, SAME_AS[activity] ?? activity)
 }
 

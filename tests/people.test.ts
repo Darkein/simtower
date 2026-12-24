@@ -1,0 +1,204 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { PUBLICS, SHAFTS } from '../src/data/catalog.ts'
+import { TowerAtlas, type Body } from '../src/render/atlas/loadAtlas.ts'
+import { CELL_PX, type Atlas, type Spot } from '../src/render/atlas/types.ts'
+import type { Layer } from '../src/render/layer.ts'
+import { Casting } from '../src/render/people/casting.ts'
+import { Crowd } from '../src/render/people/crowd.ts'
+import { gesturesFor, isLying, postureOf } from '../src/render/people/postures.ts'
+import { hireStaff } from '../src/render/people/staff.ts'
+import { placeRooms, type PlacedRoom } from '../src/render/placedRooms.ts'
+import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
+import { Simulation } from '../src/sim/simulation.ts'
+import { NO_MOOD, RoomFlag, Snapshot, type BuildingView, type GameStatus } from '../src/worker/protocol.ts'
+import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
+import { buildingView } from '../src/worker/writeStatus.ts'
+
+// Numbers are painted on a canvas, which only a browser has.
+vi.mock('../src/render/marks/numbers.ts', () => ({ addNumber: () => {} }))
+
+const atlas = new TowerAtlas(JSON.parse(readFileSync('src/render/atlas/atlas.json', 'utf8')) as Atlas, new Map())
+const everySpot = atlas.data.rooms.flatMap(({ spots }) => spots)
+const adults = atlas.bodies.filter(({ art }) => !art.isChild && art.group !== 'staff')
+
+let simulation: Simulation
+let view: BuildingView
+let rooms: PlacedRoom[]
+
+beforeAll(() => {
+  simulation = new Simulation(loadWorld(fromSaveFile(readFileSync('sauvegardes/grand-projet.json', 'utf8')).data))
+  view = buildingView(simulation)
+  rooms = placeRooms(view, atlas, [])
+})
+
+const takeSnapshot = () => {
+  const snapshot = Snapshot.forCapacity(simulation.world.people.capacity)
+  writeSnapshot(simulation.world, snapshot)
+  return snapshot
+}
+
+/** Keeps what is drawn, without a graphics card. */
+class DrawnLayer {
+  textures: unknown[] = []
+  clear = () => void (this.textures = [])
+  add = (texture: unknown) => void this.textures.push(texture)
+  addPicture = () => {}
+  addRectangle = () => {}
+  flush = () => {}
+}
+
+const EVERYWHERE = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
+
+function drawAll(crowd: Crowd, snapshot: Snapshot, elapsed: number): DrawnLayer[] {
+  const layers = [0, 1, 2, 3].map(() => new DrawnLayer())
+  const [marks, ...planes] = layers as unknown as Layer[]
+  crowd.draw({
+    previous: snapshot, current: snapshot, progress: 1, peopleCount: simulation.world.people.count, area: EVERYWHERE, visibleRooms: rooms, night: 0,
+    elapsed, ticksPerSecond: elapsed === 0 ? 0 : 4, hasMotion: true, planes, marks,
+  })
+  return layers.slice(1)
+}
+
+describe('gestures', () => {
+  it('keep the posture of the spot, whatever the body knows', () => {
+    const nameOf = (body: Body, gesture: unknown) => [...body.gestures].find(([, other]) => other === gesture)![0]
+    for (const spot of everySpot) {
+      const postures = new Set(spot.activities.map(postureOf))
+      for (const body of adults) for (const gesture of gesturesFor(body, spot.activities)) expect(postures.has(postureOf(nameOf(body, gesture))), `${spot.name} ${body.art.id}`).toBe(true)
+    }
+  })
+
+  it('leave beds, water and games to those who know them', () => {
+    const odette = { ...atlas.bodies[0], gestures: new Map([...atlas.bodies[0].gestures].filter(([name]) => name === 'idle' || name === 'sit')) }
+    for (const activity of ['sleep', 'sleepFront', 'swim', 'bathe', 'sauna', 'play']) {
+      expect(gesturesFor(odette, [activity], isLying(activity)), activity).toEqual([])
+    }
+    expect(gesturesFor(odette, ['eat'])).toEqual([odette.gestures.get('sit')])
+  })
+})
+
+describe('casting', () => {
+  it('finds somebody else as long as there is a body left, and leaves figures alone', () => {
+    const executives = adults.filter(({ art }) => art.group === 'executive')
+    const figure = adults.filter(({ art }) => art.group === 'malik')
+    const casting = new Casting(atlas.bodies, [executives, figure], adults.filter(({ art }) => (PUBLICS as readonly string[]).includes(art.group)))
+    casting.allocate(100)
+    const seen = new Set<number>()
+    for (let person = 0; person < 40; person++) {
+      casting.recast(person, 0, seen, seen)
+      expect(seen.has(casting.current(person))).toBe(false)
+      seen.add(casting.current(person))
+    }
+    expect([...seen].slice(0, executives.length).every((index) => atlas.bodies[index].art.group === 'executive')).toBe(true)
+    casting.recast(50, 1, new Set([atlas.bodies.indexOf(figure[0])]), new Set([atlas.bodies.indexOf(figure[0])]))
+    expect(casting.of(50, 1)).toBe(figure[0])
+  })
+})
+
+describe('staff', () => {
+  it('has a different person of the right trade at each place', () => {
+    const candidates = atlas.bodies.filter(({ art }) => art.group === 'staff')
+    const trades: Record<string, string> = { technical: 'repair', janitor: 'sweep', security: 'openArms' }
+    for (const room of rooms.filter(({ type }) => type !== 'opera')) {
+      const team = hireStaff(room, room.pictures!.art.spots.filter(({ name }) => name.startsWith('staff')), candidates, [], room.id)
+      expect(new Set(team.map(({ body }) => body)).size, room.type).toBe(team.length)
+      for (const { body } of team) if (trades[room.type]) expect(body.gestures.has(trades[room.type]), `${room.type} ${body.art.id}`).toBe(true)
+    }
+  })
+})
+
+describe('a day in the tower', () => {
+  it.each([['out of sight', false], ['under the eyes of the player', true]])('shows nobody twice in a room, beside it or in a car, %s', (_, isWatched) => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    for (let tick = 0; tick < 1440; tick += 1) {
+      simulation.step()
+      if (tick % 45 !== 0) continue
+      const snapshot = takeSnapshot()
+      crowd.readTick(snapshot, simulation.world.people.count, simulation.world.tick)
+      if (isWatched) drawAll(crowd, snapshot, 100)
+      expect(crowd.lookalikes(), `${tick}`).toBe(0)
+    }
+  })
+
+  it('never changes anything while paused, and somebody walks now and then otherwise', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    while (simulation.world.tick % 1440 !== 13 * 60) simulation.step()
+    const snapshot = takeSnapshot()
+    crowd.readTick(snapshot, simulation.world.people.count, simulation.world.tick)
+    const places = () => rooms.map(({ id }) => crowd.peopleIn(id))
+    const before = places()
+    const first = drawAll(crowd, snapshot, 0).map(({ textures }) => textures)
+    for (let frame = 0; frame < 200; frame++) drawAll(crowd, snapshot, 0)
+    expect(places()).toEqual(before)
+    expect(drawAll(crowd, snapshot, 0).map(({ textures }) => textures)).toEqual(first)
+    for (let frame = 0; frame < 600; frame++) drawAll(crowd, snapshot, 100)
+    const after = places()
+    const changed = after.filter((people, index) => String(people) !== String(before[index])).length
+    const inhabited = before.filter((people) => people.length > 0).length
+    expect(changed).toBeGreaterThan(5)
+    expect(changed).toBeLessThan(inhabited * 0.7)
+    expect(after.map(({ length }) => length)).toEqual(before.map(({ length }) => length))
+  })
+
+  it('lets nobody wait in a shaft', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    let queues = 0
+    for (let tick = 0; tick < 1440; tick++) {
+      simulation.step()
+      if (tick % 45 !== 0) continue
+      crowd.readTick(takeSnapshot(), simulation.world.people.count, simulation.world.tick)
+      for (const { key, level, left, right } of crowd.queues()) {
+        queues++
+        const isOver = view.shafts.some(({ x, kind, bottom, top, served }) =>
+          !served[level] && level >= bottom && level <= top && x * CELL_PX < right && (x + SHAFTS[kind].width) * CELL_PX > left)
+        expect(isOver, key).toBe(false)
+      }
+    }
+    expect(queues).toBeGreaterThan(50)
+  })
+
+  it('hides the people of closed rooms', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    while (simulation.world.tick % 1440 !== 13 * 60) simulation.step()
+    const snapshot = takeSnapshot()
+    crowd.readTick(snapshot, simulation.world.people.count, simulation.world.tick)
+    const inRooms = rooms.reduce((sum, { id }) => sum + crowd.peopleIn(id).length, 0)
+    drawAll(crowd, snapshot, 0)
+    const before = crowd.visiblePeople
+    const size = Math.max(...rooms.map(({ id }) => id)) + 1
+    crowd.showStatus({ roomMoods: new Uint8Array(size).fill(NO_MOOD), roomLooks: new Uint8Array(size).fill(RoomFlag.Closed) } as unknown as GameStatus)
+    drawAll(crowd, snapshot, 0)
+    expect(crowd.visiblePeople).toBeLessThanOrEqual(before - inRooms)
+  })
+
+  it('has a bed for everybody at home', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    while (simulation.world.tick % 1440 !== 3 * 60) simulation.step()
+    crowd.readTick(takeSnapshot(), simulation.world.people.count, simulation.world.tick)
+    for (const { id, type } of rooms.filter(({ type }) => type === 'apartment' || type === 'studio')) {
+      expect(crowd.peopleIn(id).length, `${type} ${id}`).toBe(simulation.world.building.rooms[id].present)
+    }
+  })
+
+  it('shows only people in bed in the rooms that sleep', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    while (simulation.world.tick % 1440 !== 3 * 60) simulation.step()
+    crowd.readTick(takeSnapshot(), simulation.world.people.count, simulation.world.tick)
+    const isBed = ({ activities }: Spot) => activities.some(isLying)
+    let sleepers = 0
+    for (const { id, type, pictures } of rooms.filter(({ type }) => ['hotelRoom', 'suite', 'apartment', 'studio'].includes(type))) {
+      for (const x of crowd.peopleIn(id)) {
+        expect(pictures!.art.spots.some((spot) => spot.x === x && isBed(spot)), type).toBe(true)
+        sleepers++
+      }
+    }
+    expect(sleepers).toBeGreaterThan(50)
+  })
+})

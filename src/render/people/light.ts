@@ -40,6 +40,9 @@ export class PersonLight {
   }
 }
 
+/** The same color, less opaque. `share` is limited to 0 and 1. */
+export const faded = (color: number, share: number): number => ((color & 0xffffff) | (Math.round(Math.max(0, Math.min(1, share)) * 255) << 24)) >>> 0
+
 function mixed(lamp: number, night: number, light: number): number {
   const byDay = toward(EMPTY_BY_DAY, [1, 1, 1], lamp)
   const byNight = toward(DARK_AT_NIGHT, LAMP_AT_NIGHT, lamp * light)

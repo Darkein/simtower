@@ -384,27 +384,27 @@ function hotelSign(picture: NewPicture): Pictures {
 const STREET_TILE = 256
 
 function pavement(picture: NewPicture): InkPixels {
-  const p = picture(STREET_TILE, 7)
-  p.rect(0, 0, STREET_TILE, 5, 'pavement').rect(0, 0, STREET_TILE, 1, 'pavementLight').rect(0, 5, STREET_TILE, 1, 'kerb').rect(0, 6, STREET_TILE, 1, 'kerbShade')
-  for (let x = 0; x < STREET_TILE; x += 32) p.rect(x, 1, 1, 4, 'pavementJoint')
+  const p = picture(STREET_TILE, 3)
+  p.rect(0, 0, STREET_TILE, 1, 'pavementLight').rect(0, 1, STREET_TILE, 1, 'pavement').rect(0, 2, STREET_TILE, 1, 'kerbShade')
+  for (let x = 0; x < STREET_TILE; x += 32) p.rect(x, 1, 1, 1, 'pavementJoint')
   return p
 }
 
 function road(picture: NewPicture): InkPixels {
-  const p = picture(STREET_TILE, 13)
+  const p = picture(STREET_TILE, 3)
   const next = random(12)
-  p.rect(0, 0, STREET_TILE, 13, 'road').rect(0, 11, STREET_TILE, 2, 'roadEdge')
-  for (let patch = 0; patch < 26; patch++) p.rect(next() * STREET_TILE, 1 + next() * 9, 6 + next() * 26, 1, 'roadLight')
-  for (let x = 6; x < STREET_TILE; x += 64) p.rect(x, 5, 30, 1, 'roadLine')
+  p.rect(0, 0, STREET_TILE, 2, 'road').rect(0, 2, STREET_TILE, 1, 'roadEdge')
+  for (let patch = 0; patch < 5; patch++) p.rect(next() * STREET_TILE, next() * 2, 6 + next() * 26, 1, 'roadLight')
+  for (let x = 6; x < STREET_TILE; x += 64) p.rect(x, 1, 30, 1, 'roadLine')
   return p
 }
 
 /** The wet road mirrors the lamps: three short waves of light. */
 function wetRoad(picture: NewPicture): InkPixels {
-  const p = picture(120, 10)
+  const p = picture(120, 3)
   const next = random(33)
-  for (let row = 0; row < 10; row++) {
-    const half = 16 + row * 3.4
+  for (let row = 0; row < 3; row++) {
+    const half = 16 + row * 13
     for (let dash = 0; dash < 4; dash++) {
       const length = 5 + next() * 16
       p.rect(60 - half + next() * (half * 2 - length), row, length, 1, `wet${Math.floor(next() * 3)}`)
@@ -465,13 +465,12 @@ function earthDeep(picture: NewPicture): InkPixels {
 function lamp(picture: NewPicture): InkPixels {
   const p = picture(30, 92)
   p.rect(5, 10, 3, 80, 'iron').rect(5, 10, 1, 80, 'ironLight').rect(3, 76, 7, 14, 'iron').rect(3, 76, 1, 14, 'ironLight').rect(2, 89, 9, 3, 'ironDark')
-  p.line(6, 10, 10, 5, 'iron', 2).rect(10, 4, 16, 2, 'iron').rect(15, 6, 14, 2, 'ironDark').rect(16, 8, 12, 2, 'lampGlass').rect(17, 10, 10, 1, 'lampRim')
   return p
 }
 
 /** What a lamp throws on the pavement. */
 function lampPool(picture: NewPicture): InkPixels {
-  return picture(96, 7).ellipse(48, 3.5, 48, 3.5, 'halo2').ellipse(48, 3, 30, 2.5, 'pool')
+  return picture(96, 6).ellipse(48, 3, 48, 3, 'halo2').ellipse(48, 2.5, 30, 2, 'pool')
 }
 
 function planeTree(picture: NewPicture): InkPixels {

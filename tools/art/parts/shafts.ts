@@ -1,27 +1,29 @@
 import { SHAFTS, type ShaftKind } from '../../../src/data/catalog.ts'
+import type { PlaceId } from '../../../src/data/places.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { BRASS, WALNUT, mix } from '../colors.ts'
 import { Pixels, Surface, light } from '../engine.ts'
 import { mouldedPanels } from '../rooms/surfaces.ts'
+import { finishOf } from './structure.ts'
 
 const CAR_PX = 60
 
 export type CarState = 'busy' | 'empty' | 'broken'
 
-/** One level of a shaft: dark concrete, four steel rails, and a landing where the cars stop. */
-export function paintShaft(kind: ShaftKind, isServed: boolean, isNight: boolean): Pixels {
+/** One level of a shaft: dark concrete, four steel rails, and a landing where the cars stop, in the material of the slabs of the place. */
+export function paintShaft(kind: ShaftKind, place: PlaceId, isServed: boolean, isNight: boolean): Pixels {
   const width = SHAFTS[kind].width * CELL_PX
   const pixels = new Pixels(width, LEVEL_PX)
   const wall = isNight ? '#12100f' : '#4a4640'
   const steel = isNight ? '#1f1c1a' : '#5e5950'
-  const concrete = isNight ? '#37332f' : '#cdc7b9'
+  const { slab, slabTop } = finishOf(place, isNight)
   pixels.rect(0, 0, width, LEVEL_PX, wall)
   for (let y = 7; y < LEVEL_PX; y += 16) pixels.rect(2, y, width - 4, 1, mix(wall, '#000000', 0.18))
-  pixels.rect(0, 0, 2, LEVEL_PX, concrete).rect(width - 2, 0, 2, LEVEL_PX, concrete)
+  pixels.rect(0, 0, 2, LEVEL_PX, slab).rect(width - 2, 0, 2, LEVEL_PX, slab)
   for (const x of [5, width / 2 - 5, width / 2 + 4, width - 6]) pixels.rect(x, 0, 1, LEVEL_PX, steel)
   for (const x of [4, width / 2 - 6, width / 2 + 3, width - 7]) for (const y of [14, 46]) pixels.rect(x, y, 3, 2, mix(steel, '#000000', 0.2))
   if (isServed) {
-    pixels.rect(2, ROOM_PX, width - 4, 1, isNight ? '#5c554c' : '#fbf5e4').rect(2, ROOM_PX + 1, width - 4, 2, concrete)
+    pixels.rect(2, ROOM_PX, width - 4, 1, slabTop).rect(2, ROOM_PX + 1, width - 4, 2, slab)
     pixels.rect(2, ROOM_PX + 3, width - 4, 1, mix(wall, '#000000', 0.4))
     pixels.rect(0, 24, 2, 6, BRASS.dark).rect(0, 25, 2, 2, isNight ? '#ffc24a' : BRASS.rim)
     return pixels

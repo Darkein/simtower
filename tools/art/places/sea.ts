@@ -297,13 +297,13 @@ function seaLamp(picture: NewPicture): InkPixels {
 const TILE = 256
 
 function promenade(picture: NewPicture): Pictures {
-  const pavement = picture(TILE, 7)
-  pavement.rect(0, 0, TILE, 5, 'promenade').rect(0, 0, TILE, 1, 'promenadeLight').rect(0, 5, TILE, 1, 'kerb').rect(0, 6, TILE, 1, 'kerbShade')
-  for (let x = 0; x < TILE; x += 16) pavement.rect(x, 1, 1, 4, 'promenadeJoint').rect(x + 8, 3, 8, 1, 'promenadeJoint')
-  const road = picture(TILE, 13).rect(0, 0, TILE, 13, 'road').rect(0, 11, TILE, 2, 'roadEdge')
+  const pavement = picture(TILE, 3)
+  pavement.rect(0, 0, TILE, 1, 'promenadeLight').rect(0, 1, TILE, 1, 'promenade').rect(0, 2, TILE, 1, 'kerbShade')
+  for (let x = 0; x < TILE; x += 16) pavement.rect(x, 1, 1, 1, 'promenadeJoint')
+  const road = picture(TILE, 3).rect(0, 0, TILE, 2, 'road').rect(0, 2, TILE, 1, 'roadEdge')
   const next = random(5)
-  for (let patch = 0; patch < 24; patch++) road.rect(next() * TILE, 1 + next() * 9, 8 + next() * 24, 1, 'roadLight')
-  for (let x = 8; x < TILE; x += 64) road.rect(x, 5, 28, 1, 'roadLine')
+  for (let patch = 0; patch < 5; patch++) road.rect(next() * TILE, next() * 2, 8 + next() * 24, 1, 'roadLight')
+  for (let x = 8; x < TILE; x += 64) road.rect(x, 1, 28, 1, 'roadLine')
   const rail = picture(TILE, 30)
   rail.rect(0, 0, TILE, 4, 'villaTrim').rect(0, 4, TILE, 1, 'villaGroove').rect(0, 25, TILE, 5, 'villa').rect(0, 25, TILE, 1, 'villaTrim')
   for (let x = 4; x < TILE; x += 10) rail.rect(x, 5, 4, 20, 'villa').rect(x + 3, 5, 1, 20, 'villaGroove').rect(x - 1, 12, 6, 6, 'villa').rect(x + 4, 12, 1, 6, 'villaGroove')
@@ -343,7 +343,7 @@ export function paintSea(picture: NewPicture): Pictures {
     parasolClosed: closedParasol(picture),
     ...grandHotel(picture), 'villa/0': villa(picture, 214, 15, 'teal'), 'villa/1': villa(picture, 186, 27, 'navy'),
     ...promenade(picture), ...ground(picture),
-    lamp: seaLamp(picture), lampPool: picture(96, 7).ellipse(48, 3.5, 48, 3.5, 'halo2').ellipse(48, 3, 30, 2.5, 'pool'), ...halos(picture), beam: beam(picture),
+    lamp: seaLamp(picture), lampPool: picture(96, 6).ellipse(48, 3, 48, 3, 'halo2').ellipse(48, 2.5, 30, 2, 'pool'), ...halos(picture), beam: beam(picture),
     'palm/0': palm(picture, 138, 6, 2), 'palm/1': palm(picture, 116, -9, 9),
     'vehicle/0': wagon(picture, 'petrol', 'ivory'), 'vehicle/1': sedan(picture, 'cream'), 'vehicle/2': bus(picture, 'cream', 'petrol', true),
     'vehicle/3': scooter(picture, 'brick', 'navy'), 'vehicle/4': sedan(picture, 'olive'), 'vehicle/5': van(picture, 'cream'), 'vehicle/6': wagon(picture, 'brick', 'ochre'),
