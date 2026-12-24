@@ -15,7 +15,7 @@ Bâtis une tour, règle ses ascenseurs, écoute ses habitants et mène-la jusqu'
 Node 26 ou plus récent.
 
 - `npm install`, puis `npm run dev`
-- `npm test` : tests de la simulation et des sprites
+- `npm test` : tests de la simulation, des dessins et de la musique
 - `npm run e2e` : partie jouée dans Chrome
 - `npm run balance` : bots d'équilibrage
 - `npm run deploy` : met le jeu en ligne sur GitHub Pages

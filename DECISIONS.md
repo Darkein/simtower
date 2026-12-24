@@ -51,3 +51,15 @@
 | Demandes | S'il n'y en a aucune, une nouvelle arrive dès 7 h | Une partie restait 1,6 jour sans rien proposer |
 | Lieux | Ouverts selon le nombre de tours achevées sur ce navigateur | Interprétation la plus simple de la spec |
 | Palettes | 16 rôles de couleur par lieu, mêmes noms partout | Les mêmes sprites prennent les teintes du lieu |
+
+## Refonte (voir SPEC-REFONTE.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Dessins | Peints par `tools/art/` avant la livraison, en planches de 2048 × 2048 au plus | Rien à dessiner au démarrage, mémoire limitée sur téléphone |
+| Lumière | Quatre états par pièce, fondus entre eux ; les gens sont teintés, d'un quart au plus | Même vitesse qu'une couche de lumière, et les ombres peintes sont gardées |
+| Vitres | Des trous : le ciel et la ville sont peints derrière la tour | La lumière change toute la journée sans repeindre les pièces |
+| Places et gestes | Choisis par l'affichage seul | Aucun résultat de la simulation ne change |
+| Musique | Un morceau de 6 parties par lieu, ordre et ton changés à chaque écoute, 20 à 60 s de silence entre deux | La boucle durait 10 à 13 s |
+| Polices | Trois polices libres livrées entières, 436 Ko | Aucun appel extérieur ; aucun outil de réduction installé |
+| Aperçu | Publié sous `/apercu`, à côté de l'ancienne version | Essai sur téléphone sans toucher au jeu en ligne |
