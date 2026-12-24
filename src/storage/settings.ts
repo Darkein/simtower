@@ -8,6 +8,8 @@ const DEFAULTS = {
   reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   slowOnIncident: false,
   hasTutorial: true,
+  /** Kept from one game to the next. */
+  isRequestBoardOpen: false,
   /** Opens the other places. */
   finishedTowers: 0,
 }

@@ -1,0 +1,118 @@
+import { readFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { ROOMS, ROOM_TYPES } from '../src/data/catalog.ts'
+import { TowerAtlas } from '../src/render/atlas/loadAtlas.ts'
+import type { Atlas, Frame, LightState, Spot } from '../src/render/atlas/types.ts'
+import { LIGHT_STATES } from '../src/render/atlas/types.ts'
+import { Crowd } from '../src/render/people/crowd.ts'
+import { placeRooms, type PlacedRoom } from '../src/render/placedRooms.ts'
+import { findProblems } from '../src/render/problems.ts'
+import type { Request } from '../src/sim/requestTypes.ts'
+import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
+import { Simulation } from '../src/sim/simulation.ts'
+import { RoomFlag, Snapshot, type BuildingView } from '../src/worker/protocol.ts'
+import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
+import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
+
+const SPOTS = 5
+const FRAME: Frame = { page: 'test', x: 0, y: 0, w: 1, h: 1, offsetX: 0, offsetY: 0 }
+const everyState = <Value>(value: Value) => Object.fromEntries(LIGHT_STATES.map((state) => [state, value])) as Record<LightState, Value>
+const spots = Array.from({ length: SPOTS }, (_, index): Spot => ({ name: `${index}`, x: 10 + index * 15, y: 55, facing: 1, plane: 1, activities: index === 0 ? ['idle', 'sleep'] : ['idle'] }))
+const data: Atlas = {
+  pages: {}, parts: {},
+  people: [{ id: 'one', group: 'retiree', isChild: false, activities: { idle: { frames: [FRAME], durations: [100], anchorX: 0, anchorY: 0 } } }],
+  rooms: ROOM_TYPES.flatMap((type) => [0, 1, 2].map((plan) => ({ type, plan, scheme: 0, isBasement: false, width: ROOMS[type].width * 32, height: 58, back: everyState(FRAME), far: everyState(0), light: [], spots }))),
+}
+
+let simulation: Simulation
+let view: BuildingView
+let rooms: PlacedRoom[]
+const atlas = new TowerAtlas(data, new Map())
+
+beforeAll(() => {
+  simulation = new Simulation(loadWorld(fromSaveFile(readFileSync('sauvegardes/grand-projet.json', 'utf8')).data))
+  view = buildingView(simulation)
+  rooms = placeRooms(view, atlas, [])
+})
+
+const takeSnapshot = () => {
+  const snapshot = Snapshot.forCapacity(simulation.world.people.capacity)
+  writeSnapshot(simulation.world, snapshot)
+  return snapshot
+}
+
+describe('furniture', () => {
+  it('differs from the one of the neighbour', () => {
+    const besides = rooms.flatMap((room) => rooms.filter((other) => other.type === room.type && other.level === room.level && other.cell === room.cell + room.cells).map((other) => [room, other]))
+    expect(besides.length).toBeGreaterThan(20)
+    for (const [room, other] of besides) expect(other.pictures!.art.plan).not.toBe(room.pictures!.art.plan)
+  })
+
+  it('stays the same when something is built', () => {
+    const next = Math.max(...rooms.map(({ id }) => id)) + 1
+    const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80 }] }, atlas, rooms)
+    for (const room of rooms) expect(later.find(({ id }) => id === room.id)!.pictures).toBe(room.pictures)
+  })
+})
+
+describe('people on screen', () => {
+  it('never share a place, all day long', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    let fullRooms = 0
+    for (let tick = 0; tick < 1500; tick++) {
+      simulation.step()
+      if (tick % 7 !== 0) continue
+      crowd.readTick(takeSnapshot(), simulation.world.people.count, simulation.world.tick)
+      for (const { id } of rooms) {
+        const people = crowd.peopleIn(id)
+        expect(new Set(people).size).toBe(people.length)
+        expect(people.length).toBeLessThanOrEqual(simulation.world.building.rooms[id].present)
+        if (people.length === SPOTS) fullRooms++
+      }
+    }
+    expect(fullRooms).toBeGreaterThan(100)
+  })
+
+  it('keep their place while they stay', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    const snapshot = takeSnapshot()
+    const read = () => {
+      crowd.readTick(snapshot, simulation.world.people.count, simulation.world.tick)
+      return rooms.map(({ id }) => crowd.peopleIn(id))
+    }
+    const first = read()
+    expect(read()).toEqual(first)
+  })
+})
+
+describe('problems', () => {
+  const request = (template: Request['template'], details: Partial<Request>) => ({ kind: 'incident', template, id: 1, room: -1, shaft: -1, level: -1, ...details }) as Request
+  const problemsWith = (change: (looks: Uint8Array) => Request[], queues: Parameters<typeof findProblems>[0]['queues'] = []) => {
+    const status = gameStatus(simulation, undefined, 'none')
+    status.roomLooks = status.roomLooks.map((look) => look & ~(RoomFlag.Dirty | RoomFlag.Closed))
+    status.requests = change(status.roomLooks)
+    return findProblems({ status, view, rooms, snapshot: takeSnapshot(), queues, before: [] })
+  }
+
+  it('count a leaking room once, under breakdowns', () => {
+    const [{ id, level }] = rooms
+    const problems = problemsWith((looks) => {
+      looks[id] |= RoomFlag.Dirty | RoomFlag.Closed
+      return [request('waterLeak', { room: id, level })]
+    })
+    expect(problems.map(({ kind, target }) => [kind, target?.id])).toEqual([['breakdown', id]])
+  })
+
+  it('leave the lost item to the requests: it has no floor', () => {
+    expect(problemsWith(() => [request('lostItem', {})])).toEqual([])
+  })
+
+  it('show a queue only when several people lose patience', () => {
+    const queue = { key: '10/5', level: 10, left: 0, right: 100, people: 4, impatient: 1, longestWait: 8 }
+    expect(problemsWith(() => [], [queue])).toEqual([])
+    const [problem] = problemsWith(() => [], [{ ...queue, impatient: 3 }])
+    expect(problem).toMatchObject({ kind: 'wait', floor: 10 - view.size.basements, minutes: 8 })
+  })
+})

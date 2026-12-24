@@ -1,77 +1,113 @@
 import { Application } from 'pixi.js'
 import { createApp, h, watch } from 'vue'
-import { PLACES } from './data/places.ts'
+import { PLACES, type PlaceId } from './data/places.ts'
 import type { Vocation } from './data/policies.ts'
 import { Game } from './game.ts'
+import { CELL_PX, LEVEL_PX } from './render/atlas/types.ts'
+import type { TowerAtlas } from './render/atlas/loadAtlas.ts'
 import { Camera } from './render/camera.ts'
-import { PlaceView, darkness, weatherOf } from './render/placeView.ts'
-import { usePalette } from './render/textures.ts'
+import { PlaceView, darkness, outsideLight, weatherOf } from './render/placeView.ts'
 import { TowerView } from './render/towerView.ts'
+import { View } from './render/view.ts'
+import type { WorldSize } from './sim/commands.ts'
 import { PersonState } from './sim/people.ts'
 import { TICKS_PER_DAY, at } from './sim/time.ts'
 import { settings } from './storage/settings.ts'
 import App from './ui/App.vue'
 import { PointerControls } from './ui/pointer.ts'
 import './ui/style.css'
-import { lookState } from './worker/protocol.ts'
+import { MAX_CARS_PER_SHAFT, lookState } from './worker/protocol.ts'
 
 const IS_TEST_MODE = import.meta.env.MODE === 'test'
 const TITLE_TICKS_PER_MS = 0.02
 /** Number of people on screen that makes the crowd sound the loudest. */
 const LOUD_CROWD = 250
-const SPRITE_REFRESH_MS = 300
+const STATUS_REFRESH_MS = 300
+const LONGEST_FRAME_MS = 100
 
 const app = new Application()
-await app.init({ resizeTo: window, background: '#1b1726', antialias: false, autoStart: false, preference: 'webgl' })
+await app.init({
+  resizeTo: window, resolution: devicePixelRatio, autoDensity: true, background: '#0a1419', antialias: false, autoStart: false, preference: 'webgl',
+})
 document.body.prepend(app.canvas)
 
 const game = new Game()
-const camera = new Camera(app.canvas)
-const scenery = new PlaceView()
-const tower = new TowerView()
+const camera = new Camera(app.screen)
 const controls = new PointerControls(game, camera, app.canvas)
-app.stage.addChild(scenery.backdrop, tower.world, scenery.weather)
-tower.world.addChildAt(scenery.ground, 0)
+const view = new View(game, camera, controls)
+const scenery = new PlaceView()
+app.stage.addChild(scenery.backdrop, scenery.street, scenery.weather)
 
-createApp({ render: () => h(App, { game, onCenterOn: (x: number, level: number) => camera.centerOn(x, level) }) }).mount('#ui')
+createApp({ render: () => h(App, { game, view }) }).mount('#ui')
 
-camera.showGround(PLACES.city)
-scenery.showPlace('city', PLACES.city)
+camera.setGround(PLACES.city)
+camera.showGround(PLACES.city.hallX + 5)
+
+let atlas: TowerAtlas | undefined
+let tower: TowerView | undefined
+let shownPlace: PlaceId = 'city'
+
+/** The sky first, then the landscape once its sheet is here. */
+async function showPlace(place: PlaceId, size: WorldSize): Promise<void> {
+  shownPlace = place
+  scenery.showPlace(place, size)
+  const sheet = await atlas?.loadSheet(place)
+  if (shownPlace === place) scenery.showPlace(place, size, sheet)
+}
+
+view.onLoaded = (loaded) => {
+  atlas = loaded
+  tower = view.tower = new TowerView(atlas)
+  tower.marks.hasOwnFarLabels = view.hasOwnFarLabels
+  tower.hasMotion = !settings.reduceMotion
+  app.stage.addChildAt(tower.world, 1)
+  app.stage.addChild(tower.marksWorld)
+  const building = game.building.value
+  if (building) tower.showBuilding(building)
+  void showPlace(building?.place ?? 'city', building?.size ?? PLACES.city)
+}
+void view.load()
 
 let isCameraPlaced = false
 game.onStarted = () => {
   isCameraPlaced = false
+  tower?.reset()
+  controls.clearGhost()
   game.ui.dialog = undefined
   game.setSpeed(settings.hasTutorial || IS_TEST_MODE ? 0 : 1)
 }
-watch(game.building, (view) => {
-  if (!view) return
-  usePalette(view.place)
-  tower.showBuilding(view)
+watch(game.building, (building) => {
+  if (!building) return
+  camera.setBuilding(building)
+  tower?.showBuilding(building)
+  scenery.setOutline(building.slabs)
   if (isCameraPlaced) return
   isCameraPlaced = true
-  camera.showGround(view.size)
-  scenery.showPlace(view.place, view.size)
+  camera.showGround(PLACES[building.place].hallX + 5)
+  void showPlace(building.place, building.size)
 })
+watch(() => game.ui.tool, () => controls.changeTool())
 watch(settings, ({ musicVolume, effectsVolume, reduceMotion }) => {
   game.sound.setVolumes(musicVolume, effectsVolume)
-  scenery.hasMotion = !reduceMotion
-  tower.hasMotion = !reduceMotion
+  scenery.hasMotion = camera.hasMotion = !reduceMotion
+  if (tower) tower.hasMotion = !reduceMotion
 }, { immediate: true })
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => game.sound.start(), { once: true })
+/** The density changes when the window goes to another screen. */
+window.addEventListener('resize', () => app.renderer.resize(innerWidth, innerHeight, devicePixelRatio))
 
 const movingCars = new Set<number>()
 
 /** A car that has just stopped on screen rings its bell. */
 function ringElevators(): void {
   const { previous, current } = game
-  const view = game.building.value
-  if (!previous || !current || !view || game.ui.speed === 0) return
-  for (const { id, x, carCount } of view.shafts) {
-    if (x * 16 < camera.x || x * 16 > camera.x + camera.viewWidth) continue
-    for (let car = id * 8; car < id * 8 + carCount; car++) {
+  const building = game.building.value
+  if (!previous || !current || !building || game.ui.speed === 0) return
+  for (const { id, x, carCount } of building.shafts) {
+    if (x * CELL_PX < camera.x || x * CELL_PX > camera.x + camera.viewWidth) continue
+    for (let car = id * MAX_CARS_PER_SHAFT; car < id * MAX_CARS_PER_SHAFT + carCount; car++) {
       const level = current.carLevel[car]
-      const y = (view.size.floors + view.size.basements - 1 - level) * 32
+      const y = (camera.topLevel - level) * LEVEL_PX
       const isVisible = y > camera.y && y < camera.y + camera.viewHeight
       if (isVisible && level !== previous.carLevel[car]) movingCars.add(car)
       else if (isVisible && movingCars.delete(car)) game.sound.elevatorArrives()
@@ -81,31 +117,40 @@ function ringElevators(): void {
 
 const frames: { startedAt: number; workMs: number; visible: number }[] = []
 let isRecording = false
-let spritesDrawnAt = 0
+let statusShownAt = 0
+let lastFrameAt = 0
 
 function drawFrame(startedAt: number): void {
   requestAnimationFrame(drawFrame)
-  const workStart = performance.now()
+  const now = performance.now()
+  const elapsed = Math.min(LONGEST_FRAME_MS, now - lastFrameAt)
+  lastFrameAt = now
   const { previous, current, ticksPerSecond } = game
-  const isTitle = game.ui.dialog === 'title'
-  const progress = ticksPerSecond === 0 ? 1 : Math.min(1, ((workStart - game.tickReceivedAt) / 1000) * ticksPerSecond)
-  const tick = isTitle && !game.status.value ? (at(17) + workStart * TITLE_TICKS_PER_MS) % TICKS_PER_DAY : game.tick
-  controls.moveWithKeys()
-  camera.applyTo(tower.world)
+  const progress = ticksPerSecond === 0 ? 1 : Math.min(1, ((now - game.tickReceivedAt) / 1000) * ticksPerSecond)
+  const isTitle = game.ui.dialog === 'title' && !game.status.value
+  const tick = isTitle ? (at(21, 30) + now * TITLE_TICKS_PER_MS) % TICKS_PER_DAY : game.tick + (ticksPerSecond === 0 ? 0 : progress)
+  controls.moveWithKeys(elapsed)
+  camera.update(now)
   const status = game.status.value
   const place = status?.place ?? 'city'
   const weather = weatherOf(place, tick, status?.storm === 'now')
-  scenery.update(tick, workStart, camera, app.screen.width, app.screen.height, weather)
-  if (current) tower.update(previous ?? current, current, game.peopleCount, progress, camera, tick)
-  if (status && workStart - spritesDrawnAt > SPRITE_REFRESH_MS) {
-    spritesDrawnAt = workStart
-    tower.showStatus(status, workStart)
-    ringElevators()
-    game.sound.setAmbience(place, darkness(tick), Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
+  const night = darkness(tick)
+  scenery.update({
+    tick, now, camera, screenWidth: app.screen.width, screenHeight: app.screen.height, weather, season: status?.season, groundFromBottom: camera.groundFromBottom,
+  })
+  if (tower) {
+    if (status && now - statusShownAt > STATUS_REFRESH_MS) {
+      statusShownAt = now
+      tower.showStatus(status, current)
+      ringElevators()
+      game.sound.setAmbience(place, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
+    }
+    tower.update({ previous, current, progress, peopleCount: game.peopleCount, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond, camera })
+    tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
   }
-  tower.showMarks(game.ui.selected, controls.ghost)
+  view.update(now)
   app.render()
-  if (isRecording) frames.push({ startedAt, workMs: performance.now() - workStart, visible: tower.visiblePeople })
+  if (isRecording) frames.push({ startedAt, workMs: performance.now() - now, visible: tower?.visiblePeople ?? 0 })
 }
 requestAnimationFrame(drawFrame)
 
@@ -118,6 +163,7 @@ if (IS_TEST_MODE) {
     testApi: {
       game,
       camera,
+      view,
       setTicksPerSecond: (value: number) => game.setTicksPerSecond(value),
       setSpeed: (speed: number) => game.setSpeed(speed),
       state: () => {
@@ -126,15 +172,12 @@ if (IS_TEST_MODE) {
           const state = lookState(game.current!.look[person])
           if (state !== PersonState.Outside && state !== PersonState.Free) inside++
         }
-        return { tick: game.tick, peopleCount: game.peopleCount, inside, visiblePeople: tower.visiblePeople }
+        return { tick: game.tick, peopleCount: game.peopleCount, inside, visiblePeople: tower?.visiblePeople ?? 0 }
       },
       /** Screen position of the middle of a cell. */
       screenOf: (x: number, floor: number) => {
-        const { size } = game.building.value!
-        return {
-          x: Math.round((x * 16 + 8 - camera.x) * camera.zoom),
-          y: Math.round(((size.floors - 1 - floor) * 32 + 16 - camera.y) * camera.zoom),
-        }
+        const { x: left, y: top } = view.screenOf(x, floor + game.building.value!.size.basements)
+        return { x: Math.round(left), y: Math.round(top) }
       },
       measureDay: () => game.measureDay(),
       playBot: (vocation: Vocation, untilStar: number) => game.playBot(vocation, untilStar),

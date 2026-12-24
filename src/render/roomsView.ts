@@ -1,0 +1,188 @@
+import { PROJECT_DAYS } from '../data/policies.ts'
+import { roomSpec, type RoomType } from '../data/catalog.ts'
+import { at, timeOfDay } from '../sim/time.ts'
+import { RoomFlag, type GameStatus } from '../worker/protocol.ts'
+import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
+import { CELL_PX, LEVEL_PX, LIGHT_STATES, type LightState } from './atlas/types.ts'
+import { hash } from './hash.ts'
+import { Layer, WHITE, colorFrom, colorOf } from './layer.ts'
+import type { PlacedRoom } from './placedRooms.ts'
+
+/** Time a lamp takes to light up, and time a room stays lit after the last person left. */
+const LAMP_FADE_MS = 450
+const LAMP_HOLD_MS = 1500
+const DIRT_PICTURES = 3
+const SITE_PICTURES = 3
+const SIGN_TOP_PX = 8
+const SLEEP = { from: at(22, 30), to: at(6) }
+/** Not everybody goes to bed and gets up at the same time. */
+const SLEEP_SPREAD_TICKS = 90
+const PLAIN_ROOM = 0x6d6a58
+
+/** The part of the world on screen, in art pixels. */
+export interface VisibleArea {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export const isVisible = ({ x, y, width, height }: PlacedRoom, area: VisibleArea) =>
+  x < area.right && x + width > area.left && y < area.bottom && y + height > area.top
+
+/** Residents and guests are in bed: their lamps are off and they lie down. */
+export function isAsleep({ id, type }: PlacedRoom, tick: number): boolean {
+  if (type !== 'apartment' && type !== 'studio' && roomSpec(type).use !== 'hotel') return false
+  const time = timeOfDay(tick)
+  const shift = hash(id, 1) % SLEEP_SPREAD_TICKS
+  return time >= SLEEP.from + shift || time < SLEEP.to + shift / 2
+}
+
+/** The rooms and their furniture, each fading between its four painted states. */
+export class RoomsView {
+  /** One layer per light state: the later ones are painted over the earlier ones. */
+  readonly back = LIGHT_STATES.map(() => new Layer())
+  readonly front = LIGHT_STATES.map(() => new Layer())
+  /** Dirt, shutters: laid over the furniture. */
+  readonly cover = new Layer()
+  visible: PlacedRoom[] = []
+  private readonly atlas: TowerAtlas
+  private rooms: readonly PlacedRoom[] = []
+  private flags: Uint8Array = new Uint8Array(0)
+  private readonly litUntil = new Map<number, number>()
+  private site: { type: RoomType; stage: number } | undefined
+
+  constructor(atlas: TowerAtlas) {
+    this.atlas = atlas
+  }
+
+  reset(): void {
+    this.litUntil.clear()
+    this.flags = new Uint8Array(0)
+  }
+
+  show(rooms: readonly PlacedRoom[]): void {
+    this.rooms = rooms
+  }
+
+  showStatus({ roomLooks, project, isFinished }: GameStatus): void {
+    this.flags = roomLooks
+    this.site = project && !isFinished
+      ? { type: project.room, stage: Math.min(SITE_PICTURES - 1, Math.floor((project.days / PROJECT_DAYS) * SITE_PICTURES)) }
+      : undefined
+  }
+
+  hasFlag(id: number, flag: number): boolean {
+    return (this.flags[id] & flag) !== 0
+  }
+
+  isSite(room: PlacedRoom): boolean {
+    return room.type === this.site?.type
+  }
+
+  /** Lamps follow the people of the room, in real time: a room emptied for a moment stays lit. */
+  updateLamps(tick: number, now: number, elapsed: number): void {
+    for (const room of this.rooms) {
+      if (this.isLit(room, tick)) this.litUntil.set(room.id, now + LAMP_HOLD_MS)
+      const isOn = (this.litUntil.get(room.id) ?? 0) > now
+      room.lamp = Math.max(0, Math.min(1, room.lamp + (isOn ? elapsed : -elapsed) / LAMP_FADE_MS))
+    }
+  }
+
+  private isLit(room: PlacedRoom, tick: number): boolean {
+    if (this.hasFlag(room.id, RoomFlag.Closed | RoomFlag.Unreachable) || this.isSite(room)) return false
+    const { use } = roomSpec(room.type)
+    if (use === 'hall' || use === 'service' || use === 'project') return true
+    return this.hasFlag(room.id, RoomFlag.Present) && !isAsleep(room, tick)
+  }
+
+  draw(area: VisibleArea, night: number): void {
+    for (const layer of [...this.back, ...this.front, this.cover]) layer.clear()
+    this.visible.length = 0
+    for (const room of this.rooms) {
+      if (!isVisible(room, area)) continue
+      this.visible.push(room)
+      this.drawRoom(room, night)
+    }
+    for (const layer of [...this.back, ...this.front, this.cover]) layer.flush()
+  }
+
+  private drawRoom(room: PlacedRoom, night: number): void {
+    const { pictures, x, y, lamp } = room
+    if (this.isSite(room) && this.drawSite(room, night)) return
+    if (pictures) {
+      const weights = paintWeights(night, lamp)
+      LIGHT_STATES.forEach((state, index) => {
+        const weight = weights[index]
+        if (weight <= 0) return
+        const color = weight >= 1 ? WHITE : colorOf(1, 1, 1, weight)
+        this.back[index].addPicture(pictures.back[state], x, y, color)
+        if (pictures.front) this.front[index].addPicture(pictures.front[state], x, y, color)
+      })
+    } else {
+      const shade = 1 - 0.75 * night * (1 - lamp) - 0.15 * (1 - night) * (1 - lamp)
+      const channel = (shift: number) => (((PLAIN_ROOM >> shift) & 255) / 255) * shade
+      this.back[0].addRectangle(x + 1, y, room.width - 2, room.height - 6, colorOf(channel(16), channel(8), channel(0)))
+    }
+    if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => `dirt.${hash(room.id, cell) % DIRT_PICTURES}`)
+    if (room.type === 'hall') this.coverWith(`hall.number.${room.floor}`, room.x, room.y, night)
+    if (!this.hasFlag(room.id, RoomFlag.Closed)) return
+    this.coverCells(room, night, () => 'closed')
+    const sign = this.atlas.part('closed.sign.day')
+    if (sign) this.coverWith('closed.sign', room.x + Math.round((room.width - sign.width) / 2), room.y + room.height - LEVEL_PX + SIGN_TOP_PX, night)
+  }
+
+  private drawSite({ type, x, y }: PlacedRoom, night: number): boolean {
+    const [day, dark] = this.dayAndNight(`site.${type}.${this.site!.stage}`)
+    if (!day || !dark) return false
+    if (night < 1) this.back[0].addPicture(day, x, y)
+    if (night > 0) this.back[3].addPicture(dark, x, y, colorOf(1, 1, 1, night))
+    return true
+  }
+
+  private coverCells({ x, y, cells, height }: PlacedRoom, night: number, nameOf: (cell: number) => string): void {
+    const top = y + height - LEVEL_PX
+    for (let cell = 0; cell < cells; cell++) this.coverWith(nameOf(cell), x + cell * CELL_PX, top, night)
+  }
+
+  private coverWith(name: string, x: number, y: number, night: number): void {
+    const [day, dark] = this.dayAndNight(name)
+    if (day && night < 1) this.cover.addPicture(day, x, y, colorOf(1, 1, 1, dark ? 1 - night : 1))
+    if (dark && night > 0) this.cover.addPicture(dark, x, y, colorOf(1, 1, 1, night))
+  }
+
+  private dayAndNight(name: string): [Picture | undefined, Picture | undefined] {
+    return [this.atlas.part(`${name}.day`), this.atlas.part(`${name}.night`)]
+  }
+}
+
+/** The color of a room seen from far away. */
+export function farColor({ pictures, lamp }: PlacedRoom, night: number): number {
+  if (!pictures) return colorFrom(PLAIN_ROOM)
+  const { far } = pictures.art
+  const share: Record<LightState, number> = { dayOn: (1 - night) * lamp, dayOff: (1 - night) * (1 - lamp), nightOn: night * lamp, nightOff: night * (1 - lamp) }
+  const channel = (shift: number) => LIGHT_STATES.reduce((sum, state) => sum + ((far[state] >> shift) & 255) * share[state], 0) / 255
+  return colorOf(channel(16), channel(8), channel(0))
+}
+
+const wanted = new Float64Array(LIGHT_STATES.length)
+const weights = new Float64Array(LIGHT_STATES.length)
+
+/**
+ * Opacity of each state when they are painted one over the other, in the order of LIGHT_STATES.
+ * The mix is then exact, and a state hidden by a later one is not painted at all.
+ * The array is used again at the next call.
+ */
+function paintWeights(night: number, lamp: number): Float64Array {
+  wanted[0] = (1 - night) * lamp
+  wanted[1] = (1 - night) * (1 - lamp)
+  wanted[2] = night * lamp
+  wanted[3] = night * (1 - lamp)
+  let left = 1
+  for (let index = wanted.length - 1; index >= 0; index--) {
+    const weight = left <= 0.001 ? 0 : wanted[index] / left
+    weights[index] = weight > 0.999 ? 1 : weight
+    left -= wanted[index]
+  }
+  return weights
+}

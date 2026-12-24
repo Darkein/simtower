@@ -1,37 +1,66 @@
-/** Measures a real 5-star tower, played by the bot, at its busiest time. */
-import { goToTime, openGame } from './openGame.ts'
+/** A real 5-star tower, played by the bot, at its busiest time: on a computer, then on a phone with a slow processor. */
+import type { Page } from '@playwright/test'
+import { goToTime, isSmooth, loadSave, measureFrames, openGame } from './openGame.ts'
 
-const { page, errors, close } = await openGame()
-await page.locator('[data-test="import"]').setInputFiles('sauvegardes/grand-projet.json')
-await page.locator('[data-test="money"]').waitFor()
-console.log('tick over a working day', await page.evaluate(() => window.testApi.measureDay()))
-// The imported game is paused: the page only learns the new time once it runs.
-await page.evaluate(() => window.testApi.setSpeed(1))
-await page.waitForTimeout(500)
-await page.evaluate(() => {
-  const { camera, game } = window.testApi
-  const { size, slabs } = game.building.value!
-  const top = slabs.findLastIndex((slab) => slab && slab.end > slab.start)
-  camera.zoom = 1
-  camera.centerOn(size.width / 2, Math.round(top / 2))
-})
-// Both speeds on the same day: the inauguration, soon after, pauses the game.
-await goToTime(page, 12 * 60 + 30)
-let isPassed = errors.length === 0
-for (const speed of [1, 6]) {
-  await page.evaluate((value) => {
-    window.testApi.setSpeed(value)
-    window.testApi.startRecording()
-  }, speed)
-  await page.waitForTimeout(6000)
-  const frames = await page.evaluate(() => window.testApi.stopRecording())
-  const intervals = frames.slice(1).map((frame, index) => frame.startedAt - frames[index].startedAt)
-  const work = frames.map(({ workMs }) => workMs).sort((a, b) => a - b)
-  const p95WorkMs = work[Math.floor(work.length * 0.95)]
-  const slowFramePercent = (100 * intervals.filter((interval) => interval > 25).length) / intervals.length
-  isPassed &&= p95WorkMs <= 8 && slowFramePercent < 1
-  console.log({ speed, framesPerSecond: Math.round((1000 * intervals.length) / intervals.reduce((sum, value) => sum + value, 0)), p95WorkMs, slowFramePercent, fewestVisible: Math.min(...frames.map(({ visible }) => visible)) })
+const RECORDING_MS = 6000
+const PHONE_SLOWDOWN = 4
+
+/** Follows the view through the tower, from the whole of it to a close-up. */
+const VIEWS = {
+  near: () => window.testApi.camera.centerOn(28, 40, 1),
+  smallest: () => window.testApi.camera.centerOn(28, 40, 1 / devicePixelRatio),
+  whole: () => window.testApi.view.fitTower(),
 }
-await page.screenshot({ path: 'captures/tower-bench.png' })
-await close()
-console.log({ errors, isPassed })
+
+async function measureViews(page: Page, screen: string): Promise<boolean> {
+  let isPassed = true
+  for (const [view, move] of Object.entries(VIEWS)) {
+    for (const speed of [1, 6]) {
+      // Always from the same hour: the inauguration, soon after, pauses the game.
+      await page.evaluate(move)
+      await page.evaluate((value) => window.testApi.setSpeed(value), speed)
+      await page.waitForTimeout(800)
+      const measure = await measureFrames(page, RECORDING_MS)
+      isPassed &&= isSmooth(measure)
+      console.log({ screen, view, speed, ...measure })
+    }
+  }
+  return isPassed
+}
+
+/** Pinching from the whole tower to a close-up and back, without a pause. */
+async function measureZoom(page: Page, screen: string): Promise<boolean> {
+  await page.evaluate(() => {
+    const { camera } = window.testApi as unknown as { camera: { zoomAt(factor: number, x: number, y: number, now: number): void } }
+    const start = performance.now()
+    const step = () => {
+      const now = performance.now()
+      camera.zoomAt(1 + 0.03 * Math.sin((now - start) / 700), innerWidth / 2, innerHeight / 2, now)
+      if (now - start < 7000) requestAnimationFrame(step)
+    }
+    step()
+  })
+  const measure = await measureFrames(page, RECORDING_MS)
+  console.log({ screen, view: 'zoom', ...measure })
+  return isSmooth(measure)
+}
+
+let isPassed = true
+for (const screen of ['desktop', 'phone'] as const) {
+  const { page, errors, close } = await openGame('', screen)
+  await loadSave(page, 'sauvegardes/grand-projet.json')
+  console.log('tick over a working day', await page.evaluate(() => window.testApi.measureDay()))
+  // The imported game is paused: the page only learns the new time once it runs.
+  await page.evaluate(() => window.testApi.setSpeed(1))
+  await page.waitForTimeout(500)
+  await goToTime(page, 12 * 60 + 30)
+  if (screen === 'phone') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: PHONE_SLOWDOWN })
+  isPassed = (await measureViews(page, screen)) && isPassed
+  isPassed = (await measureZoom(page, screen)) && isPassed
+  await page.screenshot({ path: `captures/tower-bench-${screen}.png` })
+  await close()
+  isPassed &&= errors.length === 0
+  if (errors.length > 0) console.log({ errors })
+}
+console.log({ isPassed })
+process.exitCode = isPassed ? 0 : 1

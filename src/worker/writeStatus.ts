@@ -14,7 +14,7 @@ import { currentNoise } from '../sim/survey.ts'
 import { SLOTS, dayOf } from '../sim/time.ts'
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
-import { RoomFlag, type BuildingView, type Detail, type GameStatus, type Overlay, type RoomDetail, type ShaftDetail } from './protocol.ts'
+import { NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type Detail, type GameStatus, type Overlay, type RoomDetail, type ShaftDetail } from './protocol.ts'
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { size, rooms, stairs, shafts, slabStart, slabEnd } = world.building
@@ -67,6 +67,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     averageMood: averageMoods(world),
     averageWait: averageWaitYesterday(world).minutes,
     detail: selected && describe(world, selected),
+    roomMoods: Uint8Array.from(roomMoods(world), (mood) => (mood === undefined ? NO_MOOD : Math.round(mood))),
     roomLooks: Uint8Array.from(world.building.rooms, (room) => roomFlags(world, room)),
     overlayLevels: overlay === 'none' ? new Uint8Array(0) : overlayLevels(world, overlay),
     brokenCars: world.building.shafts.map(({ brokenCars }) => brokenCars),
@@ -206,7 +207,7 @@ function overlayLevels(world: World, overlay: Overlay): Uint8Array {
     })
   }
   const moods = roomMoods(world)
-  return Uint8Array.from(moods, (mood) => (mood === undefined ? 0 : mood < 40 ? 3 : mood < 60 ? 2 : 1))
+  return Uint8Array.from(moods, (mood) => (mood === undefined ? 0 : mood < UNHAPPY_UNDER ? 3 : mood < 60 ? 2 : 1))
 }
 
 /** Mood of the tenants, or the rating of the establishment for rooms with changing users. */

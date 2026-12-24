@@ -146,6 +146,8 @@ export interface GameStatus {
   detail: Detail | undefined
   /** One byte per room id, see packRoomLook(). */
   roomLooks: Uint8Array
+  /** One byte per room id, from 0 to 100, or NO_MOOD. */
+  roomMoods: Uint8Array
   /** One byte per room id: 0 no data, 1 good, 2 average, 3 bad. */
   overlayLevels: Uint8Array
   brokenCars: number[]
@@ -202,5 +204,9 @@ export const packLook = (state: number, kind: number, patience: number) => state
 export const lookState = (look: number) => look & 7
 export const lookKind = (look: number) => (look >> 3) & 15
 export const lookPatience = (look: number) => look >> 7
+
+export const NO_MOOD = 255
+/** Under this mood, people write bad reviews. */
+export const UNHAPPY_UNDER = 40
 
 export const RoomFlag = { Occupied: 1, Present: 2, Dirty: 4, Closed: 8, Unreachable: 16 } as const

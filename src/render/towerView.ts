@@ -1,37 +1,28 @@
-import { Container, Graphics, Particle, ParticleContainer, Sprite, Text, TilingSprite } from 'pixi.js'
-import { PUBLICS, ROOMS, SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
+import { Container, Sprite } from 'pixi.js'
+import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
-import { PersonState, UNITS_PER_CELL } from '../sim/people.ts'
-import { at, timeOfDay } from '../sim/time.ts'
-import {
-  MAX_CARS_PER_SHAFT, RoomFlag, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus,
-  type Snapshot,
-} from '../worker/protocol.ts'
-import { IDLE_FRAME, PERSON_HEIGHT_PX, PERSON_VARIANTS, PERSON_WIDTH_PX } from './art/people.ts'
-import { CELL_PX, LEVEL_PX, ROOM_VARIANTS, type RoomLook } from './art/rooms.ts'
-import { drawEdge, drawRoof, drawSlab, drawStairs } from './art/structure.ts'
+import { MAX_CARS_PER_SHAFT, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
+import type { TowerAtlas } from './atlas/loadAtlas.ts'
+import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
-import { darkness, nightTint } from './placeView.ts'
-import { PersonTextures, cachedTexture, carTexture, dirtTexture, roomTexture, shaftTexture, siteTexture } from './textures.ts'
+import { FarView } from './farView.ts'
+import { Layer, colorOf } from './layer.ts'
+import { MarksView, type GhostMark } from './marks/marksView.ts'
+import { Crowd } from './people/crowd.ts'
+import { placeRooms, type PlacedRoom } from './placedRooms.ts'
+import { findProblems, type TowerProblem } from './problems.ts'
+import { RoomsView, type VisibleArea } from './roomsView.ts'
+import { StructureView } from './structureView.ts'
+import type { ScreenRect } from './viewApi.ts'
 
-const UNIT_PX = CELL_PX / UNITS_PER_CELL
-const FLOOR_THICKNESS_PX = 2
-const WALK_FRAME_PX = 6
-const ANIMATION_MS = 600
-const EDGE_PX = 6
-const ROOF_BASE_PX = 34
-const OVERLAY_STYLES = [undefined, { color: 0x6aa35a, sign: '+' }, { color: 0xf2b542, sign: '~' }, { color: 0xd9604f, sign: '!' }]
+/** Device pixels per art pixel between which the near view fades into the far one. */
+const FAR_BELOW = 0.97
+const FAR_FADE = 0.2
+/** The floor of a car is drawn 2 pixels under the one of the building. */
+const CAR_ABOVE_PX = 2
 
-interface RoomSprite {
-  id: number
-  type: RoomType
-  variant: number
-  sprite: Sprite
-  dirt: Sprite
-}
-
-/** Where the mouse would build, in cells and floors. */
+/** Where the player would build or demolish, in cells and floors. */
 export interface Ghost {
   x: number
   width: number
@@ -39,248 +30,201 @@ export interface Ghost {
   topFloor: number
   isAllowed: boolean
   room?: RoomType
+  isDemolition?: boolean
 }
 
-export class TowerView {
-  readonly world = new Container()
-  visiblePeople = 0
-  hasMotion = true
-  private readonly structure = new Container()
-  private readonly rooms = new Container()
-  private readonly cars = new Container()
-  private readonly people: ParticleContainer
-  private readonly overlay = new Container()
-  private readonly marks = new Graphics()
-  private readonly ghostRoom = new Sprite()
-  private readonly particles: Particle[] = []
-  private readonly personTextures = new PersonTextures()
-  private view: BuildingView | undefined
-  private roomSprites: RoomSprite[] = []
-  private carSprites: { sprite: Sprite; index: number; kind: keyof typeof SHAFTS; car: number; carCount: number; shaft: number }[] = []
-  private levels = 0
+export interface TowerFrame {
+  previous: Snapshot | undefined
+  current: Snapshot | undefined
+  progress: number
+  peopleCount: number
+  /** May have decimals: the light has no steps. */
+  tick: number
+  night: number
+  /** Color of the open air, on walls and roofs. */
+  sky: number
+  now: number
+  elapsed: number
+  ticksPerSecond: number
+  camera: Camera
+}
 
-  constructor() {
-    this.people = new ParticleContainer({
-      texture: this.personTextures.get(0, 0, 0, 0, false),
-      dynamicProperties: { position: true, uvs: true, vertex: false, rotation: false, color: false },
-    })
-    this.ghostRoom.alpha = 0.7
-    this.world.addChild(this.structure, this.rooms, this.cars, this.people, this.overlay, this.ghostRoom, this.marks)
+/** The building, its rooms and its people. Everything is in the world of the camera, one unit per art pixel. */
+export class TowerView {
+  /** The building itself, then what is read on it: the street passes between the two. */
+  readonly world = new Container()
+  readonly marksWorld = new Container()
+  hasMotion = true
+  problems: TowerProblem[] = []
+  readonly marks = new MarksView()
+  rooms: PlacedRoom[] = []
+  private readonly atlas: TowerAtlas
+  private readonly near = new Container()
+  private readonly structure: StructureView
+  private readonly roomsView: RoomsView
+  private readonly crowd: Crowd
+  private readonly far = new FarView()
+  private readonly cars = new Layer()
+  private readonly planes = [new Layer(), new Layer(), new Layer()]
+  private readonly numbers = new Layer()
+  private readonly ghostRoom = new Sprite()
+  private view: BuildingView | undefined
+  private status: GameStatus | undefined
+  private lastSnapshot: Snapshot | undefined
+  private marksKey = ''
+  private marksVersion = 0
+
+  constructor(atlas: TowerAtlas) {
+    this.atlas = atlas
+    this.structure = new StructureView(atlas)
+    this.roomsView = new RoomsView(atlas)
+    this.crowd = new Crowd(atlas)
+    const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
+    this.near.addChild(
+      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.cars.container,
+      ...containers(this.roomsView.back), this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      this.planes[1].container, this.structure.railDay.container, this.structure.railNight.container, this.planes[2].container,
+    )
+    this.world.addChild(this.near, this.far.container)
+    this.marksWorld.addChild(this.numbers.container, this.ghostRoom, this.marks.container)
+  }
+
+  get visiblePeople(): number {
+    return this.near.visible ? this.crowd.visiblePeople : 0
+  }
+
+  /** Another game starts: rooms with the same number are other rooms. */
+  reset(): void {
+    this.rooms = []
+    this.problems = []
+    this.view = undefined
+    this.status = undefined
+    this.crowd.reset()
+    this.roomsView.reset()
   }
 
   showBuilding(view: BuildingView): void {
     this.view = view
-    this.levels = view.size.floors + view.size.basements
-    this.showStructure(view)
-    this.rooms.removeChildren().forEach((child) => child.destroy())
-    this.roomSprites = view.rooms.map(({ id, type, x, level }) => {
-      const variant = id % ROOM_VARIANTS
-      const sprite = new Sprite(roomTexture(type, 'calm', variant))
-      const dirt = new Sprite(dirtTexture(type))
-      sprite.position.set(x * CELL_PX, this.topOf(level + heightOf(type) - 1))
-      dirt.position.copyFrom(sprite.position)
-      dirt.visible = false
-      this.rooms.addChild(sprite, dirt)
-      return { id, type, variant, sprite, dirt }
-    })
-    this.cars.removeChildren().forEach((child) => child.destroy())
-    this.carSprites = view.shafts.flatMap(({ id, kind, x, carCount }) =>
-      Array.from({ length: carCount }, (_, car) => {
-        const sprite = new Sprite(carTexture(kind, false))
-        sprite.x = x * CELL_PX
-        this.cars.addChild(sprite)
-        return { sprite, index: id * MAX_CARS_PER_SHAFT + car, kind, car, carCount, shaft: id }
-      }),
-    )
+    this.rooms = placeRooms(view, this.atlas, this.rooms)
+    this.structure.show(view)
+    this.roomsView.show(this.rooms)
+    this.crowd.showRooms(this.rooms, view)
+    this.marksVersion++
   }
 
-  private showStructure(view: BuildingView): void {
-    this.structure.removeChildren().forEach((child) => child.destroy())
-    const add = (sprite: Sprite | TilingSprite, x: number, y: number) => {
-      sprite.position.set(x, y)
-      this.structure.addChild(sprite)
-    }
-    const groundLevel = view.size.basements
-    view.slabs.forEach(({ start, end }, level) => {
-      if (end <= start) return
-      const isUnderground = level < groundLevel
-      const texture = cachedTexture(`slab/${isUnderground}`, () => drawSlab(isUnderground))
-      add(new TilingSprite({ texture, width: (end - start) * CELL_PX, height: LEVEL_PX }), start * CELL_PX, this.topOf(level))
-      if (isUnderground) return
-      const edge = cachedTexture('edge', drawEdge)
-      add(new Sprite(edge), start * CELL_PX - EDGE_PX, this.topOf(level))
-      const right = new Sprite(edge)
-      right.scale.x = -1
-      add(right, end * CELL_PX + EDGE_PX, this.topOf(level))
-      this.addRoof(view, level, start, end, add)
-    })
-    for (const { kind, x, bottom, top, served } of view.shafts) {
-      for (let level = bottom; level <= top; level++) add(new Sprite(shaftTexture(kind, served[level])), x * CELL_PX, this.topOf(level))
-    }
-    for (const { x, bottom } of view.stairs) add(new Sprite(cachedTexture('stairs', drawStairs)), x * CELL_PX, this.topOf(bottom + 1))
-  }
-
-  /** Covers the parts of a floor that have nothing above them. */
-  private addRoof(view: BuildingView, level: number, start: number, end: number, add: (sprite: Sprite, x: number, y: number) => void): void {
-    const above = view.slabs[level + 1]
-    const hasAbove = above && above.end > above.start
-    const open: [number, number][] = hasAbove ? [[start, above.start], [above.end, end]] : [[start, end]]
-    for (const [from, to] of open) {
-      if (to <= from) continue
-      add(new Sprite(cachedTexture(`roof/${to - from}`, () => drawRoof(to - from))), from * CELL_PX - EDGE_PX, this.topOf(level) - ROOF_BASE_PX)
-    }
-  }
-
-  private topOf(level: number): number {
-    return (this.levels - 1 - level) * LEVEL_PX
-  }
-
-  /** Room states change a few times per second at most, people move at every frame. */
-  showStatus({ roomLooks, overlayLevels, brokenCars, tick, project, isFinished }: GameStatus, now: number): void {
-    const time = timeOfDay(tick)
-    const isNight = time >= at(21) || time < at(6, 30)
-    const isAnimated = this.hasMotion && Math.floor(now / ANIMATION_MS) % 2 === 1
-    for (const { id, type, variant, sprite, dirt } of this.roomSprites) {
-      const flags = roomLooks[id]
-      const isSite = type === project?.room && !isFinished
-      sprite.texture = isSite ? siteTexture(type, project.days) : roomTexture(type, lookOf(type, flags, isNight, isSleepTime(tick), isAnimated), variant)
-      dirt.visible = (flags & RoomFlag.Dirty) !== 0
-    }
-    for (const car of this.carSprites) {
-      car.sprite.texture = carTexture(car.kind, car.car >= car.carCount - brokenCars[car.shaft])
-    }
-    this.showOverlay(overlayLevels)
-  }
-
-  private showOverlay(levels: Uint8Array): void {
-    this.overlay.removeChildren().forEach((child) => child.destroy())
-    if (levels.length === 0) return
-    const veil = new Graphics()
-    this.overlay.addChild(veil)
-    for (const { id, type, sprite } of this.roomSprites) {
-      const style = OVERLAY_STYLES[levels[id]]
-      const width = ROOMS[type].width * CELL_PX
-      const height = heightOf(type) * LEVEL_PX
-      veil.rect(sprite.x, sprite.y, width, height).fill({ color: style?.color ?? 0x443f5e, alpha: style ? 0.55 : 0.75 })
-      if (!style) continue
-      const sign = new Text({ text: style.sign, style: { fontFamily: 'system-ui', fontSize: 40, fontWeight: '800', fill: '#fffaf0' } })
-      sign.scale.set(0.5)
-      sign.anchor.set(0.5)
-      sign.position.set(sprite.x + width / 2, sprite.y + height / 2)
-      this.overlay.addChild(sign)
-    }
-  }
-
-  showMarks(selected: Target | undefined, ghost: Ghost | undefined): void {
-    this.marks.clear()
-    this.ghostRoom.visible = false
+  /** A few times per second. */
+  showStatus(status: GameStatus, current: Snapshot | undefined): void {
     if (!this.view) return
-    const area = selected && this.areaOf(selected)
-    if (area) this.marks.rect(area.x - 1, area.y - 1, area.width + 2, area.height + 2).stroke({ color: '#ffe95c', width: 2 })
-    if (!ghost) return
-    const y = (this.view.size.floors - 1 - ghost.topFloor) * LEVEL_PX
-    const height = (ghost.topFloor - ghost.bottomFloor + 1) * LEVEL_PX
-    const color = ghost.isAllowed ? '#a9cc6e' : '#d9604f'
-    if (ghost.room) {
-      this.ghostRoom.texture = roomTexture(ghost.room, 'calm', 0)
-      this.ghostRoom.position.set(ghost.x * CELL_PX, y)
-      this.ghostRoom.visible = true
-    }
-    this.marks.rect(ghost.x * CELL_PX, y, ghost.width * CELL_PX, height).fill({ color, alpha: 0.3 }).stroke({ color, width: 2 })
-    if (ghost.isAllowed) return
-    const right = (ghost.x + ghost.width) * CELL_PX
-    this.marks.moveTo(ghost.x * CELL_PX, y).lineTo(right, y + height).moveTo(right, y).lineTo(ghost.x * CELL_PX, y + height).stroke({ color, width: 2 })
+    this.status = status
+    this.roomsView.showStatus(status)
+    this.problems = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
+    this.marksVersion++
   }
 
-  private areaOf({ kind, id }: Target): { x: number; y: number; width: number; height: number } | undefined {
-    const { rooms, shafts, stairs } = this.view!
+  update(frame: TowerFrame): void {
+    const { view } = this
+    const { camera, current, night, now, elapsed, tick } = frame
+    for (const world of [this.world, this.marksWorld]) {
+      world.scale.set(camera.zoom)
+      world.position.set(camera.worldX, camera.worldY)
+    }
+    if (!view) return
+    const area = { left: camera.x, right: camera.x + camera.viewWidth, top: camera.y, bottom: camera.y + camera.viewHeight }
+    const farShare = Math.max(0, Math.min(1, (FAR_BELOW - camera.zoom * devicePixelRatio) / FAR_FADE))
+    this.near.visible = farShare < 1
+    this.numbers.container.visible = farShare === 0
+    this.far.container.visible = farShare > 0
+    this.far.container.alpha = farShare
+
+    if (current && current !== this.lastSnapshot) {
+      this.lastSnapshot = current
+      this.crowd.readTick(current, frame.peopleCount, Math.floor(tick))
+    }
+    this.roomsView.updateLamps(tick, now, elapsed)
+    if (farShare > 0) this.far.draw(view, this.rooms, area, night, current)
+    if (farShare < 1) this.drawNear(view, frame, area)
+    this.showMarks(camera.zoom)
+  }
+
+  private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
+    const { previous, current, progress, night } = frame
+    this.structure.setLight(night, frame.sky)
+    this.roomsView.draw(area, night)
+    this.numbers.clear()
+    if (current) {
+      this.drawCars(view, previous ?? current, current, progress, night, area)
+      this.crowd.draw({
+        previous: previous ?? current, current, progress, peopleCount: frame.peopleCount, area, visibleRooms: this.roomsView.visible, night,
+        elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, ticksPerSecond: frame.ticksPerSecond, hasMotion: this.hasMotion,
+        planes: this.planes, marks: this.numbers,
+      })
+    }
+    this.numbers.flush()
+  }
+
+  private drawCars(view: BuildingView, previous: Snapshot, current: Snapshot, progress: number, night: number, area: VisibleArea): void {
+    const topLevel = view.size.floors + view.size.basements - 1
+    this.cars.clear()
+    for (const { id, kind, x, carCount } of view.shafts) {
+      if (x * CELL_PX > area.right || (x + SHAFTS[kind].width) * CELL_PX < area.left) continue
+      for (let car = 0; car < carCount; car++) {
+        const index = id * MAX_CARS_PER_SHAFT + car
+        const level = previous.carLevel[index] + (current.carLevel[index] - previous.carLevel[index]) * progress
+        const y = (topLevel - level) * LEVEL_PX
+        if (y > area.bottom || y + LEVEL_PX < area.top) continue
+        const isBroken = car >= carCount - (this.status?.brokenCars[id] ?? 0)
+        const name = `car.${kind}${isBroken ? '.broken' : this.crowd.hasRiders(index) ? '' : '.empty'}`
+        const [day, dark] = [this.atlas.part(`${name}.day`), this.atlas.part(`${name}.night`)]
+        if (day && night < 1) this.cars.addPicture(day, x * CELL_PX, y - CAR_ABOVE_PX)
+        if (dark && night > 0) this.cars.addPicture(dark, x * CELL_PX, y - CAR_ABOVE_PX, colorOf(1, 1, 1, night))
+      }
+    }
+    this.cars.flush()
+  }
+
+  private showMarks(zoom: number): void {
+    const key = `${this.marksVersion}/${zoom.toFixed(4)}/${this.marks.hasOwnFarLabels}`
+    if (key === this.marksKey) return
+    this.marksKey = key
+    this.marks.showProblems({
+      problems: this.problems, levels: this.status?.overlayLevels ?? new Uint8Array(0), rooms: this.rooms, slabs: this.view?.slabs ?? [],
+      peopleIn: (room) => this.crowd.peopleIn(room), zoom,
+    })
+  }
+
+  showChoice(selected: Target | undefined, ghost: Ghost | undefined, zoom: number, isNight: boolean): void {
+    const area = ghost && this.areaOfGhost(ghost)
+    const mark: GhostMark | undefined = ghost && area && { ...area, kind: ghost.isDemolition ? 'demolish' : ghost.isAllowed ? 'build' : 'refused' }
+    const pictures = ghost?.room && this.atlas.roomsOf(ghost.room)[0]
+    this.ghostRoom.visible = Boolean(pictures)
+    if (pictures && area) {
+      const { texture, offsetX, offsetY } = pictures.back[isNight ? 'nightOn' : 'dayOn']
+      this.ghostRoom.texture = texture
+      this.ghostRoom.position.set(area.x + offsetX, area.y + offsetY)
+    }
+    this.marks.showChoice(selected && this.areaOf(selected), mark, zoom)
+  }
+
+  areaOfGhost({ x, width, bottomFloor, topFloor }: Ghost): ScreenRect | undefined {
+    return this.view && { x: x * CELL_PX, y: (this.view.size.floors - 1 - topFloor) * LEVEL_PX, width: width * CELL_PX, height: (topFloor - bottomFloor + 1) * LEVEL_PX }
+  }
+
+  /** The area of an item, in art pixels. */
+  areaOf({ kind, id }: Target): ScreenRect | undefined {
+    if (!this.view) return undefined
+    const { size, rooms, shafts, stairs } = this.view
+    const areaOf = (x: number, width: number, bottom: number, top: number) => ({
+      x: x * CELL_PX, y: (size.floors + size.basements - 1 - top) * LEVEL_PX, width: width * CELL_PX, height: (top - bottom + 1) * LEVEL_PX,
+    })
     if (kind === 'room') {
       const room = rooms.find((other) => other.id === id)
-      return room && { x: room.x * CELL_PX, y: this.topOf(room.level + heightOf(room.type) - 1), width: ROOMS[room.type].width * CELL_PX, height: heightOf(room.type) * LEVEL_PX }
+      return room && areaOf(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)
     }
     if (kind === 'shaft') {
       const shaft = shafts.find((other) => other.id === id)
-      return shaft && {
-        x: shaft.x * CELL_PX, y: this.topOf(shaft.top), width: SHAFTS[shaft.kind].width * CELL_PX, height: (shaft.top - shaft.bottom + 1) * LEVEL_PX,
-      }
+      return shaft && areaOf(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)
     }
     const flight = stairs.find((other) => other.id === id)
-    return flight && { x: flight.x * CELL_PX, y: this.topOf(flight.bottom + 1), width: STAIRS.width * CELL_PX, height: LEVEL_PX * 2 }
-  }
-
-  /** Draws the state between two ticks; progress goes from 0 (previous) to 1 (current). */
-  update(previous: Snapshot, current: Snapshot, peopleCount: number, progress: number, camera: Camera, tick: number): void {
-    if (!this.view) return
-    camera.applyTo(this.world)
-    this.cullRooms(camera)
-    this.structure.tint = nightTint(darkness(tick))
-    const topLevel = this.levels - 1
-
-    for (const { sprite, index } of this.carSprites) {
-      const level = mix(previous.carLevel[index], current.carLevel[index], progress)
-      sprite.y = (topLevel - level) * LEVEL_PX
-    }
-
-    const isAsleep = isSleepTime(tick)
-    const left = camera.x - PERSON_WIDTH_PX
-    const right = camera.x + camera.viewWidth
-    const highest = camera.y - PERSON_HEIGHT_PX
-    const lowest = camera.y + camera.viewHeight
-    const shown = this.people.particleChildren as Particle[]
-    let count = 0
-    for (let person = 0; person < peopleCount; person++) {
-      const look = current.look[person]
-      const state = lookState(look)
-      if (state === PersonState.Outside || state === PersonState.Free) continue
-      if (isAsleep && state === PersonState.InRoom && lookKind(look) < PUBLICS.length) continue
-      const previousState = lookState(previous.look[person])
-      const wasOutside = previousState === PersonState.Outside || previousState === PersonState.Free
-      const personProgress = wasOutside ? 1 : progress
-      const x = mix(previous.x[person], current.x[person], personProgress) * UNIT_PX
-      if (x < left || x > right) continue
-      const level = mix(previous.y[person], current.y[person], personProgress) / Y_UNITS_PER_LEVEL
-      const y = (topLevel - level + 1) * LEVEL_PX - PERSON_HEIGHT_PX - FLOOR_THICKNESS_PX
-      if (y < highest || y > lowest) continue
-
-      const isMoving = state === PersonState.Walking || state === PersonState.Climbing
-      const frame = isMoving ? Math.floor((x + y) / WALK_FRAME_PX) & 3 : IDLE_FRAME
-      const direction = current.x[person] - previous.x[person]
-      const isFacingLeft = direction < 0 || (direction === 0 && person % 2 === 1)
-      const texture = this.personTextures.get(lookKind(look), person % PERSON_VARIANTS, lookPatience(look), frame, isFacingLeft)
-      const particle = (this.particles[count] ??= new Particle({ texture }))
-      particle.x = Math.round(x)
-      particle.y = Math.round(y)
-      particle.texture = texture
-      shown[count++] = particle
-    }
-    shown.length = count
-    this.people.update()
-    this.visiblePeople = count
-  }
-
-  private cullRooms(camera: Camera): void {
-    for (const { sprite, type } of this.roomSprites) {
-      sprite.visible =
-        sprite.x < camera.x + camera.viewWidth &&
-        sprite.x + ROOMS[type].width * CELL_PX > camera.x &&
-        sprite.y < camera.y + camera.viewHeight &&
-        sprite.y + heightOf(type) * LEVEL_PX > camera.y
-    }
+    return flight && areaOf(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1)
   }
 }
-
-function isSleepTime(tick: number): boolean {
-  const time = timeOfDay(tick)
-  return time >= at(23) || time < at(6)
-}
-
-function lookOf(type: RoomType, flags: number, isNight: boolean, isAsleep: boolean, isAnimated: boolean): RoomLook {
-  const { use } = roomSpec(type)
-  const isActive = (flags & RoomFlag.Present) !== 0 && !isAsleep
-  if (flags & (RoomFlag.Closed | RoomFlag.Unreachable)) return use === 'rental' ? 'vacant' : 'night'
-  if (!(flags & RoomFlag.Occupied)) return use === 'hotel' && isNight ? 'night' : 'vacant'
-  if (isActive || type === 'hall' || type === 'security' || type === 'technical') return isAnimated ? 'busy2' : 'busy1'
-  return isNight ? 'night' : 'calm'
-}
-
-const mix = (from: number, to: number, progress: number) => from + (to - from) * progress
