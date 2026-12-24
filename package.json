@@ -8,6 +8,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "deploy": "npm run build && sh tools/deploy.sh",
+    "deploy:preview": "npm run build && sh tools/deploy.sh apercu",
+    "art": "node tools/art/bake.ts",
     "balance": "node tools/bots/balance.ts",
     "test": "vitest run",
     "bench:sim": "node tools/bench/sim-bench.ts",
@@ -15,7 +17,6 @@
     "bench:tower": "npm run build:test && node tools/bench/tower-bench.ts",
     "bench:browser": "npm run build:test && node tools/bench/browser-bench.ts",
     "bot": "node tools/bots/run.ts",
-    "sprites": "node tools/sprites/sheet.ts captures/sprites.png",
     "build:test": "vite build --mode test --outDir dist-test",
     "e2e": "npm run build:test && node tools/e2e/play.ts && node tools/e2e/finish.ts"
   },

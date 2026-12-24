@@ -1,0 +1,130 @@
+import { describe, expect, test } from 'vitest'
+import { barsOf, compose, readChord, readMelody, secondsOf, voiceChord, type Bar, type Layer } from '../src/audio/composer.ts'
+import { densityOf, tempoOf, type Mood } from '../src/audio/music.ts'
+import { SCORES } from '../src/audio/scores.ts'
+import { PLACE_IDS } from '../src/data/places.ts'
+
+const PERFORMANCES = 15
+const BLOCK_BARS = 8
+const RANGES: Record<Layer, [number, number]> = {
+  lead: [62, 87], counter: [55, 71], chords: [50, 73], pad: [50, 73], bass: [30, 62], drums: [72, 72], glints: [76, 95],
+}
+const MOODS: Mood[] = [
+  { night: 0, morning: 0, fill: 0.5, weather: undefined },
+  { night: 0, morning: 1, fill: 1, weather: undefined },
+  { night: 1, morning: 0, fill: 0, weather: undefined },
+  { night: 1, morning: 0, fill: 0, weather: 'storm' },
+]
+
+const performances = Array.from({ length: PERFORMANCES }, (_, index) => index)
+const ALL_LAYERS = Object.keys(RANGES) as Layer[]
+const writeBar = ({ notes }: Bar, layers: Layer[], density: number) => notes
+  .filter(({ layer, presence }) => layers.includes(layer) && presence <= density)
+  .map(({ layer, beat, pitch }) => `${layer}:${beat}:${pitch}`)
+  .toSorted()
+  .join()
+
+function blocksOf(bars: Bar[], layers = ALL_LAYERS, density = 1): string[] {
+  const written = bars.map((bar) => writeBar(bar, layers, density))
+  return written.slice(0, 1 - BLOCK_BARS).map((_, index) => written.slice(index, index + BLOCK_BARS).join('|'))
+}
+
+describe.each(PLACE_IDS)('%s', (place) => {
+  const score = SCORES[place]
+
+  test('every bar of the melody is full', () => {
+    for (const section of Object.values(score.sections)) {
+      for (const { melody } of barsOf(section)) {
+        const beats = melody.split(/\s+/).reduce((sum, token) => sum + Number(token.split(':')[1]), 0)
+        expect(beats, melody).toBe(score.beatsPerBar)
+      }
+    }
+  })
+
+  test('each piece lasts from 2 to 3 minutes, at any hour', () => {
+    for (const performance of performances) {
+      for (const mood of MOODS) {
+        const seconds = secondsOf(compose(place, performance), score.beatsPerMinute * tempoOf(mood))
+        expect(seconds).toBeGreaterThan(120)
+        expect(seconds).toBeLessThan(181)
+      }
+    }
+  })
+
+  test('each form plays every section once and ends with the reprise', () => {
+    for (const form of score.forms) {
+      expect(form.toSorted()).toEqual(Object.keys(score.sections).toSorted())
+      expect(form.at(-1)).toBe('reprise')
+    }
+  })
+
+  test('no block of 8 bars comes back within a piece', () => {
+    for (const performance of performances) {
+      const bars = compose(place, performance)
+      for (const mood of MOODS) {
+        const played = blocksOf(bars, ALL_LAYERS, densityOf(mood))
+        expect(new Set(played).size).toBe(played.length)
+      }
+      const accompaniment = blocksOf(bars, ['chords', 'bass'])
+      expect(new Set(accompaniment).size).toBe(accompaniment.length)
+    }
+  })
+
+  test('two pieces in a row are different', () => {
+    const [first, second] = [compose(place, 0), compose(place, 1)].map((bars) => new Set(blocksOf(bars)))
+    expect([...first].some((block) => second.has(block))).toBe(false)
+  })
+
+  test('every note stays in the range of its voice', () => {
+    for (const performance of performances) {
+      for (const { notes, beats } of compose(place, performance)) {
+        for (const { layer, pitch, beat, velocity, lateness } of notes) {
+          const [low, high] = RANGES[layer]
+          expect(pitch, layer).toBeGreaterThanOrEqual(low)
+          expect(pitch, layer).toBeLessThanOrEqual(high)
+          expect(beat).toBeLessThan(beats)
+          expect(velocity).toBeLessThanOrEqual(1)
+          expect(lateness).toBeLessThan(0.05)
+        }
+      }
+    }
+  })
+
+  test('the voices of the chords move by small steps', () => {
+    for (const form of score.forms) {
+      let previous: number[] | undefined
+      for (const { chords } of form.flatMap((name) => barsOf(score.sections[name]))) {
+        for (const symbol of chords.split(' ')) {
+          const voices = voiceChord(readChord(symbol), previous)
+          expect(voices).toHaveLength(4)
+          voices.forEach((voice, index) => expect(Math.abs(voice - (previous?.[index] ?? voice)), symbol).toBeLessThanOrEqual(5))
+          previous = voices
+        }
+      }
+    }
+  })
+
+  test('no long note of the melody rubs against its chord', () => {
+    for (const [name, section] of Object.entries(score.sections)) {
+      for (const { chords, melody } of barsOf(section)) {
+        const symbols = chords.split(' ')
+        const length = score.beatsPerBar / symbols.length
+        for (const { beat, beats, pitch } of readMelody(melody)) {
+          if (beats < 1.5) continue
+          const symbol = symbols[Math.floor(beat / length)]
+          const { root, voices } = readChord(symbol)
+          const isHarsh = voices.some((interval) => (pitch - root - interval + 144) % 12 === 1)
+          expect(isHarsh, `${name}: ${symbol} ${melody}`).toBe(false)
+        }
+      }
+    }
+  })
+})
+
+test('the music thins out at night and in bad weather, and fills up with the tower', () => {
+  const day: Mood = { night: 0, morning: 0, fill: 0.5, weather: undefined }
+  expect(densityOf({ ...day, night: 1 })).toBeLessThan(densityOf(day))
+  expect(densityOf({ ...day, weather: 'storm' })).toBeLessThan(densityOf(day))
+  expect(densityOf({ ...day, fill: 1 })).toBeGreaterThan(densityOf(day))
+  expect(tempoOf({ ...day, night: 1 })).toBeLessThan(tempoOf(day))
+})

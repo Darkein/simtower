@@ -1,167 +1,226 @@
 import type { PlaceId } from '../data/places.ts'
 import type { Weather } from '../render/placeView.ts'
 import type { GameEvent } from '../sim/world.ts'
+import { Instruments, type Tone } from './instruments.ts'
+import { Music, type Mood } from './music.ts'
+import { murmur, plainNoise, rainOnGlass } from './noises.ts'
 
-const LOOK_AHEAD_SECONDS = 0.6
-const GULL_SECONDS = 9
+const MUSIC_UPDATE_MS = 200
+const MUSIC_LEVEL = 0.9
+/** Real seconds for the freshness of the morning to wear off once the day has broken. */
+const MORNING_SECONDS = 50
+const NOISE_SECONDS = 10
+const LIFT_BELL_SECONDS = 2.5
+const LIFT_BELLS = [[988, 784], [988, 740], [880, 698], [1047, 784]]
 
-interface Song {
-  beatsPerMinute: number
-  chordBeats: number
-  /** Midi notes; the first one is the bass. */
-  chords: number[][]
-  /** One note per beat for each chord, 0 for a rest. */
-  melody: number[][]
-  /** Beats of the bass. */
-  bass: number[]
-  lead: OscillatorType
-  swing: number
-}
+/** Sounds of the interface: a sheet that slides, a key put back on its hook, a wooden button. */
+export type InterfaceSound = 'paper' | 'key' | 'wood'
 
-const SONGS: Record<PlaceId, Song> = {
-  city: {
-    beatsPerMinute: 76, chordBeats: 4, bass: [0, 1.5, 2.5], lead: 'sine', swing: 0.16,
-    chords: [[50, 57, 60, 65, 69], [55, 59, 62, 65, 69], [48, 55, 59, 64, 67], [57, 60, 64, 67, 71]],
-    melody: [[77, 0, 76, 72], [0, 74, 71, 0], [76, 0, 0, 79], [0, 76, 74, 72]],
-  },
-  sea: {
-    beatsPerMinute: 96, chordBeats: 4, bass: [0, 1.5, 2, 3.5], lead: 'triangle', swing: 0,
-    chords: [[53, 60, 64, 69, 72], [50, 57, 60, 65, 69], [55, 58, 62, 65, 70], [48, 58, 64, 67, 70]],
-    melody: [[81, 0, 79, 77], [0, 74, 77, 0], [79, 77, 0, 74], [0, 72, 76, 0]],
-  },
-  mountain: {
-    beatsPerMinute: 66, chordBeats: 3, bass: [0], lead: 'sine', swing: 0,
-    chords: [[43, 55, 59, 62, 67], [52, 55, 59, 64, 67], [48, 55, 60, 64, 67], [50, 57, 62, 66, 69]],
-    melody: [[83, 0, 86], [88, 86, 83], [84, 0, 79], [81, 78, 0]],
-  },
-}
-const frequency = (note: number) => 440 * 2 ** ((note - 69) / 12)
+type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain'
+
+const randomBetween = (min: number, max: number) => min + Math.random() * (max - min)
 
 /** Everything is synthesized: no audio file. Starts at the first click, as browsers require. */
 export class Sound {
   private context: AudioContext | undefined
-  private music!: GainNode
+  private instruments!: Instruments
+  private music!: Music
+  private musicVolume!: GainNode
   private effects!: GainNode
-  private traffic!: GainNode
-  private waves!: GainNode
-  private wind!: GainNode
-  private crowd!: GainNode
-  private rain!: GainNode
-  private nextChordAt = 0
-  private chordIndex = 0
+  private noise!: AudioBuffer
+  private ambience!: Record<AmbienceName, GainNode>
   private lastElevator = 0
-  private lastGull = 0
+  private ambienceAt = 0
+  private nextPasserAt = 0
+  private nextCupAt = 0
   private place: PlaceId = 'city'
+  private mood: Mood = { night: 0, morning: 0, fill: 0, weather: undefined }
+  private isPaused = true
   private volumes = { music: 0, effects: 0 }
 
   start(): void {
     if (this.context) return
-    const context = new AudioContext()
-    this.context = context
-    const gain = (value: number, output: AudioNode) => {
-      const node = new GainNode(context, { gain: value })
-      node.connect(output)
-      return node
-    }
-    this.music = gain(0, context.destination)
-    this.effects = gain(0, context.destination)
-    this.traffic = this.noise('lowpass', 220, gain(0, this.effects))
-    this.waves = this.noise('lowpass', 640, gain(0, this.effects), 0.11)
-    this.wind = this.noise('bandpass', 340, gain(0, this.effects), 0.07)
-    this.crowd = this.noise('bandpass', 520, gain(0, this.effects))
-    this.rain = this.noise('highpass', 2600, gain(0, this.effects))
-    this.nextChordAt = context.currentTime + 0.5
-    this.setVolumes(this.volumes.music, this.volumes.effects)
-    setInterval(() => this.scheduleMusic(), 200)
+    this.build(new AudioContext())
+    setInterval(() => this.updateMusic(), MUSIC_UPDATE_MS)
   }
 
   setVolumes(music: number, effects: number): void {
     this.volumes = { music, effects }
     if (!this.context) return
-    this.music.gain.setTargetAtTime(music * 0.35, this.context.currentTime, 0.1)
+    this.musicVolume.gain.setTargetAtTime(music * MUSIC_LEVEL, this.context.currentTime, 0.1)
     this.effects.gain.setTargetAtTime(effects, this.context.currentTime, 0.1)
   }
 
   /** `night` and `fill` go from 0 to 1. */
   setAmbience(place: PlaceId, night: number, fill: number, weather: Weather, isPaused: boolean): void {
     if (!this.context) return
-    if (place !== this.place) {
-      this.place = place
-      this.chordIndex = 0
-    }
     const now = this.context.currentTime
-    const level = isPaused ? 0.3 : 1
-    const windLevel = weather === 'storm' ? 0.5 : place === 'mountain' ? 0.14 : 0
-    this.traffic.gain.setTargetAtTime(place === 'city' ? (0.16 - night * 0.09) * level : 0, now, 0.8)
-    this.waves.gain.setTargetAtTime(place === 'sea' ? (0.11 + night * 0.04) * level : 0, now, 0.8)
-    this.wind.gain.setTargetAtTime(windLevel * level, now, 1.5)
-    this.crowd.gain.setTargetAtTime(fill * 0.09 * (1 - night * 0.7) * level, now, 0.8)
-    this.rain.gain.setTargetAtTime(weather === 'rain' ? 0.035 * level : 0, now, 1.5)
-    const isGullTime = place === 'sea' && night < 0.5 && !isPaused && now - this.lastGull > GULL_SECONDS
-    if (!isGullTime) return
-    this.lastGull = now + Math.random() * GULL_SECONDS
-    ;[0, 0.22, 0.4].forEach((delay, index) => this.slide(1250 - index * 90, 820 - index * 60, delay, 0.17, 0.022))
+    this.followMorning(night, isPaused)
+    this.place = place
+    this.isPaused = isPaused
+    this.mood = { ...this.mood, night, fill, weather }
+    const isStorm = weather === 'storm'
+    const levels: Record<AmbienceName, number> = {
+      traffic: place === 'city' ? 0.22 * (1 - night * 0.75) : 0,
+      hum: place === 'city' ? 0.14 + night * 0.08 : 0,
+      waves: place === 'sea' ? 0.17 + night * 0.05 : 0,
+      foam: place === 'sea' ? 0.045 : 0,
+      wind: isStorm ? 0.5 : place === 'mountain' ? 0.16 + night * 0.04 : 0,
+      crowd: fill * 0.065 * (1 - night * 0.7),
+      rain: weather === 'rain' ? 0.2 : 0,
+    }
+    for (const [name, level] of Object.entries(levels)) {
+      this.ambience[name as AmbienceName].gain.setTargetAtTime(isPaused ? 0 : level, now, isPaused ? 0.3 : 1.2)
+    }
+    if (!isPaused) this.playPassers(now)
   }
 
   play(event: GameEvent): void {
     switch (event.type) {
       case 'built':
-        this.thud(110, 0.16)
-        this.note(523, 0.05, 0.12, 'triangle')
+        this.strike('wood', 190, 0, 0.2)
+        this.strike('wood', 240, 0.09, 0.15)
+        this.strike('marimba', 523, 0.13, 0.1)
         break
       case 'demolished':
-        this.thud(70, 0.3)
+        this.thud(95, 0.35)
+        this.strike('wood', 130, 0.06, 0.25)
         break
       case 'request':
-        this.note(659, 0, 0.18, 'sine')
-        this.note(880, 0.12, 0.25, 'sine')
+        this.strike('bell', 1319, 0, 0.09)
+        this.strike('bell', 1319, 0.17, 0.06)
         break
       case 'incident':
-        this.note(392, 0, 0.16, 'square', 0.07)
-        this.note(311, 0.18, 0.28, 'square', 0.07)
+        this.strike('epiano', 392, 0, 0.17, 0.2)
+        this.strike('epiano', 311, 0.2, 0.17, 0.4)
+        this.strike('epiano', 156, 0.2, 0.12, 0.4)
         break
       case 'success':
-        ;[523, 659, 784].forEach((pitch, index) => this.note(pitch, index * 0.09, 0.25, 'triangle'))
+        ;[523, 659, 784].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.09, 0.14))
         break
       case 'storm':
         this.slide(220, 330, 0, 0.9, 0.09)
         this.slide(330, 220, 0.9, 0.9, 0.09)
         break
       case 'finished':
-        ;[392, 523, 659, 784, 1047, 784, 1047, 1319].forEach((pitch, index) => this.note(pitch, index * 0.16, 0.9, 'triangle', 0.2))
+        ;[392, 523, 659, 784, 1047, 784, 1047, 1319].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.16, 0.1, 1.2))
+        ;[131, 196, 262, 330].forEach((frequency) => this.strike('epiano', frequency, 1.12, 0.06, 2))
         break
       case 'star':
-        ;[523, 659, 784, 1047, 1319].forEach((pitch, index) => this.note(pitch, index * 0.13, 0.6, 'triangle', 0.2))
+        ;[523, 659, 784, 1047, 1319].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.13, 0.12, 0.9))
         break
       case 'review':
-        if (event.rating >= 4) this.note(1319, 0, 0.12, 'sine', 0.05)
-        if (event.rating < 2.5) this.note(196, 0, 0.18, 'sawtooth', 0.03)
+        if (event.rating >= 4) this.strike('celesta', 1319, 0, 0.05)
+        if (event.rating < 2.5) this.strike('wood', 170, 0, 0.12)
         break
     }
   }
 
   refuse(): void {
-    this.note(160, 0, 0.12, 'square', 0.06)
+    this.strike('wood', 165, 0, 0.3)
+    this.strike('wood', 140, 0.11, 0.3)
+  }
+
+  playInterface(sound: InterfaceSound): void {
+    const variation = randomBetween(0.94, 1.06)
+    if (sound === 'paper') {
+      this.strike('paper', 0, 0, 0.09)
+      this.strike('paper', 0, 0.07, 0.05)
+    } else if (sound === 'key') {
+      this.strike('metal', 2350 * variation, 0, 0.035)
+      this.strike('metal', 2900 * variation, 0.05, 0.025)
+      this.strike('metal', 2100 * variation, 0.11, 0.015)
+      this.strike('wood', 420 * variation, 0.02, 0.07)
+    } else {
+      this.strike('wood', 330 * variation, 0, 0.09)
+    }
   }
 
   elevatorArrives(): void {
-    if (!this.context || this.context.currentTime - this.lastElevator < 2.5) return
+    if (!this.context || this.context.currentTime - this.lastElevator < LIFT_BELL_SECONDS) return
     this.lastElevator = this.context.currentTime
-    this.note(988, 0, 0.22, 'sine', 0.05)
-    this.note(784, 0.14, 0.3, 'sine', 0.05)
+    const [first, second] = LIFT_BELLS[Math.floor(Math.random() * LIFT_BELLS.length)]
+    this.strike('bell', first, 0, 0.05)
+    this.strike('bell', second, 0.24, 0.05)
   }
 
-  private note(pitch: number, delay: number, duration: number, type: OscillatorType, volume = 0.14, output = this.effects): void {
+  private build(context: AudioContext): void {
+    this.context = context
+    this.instruments = new Instruments(context)
+    this.musicVolume = new GainNode(context, { gain: 0 })
+    this.musicVolume.connect(context.destination)
+    this.effects = new GainNode(context, { gain: 0 })
+    this.effects.connect(context.destination)
+    this.music = new Music(context, new Instruments(context), this.musicVolume)
+    this.noise = plainNoise(context, NOISE_SECONDS)
+    this.ambience = {
+      traffic: this.loop(this.noise, { type: 'lowpass', frequency: 220 }),
+      hum: this.loop(this.noise, { type: 'lowpass', frequency: 110 }, [0.031, 0.047]),
+      waves: this.loop(this.noise, { type: 'lowpass', frequency: 480 }, [0.09, 0.067]),
+      foam: this.loop(this.noise, { type: 'bandpass', frequency: 1500, Q: 0.5 }, [0.09, 0.067]),
+      wind: this.loop(this.noise, { type: 'bandpass', frequency: 340, Q: 1.4 }, [0.071, 0.043], 130),
+      crowd: this.loop(murmur(context), { type: 'lowpass', frequency: 1500 }),
+      rain: this.loop(rainOnGlass(context), { type: 'highpass', frequency: 350 }),
+    }
+    this.setVolumes(this.volumes.music, this.volumes.effects)
+  }
+
+  private updateMusic(): void {
+    this.music.update(this.place, this.mood, !this.isPaused && this.volumes.music > 0)
+  }
+
+  /** The night fades at dawn: that is when the morning starts. */
+  private followMorning(night: number, isPaused: boolean): void {
+    const now = this.context!.currentTime
+    const elapsed = now - this.ambienceAt
+    this.ambienceAt = now
+    if (isPaused) return
+    if (night < this.mood.night) this.mood.morning = 1
+    else if (night > this.mood.night) this.mood.morning = 0
+    else this.mood.morning *= Math.exp(-elapsed / MORNING_SECONDS)
+  }
+
+  /** Now and then something goes by: a car, gulls, a cup on its saucer. */
+  private playPassers(now: number): void {
+    const { night, fill } = this.mood
+    if (now > this.nextCupAt) {
+      this.nextCupAt = now + randomBetween(3, 11)
+      if (fill > 0.15 && night < 0.6) this.strike('metal', randomBetween(1900, 2700), 0, 0.02 * fill)
+    }
+    if (now < this.nextPasserAt) return
+    if (this.place === 'city') {
+      this.nextPasserAt = now + randomBetween(6, 16) * (1 + night)
+      this.passCar(now, 0.09 * (1 - night * 0.45))
+    } else if (this.place === 'sea' && night < 0.5) {
+      this.nextPasserAt = now + randomBetween(9, 22)
+      const cries = Math.floor(randomBetween(2, 5))
+      const pitch = randomBetween(1050, 1300)
+      for (let cry = 0; cry < cries; cry++) this.slide(pitch - cry * 80, (pitch - cry * 80) * 0.66, cry * 0.23, 0.18, 0.018)
+    }
+  }
+
+  private passCar(now: number, volume: number): void {
+    const duration = randomBetween(4, 8)
+    const side = Math.random() < 0.5 ? -0.8 : 0.8
+    const source = new AudioBufferSourceNode(this.context!, { buffer: this.noise, loop: true })
+    const filter = new BiquadFilterNode(this.context!, { type: 'bandpass', frequency: 300, Q: 0.7 })
+    const envelope = new GainNode(this.context!, { gain: 0 })
+    const panner = new StereoPannerNode(this.context!, { pan: side })
+    filter.frequency.setValueAtTime(380, now)
+    filter.frequency.linearRampToValueAtTime(240, now + duration)
+    envelope.gain.setValueAtTime(0, now)
+    envelope.gain.linearRampToValueAtTime(volume, now + duration * 0.45)
+    envelope.gain.linearRampToValueAtTime(0, now + duration)
+    panner.pan.setValueAtTime(side, now)
+    panner.pan.linearRampToValueAtTime(-side, now + duration)
+    source.connect(filter).connect(envelope).connect(panner).connect(this.effects)
+    source.start(now, Math.random() * NOISE_SECONDS)
+    source.stop(now + duration)
+  }
+
+  private strike(tone: Tone, frequency: number, delay: number, volume: number, duration = 0.5): void {
     if (!this.context) return
-    const start = this.context.currentTime + delay
-    const oscillator = new OscillatorNode(this.context, { type, frequency: pitch })
-    const envelope = new GainNode(this.context, { gain: 0 })
-    envelope.gain.setValueAtTime(0, start)
-    envelope.gain.linearRampToValueAtTime(volume, start + 0.012)
-    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration)
-    oscillator.connect(envelope).connect(output)
-    oscillator.start(start)
-    oscillator.stop(start + duration + 0.05)
+    this.instruments.play({ tone, frequency, start: this.context.currentTime + delay, duration, volume, output: this.effects })
   }
 
   private slide(from: number, to: number, delay: number, duration: number, volume: number): void {
@@ -179,68 +238,36 @@ export class Sound {
     oscillator.stop(start + duration + 0.05)
   }
 
-  private thud(pitch: number, duration: number): void {
+  private thud(frequency: number, duration: number): void {
     if (!this.context) return
     const now = this.context.currentTime
-    const oscillator = new OscillatorNode(this.context, { type: 'square', frequency: pitch })
-    const envelope = new GainNode(this.context, { gain: 0.14 })
-    oscillator.frequency.exponentialRampToValueAtTime(pitch / 2.5, now + duration)
+    const oscillator = new OscillatorNode(this.context, { type: 'triangle', frequency })
+    const envelope = new GainNode(this.context, { gain: 0.3 })
+    oscillator.frequency.exponentialRampToValueAtTime(frequency / 2.5, now + duration)
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration)
     oscillator.connect(envelope).connect(this.effects)
     oscillator.start(now)
     oscillator.stop(now + duration)
   }
 
-  /** Endless filtered noise, that comes and goes `swell` times per second. Returns the gain that controls its volume. */
-  private noise(type: BiquadFilterType, cutoff: number, output: GainNode, swell = 0): GainNode {
+  /**
+   * Endless filtered noise. Each swell is a slow wave, in hertz: added together they never come back at the same moment.
+   * Returns the gain that controls its volume.
+   */
+  private loop(buffer: AudioBuffer, filterOptions: BiquadFilterOptions, swells: number[] = [], sweep = 0): GainNode {
     const context = this.context!
-    const buffer = context.createBuffer(1, context.sampleRate * 3, context.sampleRate)
-    const samples = buffer.getChannelData(0)
-    for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1
     const source = new AudioBufferSourceNode(context, { buffer, loop: true })
-    const breath = new GainNode(context, { gain: swell > 0 ? 0.55 : 1 })
-    source.connect(new BiquadFilterNode(context, { type, frequency: cutoff })).connect(breath).connect(output)
-    source.start()
-    if (swell > 0) {
-      const oscillator = new OscillatorNode(context, { frequency: swell })
-      oscillator.connect(new GainNode(context, { gain: 0.45 })).connect(breath.gain)
+    const filter = new BiquadFilterNode(context, filterOptions)
+    const breath = new GainNode(context, { gain: swells.length > 0 ? 0.55 : 1 })
+    const volume = new GainNode(context, { gain: 0 })
+    source.connect(filter).connect(breath).connect(volume).connect(this.effects)
+    source.start(0, Math.random() * buffer.duration)
+    for (const frequency of swells) {
+      const oscillator = new OscillatorNode(context, { frequency })
+      oscillator.connect(new GainNode(context, { gain: 0.45 / swells.length })).connect(breath.gain)
+      if (sweep > 0) oscillator.connect(new GainNode(context, { gain: sweep / swells.length })).connect(filter.frequency)
       oscillator.start()
     }
-    return output
-  }
-
-  private scheduleMusic(): void {
-    if (!this.context || this.volumes.music === 0) return
-    const now = this.context.currentTime
-    if (this.nextChordAt < now) this.nextChordAt = now + 0.1
-    if (this.nextChordAt > now + LOOK_AHEAD_SECONDS) return
-    const delay = this.nextChordAt - now
-    const { beatsPerMinute, chordBeats, chords, melody, bass, lead, swing } = SONGS[this.place]
-    const beatSeconds = 60 / beatsPerMinute
-    const chord = chords[this.chordIndex % chords.length]
-    const length = chordBeats * beatSeconds
-    chord.slice(1).forEach((note, index) => this.pad(frequency(note), delay + index * 0.03, length))
-    for (const beat of bass) this.note(frequency(chord[0] - 12), delay + beat * beatSeconds, 0.5, 'triangle', 0.3, this.music)
-    const hasMelody = Math.floor(this.chordIndex / chords.length) % 3 !== 0
-    if (hasMelody) {
-      melody[this.chordIndex % melody.length].forEach((note, beat) => {
-        if (note > 0) this.note(frequency(note), delay + (beat + (beat % 2) * swing) * beatSeconds, 0.9, lead, 0.16, this.music)
-      })
-    }
-    this.chordIndex++
-    this.nextChordAt += length
-  }
-
-  private pad(pitch: number, delay: number, duration: number): void {
-    const context = this.context!
-    const start = context.currentTime + delay
-    const oscillator = new OscillatorNode(context, { type: 'triangle', frequency: pitch })
-    const envelope = new GainNode(context, { gain: 0 })
-    envelope.gain.setValueAtTime(0, start)
-    envelope.gain.linearRampToValueAtTime(0.07, start + 0.4)
-    envelope.gain.linearRampToValueAtTime(0, start + duration)
-    oscillator.connect(envelope).connect(this.music)
-    oscillator.start(start)
-    oscillator.stop(start + duration + 0.05)
+    return volume
   }
 }
