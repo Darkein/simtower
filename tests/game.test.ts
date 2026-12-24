@@ -55,6 +55,30 @@ test('occupants and presence counters match the people', () => {
   }
 })
 
+test('Odette teaches the first steps, one request at a time', () => {
+  const simulation = newGame({}, [])
+  const odetteRequest = () => simulation.world.requests.find(({ template }) => template.startsWith('odette'))?.template
+  const steps: [string, Command[]][] = [
+    ['odette1', [{ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 }]],
+    ['odette2', [9, 13, 20].map((x) => ({ type: 'buildRoom', room: 'office', x, floor: 2 }))],
+    ['odette3', [{ type: 'buildRoom', room: 'janitor', x: 13, floor: 3 }]],
+  ]
+  for (const [template, commands] of steps) {
+    run(simulation, 60)
+    expect(odetteRequest()).toBe(template)
+    for (const command of commands) expect(simulation.apply(command)).toBeUndefined()
+  }
+  run(simulation, 60)
+  expect(odetteRequest()).toBeUndefined()
+  expect(simulation.world.bonuses).toContain('odette')
+})
+
+test('without the tutorial, Odette asks nothing', () => {
+  const simulation = newGame({ hasTutorial: false })
+  run(simulation, TICKS_PER_DAY)
+  expect(simulation.world.requests.some(({ template }) => template.startsWith('odette'))).toBe(false)
+})
+
 test('a saved game continues exactly like the original', () => {
   const original = newGame({ demandPercent: 300 })
   run(original, TICKS_PER_DAY * 2 + at(9))

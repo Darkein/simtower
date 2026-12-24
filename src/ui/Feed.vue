@@ -101,6 +101,7 @@ const answer = (request: Request, accept: boolean) => game.command({ type: 'answ
 .request.story { border-left-color: var(--pink); }
 .request.desire { border-left: 4px dotted var(--lime); }
 .request header { display: flex; justify-content: space-between; }
+.request header .small { white-space: nowrap; margin-left: 8px; }
 .request p { margin: 2px 0; }
 .answers { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .review { display: flex; flex-direction: column; width: 100%; text-align: left; margin-bottom: 4px; padding: 6px 8px; background: var(--night); font-weight: 400; }

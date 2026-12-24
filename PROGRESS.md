@@ -1,6 +1,6 @@
 # Avancement
 
-## M1 Tranche jouable : prête pour l'arrêt 1
+## M1 Tranche jouable : terminée
 
 | Critère | Résultat |
 |---|---|
@@ -76,13 +76,63 @@ Affichage dans le navigateur intégré, fenêtre 3840 × 2160 :
 - Dès 20 000 personnes, les ascenseurs de la tour de test saturent (25 à 93 min d'attente moyenne) : les grandes tours mesurent la charge, pas une partie réaliste.
 - Le plus grand lieu, la montagne, fait 100 × 50 cases avec ses sous-sols, soit 5 000 cases contre 8 400 pour la tour de test.
 
+## M1 à M5 : terminés
+
+L'arrêt 1 a été levé par le propriétaire. Il ne reste que l'arrêt 2, son essai d'une partie.
+
+| Jalon | Preuve |
+|---|---|
+| M1, M2 | `npm run e2e` : partie de 1★ à 3★ à la souris, puis fin du grand projet et inauguration |
+| M3 | 3 lieux et 3 vocations achevables ; captures à 4 heures du jour par `node tools/e2e/places.ts captures/m5` |
+| M4 | Tableau ci-dessous |
+| M5 | Tutoriel testé (`tests/game.test.ts`), aucun texte sous 14 px, partie entière jouée dans Chrome sans erreur en console (`node tools/e2e/full.ts`) |
+
+### Équilibrage (M4)
+
+153 parties jouées par les bots, `npm run balance`, 4 min 20 s.
+
+| Critère | Seuil | Mesure |
+|---|---|---|
+| Fin du bot spécialisé, 45 parties | jour 120 à 240 | jour 125 à 150 |
+| Vocation la plus lente d'un lieu | + 25 % au plus | + 2 % en ville, + 6 % à la mer, + 5 % à la montagne |
+| Vocation la plus rapide | différente selon le lieu | affaires en ville, tourisme à la mer, culture à la montagne |
+| Part d'un seul type de pièce | 35 % au plus | 31 % au plus |
+| Jours de suite sans pouvoir payer une pièce | 3 au plus | 0 |
+| Temps sans demande active | 1 jour au plus | 0,4 jour |
+| Monoculture | jamais plus de 3★ | 1★ |
+| Bot passif | 3★ avant le jour 240, finit après le spécialisé | 3★ entre les jours 51 et 63, finit 6 à 11 jours plus tard |
+| Bot casseur | argent positif et réputation d'au moins 3 en 30 jours | au moins 61 000 € et 3,9 |
+
+L'écart entre vocations est faible, de 3 à 8 jours : le choix change la façon de jouer plus que la durée.
+Le bot joue sans hésiter : un joueur humain mettra plus de jours.
+
+### Performance (M5)
+
+Mac Apple M4, Chrome 159, midi d'un jour ouvré.
+
+| Mesure | Seuil | Tour 5★ réelle, 6 302 personnes | Tour de test, 10 000 personnes |
+|---|---|---|---|
+| Tick moyen / 95e centile | 1 / 4 ms | 0,09 / 0,2 ms | 0,20 / 1,1 ms |
+| Images/s, ×1 et ×6 | 60 | 60 | 60 |
+| Travail par image, 95e centile | 8 ms | 4,0 ms | 4,5 ms |
+| Images au-delà de 25 ms | < 1 % | 0 % | 0 % |
+| Personnes visibles, minimum | 2 000 | 321 | 2 315 |
+
+Mémoire après 86 400 ticks sur la tour 5★ : 11,8 puis 9,9 Mo, aucune croissance.
+
+### Non vérifié
+
+- Le son n'a pas été écouté : seul le code qui le joue a été exécuté.
+- Aucun humain n'a encore joué une partie complète.
+
 ### Rejouer
 
-- `npm test` : 22 tests, environ 40 s
+- `npm test` : 52 tests
 - `npm run e2e` : partie de 1★ à 3★, environ 25 s, sans fenêtre
 - `npm run bench:sim` : simulation seule, sous Node
 - `npm run bench:load -- <blocs> <étages>` : charge, 1 bloc = 140 cases de large
 - `npm run bench:browser` : banc complet, environ 25 s, sans fenêtre
+- `npm run bench:tower` : même mesure sur la tour 5★ de `sauvegardes/grand-projet.json`
 - Navigateur intégré : serveur `game-test-build`, page `/?scene=stress&blocks=1&floors=60`, fonctions dans `window.testApi`
 
 Captures : `captures/`

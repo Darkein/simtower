@@ -31,3 +31,23 @@
 | Nom du jeu | « Gratte-ciel », provisoire | À choisir par le propriétaire |
 | TypeScript | Version 6 au lieu de 7 | `vue-tsc` ne fonctionne pas avec la 7 |
 | Parties automatisées | Les gestes clés à la souris, le reste joué par le bot dans le même navigateur | Une partie entière à la souris n'apporterait que de la lenteur |
+
+## M2 à M5
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Arrêt 1 | Levé | Le propriétaire a demandé de continuer en autonomie |
+| Mise en ligne | Dépôt public `Darkein/simtower` et GitHub Pages | Demande du propriétaire, prioritaire sur la règle « ne rien publier » de la spec |
+| Largeur du centre-ville | 56 cases au lieu de 48 | À 48, la tour pleine plafonnait à 2 374 personnes, sous les 2 500 de la 5e étoile |
+| Prix des travaux | +25 %, +80 %, +155 %, +200 % de la 2e à la 5e étoile | Sans cela, les parties finissaient vers le jour 90, et l'argent débordait dès la 4e étoile |
+| Vocation de prédilection | Les pièces d'une vocation rapportent 25 % de plus dans « son » lieu : affaires en ville, tourisme à la mer, culture à la montagne | La vocation la plus rapide ne changeait de lieu en lieu que par hasard |
+| Prix du grand projet | 1 600 000 € avant majoration, au lieu de 3 000 000 € | Au-delà, le joueur attendait 12 jours sans rien d'utile à faire |
+| Humeur exigée des cadres | 66 au lieu de 75 | Dans une tour de 60 étages, leurs trajets plafonnent l'humeur vers 68 |
+| Grand projet | Demande les trois politiques choisies | Une politique manquante laissait un projet sans ses pièces |
+| Trajets courts | 30 min au lieu de 15 ; 5 min d'attente tolérées par ascenseur pris | Avec un express et une correspondance, 15 min sont hors d'atteinte |
+| Appels d'ascenseur | La cabine la plus proche répond, l'attente est estimée selon le sens demandé | Une cabine lointaine réservait l'appel |
+| Cafés et restaurants | 35 % des places gardées aux gens de la tour | Les visiteurs prenaient tout, les cadres partaient déjeuner loin |
+| Public d'un logement | Choisi quand il est vide, selon ce qui manque le plus | Évite un réglage de plus pour le joueur |
+| Demandes | S'il n'y en a aucune, une nouvelle arrive dès 7 h | Une partie restait 1,6 jour sans rien proposer |
+| Lieux | Ouverts selon le nombre de tours achevées sur ce navigateur | Interprétation la plus simple de la spec |
+| Palettes | 16 rôles de couleur par lieu, mêmes noms partout | Les mêmes sprites prennent les teintes du lieu |

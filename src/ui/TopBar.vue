@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { OVERLAY_TEXTS, PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatMoney, formatSigned } from '../data/texts.ts'
+import { OVERLAY_TEXTS, PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatMoney, formatRating, formatSigned } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { dayOf, isWeekend, timeOfDay } from '../sim/time.ts'
 import { PROJECT_DAYS } from '../data/policies.ts'
@@ -26,7 +26,7 @@ const title = computed(() => {
   const { project } = status
   if (!project) return 'Choisis tes trois politiques pour lancer le grand projet'
   const { name } = ROOM_TEXTS[project.room]
-  return project.isStarted ? `${name} : ${project.days} jours de travaux sur ${PROJECT_DAYS}` : `${name} : à construire (onglet Grand projet)`
+  return project.isStarted ? `${name} : jour ${project.days} sur ${PROJECT_DAYS} des travaux` : `${name} : à construire (onglet Grand projet)`
 })
 const weather = computed(() => (status.storm ? STORM_TEXTS[status.storm] : status.season && SEASON_TEXTS[status.season]))
 </script>
@@ -46,6 +46,7 @@ const weather = computed(() => (status.storm ? STORM_TEXTS[status.storm] : statu
     <div class="block" data-test="stars" :data-star="status.star">
       <span class="label">Étoiles</span>
       <strong :aria-label="`${status.star} étoiles sur 5`"><span v-for="star in 5" :key="star" :class="star <= status.star ? 'star' : 'no-star'">{{ star <= status.star ? '★' : '☆' }}</span></strong>
+      <span class="small" title="Note moyenne de la tour sur 3 jours, selon le nombre de passages">Réputation {{ formatRating(status.reputation) }}</span>
     </div>
     <div class="block wide">
       <span class="label" data-test="goal-title">{{ title }}</span>

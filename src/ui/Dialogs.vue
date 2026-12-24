@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { FIGURES } from '../data/figures.ts'
 import { PLACE_IDS, type PlaceId } from '../data/places.ts'
 import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS, type PolicyId } from '../data/policies.ts'
@@ -24,8 +24,16 @@ const isPlaceOpen = (place: PlaceId) => settings.finishedTowers >= PLACE_IDS.ind
 async function refreshSaves(): Promise<void> {
   saves.list = await listSaves().catch(() => ({}))
 }
-onMounted(refreshSaves)
+const veil = useTemplateRef('veil')
+/** So that the keyboard and screen readers continue inside the dialog. */
+const focusDialog = () => veil.value?.querySelector<HTMLElement>('.dialog')?.focus()
+
+onMounted(() => {
+  void refreshSaves()
+  focusDialog()
+})
 watch(() => game.ui.dialog, () => {
+  void nextTick(focusDialog)
   slotToOverwrite.value = undefined
   void refreshSaves()
 })
@@ -61,13 +69,23 @@ const describeSave = ({ summary, savedAt }: SavedGame) =>
 const reportDays = computed(() => (status.value?.ledgers ?? []).slice(1, DAYS_PER_CYCLE + 1).reverse())
 const lines = computed(() => (Object.keys(LEDGER_NAMES) as LedgerLine[]).filter((line) => reportDays.value.some((ledger) => ledger[line] !== 0)))
 const totalOf = (ledger: Record<LedgerLine, number>) => Object.values(ledger).reduce((sum, value) => sum + value, 0)
-const establishments = computed(() =>
-  (status.value?.establishments ?? []).toSorted((a, b) => b.served - a.served).map((item) => {
+/** One line per kind of room: a big tower has dozens of shops. */
+const ratings = computed(() => {
+  const groups = new Map<string, { rating: number; served: number }[]>()
+  for (const item of status.value?.establishments ?? []) {
     const room = game.building.value?.rooms.find(({ id }) => id === item.room)
-    const floor = room ? room.level - game.building.value!.size.basements : 0
-    return { ...item, name: ESTABLISHMENT_NAMES[item.key] ?? (room ? `${ROOM_TEXTS[room.type].name}, étage ${floor}` : '') }
-  }),
-)
+    const name = ESTABLISHMENT_NAMES[item.key] ?? (room && ROOM_TEXTS[room.type].name)
+    if (name) groups.set(name, [...(groups.get(name) ?? []), item])
+  }
+  return [...groups]
+    .map(([name, items]) => ({
+      name: items.length > 1 ? `${name} (${items.length})` : name,
+      average: items.reduce((sum, { rating }) => sum + rating, 0) / items.length,
+      lowest: items.length > 1 ? Math.min(...items.map(({ rating }) => rating)) : undefined,
+      served: items.reduce((sum, { served }) => sum + served, 0),
+    }))
+    .toSorted((a, b) => b.served - a.served)
+})
 
 const effectOf = (policy: PolicyId) => {
   const { vocation, unlocks } = POLICIES[policy]
@@ -81,8 +99,8 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
 </script>
 
 <template>
-  <div v-if="game.ui.dialog" class="veil" :class="{ title: game.ui.dialog === 'title' }" @click.self="game.ui.dialog !== 'title' && close()">
-    <section v-if="game.ui.dialog === 'title'" class="dialog panel" role="dialog" aria-label="Accueil">
+  <div v-if="game.ui.dialog" ref="veil" class="veil" :class="{ title: game.ui.dialog === 'title' }" @click.self="game.ui.dialog !== 'title' && close()">
+    <section v-if="game.ui.dialog === 'title'" class="dialog panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Accueil">
       <h1>{{ GAME_NAME }}</h1>
       <p>{{ TAGLINE }}</p>
       <button v-if="status" class="main" data-test="resume" @click="close()">Revenir à la partie en cours</button>
@@ -90,7 +108,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
       <h2>Nouvelle partie</h2>
       <button v-for="place in PLACE_IDS" :key="place" class="main" :disabled="!isPlaceOpen(place)" :data-test="`new-${place}`" @click="game.newGame(place)">
         {{ PLACE_TEXTS[place].name }}<span class="small">{{ isPlaceOpen(place) ? PLACE_TEXTS[place].about : `🔒 ${PLACE_LOCKS[place]}` }}</span>
-        <span v-if="isPlaceOpen(place) && place !== 'city'" class="small">{{ PLACE_TEXTS[place].perks.join('. ') }}.</span>
+        <span v-if="isPlaceOpen(place)" class="small">{{ PLACE_TEXTS[place].perks.join('. ') }}.</span>
       </button>
       <label class="check"><input v-model="settings.hasTutorial" type="checkbox" /> Premiers pas avec Odette</label>
       <h2 v-if="SAVE_SLOTS.slice(1).some((slot) => saves.list[slot])">Sauvegardes</h2>
@@ -100,7 +118,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
       <label class="file">Importer une sauvegarde…<input type="file" accept=".json,application/json" data-test="import" @change="importFile" /></label>
     </section>
 
-    <section v-if="game.ui.dialog === 'menu'" class="dialog panel" role="dialog" aria-label="Menu">
+    <section v-if="game.ui.dialog === 'menu'" class="dialog panel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Menu">
       <h1>Menu</h1>
       <h2>Sauvegardes</h2>
       <div v-for="slot in SAVE_SLOTS" :key="slot" class="slot">
@@ -125,7 +143,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
       </div>
     </section>
 
-    <section v-if="game.ui.dialog === 'policy' && status" class="dialog panel wide" role="dialog" aria-label="Politique de la tour">
+    <section v-if="game.ui.dialog === 'policy' && status" class="dialog panel wide" role="dialog" aria-modal="true" tabindex="-1" aria-label="Politique de la tour">
       <h1>Quelle tour veux-tu bâtir ?</h1>
       <p>Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. Deux politiques de la même colonne fixent la vocation de la tour, et son grand projet.</p>
       <div class="policies">
@@ -136,12 +154,12 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
       <button @click="close()">Plus tard</button>
     </section>
 
-    <section v-if="game.ui.dialog === 'finished' && status?.vocation && status.project" class="dialog panel wide" role="dialog" aria-label="Inauguration">
+    <section v-if="game.ui.dialog === 'finished' && status?.vocation && status.project" class="dialog panel wide" role="dialog" aria-modal="true" tabindex="-1" aria-label="Inauguration">
       <h1>{{ ROOM_TEXTS[status.project.room].name }} : inauguration !</h1>
       <p>{{ PROJECT_ENDINGS[status.vocation] }}</p>
       <dl>
         <dt>Durée</dt><dd>{{ dayOf(status.tick) }} jours</dd>
-        <dt>Population</dt><dd>{{ status.population }} personnes</dd>
+        <dt>Population</dt><dd>{{ status.population.toLocaleString('fr-FR') }} personnes</dd>
         <dt>Réputation</dt><dd>{{ formatRating(status.reputation) }} ★</dd>
         <dt>Trésorerie</dt><dd>{{ formatMoney(status.money) }}</dd>
         <dt>Politiques</dt><dd>{{ status.policies.map((policy) => POLICY_TEXTS[policy].name).join(', ') }}</dd>
@@ -156,7 +174,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
       </div>
     </section>
 
-    <section v-if="game.ui.dialog === 'report' && status" class="dialog panel wide" role="dialog" aria-label="Bilan">
+    <section v-if="game.ui.dialog === 'report' && status" class="dialog panel wide" role="dialog" aria-modal="true" tabindex="-1" aria-label="Bilan">
       <h1>Bilan des 3 derniers jours</h1>
       <p v-if="reportDays.length === 0">Le premier bilan arrive à minuit.</p>
       <table v-else>
@@ -175,7 +193,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
         </div>
         <div>
           <h2>Notes</h2>
-          <p v-for="item in establishments" :key="item.key">{{ item.name }} : {{ formatRating(item.rating) }} ★ ({{ item.served }} passages)</p>
+          <p v-for="{ name, average, lowest, served } in ratings" :key="name">{{ name }} : {{ formatRating(average) }} ★<template v-if="lowest !== undefined">, la plus basse {{ formatRating(lowest) }}</template>. {{ served.toLocaleString('fr-FR') }} passages</p>
         </div>
       </div>
       <button @click="close()">Fermer</button>
@@ -187,6 +205,7 @@ async function choosePolicy(policy: PolicyId): Promise<void> {
 .veil { position: fixed; inset: 0; display: grid; place-items: center; background: #1b172699; z-index: 5; }
 .veil.title { background: none; }
 .dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; padding: 18px 20px; }
+.dialog:focus { outline: none; }
 .dialog.wide { width: min(720px, calc(100vw - 32px)); }
 h1 { margin: 0 0 6px; font-size: 26px; color: var(--amber); }
 .main { display: flex; flex-direction: column; width: 100%; margin: 6px 0; padding: 10px; font-size: 17px; }
