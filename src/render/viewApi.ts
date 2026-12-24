@@ -100,6 +100,8 @@ export interface PlanLayout {
 export interface ViewApi {
   /** 0 to 1. The tower can be shown once it is 1. */
   readonly loadProgress: Readonly<Ref<number>>
+  /** The landscape behind the title is here: the title can be shown while the tower is still loading. */
+  readonly isTitleReady: Readonly<Ref<boolean>>
   /** Why the pictures could not be loaded, then `retryLoading` starts again. */
   readonly loadError: Readonly<Ref<boolean>>
   retryLoading(): void
@@ -121,10 +123,12 @@ export interface ViewApi {
   leaveWholeTower(): void
   /** Brings a cell to the middle of the free area, near enough to see the rooms. */
   centerOn(x: number, level: number): void
-  /** Calls back once per frame in which the view, the building or the problems changed. Returns the way to stop. */
+  /** Calls back once per frame in which the view, the building, the problems or the ghost changed. Returns the way to stop. */
   onMove(callback: () => void): () => void
   /** Screen area of a room, a shaft or stairs, even out of the screen. Useful to hang a panel or a label. */
   rectOf(target: Target): ScreenRect | undefined
+  /** Level in the middle of what can be seen, once the view has arrived. */
+  aimedLevel(): number
   /** Screen position of the middle of a cell. */
   screenOf(x: number, level: number): { x: number; y: number }
 
@@ -134,8 +138,6 @@ export interface ViewApi {
   /** One group per kind that has problems, in the order of PROBLEM_KINDS. */
   readonly problems: Readonly<ShallowRef<ProblemGroup[]>>
   showProblem(problem: Problem): void
-  /** Goes round the problems of a kind, or all of them. */
-  showNextProblem(kind?: ProblemKind): void
   /** Set it when the interface writes its own labels beside the tower in the far view: the numbers in the tower go away. */
   hasOwnFarLabels: boolean
 

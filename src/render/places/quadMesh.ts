@@ -145,7 +145,9 @@ export class QuadMesh implements Brush {
   finish(): void {
     const used = Math.max(this.count, this.drawnCount)
     this.vertices.fill(0, this.count * FLOATS_PER_QUAD, used * FLOATS_PER_QUAD)
-    this.buffer.update(used * FLOATS_PER_QUAD * BYTES)
+    // Pixi takes a size of 0 for the whole buffer.
+    if (used > 0) this.buffer.update(used * FLOATS_PER_QUAD * BYTES)
+    this.mesh.visible = this.count > 0
     this.drawnCount = this.count
   }
 

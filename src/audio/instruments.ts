@@ -41,7 +41,6 @@ const TONES = {
   cello: { kind: 'sustained', attack: 0.25, release: 0.3, vibrato: 5, spread: 0, harmonics: [1, 0.4, 0.2, 0.09, 0.04] },
   brush: { kind: 'rubbed', center: 2600, width: 0.6, attack: 0.03, fade: 0.09 },
   shaker: { kind: 'rubbed', center: 4200, width: 1.1, attack: 0.018, fade: 0.03 },
-  paper: { kind: 'rubbed', center: 2100, width: 0.7, attack: 0.035, fade: 0.05 },
 } satisfies Record<string, Struck | Sustained | Rubbed>
 
 export type Tone = keyof typeof TONES

@@ -148,6 +148,7 @@ export class Music {
     if (this.lastBarAt <= now) return
     this.barIndex--
     this.nextBarAt = this.lastBarAt
+    this.lastBarAt = now
   }
 
   private changePlace(place: PlaceId, now: number): void {

@@ -16,9 +16,6 @@ import { RoomsView, type VisibleArea } from './roomsView.ts'
 import { StructureView } from './structureView.ts'
 import type { ScreenRect } from './viewApi.ts'
 
-/** Device pixels per art pixel between which the near view fades into the far one. */
-const FAR_BELOW = 0.97
-const FAR_FADE = 0.2
 /** The floor of a car is drawn 2 pixels under the one of the building. */
 const CAR_ABOVE_PX = 2
 
@@ -117,6 +114,7 @@ export class TowerView {
     if (!this.view) return
     this.status = status
     this.roomsView.showStatus(status)
+    this.crowd.showStatus(status)
     this.problems = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
     this.marksVersion++
   }
@@ -130,7 +128,7 @@ export class TowerView {
     }
     if (!view) return
     const area = { left: camera.x, right: camera.x + camera.viewWidth, top: camera.y, bottom: camera.y + camera.viewHeight }
-    const farShare = Math.max(0, Math.min(1, (FAR_BELOW - camera.zoom * devicePixelRatio) / FAR_FADE))
+    const { farShare } = camera
     this.near.visible = farShare < 1
     this.numbers.container.visible = farShare === 0
     this.far.container.visible = farShare > 0
@@ -141,9 +139,9 @@ export class TowerView {
       this.crowd.readTick(current, frame.peopleCount, Math.floor(tick))
     }
     this.roomsView.updateLamps(tick, now, elapsed)
-    if (farShare > 0) this.far.draw(view, this.rooms, area, night, current)
+    if (farShare > 0) this.far.draw({ view, rooms: this.rooms, area, tick, night, sky: frame.sky, snapshot: current })
     if (farShare < 1) this.drawNear(view, frame, area)
-    this.showMarks(camera.zoom)
+    this.showMarks(camera)
   }
 
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
@@ -167,8 +165,12 @@ export class TowerView {
     this.cars.clear()
     for (const { id, kind, x, carCount } of view.shafts) {
       if (x * CELL_PX > area.right || (x + SHAFTS[kind].width) * CELL_PX < area.left) continue
-      for (let car = 0; car < carCount; car++) {
-        const index = id * MAX_CARS_PER_SHAFT + car
+      const first = id * MAX_CARS_PER_SHAFT
+      const cars = Array.from({ length: carCount }, (_, car) => car)
+      const hasRiders = (car: number) => this.crowd.hasRiders(first + car)
+      // The lit cars go over the dark ones when two of them are close.
+      for (const car of [...cars.filter((each) => !hasRiders(each)), ...cars.filter(hasRiders)]) {
+        const index = first + car
         const level = previous.carLevel[index] + (current.carLevel[index] - previous.carLevel[index]) * progress
         const y = (topLevel - level) * LEVEL_PX
         if (y > area.bottom || y + LEVEL_PX < area.top) continue
@@ -182,13 +184,13 @@ export class TowerView {
     this.cars.flush()
   }
 
-  private showMarks(zoom: number): void {
+  private showMarks({ zoom, farShare }: Camera): void {
     const key = `${this.marksVersion}/${zoom.toFixed(4)}/${this.marks.hasOwnFarLabels}`
     if (key === this.marksKey) return
     this.marksKey = key
     this.marks.showProblems({
       problems: this.problems, levels: this.status?.overlayLevels ?? new Uint8Array(0), rooms: this.rooms, slabs: this.view?.slabs ?? [],
-      peopleIn: (room) => this.crowd.peopleIn(room), zoom,
+      peopleIn: (room) => this.crowd.peopleIn(room), zoom, farShare,
     })
   }
 

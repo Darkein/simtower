@@ -132,9 +132,11 @@ export function drawEarth(brush: Brush, view: Viewpoint): void {
 }
 
 const PAVEMENT_UP = 6
+/** Trees and lamps stand on the kerb. */
+const KERB_UP = 3
 const LANES = [
-  { bottom: 0, direction: -1, speed: 58, step: 760, salt: 3 },
-  { bottom: -8, direction: 1, speed: 70, step: 690, salt: 8 },
+  { bottom: 3, direction: -1, speed: 58, step: 760, salt: 3 },
+  { bottom: 1, direction: 1, speed: 70, step: 690, salt: 8 },
 ] as const
 
 export interface Traffic {
@@ -144,7 +146,7 @@ export interface Traffic {
   density: number
 }
 
-/** Pavement and road, over the slab of the ground floor. */
+/** Pavement and road, both within the slab of the ground floor: below it, they would hide the top of the first basement. */
 export function drawRoad(brush: Brush, view: Viewpoint): void {
   drawStrip(brush, view, 'pavement', PAVEMENT_UP)
   drawStrip(brush, view, 'road', PAVEMENT_UP - brush.sizeOf('pavement').height)
@@ -194,7 +196,7 @@ export function drawPlanting(brush: Brush, moment: Moment, { step, trees }: Plan
     for (const tree of trees) {
       const { width, height } = brush.sizeOf(tree.name)
       const x = left + tree.x + Math.round(chance(slot, tree.x) * 24)
-      if (!isBuilt(moment, x, x + width)) brush.picture(tree.name, view.worldX(x), view.worldY(PAVEMENT_UP - 4 + height), view.zoom, { isFlipped: chance(slot, tree.x + 1) < 0.5 })
+      if (!isBuilt(moment, x, x + width)) brush.picture(tree.name, view.worldX(x), view.worldY(KERB_UP + height), view.zoom, { isFlipped: chance(slot, tree.x + 1) < 0.5 })
     }
     drawLamp(brush, view, left + 40)
   }
@@ -204,7 +206,7 @@ function drawLamp(brush: Brush, view: Viewpoint, x: number): void {
   const { height } = brush.sizeOf('lamp')
   const pool = brush.sizeOf('lampPool')
   brush.picture('lampPool', view.worldX(x + LAMP_HEAD.x - pool.width / 2), view.worldY(PAVEMENT_UP), view.zoom)
-  brush.picture('lamp', view.worldX(x), view.worldY(PAVEMENT_UP - 3 + height), view.zoom)
+  brush.picture('lamp', view.worldX(x), view.worldY(KERB_UP + height), view.zoom)
   for (const ring of ['halo/0', 'halo/1', 'halo/2']) {
     const { width } = brush.sizeOf(ring)
     brush.picture(ring, view.worldX(x + LAMP_HEAD.x - width / 2), view.worldY(LAMP_HEAD.y + width / 2), view.zoom)

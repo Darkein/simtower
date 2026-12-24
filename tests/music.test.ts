@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { barsOf, compose, readChord, readMelody, secondsOf, voiceChord, type Bar, type Layer } from '../src/audio/composer.ts'
-import { densityOf, tempoOf, type Mood } from '../src/audio/music.ts'
+import type { Instruments, Played } from '../src/audio/instruments.ts'
+import { Music, densityOf, tempoOf, type Mood } from '../src/audio/music.ts'
 import { SCORES } from '../src/audio/scores.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 
@@ -127,4 +128,34 @@ test('the music thins out at night and in bad weather, and fills up with the tow
   expect(densityOf({ ...day, weather: 'storm' })).toBeLessThan(densityOf(day))
   expect(densityOf({ ...day, fill: 1 })).toBeGreaterThan(densityOf(day))
   expect(tempoOf({ ...day, night: 1 })).toBeLessThan(tempoOf(day))
+})
+
+class FakeNode {
+  readonly gain = { setTargetAtTime() {}, cancelScheduledValues() {} }
+  readonly frequency = { setTargetAtTime() {} }
+  connect<Target>(target: Target): Target {
+    return target
+  }
+}
+afterEach(() => vi.unstubAllGlobals())
+
+test('pausing several times before the first bar takes it back only once', () => {
+  for (const name of ['GainNode', 'BiquadFilterNode', 'ConvolverNode', 'StereoPannerNode']) vi.stubGlobal(name, FakeNode)
+  const context = { currentTime: 0, sampleRate: 100, createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }) }
+  const starts: number[] = []
+  const instruments = { play: ({ start }: Played) => starts.push(start), stopAll() {} }
+  const music = new Music(context as unknown as BaseAudioContext, instruments as unknown as Instruments, new FakeNode() as unknown as AudioNode)
+  const update = (time: number, isRunning: boolean) => {
+    context.currentTime = time
+    music.update('city', MOODS[0], isRunning)
+  }
+  update(3, true)
+  expect(starts.length).toBeGreaterThan(0)
+  for (const time of [3.2, 3.6, 4]) {
+    update(time, false)
+    update(time + 0.2, true)
+  }
+  starts.length = 0
+  for (let time = 4.4; time < 12; time += 0.2) update(time, true)
+  expect(starts.length).toBeGreaterThan(0)
 })

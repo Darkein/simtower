@@ -24,11 +24,15 @@ const usedRooms = (world: World) => world.building.rooms.filter(isRoomUsed)
 const locationOf = (room: Room | undefined): Details | undefined => room && { room: room.id, level: room.level }
 const isGoalTemplate = (template: RequestTemplate): template is keyof typeof GOALS => template in GOALS
 
+/** A request answered in pause stays in the world until the next check, once the time runs again. */
+export const isAnswered = (world: World, request: Request): boolean =>
+  isGoalTemplate(request.template) && isGoalDone(world, GOALS[request.template].goal, request)
+
 /** Called several times per hour: closes finished requests, then maybe opens a new one. */
 export function runRequests(world: World, traffic: Traffic): void {
   for (const request of [...world.requests]) {
-    const { template, expiresAt } = request
-    if (isGoalTemplate(template) && isGoalDone(world, GOALS[template].goal, request)) succeed(world, request)
+    const { expiresAt } = request
+    if (isAnswered(world, request)) succeed(world, request)
     else if (expiresAt !== NEVER && expiresAt <= world.tick) expire(world, request)
   }
   world.effects = world.effects.filter(({ until }) => until > world.tick)
@@ -148,7 +152,7 @@ function succeed(world: World, request: Request): void {
   if (attendance) world.effects.push({ kind: 'attendance', public: request.public, amount: attendance, until })
   if (request.kind === 'story') advanceStory(world, figureOf(world, request))
   close(world, request)
-  world.events.push({ type: 'success' })
+  world.events.push({ type: 'success', template: request.template, money })
 }
 
 const figureOf = (world: World, { template }: Request): FigureProgress => world.figures.find(({ name }) => template.startsWith(name))!

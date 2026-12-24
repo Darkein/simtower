@@ -123,7 +123,6 @@ export class PlaceView {
     scene.drawStreet(front, moment)
     if (this.weatherAmount > 0 && this.hasMotion) drawWeather(falling, view, this.weatherKind, this.weatherAmount, motion, this.roofs)
     for (const plane of [behind, front, falling]) plane.finish()
-    behind.mesh.visible = true
   }
 
   /** Clouds and rain come and go little by little. One weather leaves before the next one comes. */

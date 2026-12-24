@@ -3,32 +3,33 @@ import type { Weather } from '../render/placeView.ts'
 import type { GameEvent } from '../sim/world.ts'
 import { Instruments, type Tone } from './instruments.ts'
 import { Music, type Mood } from './music.ts'
-import { murmur, plainNoise, rainOnGlass } from './noises.ts'
+import type { Noises } from './noiseWorker.ts'
+import type { Recording } from './noises.ts'
 
 const MUSIC_UPDATE_MS = 200
 const MUSIC_LEVEL = 0.9
 /** Real seconds for the freshness of the morning to wear off once the day has broken. */
 const MORNING_SECONDS = 50
-const NOISE_SECONDS = 10
+/** Long enough for the last notes to fade. */
+const SLEEP_AFTER_MS = 5000
 const LIFT_BELL_SECONDS = 2.5
 const LIFT_BELLS = [[988, 784], [988, 740], [880, 698], [1047, 784]]
-
-/** Sounds of the interface: a sheet that slides, a key put back on its hook, a wooden button. */
-export type InterfaceSound = 'paper' | 'key' | 'wood'
 
 type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain'
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min)
 
-/** Everything is synthesized: no audio file. Starts at the first click, as browsers require. */
+/** Everything is synthesized: no audio file. `start` is called once, at the first click, as browsers require. */
 export class Sound {
   private context: AudioContext | undefined
   private instruments!: Instruments
   private music!: Music
   private musicVolume!: GainNode
   private effects!: GainNode
-  private noise!: AudioBuffer
-  private ambience!: Record<AmbienceName, GainNode>
+  /** Missing until the noises are computed. */
+  private noise: AudioBuffer | undefined
+  private ambience: Record<AmbienceName, GainNode> | undefined
+  private neededAt = 0
   private lastElevator = 0
   private ambienceAt = 0
   private nextPasserAt = 0
@@ -38,9 +39,15 @@ export class Sound {
   private isPaused = true
   private volumes = { music: 0, effects: 0 }
 
+  /** Opening the sound card blocks the page for a moment: better while the game loads than at the first tap. */
+  constructor() {
+    setTimeout(() => this.build())
+  }
+
   start(): void {
-    if (this.context) return
-    this.build(new AudioContext())
+    this.build()
+    this.computeNoises()
+    this.stayAwake()
     setInterval(() => this.updateMusic(), MUSIC_UPDATE_MS)
   }
 
@@ -69,8 +76,8 @@ export class Sound {
       crowd: fill * 0.065 * (1 - night * 0.7),
       rain: weather === 'rain' ? 0.2 : 0,
     }
-    for (const [name, level] of Object.entries(levels)) {
-      this.ambience[name as AmbienceName].gain.setTargetAtTime(isPaused ? 0 : level, now, isPaused ? 0.3 : 1.2)
+    for (const [name, volume] of Object.entries(this.ambience ?? {})) {
+      volume.gain.setTargetAtTime(isPaused ? 0 : levels[name as AmbienceName], now, isPaused ? 0.3 : 1.2)
     }
     if (!isPaused) this.playPassers(now)
   }
@@ -121,21 +128,6 @@ export class Sound {
     this.strike('wood', 140, 0.11, 0.3)
   }
 
-  playInterface(sound: InterfaceSound): void {
-    const variation = randomBetween(0.94, 1.06)
-    if (sound === 'paper') {
-      this.strike('paper', 0, 0, 0.09)
-      this.strike('paper', 0, 0.07, 0.05)
-    } else if (sound === 'key') {
-      this.strike('metal', 2350 * variation, 0, 0.035)
-      this.strike('metal', 2900 * variation, 0.05, 0.025)
-      this.strike('metal', 2100 * variation, 0.11, 0.015)
-      this.strike('wood', 420 * variation, 0.02, 0.07)
-    } else {
-      this.strike('wood', 330 * variation, 0, 0.09)
-    }
-  }
-
   elevatorArrives(): void {
     if (!this.context || this.context.currentTime - this.lastElevator < LIFT_BELL_SECONDS) return
     this.lastElevator = this.context.currentTime
@@ -144,28 +136,56 @@ export class Sound {
     this.strike('bell', second, 0.24, 0.05)
   }
 
-  private build(context: AudioContext): void {
-    this.context = context
+  private build(): void {
+    if (this.context) return
+    const context = this.context = new AudioContext()
     this.instruments = new Instruments(context)
     this.musicVolume = new GainNode(context, { gain: 0 })
     this.musicVolume.connect(context.destination)
     this.effects = new GainNode(context, { gain: 0 })
     this.effects.connect(context.destination)
     this.music = new Music(context, new Instruments(context), this.musicVolume)
-    this.noise = plainNoise(context, NOISE_SECONDS)
-    this.ambience = {
-      traffic: this.loop(this.noise, { type: 'lowpass', frequency: 220 }),
-      hum: this.loop(this.noise, { type: 'lowpass', frequency: 110 }, [0.031, 0.047]),
-      waves: this.loop(this.noise, { type: 'lowpass', frequency: 480 }, [0.09, 0.067]),
-      foam: this.loop(this.noise, { type: 'bandpass', frequency: 1500, Q: 0.5 }, [0.09, 0.067]),
-      wind: this.loop(this.noise, { type: 'bandpass', frequency: 340, Q: 1.4 }, [0.071, 0.043], 130),
-      crowd: this.loop(murmur(context), { type: 'lowpass', frequency: 1500 }),
-      rain: this.loop(rainOnGlass(context), { type: 'highpass', frequency: 350 }),
-    }
     this.setVolumes(this.volumes.music, this.volumes.effects)
   }
 
+  private computeNoises(): void {
+    const worker = new Worker(new URL('./noiseWorker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }: MessageEvent<Noises>) => {
+      this.startAmbience(data)
+      worker.terminate()
+    }
+    worker.postMessage(this.context!.sampleRate)
+  }
+
+  private startAmbience({ plain, crowd, rain }: Noises): void {
+    const noise = this.noise = this.bufferOf(plain)
+    this.ambience = {
+      traffic: this.loop(noise, { type: 'lowpass', frequency: 220 }),
+      hum: this.loop(noise, { type: 'lowpass', frequency: 110 }, [0.031, 0.047]),
+      waves: this.loop(noise, { type: 'lowpass', frequency: 480 }, [0.09, 0.067]),
+      foam: this.loop(noise, { type: 'bandpass', frequency: 1500, Q: 0.5 }, [0.09, 0.067]),
+      wind: this.loop(noise, { type: 'bandpass', frequency: 340, Q: 1.4 }, [0.071, 0.043], 130),
+      crowd: this.loop(this.bufferOf(crowd), { type: 'lowpass', frequency: 1500 }),
+      rain: this.loop(this.bufferOf(rain), { type: 'highpass', frequency: 350 }),
+    }
+  }
+
+  private bufferOf({ rate, channels }: Recording): AudioBuffer {
+    const buffer = this.context!.createBuffer(channels.length, channels[0].length, rate)
+    channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel))
+    return buffer
+  }
+
+  private stayAwake(): void {
+    this.neededAt = performance.now()
+    if (this.context!.state !== 'running') void this.context!.resume()
+  }
+
+  /** A silent audio graph would still be computed, and drain the battery. */
   private updateMusic(): void {
+    const { music, effects } = this.volumes
+    if (!this.isPaused && music + effects > 0) this.stayAwake()
+    else if (this.context!.state === 'running' && performance.now() - this.neededAt > SLEEP_AFTER_MS) void this.context!.suspend()
     this.music.update(this.place, this.mood, !this.isPaused && this.volumes.music > 0)
   }
 
@@ -200,6 +220,7 @@ export class Sound {
   }
 
   private passCar(now: number, volume: number): void {
+    if (!this.noise) return
     const duration = randomBetween(4, 8)
     const side = Math.random() < 0.5 ? -0.8 : 0.8
     const source = new AudioBufferSourceNode(this.context!, { buffer: this.noise, loop: true })
@@ -214,17 +235,19 @@ export class Sound {
     panner.pan.setValueAtTime(side, now)
     panner.pan.linearRampToValueAtTime(-side, now + duration)
     source.connect(filter).connect(envelope).connect(panner).connect(this.effects)
-    source.start(now, Math.random() * NOISE_SECONDS)
+    source.start(now, Math.random() * this.noise.duration)
     source.stop(now + duration)
   }
 
   private strike(tone: Tone, frequency: number, delay: number, volume: number, duration = 0.5): void {
-    if (!this.context) return
+    if (!this.context || this.volumes.effects === 0) return
+    this.stayAwake()
     this.instruments.play({ tone, frequency, start: this.context.currentTime + delay, duration, volume, output: this.effects })
   }
 
   private slide(from: number, to: number, delay: number, duration: number, volume: number): void {
-    if (!this.context) return
+    if (!this.context || this.volumes.effects === 0) return
+    this.stayAwake()
     const start = this.context.currentTime + delay
     const oscillator = new OscillatorNode(this.context, { type: 'triangle', frequency: from })
     const envelope = new GainNode(this.context, { gain: 0 })
@@ -239,7 +262,8 @@ export class Sound {
   }
 
   private thud(frequency: number, duration: number): void {
-    if (!this.context) return
+    if (!this.context || this.volumes.effects === 0) return
+    this.stayAwake()
     const now = this.context.currentTime
     const oscillator = new OscillatorNode(this.context, { type: 'triangle', frequency })
     const envelope = new GainNode(this.context, { gain: 0.3 })

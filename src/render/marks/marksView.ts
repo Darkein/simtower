@@ -17,7 +17,8 @@ const GROUP_DISTANCE = 56
 const FAR_NUMBER_SCALE = 1.5
 /** Room to leave around a head, in art pixels. */
 const HEAD_HALF_WIDTH = 16
-const ALERT = colorFrom(0xdc3a1c)
+const ALERT_RGB = 0xdc3a1c
+const ALERT = colorFrom(ALERT_RGB)
 const LINE = colorFrom(0xfff0d6)
 const OUTLINE = colorFrom(0x150c07)
 const AVERAGE = colorFrom(0xd9a24a)
@@ -35,6 +36,8 @@ interface Marks {
   slabs: BuildingView['slabs']
   peopleIn: (room: number) => number[]
   zoom: number
+  /** How present the far view is, from 0 to 1. */
+  farShare: number
 }
 
 export interface GhostMark extends ScreenRect {
@@ -46,8 +49,8 @@ export class MarksView {
   readonly container = new Container()
   /** The interface writes its own numbers beside the tower. */
   hasOwnFarLabels = false
-  private readonly frames = new Layer()
-  private readonly signs = new Layer()
+  private readonly frames = new Layer(true)
+  private readonly signs = new Layer(true)
   private readonly choice = new Graphics()
   private readonly refusal = new TilingSprite({ texture: hatchTexture(), width: 1, height: 1 })
   /** Which corner holds the sign of each problem: it only moves when somebody stands there. */
@@ -59,23 +62,22 @@ export class MarksView {
   }
 
   /** To call only when something changed: problems, view levels or zoom. */
-  showProblems({ problems, levels, rooms, slabs, peopleIn, zoom }: Marks): void {
+  showProblems({ problems, levels, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
     const line = Math.min(2, Math.max(1, zoom)) / zoom
     this.frames.clear()
     this.signs.clear()
     const hasLevels = levels.length > 0
-    const isFar = zoom * devicePixelRatio < 1
     const hasRoomForSigns = zoom * LEVEL_PX >= SMALLEST_SIGNED_FLOOR
     if (hasLevels) this.showLevels(levels, rooms, slabs, line, zoom)
-    if (!hasLevels || hasRoomForSigns) {
+    else {
+      const block = colorFrom(ALERT_RGB, farShare)
       for (const { area } of problems) {
-        if (isFar) this.frames.addRectangle(area.x, area.y, area.width, area.height, ALERT)
+        if (farShare > 0) this.frames.addRectangle(area.x, area.y, area.width, area.height, block)
         this.addFrame(area, ALERT, line)
       }
+      if (hasRoomForSigns) for (const problem of problems) this.addCornerSign(problem, peopleIn, zoom)
+      else if (!this.hasOwnFarLabels) this.showGroups(problems, zoom, farShare > 0.5)
     }
-    if (hasRoomForSigns) {
-      if (!hasLevels) for (const problem of problems) this.addCornerSign(problem, peopleIn, zoom)
-    } else if (!this.hasOwnFarLabels && !hasLevels) this.showGroups(problems, zoom, isFar)
     this.frames.flush()
     this.signs.flush()
   }

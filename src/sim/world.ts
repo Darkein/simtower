@@ -7,7 +7,7 @@ import type { Sought } from '../data/tastes.ts'
 import { Building, type Room } from './building.ts'
 import type { Target } from './commands.ts'
 import { People } from './people.ts'
-import type { FigureProgress, Request } from './requestTypes.ts'
+import type { FigureProgress, Request, RequestTemplate } from './requestTypes.ts'
 import { Rng } from './rng.ts'
 import { at } from './time.ts'
 
@@ -69,8 +69,9 @@ export interface LoudLevel {
 }
 
 export type GameEvent =
-  | { type: 'built' | 'demolished' | 'refused' | 'request' | 'success' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' }
+  | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' }
   | { type: 'star'; star: number }
+  | { type: 'success'; template: RequestTemplate; money: number }
   | { type: 'review'; rating: number }
 
 /** Everything that defines a game. Plain data only, so that it can be saved as it is. */

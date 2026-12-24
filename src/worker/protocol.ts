@@ -137,6 +137,7 @@ export interface GameStatus {
   canUndo: boolean
   ledgers: Ledger[]
   reviews: Review[]
+  /** Those that still wait for an answer. */
   requests: Request[]
   demand: DemandView[]
   unlocked: RoomType[]
@@ -144,7 +145,7 @@ export interface GameStatus {
   averageMood: { public: Public; mood: number; count: number }[]
   averageWait: number
   detail: Detail | undefined
-  /** One byte per room id, see packRoomLook(). */
+  /** One byte per room id, made of RoomFlag. */
   roomLooks: Uint8Array
   /** One byte per room id, from 0 to 100, or NO_MOOD. */
   roomMoods: Uint8Array

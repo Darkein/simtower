@@ -10,6 +10,7 @@ import { averageWaitYesterday } from '../sim/goals.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
+import { isAnswered } from '../sim/requests.ts'
 import { currentNoise } from '../sim/survey.ts'
 import { SLOTS, dayOf } from '../sim/time.ts'
 import { isStormy, seasonOf } from '../sim/weather.ts'
@@ -58,7 +59,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     canUndo: world.lastBuild?.tick === world.tick,
     ledgers: world.ledgers,
     reviews: world.reviews,
-    requests: world.requests,
+    requests: world.requests.filter((request) => !isAnswered(world, request)),
     demand: ROOM_TYPES.filter((type) => roomSpec(type).income > 0 && isUnlocked(world, type)).map((type) => ({ type, ...demandBalance(world, type) })),
     unlocked: ROOM_TYPES.filter((type) => isUnlocked(world, type)),
     establishments: Object.entries(world.establishments).map(([key, { rating, reviewCount, attendance }]) => ({

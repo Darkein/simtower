@@ -18,6 +18,8 @@ const SLEEP = { from: at(22, 30), to: at(6) }
 /** Not everybody goes to bed and gets up at the same time. */
 const SLEEP_SPREAD_TICKS = 90
 const PLAIN_ROOM = 0x6d6a58
+/** Beams of the midday sun cross the halls by day: they are gone when a sixth of the night is there, about 19:00. */
+const HALL_NIGHT_SPEED = 6
 
 /** The part of the world on screen, in art pixels. */
 export interface VisibleArea {
@@ -111,7 +113,7 @@ export class RoomsView {
     const { pictures, x, y, lamp } = room
     if (this.isSite(room) && this.drawSite(room, night)) return
     if (pictures) {
-      const weights = paintWeights(night, lamp)
+      const weights = paintWeights(room.type === 'hall' ? Math.min(1, night * HALL_NIGHT_SPEED) : night, lamp)
       LIGHT_STATES.forEach((state, index) => {
         const weight = weights[index]
         if (weight <= 0) return

@@ -1,5 +1,12 @@
 /** Long recordings computed once: people talking far away, rain on a window, plain noise. */
 
+/** In stereo. */
+export interface Recording {
+  rate: number
+  channels: Float32Array<ArrayBuffer>[]
+}
+
+const PLAIN_SECONDS = 10
 const MURMUR_RATE = 16_000
 const MURMUR_SECONDS = 11
 const TALKERS_PER_SIDE = 7
@@ -20,16 +27,14 @@ function closeLoop(samples: Float32Array<ArrayBuffer>, seam: number): Float32Arr
   return samples.slice(0, length)
 }
 
-function toBuffer(context: BaseAudioContext, rate: number, seconds: number, fill: (samples: Float32Array) => void): AudioBuffer {
-  const length = Math.floor(rate * seconds)
+function record(rate: number, seconds: number, fill: (samples: Float32Array) => void): Recording {
   const seam = Math.floor(rate * SEAM_SECONDS)
-  const buffer = context.createBuffer(2, length, rate)
-  for (let channel = 0; channel < 2; channel++) {
-    const samples = new Float32Array(length + seam)
+  const channels = [0, 1].map(() => {
+    const samples = new Float32Array(Math.floor(rate * seconds) + seam)
     fill(samples)
-    buffer.copyToChannel(closeLoop(samples, seam), channel)
-  }
-  return buffer
+    return closeLoop(samples, seam)
+  })
+  return { rate, channels }
 }
 
 /** Resonance of a mouth or of a drop: a filter that rings at one frequency. */
@@ -80,14 +85,14 @@ function addTalker(samples: Float32Array): void {
   }
 }
 
-export function murmur(context: BaseAudioContext): AudioBuffer {
-  return toBuffer(context, MURMUR_RATE, MURMUR_SECONDS, (samples) => {
+export function murmur(): Recording {
+  return record(MURMUR_RATE, MURMUR_SECONDS, (samples) => {
     for (let talker = 0; talker < TALKERS_PER_SIDE; talker++) addTalker(samples)
   })
 }
 
-export function rainOnGlass(context: BaseAudioContext): AudioBuffer {
-  return toBuffer(context, RAIN_RATE, RAIN_SECONDS, (samples) => {
+export function rainOnGlass(): Recording {
+  return record(RAIN_RATE, RAIN_SECONDS, (samples) => {
     let previous = 0
     for (let index = 0; index < samples.length; index++) {
       const noise = Math.random() * 2 - 1
@@ -106,8 +111,8 @@ export function rainOnGlass(context: BaseAudioContext): AudioBuffer {
   })
 }
 
-export function plainNoise(context: BaseAudioContext, seconds: number): AudioBuffer {
-  return toBuffer(context, context.sampleRate, seconds, (samples) => {
+export function plainNoise(sampleRate: number): Recording {
+  return record(sampleRate, PLAIN_SECONDS, (samples) => {
     for (let index = 0; index < samples.length; index++) samples[index] = Math.random() * 2 - 1
   })
 }

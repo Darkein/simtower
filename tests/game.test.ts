@@ -5,6 +5,7 @@ import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
 import type { WorldConfig } from '../src/sim/world.ts'
+import { gameStatus } from '../src/worker/writeStatus.ts'
 
 const START: Command[] = [
   { type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 },
@@ -85,6 +86,24 @@ test('Odette teaches the first steps, one request at a time', () => {
   expect(simulation.world.bonuses).toContain('odette')
 })
 
+test('a request answered in pause is no longer shown, and pays once the time runs', () => {
+  const simulation = newGame({}, [])
+  const { world } = simulation
+  const shown = () => {
+    simulation.refresh()
+    return gameStatus(simulation, undefined, 'none').requests.map(({ template }) => template)
+  }
+  expect(shown()).toEqual(['odette1'])
+  expect(simulation.apply(START[0])).toBeUndefined()
+  expect(shown()).toEqual([])
+  expect(simulation.apply({ type: 'undo' })).toBeUndefined()
+  expect(shown()).toEqual(['odette1'])
+  expect(simulation.apply(START[0])).toBeUndefined()
+  world.events = []
+  run(simulation, 10)
+  expect(world.events).toContainEqual({ type: 'success', template: 'odette1', money: 10_000 })
+})
+
 test('without the tutorial, Odette asks nothing', () => {
   const simulation = newGame({ hasTutorial: false })
   run(simulation, TICKS_PER_DAY)
@@ -121,6 +140,16 @@ test('undo gives everything back, only while the game is paused', () => {
   simulation.apply({ type: 'buildRoom', room: 'office', x: 9, floor: 4 })
   simulation.step()
   expect(simulation.apply({ type: 'undo' })).toBe('nothing-to-undo')
+})
+
+test('a removed car cannot be paid back twice', () => {
+  const simulation = newGame()
+  const { world } = simulation
+  expect(simulation.apply({ type: 'buildShaft', kind: 'standard', x: 4, bottom: 0, top: 4, cars: 4 })).toBeUndefined()
+  expect(simulation.apply({ type: 'configureShaft', shaft: 1, cars: 1 })).toBeUndefined()
+  const { money } = world
+  expect(simulation.apply({ type: 'undo' })).toBe('nothing-to-undo')
+  expect(world.money).toBe(money)
 })
 
 test('demolition refunds half the price and empties the room', () => {

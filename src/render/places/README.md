@@ -41,7 +41,7 @@ place.hasMotion = !reduceMotion
 
 ## The ground line
 
-The road covers the slab of floor 0 (6 pixels above the line) and the first 13 pixels of basement 1: nothing important may be painted there. Vehicles are up to 62 pixels high and pass in front of the hall.
+The pavement and the road cover the slab of floor 0 (6 pixels above the line) and nothing below it: basement 1 is seen whole. Vehicles are up to 62 pixels high and pass in front of the hall.
 
 ## The sheets
 

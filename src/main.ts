@@ -4,7 +4,7 @@ import { PLACES, type PlaceId } from './data/places.ts'
 import type { Vocation } from './data/policies.ts'
 import { Game } from './game.ts'
 import { CELL_PX, LEVEL_PX } from './render/atlas/types.ts'
-import type { TowerAtlas } from './render/atlas/loadAtlas.ts'
+import type { PlaceSheets } from './render/atlas/loadAtlas.ts'
 import { Camera } from './render/camera.ts'
 import { PlaceView, darkness, outsideLight, weatherOf } from './render/placeView.ts'
 import { TowerView } from './render/towerView.ts'
@@ -24,6 +24,10 @@ const TITLE_TICKS_PER_MS = 0.02
 const LOUD_CROWD = 250
 const STATUS_REFRESH_MS = 300
 const LONGEST_FRAME_MS = 100
+const SHEET_RETRY_MS = 4000
+/** In a paused game, lamps and weather take this long to settle. Then only the street and the sky move, and more slowly. */
+const SETTLED_AFTER_MS = 3000
+const REST_FRAME_MS = 50
 
 const app = new Application()
 await app.init({
@@ -32,7 +36,7 @@ await app.init({
 document.body.prepend(app.canvas)
 
 const game = new Game()
-const camera = new Camera(app.screen)
+const camera = new Camera(innerWidth, innerHeight, devicePixelRatio)
 const controls = new PointerControls(game, camera, app.canvas)
 const view = new View(game, camera, controls)
 const scenery = new PlaceView()
@@ -43,20 +47,32 @@ createApp({ render: () => h(App, { game, view }) }).mount('#ui')
 camera.setGround(PLACES.city)
 camera.showGround(PLACES.city.hallX + 5)
 
-let atlas: TowerAtlas | undefined
+let sheets: PlaceSheets | undefined
 let tower: TowerView | undefined
 let shownPlace: PlaceId = 'city'
+/** Last time the picture changed for another reason than the passing time. */
+let changedAt = 0
 
 /** The sky first, then the landscape once its sheet is here. */
 async function showPlace(place: PlaceId, size: WorldSize): Promise<void> {
   shownPlace = place
   scenery.showPlace(place, size)
-  const sheet = await atlas?.loadSheet(place)
-  if (shownPlace === place) scenery.showPlace(place, size, sheet)
+  try {
+    const sheet = await sheets?.load(place)
+    if (shownPlace !== place) return
+    scenery.showPlace(place, size, sheet)
+    changedAt = performance.now()
+  } catch (error) {
+    console.warn('Landscape not loaded', error)
+    setTimeout(() => shownPlace === place && void showPlace(place, size), SHEET_RETRY_MS)
+  }
 }
 
-view.onLoaded = (loaded) => {
-  atlas = loaded
+view.onSheets = (loaded) => {
+  sheets = loaded
+  return showPlace(shownPlace, game.building.value?.size ?? PLACES[shownPlace])
+}
+view.onLoaded = (atlas) => {
   tower = view.tower = new TowerView(atlas)
   tower.marks.hasOwnFarLabels = view.hasOwnFarLabels
   tower.hasMotion = !settings.reduceMotion
@@ -64,7 +80,6 @@ view.onLoaded = (loaded) => {
   app.stage.addChild(tower.marksWorld)
   const building = game.building.value
   if (building) tower.showBuilding(building)
-  void showPlace(building?.place ?? 'city', building?.size ?? PLACES.city)
 }
 void view.load()
 
@@ -74,7 +89,7 @@ game.onStarted = () => {
   tower?.reset()
   controls.clearGhost()
   game.ui.dialog = undefined
-  game.setSpeed(settings.hasTutorial || IS_TEST_MODE ? 0 : 1)
+  game.setSpeed(settings.hasTutorial || IS_TEST_MODE || !tower ? 0 : 1)
 }
 watch(game.building, (building) => {
   if (!building) return
@@ -93,8 +108,12 @@ watch(settings, ({ musicVolume, effectsVolume, reduceMotion }) => {
   if (tower) tower.hasMotion = !reduceMotion
 }, { immediate: true })
 for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => game.sound.start(), { once: true })
-/** The density changes when the window goes to another screen. */
-window.addEventListener('resize', () => app.renderer.resize(innerWidth, innerHeight, devicePixelRatio))
+
+function followWindow(): void {
+  app.renderer.resize(innerWidth, innerHeight, devicePixelRatio)
+  camera.resize(innerWidth, innerHeight, devicePixelRatio, view.waitingGhost)
+}
+window.addEventListener('resize', followWindow)
 
 const movingCars = new Set<number>()
 
@@ -119,18 +138,37 @@ const frames: { startedAt: number; workMs: number; visible: number }[] = []
 let isRecording = false
 let statusShownAt = 0
 let lastFrameAt = 0
+let keysReadAt = 0
+
+let shownState: unknown[] = []
+
+/** While a game is paused and nothing else changes, most frames would show the same picture again. */
+function isAtRest(now: number): boolean {
+  const state = [
+    camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, controls.ghost, settings.reduceMotion,
+  ]
+  if (state.some((value, index) => value !== shownState[index])) changedAt = now
+  shownState = state
+  if (!game.status.value || game.ticksPerSecond > 0 || now - changedAt < SETTLED_AFTER_MS) return false
+  return settings.reduceMotion || now - lastFrameAt < REST_FRAME_MS
+}
 
 function drawFrame(startedAt: number): void {
   requestAnimationFrame(drawFrame)
   const now = performance.now()
+  // A window that goes to a screen of another density does not always change size.
+  if (devicePixelRatio !== app.renderer.resolution) followWindow()
+  controls.moveView(Math.min(LONGEST_FRAME_MS, now - keysReadAt))
+  keysReadAt = now
+  camera.update(now)
+  view.update(now)
+  if (isAtRest(now)) return
   const elapsed = Math.min(LONGEST_FRAME_MS, now - lastFrameAt)
   lastFrameAt = now
   const { previous, current, ticksPerSecond } = game
   const progress = ticksPerSecond === 0 ? 1 : Math.min(1, ((now - game.tickReceivedAt) / 1000) * ticksPerSecond)
   const isTitle = game.ui.dialog === 'title' && !game.status.value
   const tick = isTitle ? (at(21, 30) + now * TITLE_TICKS_PER_MS) % TICKS_PER_DAY : game.tick + (ticksPerSecond === 0 ? 0 : progress)
-  controls.moveWithKeys(elapsed)
-  camera.update(now)
   const status = game.status.value
   const place = status?.place ?? 'city'
   const weather = weatherOf(place, tick, status?.storm === 'now')
@@ -148,7 +186,6 @@ function drawFrame(startedAt: number): void {
     tower.update({ previous, current, progress, peopleCount: game.peopleCount, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
   }
-  view.update(now)
   app.render()
   if (isRecording) frames.push({ startedAt, workMs: performance.now() - now, visible: tower?.visiblePeople ?? 0 })
 }

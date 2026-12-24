@@ -5,14 +5,14 @@ import type { Game } from '../game.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import type { PointerControls } from '../ui/pointer.ts'
-import { loadAtlas, type Picture, type TowerAtlas } from './atlas/loadAtlas.ts'
+import { PlaceSheets, loadIndex, loadTowerAtlas, type Picture, type TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, type LightState } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
 import { drawPlan, layoutPlan } from './plan.ts'
 import type { TowerProblem } from './problems.ts'
 import type { TowerView } from './towerView.ts'
 import {
-  PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type PlanLayout, type Problem, type ProblemGroup, type ProblemKind, type ScreenRect, type ViewApi,
+  PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type PlanLayout, type Problem, type ProblemGroup, type ScreenRect, type ViewApi,
 } from './viewApi.ts'
 
 /** Numbers of the ruler are written every floor, every 5 or every 15, depending on this room in CSS pixels. */
@@ -26,6 +26,7 @@ const FIGURE_GESTURE = 'idle'
 export class View implements ViewApi {
   readonly loadProgress = ref(0)
   readonly loadError = ref(false)
+  readonly isTitleReady = ref(false)
   readonly zoom = ref(1)
   readonly isFar = ref(false)
   readonly isWholeTower = ref(false)
@@ -36,6 +37,8 @@ export class View implements ViewApi {
   readonly placement: PointerControls['placement']
   /** Set once the atlas is loaded. */
   tower: TowerView | undefined
+  /** The title screen only needs a landscape: it is shown before the heavy pages of the tower are asked for. */
+  onSheets: ((sheets: PlaceSheets) => Promise<void>) | undefined
   onLoaded: ((atlas: TowerAtlas) => void) | undefined
   private readonly game: Game
   private readonly camera: Camera
@@ -44,10 +47,10 @@ export class View implements ViewApi {
   private readonly listeners = new Set<() => void>()
   private shownVersion = -1
   private shownProblems: readonly TowerProblem[] = []
+  private shownGhost: PointerControls['ghost']
   private groupsUpdatedAt = 0
   private isGroupsOld = true
   private viewBeforeTower: { x: number; level: number; zoom: number } | undefined
-  private lastShown = ''
   private hasOwnLabels = false
 
   constructor(game: Game, camera: Camera, controls: PointerControls) {
@@ -56,14 +59,16 @@ export class View implements ViewApi {
     this.controls = controls
     this.input = controls.input
     this.placement = controls.placement
-    controls.onNextProblem = () => this.showNextProblem()
   }
 
   async load(): Promise<void> {
     this.loadError.value = false
     try {
+      const index = await loadIndex()
+      await this.onSheets?.(new PlaceSheets(index))
+      this.isTitleReady.value = true
       // The last step, building the textures, is not finished when the pages are here.
-      this.atlas = await loadAtlas((progress) => (this.loadProgress.value = progress * 0.99))
+      this.atlas = await loadTowerAtlas(index, (progress) => (this.loadProgress.value = progress * 0.99))
       this.onLoaded?.(this.atlas)
       this.loadProgress.value = 1
     } catch (error) {
@@ -87,11 +92,12 @@ export class View implements ViewApi {
       this.groupsUpdatedAt = now
       this.updateGroups()
     }
-    if (!hasMoved && !hasNewProblems) return
+    if (!hasMoved && !hasNewProblems && this.controls.ghost === this.shownGhost) return
+    this.shownGhost = this.controls.ghost
     this.shownVersion = camera.version
     this.shownProblems = tower?.problems ?? []
     this.zoom.value = camera.zoom
-    this.isFar.value = camera.zoom * devicePixelRatio < 0.9
+    this.isFar.value = camera.farShare > 0.5
     this.isWholeTower.value = camera.isWholeTower
     this.canZoomIn.value = camera.canZoomIn
     this.canZoomOut.value = !camera.isWholeTower
@@ -101,7 +107,13 @@ export class View implements ViewApi {
   /* ---- Camera ---- */
 
   setInsets(insets: Insets): void {
-    this.camera.setInsets(insets)
+    this.camera.setInsets(insets, this.waitingGhost)
+  }
+
+  /** What waits for a confirmation must stay in sight, in art pixels. */
+  get waitingGhost(): ScreenRect | undefined {
+    const { ghost, placement } = this.controls
+    return ghost && placement.value && this.tower?.areaOfGhost(ghost)
   }
 
   zoomBy(steps: 1 | -1): void {
@@ -130,6 +142,10 @@ export class View implements ViewApi {
 
   centerOn(x: number, level: number): void {
     this.camera.centerOn(x, level)
+  }
+
+  aimedLevel(): number {
+    return this.camera.aimedLevel
   }
 
   onMove(callback: () => void): () => void {
@@ -208,16 +224,8 @@ export class View implements ViewApi {
     return { distance: 0 }
   }
 
-  showProblem({ key, x, level }: Problem): void {
-    this.lastShown = key
+  showProblem({ x, level }: Problem): void {
     this.camera.centerOn(x, level)
-  }
-
-  showNextProblem(kind?: ProblemKind): void {
-    const all = this.problems.value.filter((group) => !kind || group.kind === kind).flatMap(({ problems }) => problems)
-    const sorted = all.sort((a, b) => a.level - b.level || a.x - b.x)
-    const next = sorted[(sorted.findIndex(({ key }) => key === this.lastShown) + 1) % sorted.length]
-    if (next) this.showProblem(next)
   }
 
   get hasOwnFarLabels(): boolean {

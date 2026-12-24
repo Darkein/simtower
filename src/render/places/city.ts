@@ -73,7 +73,7 @@ export const CITY_SCENE: PlaceScene = {
     const { view } = moment
     drawRoad(brush, view)
     const [first, last] = view.worldSlots(LAMP_STEP, 0, 200)
-    for (let slot = first; slot <= last; slot++) brush.picture('wetRoad', view.worldX(slot * LAMP_STEP + 2), view.worldY(-1), view.zoom)
+    for (let slot = first; slot <= last; slot++) brush.picture('wetRoad', view.worldX(slot * LAMP_STEP + 2), view.worldY(3), view.zoom)
     drawPlanting(brush, moment, { step: LAMP_STEP, trees: [{ name: 'tree', x: 130 }, { name: 'tree', x: 250 }] })
     drawTraffic(brush, moment, { vehicles: [0, 1, 4, 3, 2, 5, 1, 6, 3, 5, 4], density: 1 })
   },

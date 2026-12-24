@@ -7,9 +7,11 @@ import type { Insets, ScreenRect } from './viewApi.ts'
 const CRISP_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24]
 const LARGEST_ZOOM = 6
 const PLAY_ZOOM = 1
+/** The hall, a lift on its left and some air: all of it shows at the start of a game, even on a phone. */
+const OPENING_CELLS = 14
 /** The whole tower fills this share of the free area. */
 const FIT_SHARE = 0.94
-/** A tower that has just started is not shown larger than this many levels and cells would be. */
+/** A tower that has just started is not shown larger than this many levels and cells would be on the whole screen. */
 const SMALLEST_FIT = { levels: 20, cells: 30 }
 const ROOF_PX = 40
 const SKY_LEVELS = 6
@@ -20,6 +22,10 @@ const GLIDE_MS = 90
 const ARRIVED = 0.001
 /** A pinch that moved less than this returns to the step it came from. */
 const STEP_THRESHOLD = 0.1
+/** The rooms stay painted until their floor is this high on screen, or as long as each art pixel has its own pixel. */
+const FAR_BELOW_FLOOR_PX = 25
+/** The near view fades into the far one between this zoom and a share of it. */
+const FAR_FADE_END = 0.88
 
 interface View {
   x: number
@@ -45,8 +51,9 @@ export class Camera implements View {
   hasMotion = true
   /** Grows at each change of the view. */
   version = 0
-  /** Size of the canvas in CSS pixels. Reading it from the page at every frame would cost a layout. */
-  private readonly screen: { readonly width: number; readonly height: number }
+  /** Size of the canvas in CSS pixels, and device pixels in each of them. */
+  private screen: { width: number; height: number }
+  private density: number
   private size: WorldSize = { width: 0, floors: 0, basements: 0 }
   private bounds: TowerBounds = { left: 0, right: 1, bottom: 0, top: 1 }
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -58,8 +65,9 @@ export class Camera implements View {
   private isHeld = false
   private updatedAt = 0
 
-  constructor(screen: { readonly width: number; readonly height: number }) {
-    this.screen = screen
+  constructor(width: number, height: number, density: number) {
+    this.screen = { width, height }
+    this.density = density
   }
 
   get viewWidth(): number {
@@ -87,7 +95,7 @@ export class Camera implements View {
   }
 
   private get largestZoom(): number {
-    return CRISP_STEPS.findLast((step) => step / devicePixelRatio <= LARGEST_ZOOM)! / devicePixelRatio
+    return CRISP_STEPS.findLast((step) => step / this.density <= LARGEST_ZOOM)! / this.density
   }
 
   get canZoomIn(): boolean {
@@ -98,6 +106,19 @@ export class Camera implements View {
     return (this.target?.zoom ?? this.zoom) <= this.fitZoom * 1.02
   }
 
+  /** From 0, the painted rooms alone, to 1, the far view alone. */
+  get farShare(): number {
+    const start = Math.min(0.97 / this.density, FAR_BELOW_FLOOR_PX / LEVEL_PX)
+    return clamp((start - this.zoom) / (start * (1 - FAR_FADE_END)), 0, 1)
+  }
+
+  /** Level in the middle of the free area, once the view has arrived. */
+  get aimedLevel(): number {
+    const { y, height } = this.freeArea
+    const view = this.target ?? this
+    return this.topLevel + 0.5 - (view.y + (y + height / 2) / view.zoom) / LEVEL_PX
+  }
+
   get topLevel(): number {
     return this.size.floors + this.size.basements - 1
   }
@@ -106,10 +127,10 @@ export class Camera implements View {
   private get fitZoom(): number {
     const { width, height } = this.freeArea
     const { left, right, bottom, top } = this.bounds
-    const levels = Math.max(SMALLEST_FIT.levels, top - bottom + 1)
-    const cells = Math.max(SMALLEST_FIT.cells, right - left)
-    const zoom = Math.min(1.5, (width * FIT_SHARE) / (cells * CELL_PX), (height * FIT_SHARE) / (levels * LEVEL_PX + ROOF_PX))
-    return zoom * devicePixelRatio < 1 ? zoom : this.crispZoom(zoom, -1)
+    const zoomFor = (area: { width: number; height: number }, cells: number, levels: number) =>
+      Math.min((area.width * FIT_SHARE) / (cells * CELL_PX), (area.height * FIT_SHARE) / (levels * LEVEL_PX + ROOF_PX))
+    const zoom = Math.min(1.5, zoomFor({ width, height }, right - left, top - bottom + 1), zoomFor(this.screen, SMALLEST_FIT.cells, SMALLEST_FIT.levels))
+    return zoom * this.density < 1 ? zoom : this.crispZoom(zoom, -1)
   }
 
   setGround(size: WorldSize): void {
@@ -128,25 +149,50 @@ export class Camera implements View {
     this.version++
   }
 
-  /** Keeps the middle of the free area in place when a panel opens or closes. */
-  setInsets(insets: Insets): void {
+  /** To call when a panel opens or closes. `kept` is a part of the world, in art pixels, that must stay in sight. */
+  setInsets(insets: Insets, kept?: ScreenRect): void {
+    this.changeFreeArea(() => (this.insets = insets), kept)
+  }
+
+  /** To call when the window changes size or goes to a screen of another density. */
+  resize(width: number, height: number, density: number, kept?: ScreenRect): void {
+    this.changeFreeArea(() => {
+      this.screen = { width, height }
+      this.density = density
+    }, kept)
+    this.version++
+  }
+
+  /** The whole tower stays whole, otherwise the middle of the free area keeps its place. */
+  private changeFreeArea(change: () => void, kept: ScreenRect | undefined): void {
     const before = this.freeArea
+    const wasKeptSeen = kept !== undefined && this.isInSight(kept)
     const wasWholeTower = this.isWholeTower
-    this.insets = insets
+    change()
     const after = this.freeArea
     // A panel often opens while the view is on its way somewhere: it still has to get there.
     const { x, y, zoom } = this.target ?? this
-    const shiftX = (before.x + before.width / 2 - after.x - after.width / 2) / zoom
-    const shiftY = (before.y + before.height / 2 - after.y - after.height / 2) / zoom
+    const nextZoom = zoom * this.density < 1 ? zoom : this.crispZoom(zoom, 0)
+    const shiftX = (before.x + before.width / 2) / zoom - (after.x + after.width / 2) / nextZoom
+    const shiftY = (before.y + before.height / 2) / zoom - (after.y + after.height / 2) / nextZoom
     if (wasWholeTower) this.fitTower()
-    else if (shiftX || shiftY) this.glideTo(this.keepInside({ x: x + shiftX, y: y + shiftY, zoom }))
+    else if (shiftX || shiftY) this.glideTo(this.keepInside({ x: x + shiftX, y: y + shiftY, zoom: nextZoom }))
+    if (kept && wasKeptSeen) this.reveal(kept)
   }
 
-  /** First view of a game: the entrance and the ground, at the zoom of play. */
+  private isInSight(area: ScreenRect): boolean {
+    const { x, y, zoom } = this.target ?? this
+    const free = this.freeArea
+    const [left, top] = [(area.x - x) * zoom, (area.y - y) * zoom]
+    return left < free.x + free.width && left + area.width * zoom > free.x && top < free.y + free.height && top + area.height * zoom > free.y
+  }
+
+  /** First view of a game: the entrance and the ground, at the zoom of play or a little further on a small screen. */
   showGround(x: number): void {
     this.target = undefined
-    this.zoom = this.settledZoom = this.crispZoom(PLAY_ZOOM, 0)
     const { x: left, width } = this.freeArea
+    const openingZoom = width / (OPENING_CELLS * CELL_PX)
+    this.zoom = this.settledZoom = openingZoom < PLAY_ZOOM ? this.crispZoom(openingZoom, -1) : this.crispZoom(PLAY_ZOOM, 0)
     this.x = x * CELL_PX - (left + width / 2) / this.zoom
     this.y = this.size.floors * LEVEL_PX - (this.screen.height - this.groundFromBottom) / this.zoom
     this.version++
@@ -154,8 +200,16 @@ export class Camera implements View {
 
   fitTower(): void {
     const { left, right, bottom, top } = this.bounds
-    const middleY = ((this.topLevel - top) * LEVEL_PX - ROOF_PX + (this.topLevel - bottom + 1) * LEVEL_PX) / 2
-    this.glideTo(this.viewAround(((left + right) / 2) * CELL_PX, middleY, this.fitZoom))
+    const foot = (this.topLevel - bottom + 1) * LEVEL_PX
+    const middleY = ((this.topLevel - top) * LEVEL_PX - ROOF_PX + foot) / 2
+    const zoom = this.fitZoom
+    const view = this.viewAround(((left + right) / 2) * CELL_PX, middleY, zoom)
+    // A low tower stands at the bottom, under its sky, rather than in the middle of the earth.
+    const free = this.freeArea
+    const withGroundLow = this.size.floors * LEVEL_PX - (this.screen.height - this.groundFromBottom) / zoom
+    const withFootSeen = foot - (free.y + free.height * FIT_SHARE) / zoom
+    view.y = Math.min(view.y, Math.max(withGroundLow, withFootSeen))
+    this.glideTo(view)
   }
 
   /** Brings a cell to the middle of the free area. */
@@ -168,8 +222,9 @@ export class Camera implements View {
     const { x, y, zoom } = this.target ?? this
     const free = this.freeArea
     const shift = (start: number, length: number, corner: number, freeStart: number, freeLength: number) => {
-      const from = (start - corner) * zoom - REVEAL_MARGIN_PX - freeStart
-      const past = from + length * zoom + REVEAL_MARGIN_PX * 2 - freeLength
+      const margin = clamp((freeLength - length * zoom) / 2, 0, REVEAL_MARGIN_PX)
+      const from = (start - corner) * zoom - margin - freeStart
+      const past = from + length * zoom + margin * 2 - freeLength
       return (from < 0 ? from : Math.max(0, Math.min(from, past))) / zoom
     }
     const [shiftX, shiftY] = [shift(area.x, area.width, x, free.x, free.width), shift(area.y, area.height, y, free.y, free.height)]
@@ -233,11 +288,11 @@ export class Camera implements View {
 
   /** Position of the world on screen, on whole device pixels. */
   get worldX(): number {
-    return Math.round(-this.x * this.zoom * devicePixelRatio) / devicePixelRatio
+    return Math.round(-this.x * this.zoom * this.density) / this.density
   }
 
   get worldY(): number {
-    return Math.round(-this.y * this.zoom * devicePixelRatio) / devicePixelRatio
+    return Math.round(-this.y * this.zoom * this.density) / this.density
   }
 
   /** Cell column and floor under a point of the screen. */
@@ -254,7 +309,7 @@ export class Camera implements View {
 
   private settle(anchor: { x: number; y: number }): void {
     this.anchor = undefined
-    const isAlreadyFar = this.zoom < 1 / devicePixelRatio
+    const isAlreadyFar = this.zoom < 1 / this.density
     if (this.zoom <= this.fitZoom * 1.05) this.fitTower()
     else if (!isAlreadyFar) {
       const change = this.zoom / this.settledZoom
@@ -266,14 +321,14 @@ export class Camera implements View {
 
   /** The crisp zoom at or after the given one in this direction, or the nearest one. */
   private crispZoom(zoom: number, direction: -1 | 0 | 1): number {
-    const steps = CRISP_STEPS.map((step) => step / devicePixelRatio).filter((step) => step <= this.largestZoom)
+    const steps = CRISP_STEPS.map((step) => step / this.density).filter((step) => step <= this.largestZoom)
     if (direction > 0) return steps.find((step) => step >= zoom * 0.995) ?? steps.at(-1)!
     if (direction < 0) return steps.findLast((step) => step <= zoom * 1.005) ?? steps[0]
     return steps.reduce((best, step) => (Math.abs(Math.log(step / zoom)) < Math.abs(Math.log(best / zoom)) ? step : best))
   }
 
   private nextStep(zoom: number, steps: 1 | -1): number {
-    const smallestCrisp = 1 / devicePixelRatio
+    const smallestCrisp = 1 / this.density
     if (steps < 0) return zoom <= smallestCrisp * 1.01 ? this.fitZoom : this.crispZoom(zoom / 1.25, -1)
     return zoom < smallestCrisp * 0.99 ? smallestCrisp : this.crispZoom(zoom * 1.25, 1)
   }
@@ -295,7 +350,7 @@ export class Camera implements View {
 
   private glideTo(view: View): void {
     this.anchor = undefined
-    if (view.zoom >= 1 / devicePixelRatio) this.settledZoom = view.zoom
+    if (view.zoom >= 1 / this.density) this.settledZoom = view.zoom
     this.target = view
   }
 
