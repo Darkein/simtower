@@ -30,7 +30,7 @@ export interface RoomSpec {
 }
 
 const service = { use: 'service', noise: 'low', capacity: 0, income: 0 } as const
-const project = { use: 'project', floors: 'above', noise: 'low', capacity: 0, income: 0, width: 10, height: 3, cost: 3_000_000, upkeep: 0, star: 5 } as const
+const project = { use: 'project', floors: 'above', noise: 'low', capacity: 0, income: 0, width: 10, height: 3, cost: 1_600_000, upkeep: 0, star: 5 } as const
 
 export const ROOMS = {
   hall: { ...service, use: 'hall', floors: 'hall', width: 10, cost: 60_000, upkeep: 400, star: 1 },

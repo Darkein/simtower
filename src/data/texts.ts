@@ -91,15 +91,15 @@ export const PROJECT_ENDINGS: Record<Vocation, string> = {
 export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: string[] }> = {
   city: {
     name: 'Centre-ville', about: 'Néons, pluie et circulation. Un terrain étroit où tout se joue en hauteur.',
-    perks: ['80 étages, 10 sous-sols', 'Cadres et étudiants : +30 %', 'Bruit de la rue du 1er au 5e étage'],
+    perks: ['80 étages, 10 sous-sols', 'Cadres et étudiants : +30 %', "Pièces d'affaires : revenus +25 %", 'Bruit de la rue du 1er au 5e étage'],
   },
   sea: {
     name: 'Bord de mer', about: 'Une plage, des mouettes et une tour basse, mais très large.',
-    perks: ['30 étages, 2 sous-sols', 'Touristes et familles : +30 %', "Vue mer dès le 10e étage : humeur +8 à l'hôtel", 'Haute saison, puis basse saison, tous les 15 jours'],
+    perks: ['30 étages, 2 sous-sols', 'Touristes et familles : +30 %', 'Pièces de tourisme : revenus +25 %', "Vue mer dès le 10e étage : humeur +8 à l'hôtel", 'Haute saison, puis basse saison, tous les 15 jours'],
   },
   mountain: {
     name: 'Montagne', about: 'De la neige, des sapins et un air qui fait du bien.',
-    perks: ['45 étages, 5 sous-sols', 'Artistes et retraités : +30 %', 'Air pur : humeur +5 pour les habitants', 'Charges +15 %, et des tempêtes'],
+    perks: ['45 étages, 5 sous-sols', 'Artistes et retraités : +30 %', 'Pièces de culture : revenus +25 %', 'Air pur : humeur +5 pour les habitants', 'Charges +15 %, et des tempêtes'],
   },
 }
 export const PLACE_LOCKS: Record<PlaceId, string> = {

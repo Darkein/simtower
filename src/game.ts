@@ -244,7 +244,7 @@ export class Game {
   private react(event: GameEvent): void {
     this.sound.play(event)
     if (event.type === 'dayEnd') void this.save('auto')
-    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces sont disponibles.`)
+    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces s'ouvrent, et les travaux coûtent plus cher.`)
     if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
     if (event.type === 'finished') this.finish()
     if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)

@@ -8,7 +8,7 @@ import { Bot } from './planner.ts'
 /** One game with its daily log: node tools/bots/run.ts <seed> <days> <vocation> <place> [log interval]. */
 const [seed = '1', days = '300', vocation = VOCATIONS[0], place = PLACE_IDS[0], interval = '10'] = process.argv.slice(2)
 
-const simulation = Simulation.create(defaultConfig(Number(seed), place as PlaceId))
+const simulation = Simulation.create({ ...defaultConfig(Number(seed), place as PlaceId), hasTutorial: false })
 const { world } = simulation
 const bot = new Bot(simulation, vocation as Vocation)
 const starDays: Record<number, number> = {}

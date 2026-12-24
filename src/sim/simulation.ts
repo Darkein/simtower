@@ -429,7 +429,7 @@ export class Simulation implements TrafficListener {
     const spending = isStormy(this.world) && role !== Role.Visitor ? 2 : 1
     room.clientsToday++
     this.world.establishmentOf(room).attendance[0]++
-    earn(this.world, 'clients', clientIncome(room) * spending, room)
+    earn(this.world, 'clients', clientIncome(this.world, room) * spending, room)
   }
 
   private planEmployee(person: number, room: Room): void {
@@ -459,7 +459,7 @@ export class Simulation implements TrafficListener {
     }
     if (phase[person] === Phase.Home) {
       world.establishmentOf(room).attendance[0]++
-      earn(world, 'hotel', clientIncome(room), room)
+      earn(world, 'hotel', clientIncome(world, room), room)
       const dinner = dayOf(tick) * TICKS_PER_DAY + rng.between(at(19), at(20, 30))
       if (dinner > tick && rng.chance(DINNER_PERCENT)) {
         nextActionTick[person] = dinner

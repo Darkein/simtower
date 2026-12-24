@@ -23,7 +23,7 @@ const STRESS_ROOMS_PER_FLOOR: RoomType[] = [
  */
 export function createStressTower(seed: number, { blocks, floors }: StressOptions = DEFAULT_STRESS): Simulation {
   const place: Place = {
-    id: 'city', upkeepPercent: 100, width: BLOCK_WIDTH * blocks, floors, basements: 0, hallX: HALL_X, favoredPercent: {}, streetNoiseUpTo: 0,
+    id: 'city', upkeepPercent: 100, width: BLOCK_WIDTH * blocks, floors, basements: 0, hallX: HALL_X, favoredPercent: {}, localVocation: 'business', streetNoiseUpTo: 0,
   }
   const maxPeople = Math.round((PEOPLE_PER_60_FLOORS * blocks * floors) / 60)
   const simulation = Simulation.create({

@@ -12,7 +12,7 @@ export const PRICES: Record<Price, { demand: number; income: number; mood: numbe
 export const START_MONEY = 500_000
 
 /** Price of the works from 1 to 5 stars: craftsmen charge more to a famous tower. */
-export const WORKS_PERCENT = [100, 115, 165, 220, 280] as const
+export const WORKS_PERCENT = [100, 125, 180, 255, 300] as const
 
 /**
  * People who want each room type, for the whole tower, from 1 to 5 stars.

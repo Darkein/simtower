@@ -37,7 +37,7 @@ export const POLICY_ATTENDANCE_PERCENT = 10
 
 /** The great work of each vocation, and what must hold for its site to move on. */
 export const PROJECTS: Record<Vocation, { room: RoomType; moods?: readonly Public[]; mood?: number; hotelRating?: number }> = {
-  business: { room: 'worldSeat', moods: ['executive'], mood: 70 },
+  business: { room: 'worldSeat', moods: ['executive'], mood: 66 },
   tourism: { room: 'palace', hotelRating: 4 },
   culture: { room: 'opera', moods: ['artist', 'retiree'], mood: 75 },
 }

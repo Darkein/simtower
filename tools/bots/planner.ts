@@ -7,6 +7,7 @@ import { AMENITIES, TASTES, type Amenity } from '../../src/data/tastes.ts'
 import type { Room } from '../../src/sim/building.ts'
 import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
+import { worksPrice } from '../../src/sim/economy.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf } from '../../src/sim/progress.ts'
 import type { Shaft } from '../../src/sim/shaft.ts'
 import type { Simulation } from '../../src/sim/simulation.ts'
@@ -160,8 +161,7 @@ export class Bot {
       .filter(({ minutes, boardings }) => boardings >= MIN_BOARDINGS && minutes > MAX_WAIT_MINUTES)
       .sort((a, b) => b.minutes * b.boardings - a.minutes * a.boardings)
     for (const { shaft } of slow) {
-      const { costPerCar } = SHAFTS[shaft.kind]
-      if (this.spendable < costPerCar) break
+      if (this.spendable < worksPrice(SHAFTS[shaft.kind].costPerCar, this.world.star)) break
       if (this.simulation.apply({ type: 'configureShaft', shaft: shaft.id, cars: shaft.carCount + 1 })) this.addShaftBeside(shaft)
     }
     return false
@@ -412,7 +412,7 @@ export class Bot {
 
   private extendAll(shafts: Shaft[], bottom: number | undefined, top: number | undefined): boolean {
     const { building } = this.world
-    if (this.spendable < 40_000) return true
+    if (this.spendable < worksPrice(40_000, this.world.star)) return true
     return shafts.map((shaft) => this.simulation.apply({
       type: 'extendShaft', shaft: shaft.id, bottom: bottom ?? building.toFloor(shaft.bottom), top: top ?? building.toFloor(shaft.top),
     })).some((error) => !error)
@@ -421,7 +421,8 @@ export class Bot {
   private openZone(hallFloor: number): boolean {
     const { building, config } = this.world
     const { costPerFloor, cost, costPerCar } = SHAFTS.express
-    const budget = ROOMS.hall.cost + cost + costPerFloor * hallFloor + costPerCar * 2 + 120_000
+    const works = ROOMS.hall.cost + cost + costPerFloor * hallFloor + costPerCar * 2 + 120_000
+    const budget = worksPrice(works, this.world.star)
     if (this.spendable < budget) return true
     const express = building.shafts.filter((shaft) => !shaft.isDemolished && shaft.kind === 'express')
     if (express.length === 0) {

@@ -1,8 +1,10 @@
 import {
   DEMOLITION_REFUND_PERCENT, LOAN_DELAY_DAYS, LOAN_MAX_DEBT, LOAN_REPAY_PERCENT, LOAN_TARGET, OVERDRAFT_LIMIT, PRICES, WORKS_PERCENT,
 } from '../data/balance.ts'
-import { SHAFTS, STAIRS, roomSpec } from '../data/catalog.ts'
+import { SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { FIGURE_BONUS } from '../data/figures.ts'
+import { LOCAL_INCOME_PERCENT } from '../data/places.ts'
+import { POLICIES } from '../data/policies.ts'
 import type { Room } from './building.ts'
 import { TICKS_PER_DAY } from './time.ts'
 import type { LedgerLine, World } from './world.ts'
@@ -23,13 +25,19 @@ export function spend(world: World, line: LedgerLine, amount: number): void {
   world.ledgers[0][line] -= amount
 }
 
-export function clientIncome(room: Room): number {
-  return Math.round((roomSpec(room.type).income * PRICES[room.price].income) / 100)
+/** A room of the vocation that suits the place earns more. */
+function localPercent(world: World, type: RoomType): number {
+  const { policy } = roomSpec(type)
+  return policy && POLICIES[policy].vocation === world.config.place.localVocation ? LOCAL_INCOME_PERCENT : 100
+}
+
+export function clientIncome(world: World, room: Room): number {
+  return Math.round((roomSpec(room.type).income * PRICES[room.price].income * localPercent(world, room.type)) / 10_000)
 }
 
 export function dailyRent(world: World, room: Room): number {
   const { income, capacity } = roomSpec(room.type)
-  const bonus = room.type === 'office' && world.bonuses.includes('malik') ? 100 + FIGURE_BONUS.officeRentPercent : 100
+  const bonus = room.type === 'office' && world.bonuses.includes('malik') ? 100 + FIGURE_BONUS.officeRentPercent : localPercent(world, room.type)
   return Math.round((income * room.occupants * PRICES[room.price].income * bonus) / (capacity * 10_000))
 }
 
