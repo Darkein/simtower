@@ -16,6 +16,7 @@
     "bench:sim": "node tools/bench/sim-bench.ts",
     "bench:load": "node tools/bench/load-bench.ts",
     "bench:tower": "npm run build:test && node tools/bench/tower-bench.ts",
+    "bench:motion": "npm run build:test && node tools/bench/motion-bench.ts",
     "bench:browser": "npm run build:test && node tools/bench/browser-bench.ts",
     "bot": "node tools/bots/run.ts",
     "build:test": "vite build --mode test --outDir dist-test",

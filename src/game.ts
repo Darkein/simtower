@@ -11,6 +11,7 @@ import { TICKS_PER_DAY } from './sim/time.ts'
 import type { Request } from './sim/requestTypes.ts'
 import type { GameEvent } from './sim/world.ts'
 import { Sound } from './audio/sound.ts'
+import { Playback } from './render/playback.ts'
 import { celebrate, forgetCelebrations, openStarMoment, settleGains } from './ui/guide/celebrations.ts'
 import { ROOM_OF_STEP } from './ui/guide/spots.ts'
 import { settings } from './storage/settings.ts'
@@ -78,11 +79,11 @@ export class Game {
     isSaveDamaged: false,
   })
   readonly sound = new Sound()
-  previous: Snapshot | undefined
+  readonly playback = new Playback()
+  /** The last one received: `playback` tells what is on screen. */
   current: Snapshot | undefined
   tick = 0
   peopleCount = 0
-  tickReceivedAt = 0
   ticksPerSecond = 0
   onStarted: ((isLoaded: boolean) => void) | undefined
   /** Set by main.ts: where the player looks. */
@@ -364,7 +365,7 @@ export class Game {
     switch (message.type) {
       case 'started':
         forgetCelebrations()
-        this.previous = undefined
+        this.playback.clear()
         this.current = undefined
         this.ui.selected = undefined
         this.ui.tool = undefined
@@ -388,14 +389,15 @@ export class Game {
       case 'building':
         this.building.value = message.view
         break
-      case 'tick':
-        if (this.previous) this.send({ type: 'returnBuffer', buffer: this.previous.buffer }, [this.previous.buffer])
-        this.previous = this.current
+      case 'tick': {
+        const { tick, peopleCount } = message
         this.current = new Snapshot(message.buffer)
-        this.tick = message.tick
-        this.peopleCount = message.peopleCount
-        this.tickReceivedAt = performance.now()
+        this.tick = tick
+        this.peopleCount = peopleCount
+        const unused = this.playback.receive({ tick, peopleCount, snapshot: this.current }, performance.now())
+        if (unused) this.send({ type: 'returnBuffer', buffer: unused.buffer }, [unused.buffer])
         break
+      }
       case 'status':
         this.status.value = message.status
         this.noteArrivals(message.status.requests)

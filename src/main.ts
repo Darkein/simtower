@@ -122,7 +122,7 @@ const movingCars = new Set<number>()
 
 /** A car that has just stopped on screen rings its bell. */
 function ringElevators(): void {
-  const { previous, current } = game
+  const { previous, current } = game.playback.shown
   const building = game.building.value
   if (!previous || !current || !building || game.ui.speed === 0) return
   for (const { id, x, carCount } of building.shafts) {
@@ -165,12 +165,14 @@ function drawFrame(startedAt: number): void {
   camera.update(now)
   view.update(now)
   if (isAtRest(now)) return
-  const elapsed = Math.min(LONGEST_FRAME_MS, now - lastFrameAt)
-  lastFrameAt = now
-  const { previous, current, ticksPerSecond } = game
-  const progress = ticksPerSecond === 0 ? 1 : Math.min(1, ((now - game.tickReceivedAt) / 1000) * ticksPerSecond)
+  // The time of the picture on the screen: its drawing starts more or less late.
+  const elapsed = Math.min(LONGEST_FRAME_MS, startedAt - lastFrameAt)
+  lastFrameAt = startedAt
+  const { playback, ticksPerSecond } = game
+  playback.advance(startedAt, elapsed, ticksPerSecond)
+  const { shown } = playback
   const isTitle = game.ui.dialog === 'title' && !game.status.value
-  const tick = isTitle ? (at(21, 30) + now * TITLE_TICKS_PER_MS) % TICKS_PER_DAY : game.tick + (ticksPerSecond === 0 ? 0 : progress)
+  const tick = isTitle ? (at(21, 30) + now * TITLE_TICKS_PER_MS) % TICKS_PER_DAY : playback.tick
   const status = game.status.value
   const place = status?.place ?? 'city'
   const weather = weatherOf(place, tick, status?.storm === 'now')
@@ -181,11 +183,11 @@ function drawFrame(startedAt: number): void {
   if (tower) {
     if (status && now - statusShownAt > STATUS_REFRESH_MS) {
       statusShownAt = now
-      tower.showStatus(status, current)
+      tower.showStatus(status, shown.current)
       ringElevators()
       game.sound.setAmbience(place, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
     }
-    tower.update({ previous, current, progress, peopleCount: game.peopleCount, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond, camera })
+    tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond: playback.pace, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
   }
   app.render()

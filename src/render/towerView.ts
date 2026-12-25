@@ -114,6 +114,7 @@ export class TowerView {
     this.structure.show(view)
     this.roomsView.show(this.rooms)
     this.crowd.showRooms(this.rooms, view)
+    this.lastSnapshot = undefined
     this.marksVersion++
   }
 
@@ -150,7 +151,7 @@ export class TowerView {
 
     if (current && current !== this.lastSnapshot) {
       this.lastSnapshot = current
-      this.crowd.readTick(current, frame.peopleCount, Math.floor(tick))
+      this.crowd.readTick(current, frame.peopleCount, Math.ceil(tick))
     }
     this.roomsView.updateLamps(tick, now, elapsed)
     if (farShare > 0) this.far.draw({ view, rooms: this.rooms, area, tick, night, sky: frame.sky, snapshot: current })

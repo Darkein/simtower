@@ -21,7 +21,8 @@ import type { SaveSlot, SavedView } from '../storage/saves.ts'
 
 export const TICKS_PER_SECOND_AT_X1 = 4
 export const MAX_CARS_PER_SHAFT = 8
-export const SNAPSHOT_BUFFERS = 4
+/** Five are kept by the display, the others are on their way. */
+export const SNAPSHOT_BUFFERS = 7
 /** Vertical positions are sent in thirds of a level, the progress of one tick on stairs. */
 export const Y_UNITS_PER_LEVEL = 3
 
