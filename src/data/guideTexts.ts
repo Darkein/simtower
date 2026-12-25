@@ -59,9 +59,9 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   janitor: {
     title: 'Un coup de balai',
     todo: 'Construis un local d’entretien.',
-    why: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Un seul local nettoie 40 pièces par nuit.',
+    why: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Les agents d’un local font une quarantaine de pièces par jour, davantage si elles sont proches.',
     reminder: 'Un local d’entretien.',
-    done: 'Le balai passera chaque nuit.',
+    done: 'Regarde tes agents aller nettoyer de pièce en pièce.',
     already: 'Tu as déjà pensé au ménage.',
   },
   sheet: {
@@ -75,7 +75,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   },
   reviews: {
     title: 'Ce qu’on dit de toi',
-    todo: 'Ouvre les avis et lis le premier.',
+    todo: 'Ouvre « Avis » et lis le premier.',
     waiting: 'Laisse passer le temps : le premier avis arrive après une visite au café.',
     waitingReminder: 'Un avis arrive : laisse passer le temps.',
     why: 'Les avis font ta réputation, et la réputation fait venir les gens. Chacun dit pourquoi il est content, ou non.',
@@ -176,9 +176,9 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
   overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },
-  breakdown: { title: 'Une cabine en panne', line: 'Elle repart seule, ou contre un dépannage.', body: 'Elle repart seule dans la journée. Tu peux payer un dépannage, et un local technique rend les pannes plus rares.' },
+  breakdown: { title: 'Une cabine en panne', line: 'Elle repart seule, ou contre un dépannage.', body: 'Elle repart seule dans la journée. Tu peux payer un dépannage. Les techniciens d’un local technique réparent sans rien demander.' },
   queue: { title: 'On fait la queue', line: 'Ajoute une cabine ou un ascenseur.', body: 'Le bon remède : une cabine de plus, ou un deuxième ascenseur. Le matin, tu peux aussi donner la priorité à la montée.' },
-  dirt: { title: 'Une pièce sale', line: 'Il manque peut-être un local d’entretien.', body: 'Le ménage passe chaque nuit à 3 h, 40 pièces par local. S’il en reste, construis un autre local d’entretien.' },
+  dirt: { title: 'Une pièce sale', line: 'Il manque peut-être un local d’entretien.', body: 'Les agents d’un local font une quarantaine de pièces par jour, moins s’ils vont loin. Construis un autre local près d’ici, ou un ascenseur de service.' },
   storm: { title: 'Une tempête arrive', line: 'Demain, moitié moins de visiteurs.', body: 'Demain, moitié moins de visiteurs. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
   season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
   project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },

@@ -8,6 +8,7 @@ import PriceChoice from '../content/PriceChoice.vue'
 import ProjectProgress from '../content/ProjectProgress.vue'
 import RoomFacts from '../content/RoomFacts.vue'
 import RoomProblems from '../content/RoomProblems.vue'
+import RoomReviews from '../content/RoomReviews.vue'
 import { useUi } from '../context.ts'
 import { useDemolition } from '../demolition.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -20,13 +21,13 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
-const { spec, name, about, subtitle, floorNumber, incident, closedText, project, refund } = useRoom(() => detail)
+const { spec, name, about, subtitle, floorNumber, incident, hasProblem, notes, project, refund } = useRoom(() => detail)
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
-/** Short, the sheet shows one thing to do: repair, or else the price. The noise is a matter of mood. */
-const hasProblem = computed(() => incident.value !== undefined || closedText.value !== undefined || !detail.isReachable)
-const isMoodShown = computed(() => !hasProblem.value || incident.value?.sign === 'noise')
+/** Short, the sheet shows one thing to do: repair, or else the price. The noise is a matter of mood, and a full room rather one of price. */
+const note = computed(() => notes.value[0]?.name)
+const isMoodShown = computed(() => (hasProblem.value ? incident.value?.sign === 'noise' : note.value !== 'full'))
 const isNoisy = computed(() => detail.factors.some(({ cause }) => cause === 'noise'))
 function showNoise(): void {
   game.openPanel('views')
@@ -46,13 +47,14 @@ function showNoise(): void {
         <ProjectProgress v-if="project" />
         <RoomFacts :detail="detail" />
         <PriceChoice v-if="spec.income > 0" :detail="detail" />
+        <RoomReviews :room="detail.id" />
         <DemolishRow v-if="refund !== undefined && !isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />
       </template>
       <template v-else>
         <MoodBlock v-if="isMoodShown" :detail="detail" is-short />
         <RoomProblems :detail="detail" is-short />
-        <PriceChoice v-if="spec.income > 0 && !hasProblem" :detail="detail" is-short />
-        <p v-if="spec.income === 0 && !hasProblem" class="second"><FineText :text="about" /></p>
+        <PriceChoice v-if="spec.income > 0 && !hasProblem && note !== 'breakdown'" :detail="detail" is-short />
+        <p v-if="spec.income === 0 && !hasProblem && !note" class="second"><FineText :text="about" /></p>
       </template>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>
@@ -63,11 +65,13 @@ function showNoise(): void {
 
 <style scoped>
 .stack { display: grid; gap: var(--s-s); }
+.unfolded .stack { gap: var(--s-m); }
 .short .stack :deep(.urgent) { min-height: var(--target); }
 .short .stack :deep(.urgent .digits) { --t: var(--n-m); }
 /* One thing to do at a time: the other problems wait in the unfolded sheet. */
 .short .stack :deep(.incident ~ p) { display: none; }
 .short .stack :deep(.incident) { font-size: var(--t-legend); }
+.short .stack :deep(.technician) { font-stretch: var(--w-snug); }
 @media (max-width: 339px) { .short .stack :deep(.lacking) { display: none; } }
 .link { justify-self: start; }
 </style>

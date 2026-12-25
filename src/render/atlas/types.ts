@@ -56,7 +56,7 @@ export interface RoomArt {
 export interface PersonArt {
   id: string
   /** Who this body can stand for. */
-  group: Public | 'staff' | FigureName
+  group: Public | 'staff' | 'cleaner' | 'technician' | FigureName
   isChild: boolean
   /** Every picture faces left. The anchor is the middle of the feet, or of the seat. */
   activities: Record<string, { frames: Frame[]; durations: number[]; anchorX: number; anchorY: number }>

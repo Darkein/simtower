@@ -6,24 +6,26 @@ import PriceChoice from '../content/PriceChoice.vue'
 import ProjectProgress from '../content/ProjectProgress.vue'
 import RoomFacts from '../content/RoomFacts.vue'
 import RoomProblems from '../content/RoomProblems.vue'
+import RoomReviews from '../content/RoomReviews.vue'
 import FineText from '../parts/FineText.vue'
 import { useDemolition } from '../demolition.ts'
 import { useRoom } from '../rooms.ts'
 import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
-const { spec, name, about, isLet, subtitle, place, floorNumber, project, refund } = useRoom(() => detail)
+const { spec, name, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 </script>
 
 <template>
-  <SideSheet :title="name" :subtitle="isLet ? subtitle : place" :floor="floorNumber">
+  <SideSheet :title="name" :subtitle="subtitle" :floor="floorNumber">
     <p class="about"><FineText :text="about" /></p>
     <RoomProblems :detail="detail" class="problems" />
     <MoodBlock :detail="detail" />
     <ProjectProgress v-if="project" />
     <RoomFacts :detail="detail" />
     <PriceChoice v-if="spec.income > 0" :detail="detail" />
+    <RoomReviews :room="detail.id" />
     <DemolishRow v-if="refund !== undefined" :refund="refund" :is-confirming="isConfirming" @demolish="demolish" />
   </SideSheet>
 </template>

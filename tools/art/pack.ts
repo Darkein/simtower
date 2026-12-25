@@ -47,10 +47,13 @@ function contentKey({ picture, left, top, width, height }: Trimmed): string {
 /** Collects pictures, stores identical ones once, then places them in shelves from the tallest to the lowest. */
 export class Packer {
   private readonly group: string
+  /** Its pictures touch each other in the tower. */
+  private readonly isTiled: boolean
   private readonly unique = new Map<string, Trimmed>()
 
-  constructor(group: string) {
+  constructor(group: string, isTiled = false) {
     this.group = group
+    this.isTiled = isTiled
   }
 
   /** The frame is filled by `pages`. */
@@ -100,6 +103,11 @@ export class Packer {
       }
       const page = new Pixels(PAGE_SIZE, bottom - GAP)
       for (const { trimmed, x, y } of placed) {
+        if (this.isTiled) {
+          // On the seam of two tiles, the graphics card may read just left of the second one, or just under the upper one: a hole would show there.
+          if (x > 0) copy(trimmed, page, x - 1, y)
+          if (y + trimmed.height < page.height) copy(trimmed, page, x, y + 1)
+        }
         copy(trimmed, page, x, y)
         for (const frame of trimmed.frames) Object.assign(frame, { page: name, x, y })
       }

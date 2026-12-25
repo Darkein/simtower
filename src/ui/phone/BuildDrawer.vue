@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { SHAFTS } from '../../data/catalog.ts'
 import { DEMOLISH_TEXTS, floorName, formatCount, formatMoney } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
-import { FAMILIES, designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
+import { designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
@@ -12,14 +12,29 @@ import DigitText from '../parts/DigitText.vue'
 import FineText from '../parts/FineText.vue'
 import { useRail } from '../rail.ts'
 import BottomSheet from './BottomSheet.vue'
+import CatalogCard from './CatalogCard.vue'
 import DecisionFoot from './DecisionFoot.vue'
+import { useFamilyTabs } from './familyTabs.ts'
+import FoldButton from './FoldButton.vue'
 
-/** Choose a card, place its ghost with the arrows, confirm. Nothing is built by accident. */
+/**
+ * Choose a card, place its ghost with the arrows, confirm. Nothing is built by accident.
+ * One row holds all the families; large, the drawer describes each piece.
+ */
 const { game, view, lookAt, centerCell, followGhost } = useUi()
-const { family, items, chosen, advice, choose } = useBuildItems()
+const { family, families, chosen, advice, choose } = useBuildItems()
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
+const sheet = useTemplateRef('sheet')
 const rail = useTemplateRef('rail')
-const { hidden, countHidden } = useRail(rail, () => `${family.value}-${isDemolishing.value}-${layout.width}`)
+const { hidden, countHidden } = useRail(rail, () => `${layout.width}`)
+const isUnfolded = ref(false)
+const { follow, goTo, restore, letGo } = useFamilyTabs(() => (isUnfolded.value ? sheet.value?.body : rail.value), family, () => isUnfolded.value)
+function followScroll(): void {
+  countHidden()
+  follow()
+}
+onMounted(restore)
+watch([isUnfolded, isDemolishing, () => layout.width], restore, { flush: 'post' })
 
 /** Rooms are placed from near. */
 onMounted(() => {
@@ -29,6 +44,7 @@ onMounted(() => {
 
 function pick(tool: Tool): void {
   choose(tool)
+  isUnfolded.value = false
   if (game.ui.tool) void nextTick(placeNear)
 }
 /** The very first lift goes beside the hall, where the hint shows it. */
@@ -48,9 +64,14 @@ async function confirm(): Promise<void> {
   if (await view.confirmGhost()) followGhost()
   setTimeout(() => (hasJustBuilt.value = false), DOUBLE_TAP_MS)
 }
-function openFamily(id: FamilyId): void {
+async function openFamily(id: FamilyId): Promise<void> {
   if (isDemolishing.value) game.setTool(undefined)
-  family.value = id
+  await nextTick()
+  goTo(id)
+}
+function demolish(): void {
+  isUnfolded.value = false
+  game.setTool({ kind: 'demolish' })
 }
 function giveUp(): void {
   view.cancelGhost()
@@ -68,23 +89,34 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 </script>
 
 <template>
-  <BottomSheet label="Construire" material="leather" is-low @close="game.openPanel(undefined)">
+  <BottomSheet ref="sheet" v-model:unfolded="isUnfolded" label="Construire" material="leather" :size="isDemolishing ? 'short' : 'both'" @scroll="follow" @close="game.openPanel(undefined)">
     <template #head>
-      <div class="families" role="tablist">
-        <button v-for="{ id, name, short, icon } in FAMILIES" :key="id" role="tab" :aria-label="name" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
-        <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="game.setTool({ kind: 'demolish' })"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
+      <div class="head">
+        <div class="families" role="tablist">
+          <button v-for="{ id, name, short, icon } in families" :key="id" role="tab" :aria-label="name" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
+          <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="demolish"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
+        </div>
+        <div v-if="!isDemolishing" class="advice">
+          <p><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
+          <FoldButton v-model="isUnfolded" folded-label="Agrandir" is-icon-only />
+        </div>
       </div>
     </template>
     <div v-if="isDemolishing" class="paper condemned">
       <p class="title">{{ condemned ? `${condemned.name}, ${floorName(condemned.floor).toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
       <p class="second">{{ condemned ? DEMOLISH_TEXTS.about : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
     </div>
-    <template v-else>
-      <div class="shelf" :class="{ 'more-before': hidden.before > 0, 'more-after': hidden.after > 0 }">
-        <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countHidden"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="pick(item.tool)" /></div>
+    <div v-else-if="isUnfolded" class="catalog" role="tabpanel" data-test="catalog" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
+      <section v-for="{ id, name, items } in families" :key="id" :data-family="id">
+        <h3 class="title">{{ name }}</h3>
+        <div class="cards"><CatalogCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="pick(item.tool)" /></div>
+      </section>
+    </div>
+    <div v-else class="shelf" :class="{ 'more-before': hidden.before > 0, 'more-after': hidden.after > 0 }">
+      <div ref="rail" class="rail" role="tabpanel" data-test="rail" @scroll.passive="followScroll" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
+        <section v-for="{ id, name, items } in families" :key="id" :data-family="id" :aria-label="name"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="pick(item.tool)" /></section>
       </div>
-      <p class="about"><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
-    </template>
+    </div>
     <template v-if="game.ui.tool" #foot>
       <DecisionFoot :cancel-label="isDemolishing ? 'Fermer' : 'Annuler'" @cancel="giveUp">
         <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />Démolir<DigitText v-if="condemned" :text="`+${formatMoney(condemned.refund)}`" /></button>
@@ -103,15 +135,26 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 .shelf { --before: 0px; --after: 0px; mask-image: linear-gradient(90deg, #0000, #000 var(--before), #000 calc(100% - var(--after)), #0000); }
 .more-before { --before: 26px; }
 .more-after { --after: 26px; }
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-s); padding: var(--s-s) var(--edge); overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scroll-padding: 28px; scrollbar-width: none; }
-.rail > * { min-width: 146px; scroll-snap-align: start; }
-.about { margin: 0 var(--pad-sheet) var(--s-s); text-align: center; text-wrap: balance; font-size: var(--t-legend); line-height: var(--lh-label); color: var(--soft); }
-.about b { font-weight: 600; color: var(--ivory); }
+.rail { display: flex; padding: var(--s-xs) 0 var(--s-m); overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+.rail section { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-s); padding: 0 var(--edge); }
+.rail section + section { border-left: 1px solid var(--line-strong); }
+.rail section > * { min-width: 146px; }
+.advice { display: flex; align-items: center; gap: var(--s-s); margin-left: var(--pad-sheet); }
+.advice p { flex: 1; font-size: var(--t-legend); line-height: var(--lh-label); color: var(--soft); }
+.advice b { font-weight: 600; color: var(--ivory); }
+.catalog { padding: 0 var(--edge) var(--s-l); }
+.catalog h3 { padding: var(--s-m) var(--s-s) var(--s-s); font-size: var(--t-title-s); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-s); }
 .condemned { margin: var(--s-s) var(--edge); padding: var(--s-s) var(--pad-card); }
 .condemned .title { font-size: var(--t-title-s); }
 .condemned .second { margin-top: var(--s-xs); font-size: var(--t-legend); }
 .landscape .families { grid-template-columns: repeat(3, 1fr); padding-top: var(--s-xs); }
 .landscape .families button { height: 44px; }
 .landscape .rail { padding-block: var(--s-xs); }
+/* Lying down, the height goes to the cards: they carry their own words, and each family its title. */
+.landscape .unfolded .head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: var(--s-s) var(--s-xs) 0 0; }
+.landscape .unfolded .families { grid-template-columns: repeat(6, 1fr); padding: 0 0 0 var(--s-xs); }
+.landscape .unfolded .families span, .landscape .unfolded .advice p { display: none; }
+.landscape .unfolded .advice { margin: 0; }
 .narrow .families button { font-stretch: var(--w-tight); }
 </style>

@@ -1,6 +1,7 @@
 import { STAIRS } from '../data/catalog.ts'
-import type { Building } from './building.ts'
-import { MAX_LEGS, UNITS_PER_CELL, type People } from './people.ts'
+import { isStaffRoom, type Building, type Room } from './building.ts'
+import { MAX_LEGS, UNITS_PER_CELL, isStaff, type People } from './people.ts'
+import type { Shaft } from './shaft.ts'
 
 export const WALK_UNITS_PER_TICK = 4 * UNITS_PER_CELL
 const MAX_CANDIDATES = 8
@@ -13,14 +14,21 @@ interface Route {
   rideTicks: number
 }
 
+/** The links that some people may take, and the routes already found between two levels. */
+interface Network {
+  linksAt: number[][]
+  cache: (Route[] | undefined)[]
+}
+
 /** A link is a shaft (id >= 0) or stairs (id < 0, encoded as -1 - index). */
 export const stairsLink = (index: number) => -1 - index
 export const stairsIndex = (link: number) => -1 - link
 
 export class Router {
   private readonly building: Building
-  private cache: (Route[] | undefined)[] = []
-  private linksAt: number[][] = []
+  private publicNetwork!: Network
+  /** With the service elevators; the same as the public one when there are none. */
+  private staffNetwork!: Network
   private hallLevels: boolean[] = []
 
   constructor(building: Building) {
@@ -29,20 +37,26 @@ export class Router {
   }
 
   reset(): void {
-    const { levels, shafts, stairs } = this.building
-    this.cache = new Array(levels * levels)
-    this.linksAt = Array.from({ length: levels }, () => [])
+    const { levels, shafts, publicShafts } = this.building
     this.hallLevels = Array.from({ length: levels }, (_, level) => this.building.isHallLevel(level))
+    this.publicNetwork = this.connect(publicShafts)
+    this.staffNetwork = publicShafts.length === shafts.length ? this.publicNetwork : this.connect(shafts)
+  }
+
+  private connect(shafts: Shaft[]): Network {
+    const { levels, stairs } = this.building
+    const linksAt: number[][] = Array.from({ length: levels }, () => [])
     for (const shaft of shafts) {
       for (let level = shaft.bottom; level <= shaft.top; level++) {
-        if (shaft.served[level]) this.linksAt[level].push(shaft.id)
+        if (shaft.served[level]) linksAt[level].push(shaft.id)
       }
     }
     stairs.forEach((flight, index) => {
       if (flight.isDemolished) return
-      this.linksAt[flight.bottom].push(stairsLink(index))
-      this.linksAt[flight.bottom + 1].push(stairsLink(index))
+      linksAt[flight.bottom].push(stairsLink(index))
+      linksAt[flight.bottom + 1].push(stairsLink(index))
     })
+    return { linksAt, cache: new Array(levels * levels) }
   }
 
   linkX(link: number): number {
@@ -56,9 +70,17 @@ export class Router {
     return !isDemolished && (level === bottom || level === bottom + 1)
   }
 
-  isReachable(level: number): boolean {
+  /** From the entrance, by those who use the room: only the staff goes to its own rooms. */
+  isReachable({ type, level }: Pick<Room, 'type' | 'level'>): boolean {
     const { groundLevel } = this.building
-    return level === groundLevel || this.routesBetween(groundLevel, level).length > 0
+    const network = isStaffRoom(type) ? this.staffNetwork : this.publicNetwork
+    return level === groundLevel || this.routesBetween(network, groundLevel, level).length > 0
+  }
+
+  /** Minutes that a trip would take now, or Infinity without a route. */
+  travelTicks(people: People, person: number, toLevel: number, toX: number): number {
+    if (people.level[person] === toLevel) return Math.abs(toX - people.x[person]) / WALK_UNITS_PER_TICK
+    return this.cheapestRoute(people, person, toLevel, toX, MAX_LEGS)?.cost ?? Infinity
   }
 
   /**
@@ -66,21 +88,10 @@ export class Router {
    * A lower maxLegs at each transfer guarantees that replanning never loops.
    */
   plan(people: People, person: number, toLevel: number, toX: number, maxLegs = MAX_LEGS): boolean {
-    const fromLevel = people.level[person]
     people.legIndex[person] = 0
     people.legCount[person] = 0
-    if (fromLevel === toLevel) return true
-
-    let best: Route | undefined
-    let bestCost = Infinity
-    for (const route of this.routesBetween(fromLevel, toLevel)) {
-      if (route.links.length > maxLegs) continue
-      const cost = this.currentCost(route, fromLevel, people.x[person], toX)
-      if (cost < bestCost) {
-        best = route
-        bestCost = cost
-      }
-    }
+    if (people.level[person] === toLevel) return true
+    const best = this.cheapestRoute(people, person, toLevel, toX, maxLegs)?.route
     if (!best) return false
 
     people.legCount[person] = best.links.length
@@ -89,6 +100,22 @@ export class Router {
       people.legExit[person * MAX_LEGS + leg] = best.exits[leg]
     }
     return true
+  }
+
+  private cheapestRoute(people: People, person: number, toLevel: number, toX: number, maxLegs: number): { route: Route; cost: number } | undefined {
+    const fromLevel = people.level[person]
+    const network = isStaff(people.role[person]) ? this.staffNetwork : this.publicNetwork
+    let best: Route | undefined
+    let bestCost = Infinity
+    for (const route of this.routesBetween(network, fromLevel, toLevel)) {
+      if (route.links.length > maxLegs) continue
+      const cost = this.currentCost(route, fromLevel, people.x[person], toX)
+      if (cost < bestCost) {
+        best = route
+        bestCost = cost
+      }
+    }
+    return best && { route: best, cost: bestCost }
   }
 
   private currentCost(route: Route, fromLevel: number, fromX: number, toX: number): number {
@@ -119,22 +146,23 @@ export class Router {
     return nextCar + (shaft.waitingTotal * ROUND_TRIP_ESTIMATE) / (Math.max(1, activeCars) * shaft.capacity)
   }
 
-  private routesBetween(from: number, to: number): Route[] {
+  private routesBetween(network: Network, from: number, to: number): Route[] {
     const key = from * this.building.levels + to
-    return (this.cache[key] ??= this.findRoutes(from, to))
+    return (network.cache[key] ??= this.findRoutes(network, from, to))
   }
 
-  private findRoutes(from: number, to: number): Route[] {
+  private findRoutes({ linksAt }: Network, from: number, to: number): Route[] {
     const routes: Route[] = []
     for (let legs = 1; legs <= MAX_LEGS; legs++) {
       const hasShorterRoute = routes.length > 0
       if (legs === MAX_LEGS && hasShorterRoute) break
-      this.extend(routes, from, to, [], [], legs, false)
+      this.extend(linksAt, routes, from, to, [], [], legs, false)
     }
     return routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES)
   }
 
   private extend(
+    linksAt: number[][],
     routes: Route[],
     from: number,
     to: number,
@@ -144,7 +172,7 @@ export class Router {
     mustUseStairs: boolean,
   ): void {
     const level = exits.at(-1) ?? from
-    for (const link of this.linksAt[level]) {
+    for (const link of linksAt[level]) {
       if (links.includes(link) || (mustUseStairs && link >= 0)) continue
       if (legsLeft === 1) {
         if (this.serves(link, to)) routes.push(this.makeRoute(from, [...links, link], [...exits, to]))
@@ -153,9 +181,9 @@ export class Router {
       for (let transfer = 0; transfer < this.building.levels; transfer++) {
         if (transfer === level || transfer === to || !this.serves(link, transfer)) continue
         const canChangeLift = link < 0 || this.hallLevels[transfer]
-        const hasStairs = this.linksAt[transfer].some((other) => other < 0)
+        const hasStairs = linksAt[transfer].some((other) => other < 0)
         if (!canChangeLift && !hasStairs) continue
-        this.extend(routes, from, to, [...links, link], [...exits, transfer], legsLeft - 1, !canChangeLift)
+        this.extend(linksAt, routes, from, to, [...links, link], [...exits, transfer], legsLeft - 1, !canChangeLift)
       }
     }
   }

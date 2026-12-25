@@ -62,7 +62,9 @@ export class Layer {
 
   flush(): void {
     for (const { container, shown, count } of this.batches.values()) {
-      shown.length = count
+      // Cutting the list at every frame is slow: what is left at its end stays there, transparent, until half of it is of no use.
+      if (count < shown.length / 2) shown.length = count
+      for (let index = count; index < shown.length; index++) shown[index].color = 0
       container.visible = count > 0
       container.update()
     }

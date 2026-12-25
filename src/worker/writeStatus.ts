@@ -4,19 +4,22 @@ import type { Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
 import { demandBalance, isRentalOccupant } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
-import { moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
-import { PersonState, Role } from '../sim/people.ts'
+import { breakdownOf, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
+import { PersonState, Role, isStaff } from '../sim/people.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
 import { guideView } from '../sim/guide.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
+import { repairPlace, repairState } from '../sim/repairs.ts'
 import { isAnswered } from '../sim/requests.ts'
+import type { Request } from '../sim/requestTypes.ts'
 import { currentNoise } from '../sim/survey.ts'
+import { tasksOf } from '../sim/tasks.ts'
 import { SLOTS, dayOf } from '../sim/time.ts'
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
-import { NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type Detail, type GameStatus, type Overlay, type RoomDetail, type ShaftDetail } from './protocol.ts'
+import { NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type RequestView, type RoomDetail, type ShaftDetail } from './protocol.ts'
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { size, rooms, stairs, shafts, slabStart, slabEnd } = world.building
@@ -37,6 +40,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
   const project = projectType(world)
   const isFinished = world.finishedAt !== -1
   const starGoals = starConditions(world)
+  const [cleanings, repairs] = [tasksOf(world, Role.Cleaner), tasksOf(world, Role.Technician)]
   const events = world.events
   world.events = []
   return {
@@ -60,7 +64,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     undoable: simulation.undoable,
     ledgers: world.ledgers,
     reviews: world.reviews,
-    requests: world.requests.filter((request) => !isAnswered(world, request)),
+    requests: world.requests.filter((request) => !isAnswered(world, request)).map((request) => viewRequest(world, request, repairs)),
     answeredRequests: world.requests.filter((request) => isAnswered(world, request)),
     closedRequests: world.closedRequests ?? [],
     guide: guideView(world),
@@ -71,9 +75,9 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     })).filter(({ room }) => room !== -1),
     averageMood: averageMoods(world),
     averageWait: averageWaitYesterday(world).minutes,
-    detail: selected && describe(world, selected),
+    detail: selected && describe(world, selected, repairs),
     roomMoods: Uint8Array.from(roomMoods(world), (mood) => (mood === undefined ? NO_MOOD : Math.round(mood))),
-    roomLooks: Uint8Array.from(world.building.rooms, (room) => roomFlags(world, room)),
+    roomLooks: Uint8Array.from(world.building.rooms, (room) => roomFlags(world, room, cleanings, repairs)),
     overlayLevels: overlay === 'none' ? new Uint8Array(0) : overlayLevels(world, overlay),
     brokenCars: world.building.shafts.map(({ brokenCars }) => brokenCars),
     events,
@@ -83,15 +87,26 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
 const roomOfEstablishment = (world: World, key: string) =>
   world.building.rooms.findIndex((room) => !room.isDemolished && establishmentKey(room) === key)
 
-function roomFlags(world: World, room: Room): number {
+type Tasks = ReadonlyMap<number, boolean>
+
+function viewRequest(world: World, request: Request, repairs: Tasks): RequestView {
+  const place = repairPlace(request)
+  return { ...request, repair: place === undefined ? undefined : repairState(world, place, repairs) }
+}
+
+function roomFlags(world: World, room: Room, cleanings: Tasks, repairs: Tasks): number {
   const { use } = roomSpec(room.type)
+  const isNeglected = breakdownOf(world, room.id) && repairState(world, room.id, repairs) === 'nobody'
   const isOccupied = room.occupants > 0 || (use !== 'rental' && use !== 'hotel')
   return (
     (isOccupied ? RoomFlag.Occupied : 0) |
     (room.present > 0 ? RoomFlag.Present : 0) |
     (room.dirt >= DIRTY_FROM ? RoomFlag.Dirty : 0) |
     (room.closedUntil > world.tick ? RoomFlag.Closed : 0) |
-    (room.isReachable ? 0 : RoomFlag.Unreachable)
+    (room.isReachable ? 0 : RoomFlag.Unreachable) |
+    (cleanings.get(room.id) ? RoomFlag.Cleaning : 0) |
+    (repairs.get(room.id) ? RoomFlag.Repairing : 0) |
+    (isNeglected ? RoomFlag.Neglected : 0)
   )
 }
 
@@ -99,7 +114,7 @@ function averageMoods(world: World): GameStatus['averageMood'] {
   const { people } = world
   const sums = PUBLICS.map((name) => ({ public: name, mood: 0, count: 0 }))
   for (let person = 0; person < people.count; person++) {
-    if (people.state[person] === PersonState.Free || people.role[person] === Role.Figure) continue
+    if (people.state[person] === PersonState.Free || people.role[person] === Role.Figure || isStaff(people.role[person])) continue
     const group = sums[people.public[person]]
     group.mood += people.mood[person]
     group.count++
@@ -107,7 +122,7 @@ function averageMoods(world: World): GameStatus['averageMood'] {
   return sums.map((group) => ({ ...group, mood: group.count === 0 ? 0 : Math.round(group.mood / group.count) }))
 }
 
-function describe(world: World, { kind, id }: Target): Detail | undefined {
+function describe(world: World, { kind, id }: Target, repairs: Tasks): Detail | undefined {
   const { building } = world
   if (kind === 'stairs') {
     const flight = building.stairs[id]
@@ -118,16 +133,16 @@ function describe(world: World, { kind, id }: Target): Detail | undefined {
     return shaft && !shaft.isDemolished ? describeShaft(world, shaft) : undefined
   }
   const room = building.rooms[id]
-  return room && !room.isDemolished ? describeRoom(world, room) : undefined
+  return room && !room.isDemolished ? describeRoom(world, room, repairs) : undefined
 }
 
-function describeRoom(world: World, room: Room): RoomDetail {
+function describeRoom(world: World, room: Room, repairs: Tasks): RoomDetail {
   const { people } = world
   const totals = new Map<MoodFactor['cause'], number>()
   let users = 0
   let moods = 0
   for (let person = 0; person < people.count; person++) {
-    const isUser = people.home[person] === room.id && people.state[person] !== PersonState.Free && people.role[person] !== Role.Figure
+    const isUser = people.home[person] === room.id && people.state[person] !== PersonState.Free && people.role[person] !== Role.Figure && !isStaff(people.role[person])
     const isInside = people.phase[person] > 0 || isRentalOccupant(people.role[person])
     if (!isUser || !isInside || people.role[person] === Role.Leaving) continue
     const factors = moodFactors(world, person, room)
@@ -136,6 +151,7 @@ function describeRoom(world: World, room: Room): RoomDetail {
     for (const { cause, points } of factors) totals.set(cause, (totals.get(cause) ?? 0) + points)
   }
   const factors = Array.from(totals, ([cause, points]) => ({ cause, points: Math.round(points / users) }))
+  const breakdown = breakdownOf(world, room.id)
   return {
     kind: 'room',
     id: room.id,
@@ -148,6 +164,13 @@ function describeRoom(world: World, room: Room): RoomDetail {
     audience: room.audience,
     clientsToday: room.clientsToday,
     clientsYesterday: room.clientsYesterday,
+    seats: roomSpec(room.type).seats,
+    takenSeats: room.present + world.comingTo[room.id],
+    clientsOnTheWay: world.comingTo[room.id],
+    refusedToday: room.refusedToday ?? 0,
+    refusedYesterday: room.refusedYesterday ?? 0,
+    crew: describeCrew(world, room),
+    breakdown: breakdown && { kind: breakdown.kind, repair: repairState(world, room.id, repairs), minutesLeft: breakdown.until - world.tick },
     revenueToday: room.revenueToday,
     revenueYesterday: room.revenueYesterday,
     rating: world.ratingOf(room),
@@ -155,6 +178,19 @@ function describeRoom(world: World, room: Room): RoomDetail {
     dirt: room.dirt,
     mood: users === 0 ? undefined : Math.round(moods / users),
     factors: factors.filter(({ points }) => points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
+  }
+}
+
+function describeCrew(world: World, { id, crew }: Room): CrewView | undefined {
+  if (!crew) return undefined
+  const { jobs, workMinutes, travelMinutes } = crew
+  const travel = travelMinutes[0] + travelMinutes[1]
+  const total = travel + workMinutes[0] + workMinutes[1]
+  return {
+    size: world.staff.filter((person) => world.people.home[person] === id).length,
+    jobsToday: jobs[0],
+    jobsYesterday: jobs[1],
+    travelPercent: total === 0 ? undefined : Math.round((100 * travel) / total),
   }
 }
 
@@ -191,14 +227,14 @@ function describeShaft(world: World, shaft: Shaft): ShaftDetail {
 const NOISE_LEVEL = { low: 1, medium: 2, high: 3 }
 
 function overlayLevels(world: World, overlay: Overlay): Uint8Array {
-  const { rooms, levels, shafts } = world.building
+  const { rooms, levels, publicShafts } = world.building
   if (overlay === 'noise') return Uint8Array.from(rooms, (room) => (roomSpec(room.type).income > 0 ? NOISE_LEVEL[currentNoise(world, room)] : 0))
   if (overlay === 'dirt') return Uint8Array.from(rooms, ({ dirt }) => (dirt >= DIRTY_FROM ? 3 : dirt > 0 ? 2 : 1))
   if (overlay === 'traffic') {
     const waitOfLevel = Array.from({ length: levels }, (_, level) => {
       let minutes = 0
       let boardings = 0
-      for (const { levelWait, levelBoardings } of shafts) {
+      for (const { levelWait, levelBoardings } of publicShafts) {
         for (const index of [level, levels + level]) {
           minutes += levelWait[index]
           boardings += levelBoardings[index]

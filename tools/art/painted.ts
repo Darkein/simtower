@@ -1,5 +1,4 @@
-import type { Public } from '../../src/data/catalog.ts'
-import type { FigureName } from '../../src/data/figures.ts'
+import type { PersonArt } from '../../src/render/atlas/types.ts'
 
 /** A picture before it is trimmed and placed in a page: straight RGBA, 4 bytes per pixel. `Pixels` from engine.ts is one. */
 export interface Picture {
@@ -11,7 +10,7 @@ export interface Picture {
 /** What tools/art/people gives to bake.ts, one per body. */
 export interface PaintedPerson {
   id: string
-  group: Public | 'staff' | FigureName
+  group: PersonArt['group']
   isChild: boolean
   /** Every picture faces left. The anchor is counted in the untrimmed picture. */
   activities: Record<string, { pictures: Picture[]; durations: number[]; anchorX: number; anchorY: number }>

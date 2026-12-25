@@ -3,7 +3,7 @@ import type { Insets, ScreenRect, ViewApi } from '../render/viewApi.ts'
 import type { Target } from '../sim/commands.ts'
 
 type Side = keyof Insets
-export type CoverDirective = Directive<HTMLElement, Side>
+export type CoverDirective = Directive<HTMLElement, Side, 'lightly'>
 
 /** Panels open a moment after the click that asks for them: until then, the view aims again at the same place. */
 const AIM_MS = 900
@@ -18,39 +18,47 @@ const EDGE_PX = 40
 
 /** Knows which panels hide the tower, and keeps what the player asked for out from under them. */
 export function createCovers(view: ViewApi) {
-  const panels = new Map<HTMLElement, Side>()
+  const panels = new Map<HTMLElement, { side: Side; isLight: boolean }>()
   let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
   let isPlanned = false
+  let isHeld = false
   let aim: { look: () => void; until: number } | undefined
 
   function tellView(): void {
     isPlanned = false
     insets = { top: 0, right: 0, bottom: 0, left: 0 }
-    for (const [panel, side] of panels) {
+    const viewInsets = { ...insets }
+    for (const [panel, { side, isLight }] of panels) {
       const { top, right, bottom, left } = panel.getBoundingClientRect()
       const covered = { top: bottom, right: window.innerWidth - left, bottom: window.innerHeight - top, left: right }[side]
       insets[side] = Math.max(insets[side], Math.round(covered))
+      if (!isLight) viewInsets[side] = Math.max(viewInsets[side], Math.round(covered))
     }
-    view.setInsets(insets)
+    view.setInsets(viewInsets)
     if (aim && performance.now() < aim.until) aim.look()
   }
   function plan(): void {
-    if (isPlanned) return
+    if (isPlanned || isHeld) return
     isPlanned = true
     requestAnimationFrame(tellView)
+  }
+  /** While a sheet follows a finger, the tower must not move at every frame: the view hears about it once the sheet has settled. */
+  function holdInsets(hold: boolean): void {
+    isHeld = hold
+    plan()
   }
   const observer = new ResizeObserver(plan)
   window.addEventListener('resize', plan)
 
   const vCover: CoverDirective = {
-    mounted(panel, { value }) {
-      panels.set(panel, value)
+    mounted(panel, { value: side, modifiers }) {
+      panels.set(panel, { side, isLight: modifiers.lightly === true })
       observer.observe(panel)
       plan()
     },
-    updated(panel, { value, oldValue }) {
-      if (value === oldValue) return
-      panels.set(panel, value)
+    updated(panel, { value: side, oldValue }) {
+      if (side === oldValue) return
+      panels.get(panel)!.side = side
       plan()
     },
     unmounted(panel) {
@@ -119,6 +127,6 @@ export function createCovers(view: ViewApi) {
     lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + Math.min(area.height, free.bottom - free.top) / 2)))
   }
 
-  return { vCover, lookAt, keepInSight, centerCell, freeHeight, freeWidth, scrollAtEdge, followGhost }
+  return { vCover, holdInsets, lookAt, keepInSight, centerCell, freeHeight, freeWidth, scrollAtEdge, followGhost }
 }
 export type Covers = ReturnType<typeof createCovers>

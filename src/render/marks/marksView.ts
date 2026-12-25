@@ -30,6 +30,8 @@ const HATCH_PX = 60
 
 interface Marks {
   problems: readonly TowerProblem[]
+  /** A calm sign, without a frame. */
+  repairs: readonly TowerProblem[]
   /** One per room id: 0 no data, 1 good, 2 average, 3 bad. Empty in the normal view. */
   levels: Uint8Array
   rooms: readonly PlacedRoom[]
@@ -39,6 +41,9 @@ interface Marks {
   /** How present the far view is, from 0 to 1. */
   farShare: number
 }
+
+/** Each problem has its own sign, on the corner of its room where it hides nobody. */
+export const hasCornerSigns = (zoom: number) => zoom * LEVEL_PX >= SMALLEST_SIGNED_FLOOR
 
 /** How long a part of the tower shines after a success. */
 const GLOW_MS = 2600
@@ -70,12 +75,11 @@ export class MarksView {
   }
 
   /** To call only when something changed: problems, view levels or zoom. */
-  showProblems({ problems, levels, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
+  showProblems({ problems, repairs, levels, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
     const line = Math.min(2, Math.max(1, zoom)) / zoom
     this.frames.clear()
     this.signs.clear()
     const hasLevels = levels.length > 0
-    const hasRoomForSigns = zoom * LEVEL_PX >= SMALLEST_SIGNED_FLOOR
     if (hasLevels) this.showLevels(levels, rooms, slabs, line, zoom)
     else {
       const block = colorFrom(ALERT_RGB, farShare)
@@ -83,8 +87,9 @@ export class MarksView {
         if (farShare > 0) this.frames.addRectangle(area.x, area.y, area.width, area.height, block)
         this.addFrame(area, ALERT, line)
       }
-      if (hasRoomForSigns) for (const problem of problems) this.addCornerSign(problem, peopleIn, zoom)
-      else if (!this.hasOwnFarLabels) this.showGroups(problems, zoom, farShare > 0.5)
+      const signed = [...problems, ...repairs]
+      if (hasCornerSigns(zoom)) for (const problem of signed) this.addCornerSign(problem, peopleIn, zoom)
+      else if (!this.hasOwnFarLabels) this.showGroups(signed, zoom, farShare > 0.5)
     }
     this.frames.flush()
     this.signs.flush()
@@ -102,7 +107,7 @@ export class MarksView {
       const color = isBad ? ALERT : AVERAGE
       this.addHatch(inside, isBad, (color & 0xffffff) | 0x73000000)
       this.addFrame(inside, color, line * 0.8)
-      if (zoom * LEVEL_PX >= SMALLEST_SIGNED_FLOOR) this.addSign(isBad ? 'bad' : 'average', x + size * 0.55, y + size * 0.55, isBad ? size : size * 0.85)
+      if (hasCornerSigns(zoom)) this.addSign(isBad ? 'bad' : 'average', x + size * 0.55, y + size * 0.55, isBad ? size : size * 0.85)
     }
   }
 
@@ -152,7 +157,7 @@ export class MarksView {
   }
 
   /** On a corner of the frame, where it hides nobody. */
-  private addCornerSign({ key, kind, area, target }: TowerProblem, peopleIn: (room: number) => number[], zoom: number): void {
+  private addCornerSign({ key, kind, isInHand, area, target }: TowerProblem, peopleIn: (room: number) => number[], zoom: number): void {
     const size = signSize(zoom)
     const spread = size * 0.2
     const corners = [area.x + spread, area.x + area.width - spread, area.x + area.width / 2]
@@ -161,7 +166,7 @@ export class MarksView {
     const current = this.corners.get(key) ?? 0
     const corner = isHiding(corners[current]) ? Math.max(0, corners.findIndex((x) => !isHiding(x))) : current
     this.corners.set(key, corner)
-    this.addSign(kind, corners[corner], area.y, size)
+    this.addSign(isInHand ? 'repair' : kind, corners[corner], area.y, size)
   }
 
   private addSign(name: SignName, x: number, y: number, size: number): void {
@@ -171,8 +176,9 @@ export class MarksView {
 
   /** From afar, neighbours with the same problem share a sign and a number: beside them, or on a slab while people can be seen. */
   private showGroups(problems: readonly TowerProblem[], zoom: number, isFar: boolean): void {
-    const groups: { kind: TowerProblem['kind']; x: number; y: number; left: number; right: number; top: number; count: number }[] = []
-    for (const { kind, area } of problems) {
+    const groups: { kind: SignName; x: number; y: number; left: number; right: number; top: number; count: number }[] = []
+    for (const { kind: problemKind, isInHand, area } of problems) {
+      const kind = isInHand ? 'repair' : problemKind
       const x = area.x + area.width / 2
       const y = area.y + area.height / 2
       const group = groups.find((other) => other.kind === kind && Math.hypot(other.x - x, other.y - y) * zoom < GROUP_DISTANCE)

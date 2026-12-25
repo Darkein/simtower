@@ -22,7 +22,7 @@ const { game, vCover } = useUi()
 const status = useStatus()
 const { clock, day, place, weekPart, weather, dailyResult, otherGoals, aim } = useSummary()
 const { canChoosePolicy, canTakeLoan } = useOffers()
-const { cards, placelessIncident } = useRequests()
+const { cards, countLabel, newMark, placelessIncident } = useRequests()
 const { toggleRequests, closeRequests } = useWholeTower()
 const hasOffer = computed(() => canChoosePolicy.value || canTakeLoan.value)
 const isTight = computed(() => hasOffer.value || (layout.isCompact && aim.value.details.length === 0 && otherGoals.value.length > 1))
@@ -63,7 +63,7 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
       <KeyBoard />
       <div>
         <div class="pile">
-          <button class="rank" data-test="open-requests" :aria-pressed="game.ui.panel === 'requests'" :aria-label="`${cards.length} ${cards.length > 1 ? 'demandes' : 'demande'}${placelessIncident ? `, dont un incident : ${placelessIncident}` : ''}`" @click="toggleRequests"><AppIcon name="requests" /><DigitText :text="cards.length" data-test="request-count" /><span>{{ cards.length > 1 ? 'Demandes' : 'Demande' }}</span><span v-if="placelessIncident" class="placeless" :title="placelessIncident">!</span></button>
+          <button class="rank" data-test="open-requests" :aria-pressed="game.ui.panel === 'requests'" :aria-label="`${countLabel}${placelessIncident ? `, dont un incident : ${placelessIncident}` : ''}`" @click="toggleRequests"><AppIcon name="requests" /><DigitText :text="cards.length" :class="newMark" data-test="request-count" /><span>{{ cards.length > 1 ? 'Demandes' : 'Demande' }}</span><span v-if="placelessIncident" class="placeless" :title="placelessIncident">!</span></button>
           <button class="rank" data-test="open-reviews" :aria-pressed="game.ui.panel === 'reviews'" @click="toggle('reviews')"><AppIcon name="reviews" /><span>Avis</span></button>
           <button class="rank" data-test="open-views" :aria-pressed="game.ui.panel === 'views'" @click="toggle('views')"><AppIcon name="views" /><span>Vue {{ OVERLAY_TEXTS[game.ui.overlay].name.toLowerCase() }}</span></button>
         </div>
@@ -102,6 +102,9 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
 .rank { display: flex; align-items: center; gap: var(--s-s); width: 100%; min-height: var(--target); padding: 0 var(--s-s) 0 0; font-size: var(--t-strong); border-radius: var(--radius); }
 .rank + .rank { border-top: 1px solid var(--line); }
 .rank .digits { --t: var(--n-l); margin: -4px 0 0 2px; }
+/* Until they are read. */
+.rank :is(.new, .pressing) { padding: var(--s-xs); color: var(--ink); background: var(--brass); border-radius: var(--radius); }
+.rank .pressing { color: var(--alert-ink); background: var(--alert-fill); box-shadow: 0 0 0 1.5px var(--rim); }
 .rank > .icon { width: 26px; height: 26px; color: var(--lamp); }
 .rank:hover { background: #ffe9c414; }
 .rank:active { background: #0004; }

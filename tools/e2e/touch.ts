@@ -1,7 +1,7 @@
 /** Fingers on a phone, then a wheel on a computer: moving, zooming, selecting and building, and never building by accident. */
 import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
-import { openGame } from '../bench/openGame.ts'
+import { loadSave, openGame } from '../bench/openGame.ts'
 
 type Point = { x: number; y: number }
 
@@ -26,6 +26,46 @@ const state = (page: Page) => page.evaluate(() => {
     placement: placement && { ...placement, command: placement.command && { ...placement.command } }, ghost: view.ghostRect(),
   }
 })
+
+/** The zoom of every frame while something moves the view. */
+async function recordZooms(page: Page, move: () => Promise<void>): Promise<number[]> {
+  await page.evaluate(() => {
+    const zooms: number[] = []
+    const follow = () => {
+      zooms.push(window.testApi.camera.zoom)
+      if (window.recordedZooms === zooms) requestAnimationFrame(follow)
+    }
+    window.recordedZooms = zooms
+    follow()
+  })
+  await move()
+  return page.evaluate(() => {
+    const zooms = window.recordedZooms!
+    window.recordedZooms = undefined
+    return zooms
+  })
+}
+/** How many times a move that starts by zooming out turns back. */
+function countReturns(zooms: number[]): number {
+  let returns = 0
+  let direction = -1
+  for (const [index, zoom] of zooms.entries()) {
+    const change = zoom / (zooms[index - 1] ?? zoom) - 1
+    if (Math.abs(change) < 0.0001 || Math.sign(change) === direction) continue
+    direction = -direction
+    returns++
+  }
+  return returns
+}
+
+declare global {
+  interface Window {
+    recordedZooms?: number[]
+  }
+}
+
+/** A low and wide tower: the labels around the whole of it change the zoom that fits. */
+const WIDE_TOWER = 'sauvegardes/avant-2-etoiles.json'
 
 const { page, errors, close } = await openGame('', 'phone')
 const session = await page.context().newCDPSession(page)
@@ -173,6 +213,38 @@ await page.waitForTimeout(700)
 const close3 = await state(page)
 assert.ok(Math.abs(close3.zoom * 3 - Math.round(close3.zoom * 3)) < 0.001, `zoom settles on whole device pixels, ${close3.zoom}`)
 assert.equal(close3.selected, undefined, 'a pinch selects nothing')
+
+await page.setViewportSize({ width: 360, height: 645 })
+await loadSave(page, WIDE_TOWER)
+await page.waitForTimeout(1000)
+const fingers = (gap: number): Point[] => [{ x: 180, y: 300 - gap / 2 }, { x: 180, y: 300 + gap / 2 }]
+async function spreadFingers(from: number, to: number): Promise<void> {
+  for (let step = 1; step <= 40; step++) {
+    await touch('touchMove', fingers(from + ((to - from) * step) / 40))
+    await page.waitForTimeout(16)
+  }
+}
+const pinchedOut = await recordZooms(page, async () => {
+  await touch('touchStart', fingers(440))
+  await spreadFingers(440, 140)
+  await spreadFingers(140, 40)
+  await page.waitForTimeout(400)
+})
+assert.equal(countReturns(pinchedOut), 0, 'under the fingers, the zoom never goes back by itself')
+const released = await recordZooms(page, async () => {
+  await touch('touchEnd', [])
+  await page.waitForTimeout(1500)
+})
+assert.equal(countReturns(released), 0, 'the view settles once')
+assert.ok((await state(page)).isWhole, 'pinching past the smallest zoom shows the whole tower')
+await page.evaluate(() => window.testApi.view.zoomBy(1))
+await page.waitForTimeout(900)
+const overview = await state(page)
+assert.ok(Math.abs(overview.zoom * 3 - 0.5) < 0.001 && !overview.isWhole, `one step before the whole tower, ${overview.zoom}`)
+await drag(fingers(200), fingers(190))
+assert.equal((await state(page)).zoom, overview.zoom, 'the view stays on this step')
+await drag(fingers(200), fingers(400))
+assert.ok(Math.abs((await state(page)).zoom * 3 - 1) < 0.001, 'spreading the fingers goes to the next one')
 await close()
 assert.deepEqual(errors, [])
 
@@ -189,6 +261,23 @@ await desktop.page.waitForTimeout(700)
 const wheeled = await state(desktop.page)
 assert.ok(wheeled.zoom > 1 && Number.isInteger(wheeled.zoom), `the wheel settles on a crisp step, ${wheeled.zoom}`)
 assert.ok(Math.abs((await under()) - before) < 2, 'the point under the mouse stays there')
+await loadSave(desktop.page, WIDE_TOWER)
+await desktop.page.waitForTimeout(1000)
+const wheeledOut = await recordZooms(desktop.page, async () => {
+  for (let notch = 0; notch < 14; notch++) {
+    await desktop.page.mouse.wheel(0, 120)
+    await desktop.page.waitForTimeout(notch % 2 ? 60 : 240)
+  }
+  await desktop.page.waitForTimeout(700)
+})
+// The tower fits a little larger once the panels leave it more room.
+assert.ok(countReturns(wheeledOut) <= 1, 'the wheel does not make the zoom go back and forth')
+assert.ok((await state(desktop.page)).isWhole)
+await desktop.page.evaluate(() => window.testApi.setSpeed(0))
+await desktop.page.waitForTimeout(3500)
+const paused = await desktop.page.screenshot()
+await desktop.page.waitForTimeout(500)
+assert.ok(paused.equals(await desktop.page.screenshot()), 'in pause, the outside stands still too')
 await desktop.close()
 assert.deepEqual(desktop.errors, [])
 console.log('touch and wheel: everything passed')

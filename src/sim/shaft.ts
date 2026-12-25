@@ -83,6 +83,17 @@ export class Shaft {
     return this.carCount - this.brokenCars
   }
 
+  /** Where the last car, the one that breaks down, is repaired: the served floor closest to it. */
+  get repairLevel(): number {
+    const carLevel = this.carLevel[this.carCount - 1]
+    let nearest = this.served.indexOf(1)
+    if (nearest === -1) return this.bottom
+    for (let level = nearest; level <= this.top; level++) {
+      if (this.served[level] && Math.abs(level - carLevel) < Math.abs(nearest - carLevel)) nearest = level
+    }
+    return nearest
+  }
+
   recordWait(slot: number, level: number, minutes: number): void {
     this.slotWait[slot] += minutes
     this.slotBoardings[slot]++

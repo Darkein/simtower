@@ -10,6 +10,8 @@ import { isStormy, seasonPercent } from './weather.ts'
 import type { World } from './world.ts'
 
 const LAST_MOVE_IN = at(17)
+/** Farther than any floor. */
+const FULL_ROOM_DISTANCE = 1000
 /** Figures who bring more people of their own public once their story is over. */
 const AMBASSADORS = ['ines', 'tanaka', 'lopes', 'colette'] as const
 
@@ -212,26 +214,44 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
   })
 }
 
-/** A client room that still has a free place now, close to the given level. */
-export function findClientRoom(world: World, nearLevel: number, isFoodOnly: boolean): number {
+/** A free place at this very moment, once those on their way have come. */
+export const hasFreeSeat = (world: World, room: Room): boolean =>
+  room.present + world.comingTo[room.id] < (roomSpec(room.type).seats ?? Infinity)
+
+export const countRefusal = (room: Room) => {
+  room.refusedToday = (room.refusedToday ?? 0) + 1
+}
+
+/** A client room open now that still takes people today, close to the given level. One with a free seat comes before any full one. */
+export function closestClientRoom(world: World, nearLevel: number, isWanted: (type: RoomType) => boolean): Room | undefined {
   const { rng, building, tick } = world
   const time = timeOfDay(tick)
+  const isOpen = (type: RoomType) => roomSpec(type).openings?.some(([from, to]) => time >= at(from) && time < at(to))
+  const types = new Set(ROOM_TYPES.filter((type) => isWanted(type) && isOpen(type)))
   let best: Room | undefined
   let bestDistance = Infinity
   for (const room of building.rooms) {
-    if (room.isDemolished || !room.isReachable || room.closedUntil > tick) continue
-    const { use, isFood, openings, capacity } = roomSpec(room.type)
-    if (use !== 'client' || (isFoodOnly && !isFood) || room.bookedToday >= capacity) continue
-    if (!openings?.some(([from, to]) => time >= at(from) && time < at(to))) continue
-    const distance = Math.abs(room.level - nearLevel) + rng.between(0, 12)
+    if (!types.has(room.type) || room.isDemolished || !room.isReachable || room.closedUntil > tick) continue
+    if (room.bookedToday >= roomSpec(room.type).capacity) continue
+    const distance = Math.abs(room.level - nearLevel) + rng.between(0, 12) + (hasFreeSeat(world, room) ? 0 : FULL_ROOM_DISTANCE)
     if (distance < bestDistance) {
       best = room
       bestDistance = distance
     }
   }
-  if (!best) return OUTSIDE_ROOM
-  best.bookedToday++
-  return best.id
+  return best
+}
+
+/** Books a place for somebody of the tower, before the trip: nobody crosses it for nothing. */
+export function findClientRoom(world: World, nearLevel: number, isFoodOnly: boolean): number {
+  const room = closestClientRoom(world, nearLevel, (type) => !isFoodOnly || roomSpec(type).isFood === true)
+  if (!room) return OUTSIDE_ROOM
+  if (!hasFreeSeat(world, room)) {
+    countRefusal(room)
+    return OUTSIDE_ROOM
+  }
+  room.bookedToday++
+  return room.id
 }
 
 /** People per day who want a room type in the whole tower, and the places offered to them. */

@@ -93,6 +93,16 @@ export class TowerAtlas {
     return this.parts.get(name)
   }
 
+  /** Averages the pixels instead of leaving some out: clean at half the size only, where no seam shows between two pictures. */
+  smooth(isSmooth: boolean): void {
+    const scaleMode = isSmooth ? 'linear' : 'nearest'
+    for (const { style } of this.sources.values()) {
+      if (style.scaleMode === scaleMode) continue
+      style.scaleMode = scaleMode
+      style.update()
+    }
+  }
+
   private allStates(frames: Record<LightState, Frame>): Record<LightState, Picture> {
     return Object.fromEntries(LIGHT_STATES.map((state) => [state, this.picture(frames[state])])) as Record<LightState, Picture>
   }

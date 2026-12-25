@@ -95,6 +95,7 @@ export class RoomsView {
     if (this.hasFlag(room.id, RoomFlag.Closed | RoomFlag.Unreachable) || this.isSite(room)) return false
     const { use } = roomSpec(room.type)
     if (use === 'hall' || use === 'service' || use === 'project') return true
+    if (this.hasFlag(room.id, RoomFlag.Cleaning | RoomFlag.Repairing)) return true
     return this.hasFlag(room.id, RoomFlag.Present) && !isAsleep(room, tick)
   }
 

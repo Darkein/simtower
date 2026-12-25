@@ -20,7 +20,7 @@ const { goals, aim, place, weekPart } = useSummary()
 </script>
 
 <template>
-  <BottomSheet label="Bilan" :can-fold="false" @close="game.ui.dialog = undefined">
+  <BottomSheet label="Bilan" size="large" @close="game.ui.dialog = undefined">
     <template #head><SheetHead title="Bilan" :subtitle="`${place}, ${weekPart}`"><div class="rank"><StarRow :star="status.star" /><p class="second">Population <DigitText :text="formatCount(status.population)" size="s" /></p></div></SheetHead></template>
     <h3 class="title">Les 3 derniers jours</h3>
     <LedgerTable />

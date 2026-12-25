@@ -1,63 +1,73 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watchEffect } from 'vue'
 import { useUi } from '../context.ts'
-import { layout } from '../layout.ts'
+import { isSheetLarge, layout } from '../layout.ts'
+import { usePulledSheet } from './pulledSheet.ts'
 import SheetFoot from './SheetFoot.vue'
 import UndoButton from './UndoButton.vue'
 
 /**
- * A sheet above the thumb. Short, it leaves more than half of the screen to the tower; unfolded, only one or two floors.
- * Its handle slides: up unfolds, down folds, and down again closes.
+ * A sheet above the thumb. Short, it leaves more than half of the screen to the tower; large, only one or two floors.
+ * It follows the finger that pulls its head. The handle is there when it has both sizes.
  */
-/** `canFold` false: always unfolded. `isLow`: never unfolded. */
-const { canFold = true, isLow = false } = defineProps<{ label: string; material?: 'paper' | 'leather'; canFold?: boolean; isLow?: boolean }>()
+const { size = 'both' } = defineProps<{ label: string; material?: 'paper' | 'leather'; size?: 'both' | 'short' | 'large' }>()
 const isUnfolded = defineModel<boolean>('unfolded', { default: false })
-const emit = defineEmits<{ close: [] }>()
+/** `settled`: the sheet has reached its size. */
+const emit = defineEmits<{ close: []; settled: []; scroll: [] }>()
 const { vCover } = useUi()
 
-const SLIDE_PX = 36
+const sheet = useTemplateRef('sheet')
+const limit = useTemplateRef('limit')
 const body = useTemplateRef('body')
-let startY: number | undefined
-const press = (event: PointerEvent) => (startY = event.clientY)
-function release(event: PointerEvent): void {
-  const distance = startY === undefined ? 0 : event.clientY - startY
-  startY = undefined
-  if (distance < -SLIDE_PX && canFold && !isLow) isUnfolded.value = true
-  if (distance <= SLIDE_PX) return
-  if (canFold && isUnfolded.value) isUnfolded.value = false
-  else emit('close')
+defineExpose({ body })
+const isLarge = computed(() => size === 'large' || isUnfolded.value)
+const { height, forgetPull, pressDown, move, release, stopClick } = usePulledSheet({ sheet, limit, isUnfolded, hasTwoSizes: () => size === 'both', close: () => emit('close'), onSettled: () => emit('settled') })
+const pulledStyle = computed(() => (height.value === undefined ? undefined : { height: `${height.value}px`, maxHeight: `${height.value}px` }))
+
+/** At the top of what it holds, there is nothing left to scroll: a finger that goes down folds the sheet. */
+const isAtTop = ref(true)
+const canFoldFromBody = computed(() => size === 'both' && isUnfolded.value && isAtTop.value)
+function noteScroll(): void {
+  isAtTop.value = body.value!.scrollTop <= 0
+  emit('scroll')
 }
-defineExpose({ scrollToTop: () => body.value?.scrollTo({ top: 0 }) })
+
+watchEffect(() => (isSheetLarge.value = isLarge.value))
+onBeforeUnmount(() => (isSheetLarge.value = false))
 </script>
 
 <template>
-  <section v-cover="layout.isLandscape ? 'right' : 'bottom'" class="sheet" :class="[material ?? 'paper', isUnfolded || !canFold ? 'unfolded' : 'short']" :aria-label="label" data-test="sheet">
+  <i ref="limit" class="limit" aria-hidden="true"></i>
+  <section ref="sheet" v-cover="layout.isLandscape ? 'right' : 'bottom'" class="sheet" :class="[material ?? 'paper', isLarge ? 'unfolded' : 'short']" :style="pulledStyle" :aria-label="label" data-test="sheet" @pointerdown.capture="forgetPull" @pointermove="move" @pointerup="release" @pointercancel="release">
     <UndoButton class="undo" />
-    <div class="grip" @pointerdown="press" @pointerup="release" @pointercancel="startY = undefined"><i class="handle" aria-hidden="true"></i><slot name="head" /></div>
-    <div ref="body" class="body scrolls"><slot /></div>
+    <div class="grip" data-test="sheet-head" @pointerdown="pressDown($event, false)" @click.capture="stopClick"><i v-if="size === 'both'" class="handle" aria-hidden="true" data-test="handle"></i><slot name="head" /></div>
+    <div ref="body" class="body scrolls" :class="{ 'folds-from-top': canFoldFromBody }" @scroll.passive="noteScroll" @pointerdown="canFoldFromBody && pressDown($event, true)" @click.capture="stopClick"><slot /></div>
   </section>
   <slot name="foot"><SheetFoot @close="emit('close')" /></slot>
 </template>
 
 <style scoped>
+.limit, .unfolded { height: var(--large); --large: calc(100% - var(--head) - 64px - var(--foot)); }
+.limit { position: absolute; bottom: 0; visibility: hidden; }
 .sheet { position: absolute; inset: auto 0 var(--foot); z-index: 3; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; border-radius: var(--radius-l) var(--radius-l) 0 0; }
 .sheet.paper { box-shadow: inset 0 1px #fff6, 0 -3px 12px #0007; }
 .sheet.leather { box-shadow: inset 0 1px #d9b26f99, 0 -1px #14060d, 0 -3px 12px #0007; }
 .short { max-height: max(192px, 45% - var(--head) - var(--foot)); }
-.unfolded { top: calc(var(--head) + 64px); }
 .undo { position: absolute; right: 8px; bottom: calc(100% + 8px); }
 .grip { position: relative; flex: none; touch-action: none; }
 .handle { position: absolute; left: 50%; top: 4px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--paper-edge); }
 .leather .handle { background: #d9b26f99; }
-.body { min-height: 0; }
+.body { flex: 1 1 auto; min-height: 0; }
+/* The browser keeps the way up only. One that does not know this rule keeps both. */
+.folds-from-top { touch-action: pan-down; }
 .paper .body { padding: var(--s-s) var(--pad-sheet); }
 .paper.unfolded .body { padding: var(--s-m) var(--pad-sheet) var(--s-xl); }
-.unfolded .body { flex: 1; }
 /* What goes on below fades out; at the end, only the empty margin does. */
 .body { mask-image: linear-gradient(#000 calc(100% - var(--s-s)), #0000); }
 .unfolded .body { mask-image: linear-gradient(#000 calc(100% - var(--s-xl)), #0000); }
-.landscape .sheet { inset: auto var(--bar) 0 auto; width: var(--side-sheet); max-width: none; border-radius: var(--radius-l) 0 0 0; }
+.landscape .limit, .landscape .unfolded { --large: 100%; }
+.landscape .sheet { inset: auto var(--bar) 0 auto; width: var(--side-sheet); max-width: none; border-radius: var(--radius-l) 0 0 0; transition: width .2s; }
 .landscape .short { max-height: 74%; }
-.landscape .unfolded { top: 0; width: min(380px, 52vw); }
+.landscape .unfolded { width: min(380px, 52vw); }
 .landscape .undo { right: calc(100% + 8px); bottom: 8px; }
 </style>

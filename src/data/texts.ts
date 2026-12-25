@@ -1,9 +1,10 @@
 import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
-import type { LedgerLine, MoodCause } from '../sim/world.ts'
+import type { RepairState } from '../sim/repairs.ts'
+import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { Overlay } from '../worker/protocol.ts'
-import type { Price } from './balance.ts'
+import type { Price, StaffRoomType } from './balance.ts'
 import type { Public, RoomType, ShaftKind } from './catalog.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
@@ -15,8 +16,8 @@ export const TAGLINE = 'Bâtis une tour. Fais-la vivre. Soigne sa réputation.'
 
 export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about: string }> = {
   hall: { name: 'Hall', plural: 'Halls', about: 'Entrée de la tour, puis correspondance entre ascenseurs tous les 15 étages.' },
-  janitor: { name: 'Local d’entretien', plural: 'Locaux d’entretien', about: 'Nettoie 40 pièces chaque nuit.' },
-  technical: { name: 'Local technique', plural: 'Locaux techniques', about: 'Rend les pannes 4 fois plus rares, pour 10 cabines.' },
+  janitor: { name: 'Local d’entretien', plural: 'Locaux d’entretien', about: 'Ses agents nettoient 40 à 60 pièces par jour, selon les trajets.' },
+  technical: { name: 'Local technique', plural: 'Locaux techniques', about: 'Ses techniciens réparent gratuitement fuites, coupures et pannes. Un local pour 10 cabines : 4 fois moins de pannes d’ascenseur.' },
   security: { name: 'Poste de sécurité', plural: 'Postes de sécurité', about: 'Divise par 2 la durée des incidents. Exigé pour la 3e étoile.' },
   garden: { name: 'Jardin intérieur', plural: 'Jardins intérieurs', about: 'Apaise jusqu’à 5 étages au-dessus et au-dessous. Plaît aux retraités, aux familles et aux artistes.' },
   parking: { name: 'Parking', plural: 'Parkings', about: '8 places pour les cadres et les familles. En sous-sol seulement.' },
@@ -41,9 +42,13 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’une tour de culture. Occupe 3 étages.' },
 }
 
-export const SHAFT_NAMES: Record<ShaftKind, string> = { standard: 'Ascenseur', express: 'Ascenseur express' }
-export const SHAFT_LIMIT_RULE = 'Un ascenseur dessert 31 étages au plus.'
+export const SHAFT_NAMES: Record<ShaftKind, string> = { standard: 'Ascenseur', express: 'Ascenseur express', service: 'Ascenseur de service' }
+const SHAFT_LIMIT_RULE = 'Un ascenseur dessert 31 étages au plus.'
+const SERVICE_LIMIT_RULE = 'Un ascenseur de service dessert 46 étages au plus.'
+export const shaftLimitRule = (kind: ShaftKind) => (kind === 'service' ? SERVICE_LIMIT_RULE : SHAFT_LIMIT_RULE)
 export const SHAFT_SHORTEST_RULE = 'Un ascenseur relie au moins 2 étages.'
+export const STAFF_ONLY = 'Réservé aux agents et aux techniciens.'
+const SERVICE_ABOUT = `${STAFF_ONLY} Deux fois plus rapide qu’un ascenseur, il dessert 46 étages au plus.`
 /** The gesture is not the same with a mouse and with a finger. */
 export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> = {
   standard: {
@@ -54,9 +59,16 @@ export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> =
     mouse: 'Rapide et sans limite d’étages, mais ne s’arrête qu’aux halls : 0, 15, 30… Glisse d’un hall à l’autre.',
     touch: 'Rapide et sans limite d’étages, mais ne s’arrête qu’aux halls : 0, 15, 30… Tire les poignées rondes d’un hall à l’autre.',
   },
+  service: { mouse: SERVICE_ABOUT, touch: SERVICE_ABOUT },
 }
 export const STAIRS_TEXTS = { name: 'Escalier', about: 'Relie deux étages. On en prend 3 au plus par trajet.' }
 export const OUT_OF_REACH = 'Aucun ascenseur ne dessert cet étage.'
+export const UNREACHABLE_TEXTS = {
+  nothing: 'Personne ne peut venir ici : il manque un ascenseur ou un escalier.',
+  staffOnly: 'L’ascenseur de service est réservé au personnel : il manque un ascenseur ou un escalier.',
+}
+/** A service elevator never replaces the others: said for a room, then for the elevator itself. */
+export const STAFF_ONLY_REACH = { room: 'Ascenseur de service seul : personne ne viendra.', shaft: 'Réservé au personnel : il faut aussi un ascenseur.' }
 export const cutOffText = (rooms: number) => (rooms < 2 ? '1 pièce ne serait plus desservie.' : `${plural(rooms, 'pièce')} ne seraient plus desservies.`)
 export const DEMOLISH_TEXTS = { name: 'Démolir', about: 'Rembourse la moitié du prix de base.' }
 
@@ -69,6 +81,27 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
+/** Small breakdowns: the room stays open. */
+export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
+  tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
+}
+export const STAFF_NEWS = 'Du nouveau : des agents font le ménage. L’ascenseur de service les aide.'
+/** What is being done about a breakdown or an incident. */
+export const REPAIR_NAMES: Record<RepairState, string> = {
+  nobody: 'Personne ne s’en occupe', planned: 'Un technicien passera', coming: 'Un technicien arrive', repairing: 'Réparation en cours',
+}
+export const TECHNICIAN_WORDS = {
+  free: 'c’est gratuit.',
+  wanted: 'Un local technique réparerait gratuitement.',
+  locked: 'Dès la 2e étoile, un local technique s’en chargera.',
+}
+/** What the people of a staff room are called, and what they do. */
+export const CREW_TEXTS: Record<StaffRoomType, { worker: string; job: [string, string] }> = {
+  janitor: { worker: 'agent', job: ['pièce faite', 'pièces faites'] },
+  technical: { worker: 'technicien', job: ['réparation', 'réparations'] },
+}
+export const longTravelText = (type: StaffRoomType, percent: number) =>
+  `Les ${CREW_TEXTS[type].worker}s passent ${percent} % de leur temps en trajet. Un local plus proche ou un ascenseur de service les aiderait.`
 export const PROBLEM_NAMES = { breakdown: 'Panne', wait: 'Attente', noise: 'Bruit', dirt: 'Saleté' }
 export const SLOT_NAMES = ['Matin', 'Midi', 'Soir', 'Nuit']
 export const SLOT_HOURS = ['5 h à 11 h', '11 h à 15 h', '15 h à 21 h', '21 h à 5 h']
@@ -136,7 +169,7 @@ export const ERROR_TEXTS: Record<CommandError, string> = {
   'out-of-bounds': 'Hors du terrain.',
   occupied: 'La place est déjà prise.',
   'invalid-floor': 'Impossible à cet étage.',
-  'invalid-shaft': `${SHAFT_SHORTEST_RULE} ${SHAFT_LIMIT_RULE}`,
+  'invalid-shaft': 'Un ascenseur relie 2 étages au moins et 31 au plus, ou 46 pour un ascenseur de service.',
   'invalid-target': 'Impossible ici.',
   'too-many-shafts': 'Trop d’ascenseurs.',
   'too-many-rooms': 'Trop de pièces.',
@@ -154,7 +187,7 @@ export const CAUSE_NAMES: Record<MoodCause, string> = {
   shortTrips: 'Trajets courts', cafe: 'Café proche', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique accessible',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
-  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Incident en cours', neutral: 'Rien à signaler',
+  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', neutral: 'Rien à signaler',
 }
 
 /** {minutes} is replaced by the longest wait of the day. */
@@ -180,6 +213,7 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   seaView: ['La mer au réveil. Je ne veux plus partir.', 'J’ai compté les voiliers depuis mon lit.'],
   cleanAir: ['Cet air ! J’ai dix ans de moins.', 'On respire, enfin.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
+  full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
   event: ['La direction écoute ses habitants, ça se sent.', 'Ils avaient promis, ils ont tenu parole.'],
   neutral: ['Rien à redire, rien à applaudir.', 'Une tour comme une autre.'],
 }

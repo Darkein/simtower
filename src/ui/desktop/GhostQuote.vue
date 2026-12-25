@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { requestAnsweredBy } from '../requests.ts'
-import { OUT_OF_REACH, formatMoney, floorName } from '../../data/texts.ts'
+import { formatMoney, floorName } from '../../data/texts.ts'
 import { designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
@@ -12,7 +12,7 @@ import FineText from '../parts/FineText.vue'
 /** The estimate beside the ghost: what, where, how much, or why it is refused. */
 const { game, view } = useUi()
 const status = useStatus()
-const { rect, floors } = useGhostPlace()
+const { rect, floors, reachWarning } = useGhostPlace()
 const WIDTH = 284
 const GAP = 14
 
@@ -52,7 +52,7 @@ const position = computed(() => {
       <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="l" /></p>
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
-      <p v-if="game.ui.hint?.isOutOfReach || view.placement.value?.isOutOfReach" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ OUT_OF_REACH }}</p>
+      <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ reachWarning }}</p>
       <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
     </template>
   </div>

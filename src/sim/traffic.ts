@@ -1,7 +1,7 @@
 import { MOOD } from '../data/balance.ts'
 import { ROOMS, STAIRS } from '../data/catalog.ts'
 import type { Room } from './building.ts'
-import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL } from './people.ts'
+import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL, isStaff, shaftOfDestination } from './people.ts'
 import { Router, WALK_UNITS_PER_TICK } from './routing.ts'
 import { DOWN, UP, callIndex, type Shaft } from './shaft.ts'
 import { slotIndex } from './time.ts'
@@ -14,7 +14,8 @@ const MAX_QUEUE_SLOTS = 24
 export interface TrafficListener {
   /** The planned time to go somewhere has come. Must call sendTo() or remove the person. */
   onDepartureDue(person: number): void
-  onArrived(person: number, room: Room): void
+  /** In a room, or beside the broken elevator that a technician comes to repair. */
+  onArrived(person: number, room: Room | undefined): void
   onLeftTower(person: number): void
 }
 
@@ -45,8 +46,9 @@ export class Traffic {
   /** Starts a new trip to a room, or out of the tower with OUTSIDE_ROOM. */
   sendTo(person: number, destination: number): void {
     const { people, building } = this.world
-    this.leaveRoom(person)
+    if (people.state[person] === PersonState.InRoom) this.countInside(person, -1)
     people.destination[person] = destination
+    this.countComing(person, 1)
     people.tripStart[person] = this.world.tick
     people.tripWait[person] = 0
     people.tripOverwait[person] = 0
@@ -65,7 +67,7 @@ export class Traffic {
     people.level[person] = room.level
     people.x[person] = this.destinationX(person)
     people.state[person] = PersonState.InRoom
-    room.present++
+    this.countInside(person, 1)
   }
 
   /** Takes everybody out of the queues of a shaft and of its cars from the given one, then replans their trips. */
@@ -120,9 +122,15 @@ export class Traffic {
     return people.legExit[person * MAX_LEGS + people.legIndex[person]]
   }
 
-  private leaveRoom(person: number): void {
+  private countInside(person: number, change: number): void {
     const { people, building } = this.world
-    if (people.state[person] === PersonState.InRoom) building.rooms[people.destination[person]].present--
+    if (!isStaff(people.role[person])) building.rooms[people.destination[person]].present += change
+  }
+
+  private countComing(person: number, change: number): void {
+    const { people, comingTo } = this.world
+    const destination = people.destination[person]
+    if (destination >= 0 && !isStaff(people.role[person])) comingTo[destination] += change
   }
 
   /** Takes some people out of the lines of a shaft; the others keep their place. */
@@ -169,6 +177,7 @@ export class Traffic {
       switch (state[person]) {
         case PersonState.Outside:
         case PersonState.InRoom:
+        case PersonState.Repairing:
           if (nextActionTick[person] <= tick) this.listener.onDepartureDue(person)
           break
         case PersonState.Walking: {
@@ -190,8 +199,7 @@ export class Traffic {
 
   private continueTrip(person: number, maxLegs: number): void {
     const { people, building, stats } = this.world
-    const room = this.destinationRoom(person)
-    const toLevel = room ? room.level : building.groundLevel
+    const toLevel = this.destinationRoom(person)?.level ?? this.destinationShaft(person)?.repairLevel ?? building.groundLevel
     if (!this.router.plan(people, person, toLevel, this.destinationX(person), maxLegs)) {
       stats.strandedTrips++
       this.leaveTower(person)
@@ -202,12 +210,19 @@ export class Traffic {
 
   private destinationRoom(person: number): Room | undefined {
     const destination = this.world.people.destination[person]
-    return destination === OUTSIDE_ROOM ? undefined : this.world.building.rooms[destination]
+    return destination < 0 ? undefined : this.world.building.rooms[destination]
+  }
+
+  private destinationShaft(person: number): Shaft | undefined {
+    return this.world.building.shafts[shaftOfDestination(this.world.people.destination[person])]
   }
 
   private destinationX(person: number): number {
     const room = this.destinationRoom(person)
-    if (!room) return this.entranceX
+    if (!room) {
+      const shaft = this.destinationShaft(person)
+      return shaft ? shaft.x * UNITS_PER_CELL : this.entranceX
+    }
     const usableUnits = ROOMS[room.type].width * UNITS_PER_CELL - ROOM_EDGE_UNITS * 2
     return room.x * UNITS_PER_CELL + ROOM_EDGE_UNITS + ((person * 3) % usableUnits)
   }
@@ -250,18 +265,22 @@ export class Traffic {
   private finishTrip(person: number): void {
     const { stats, people } = this.world
     stats.trips++
-    const room = this.destinationRoom(person)
-    if (!room) {
+    if (people.destination[person] === OUTSIDE_ROOM) {
       this.leaveTower(person)
       return
     }
-    people.state[person] = PersonState.InRoom
-    room.present++
+    const room = this.destinationRoom(person)
+    people.state[person] = room ? PersonState.InRoom : PersonState.Repairing
+    if (room) {
+      this.countComing(person, -1)
+      this.countInside(person, 1)
+    }
     this.listener.onArrived(person, room)
   }
 
   private leaveTower(person: number): void {
     const { people } = this.world
+    this.countComing(person, -1)
     people.state[person] = PersonState.Outside
     people.destination[person] = OUTSIDE_ROOM
     this.listener.onLeftTower(person)

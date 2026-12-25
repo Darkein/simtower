@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import ArrivalNotice from '../content/ArrivalNotice.vue'
 import GameStrip from '../content/GameStrip.vue'
 import NoticeList from '../content/NoticeList.vue'
 import { useUi } from '../context.ts'
@@ -8,7 +9,7 @@ import GuideCard from '../guide/GuideCard.vue'
 import GuideMarks from '../guide/GuideMarks.vue'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
-import type { RequestCard } from '../requests.ts'
+import { useRequests, type RequestCard } from '../requests.ts'
 import { useShortcuts } from '../shortcuts.ts'
 import { useWholeTower } from '../wholeTower.ts'
 import TowerPlan from '../TowerPlan.vue'
@@ -29,7 +30,8 @@ import ViewBar from './ViewBar.vue'
 
 useShortcuts()
 const { game, view, vCover } = useUi()
-const { showPlace } = useWholeTower()
+const { showPlace, toggleRequests } = useWholeTower()
+const { readNewRequests } = useRequests()
 const isBoardOpen = computed(() => game.ui.panel === 'requests' || game.ui.panel === 'reviews')
 /** The board takes the place of the sheet. */
 const detail = computed(() => (isBoardOpen.value || !game.ui.selected ? undefined : game.status.value?.detail))
@@ -55,7 +57,7 @@ function showRequest({ id, x, level }: RequestCard): void {
   chosenRequest.value = id
   if (x !== undefined && level !== undefined) showPlace(x, level)
 }
-watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
+watch(() => game.ui.panel, (panel) => (chosenRequest.value = panel === 'requests' ? readNewRequests() : undefined))
 </script>
 
 <template>
@@ -78,6 +80,7 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
     <div class="foot" :style="{ right: `${footRight}px` }">
       <div v-show="!view.pulledShaft.value" class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
         <NoticeList v-if="!game.ui.dialog" :notices="game.ui.toasts" />
+        <ArrivalNotice @show="toggleRequests" />
         <TouchBuildButtons v-if="view.placement.value" />
         <GameStrip />
         <button v-if="game.ui.speed === 0 && !game.ui.dialog && !game.ui.isBack" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>

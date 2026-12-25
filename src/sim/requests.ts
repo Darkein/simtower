@@ -19,6 +19,7 @@ import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, timeOfDay } from './time.ts'
 import type { Traffic } from './traffic.ts'
 import type { World } from './world.ts'
 
+export const REQUEST_CHECK_MINUTES = 10
 const DESIRE_TIME = at(7)
 const REMEMBERED_REQUESTS = 8
 
@@ -202,12 +203,12 @@ function expire(world: World, request: Request): void {
 }
 
 function prepareIncident(world: World, template: IncidentTemplate): Details | undefined {
-  const { shafts, groundLevel } = world.building
+  const { publicShafts, groundLevel } = world.building
   const rooms = usedRooms(world)
   switch (template) {
     case 'brokenCar': {
-      const shaft = pickOne(world, shafts.filter(({ activeCars }) => activeCars >= 2))
-      const cars = shafts.reduce((sum, { carCount }) => sum + carCount, 0)
+      const shaft = pickOne(world, publicShafts.filter(({ activeCars }) => activeCars >= 2))
+      const cars = publicShafts.reduce((sum, { carCount }) => sum + carCount, 0)
       const isMaintained = reachableRooms(world, 'technical').length * TECHNICAL_ROOM_CARS >= cars
       const luck = world.bonuses.includes('nour') ? FIGURE_BONUS.breakdownPercent : 100
       const percent = ((isMaintained ? MAINTAINED_BREAKDOWN_PERCENT : 100) * luck) / 100
@@ -255,7 +256,7 @@ function startIncident(world: World, request: Request, traffic: Traffic): void {
 }
 
 /** Everything the incident caused now ends at the given time. */
-function shortenIncident(world: World, request: Request, until: number): void {
+export function shortenIncident(world: World, request: Request, until: number): void {
   for (const room of world.building.rooms) if (room.closedUntil === request.expiresAt) room.closedUntil = until
   for (const cause of [...world.loudLevels, ...world.effects]) if (cause.request === request.id) cause.until = until
   if (request.template === 'waterLeak' || request.template === 'inspection') world.building.rooms[request.room].dirt = 0

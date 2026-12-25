@@ -1,9 +1,10 @@
 /** How to reach each screen of the game, chapter by chapter. Each `show` measures one. */
 import { GUIDE_STEPS, NOVELTIES } from '../../src/data/guide.ts'
 import type { GameEvent } from '../../src/sim/world.ts'
+import { RoomFlag } from '../../src/worker/protocol.ts'
 import type { Stage } from './textStage.ts'
 import {
-  FIRST_ROOM, guideFake, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, RICH, ROOM, ROOMS_TO_OPEN, starFake, troubledFake, WISHES, type Fake,
+  FIRST_ROOM, guideFake, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, starFake, troubledFake, WISHES, type Fake,
 } from './textValues.ts'
 
 /** The same tower, with everything wrong, then without money either. */
@@ -22,8 +23,10 @@ export async function visitEveryScreen(stage: Stage, save: string): Promise<void
   await visitWholeTower(stage, trouble)
   await visitDialogs(stage, trouble)
   await visitNotices(stage)
+  await visitArrivals(stage, trouble)
   await visitCelebrations(stage, trouble)
   await visitTitleWithSaves(stage)
+  await visitNews(stage)
 }
 
 async function visitTitle({ page, isTouch, isPhone, show, press }: Stage): Promise<void> {
@@ -151,7 +154,7 @@ async function visitGoals({ page, isPhone, show, press, fake, clear, openPanel }
   await press('speed-0')
 }
 
-async function visitBuilding(stage: Stage, { poor }: Trouble): Promise<void> {
+async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise<void> {
   const { page, isPhone, settle, show, press, fake, clear, openPanel, touch, findRoom } = stage
   await fake(RICH)
   await openPanel('build')
@@ -163,6 +166,13 @@ async function visitBuilding(stage: Stage, { poor }: Trouble): Promise<void> {
   for (const family of ['move', 'client', 'project']) {
     await press(`tab-${family}`)
     await show(`build-${family}-locked`)
+  }
+  if (isPhone) {
+    await press('fold')
+    await show('build-large-locked')
+    await fake(RICH)
+    await show('build-large')
+    await press('fold')
   }
   await fake(RICH)
 
@@ -182,6 +192,15 @@ async function visitBuilding(stage: Stage, { poor }: Trouble): Promise<void> {
     await show(name, true)
   }
   await place('client', 'restaurant', 'place-price')
+  await page.evaluate(() => {
+    const { game, view } = window.testApi
+    if (view.placement.value) view.placement.value = { ...view.placement.value, isOutOfReach: true }
+    if (game.ui.hint) game.ui.hint.isOutOfReach = true
+  })
+  await show('place-out-of-reach', true)
+  const takeServiceLift = await addServiceLift(page)
+  await show('place-staff-only', true)
+  await takeServiceLift()
   if (isPhone) await page.evaluate(() => window.testApi.view.placeGhost(window.testApi.game.building.value!.rooms[0].x + 2, 0))
   else {
     const hall = await findRoom(0)
@@ -191,11 +210,35 @@ async function visitBuilding(stage: Stage, { poor }: Trouble): Promise<void> {
   await press('build-restaurant')
   await place('move', 'standard', 'place-lift')
   await press('build-standard')
+  await fake({ ...RICH, roomLooks: troubled.roomLooks!.map((look) => look | RoomFlag.Unreachable) })
+  await place('move', 'service', 'place-service-refused')
+  await page.evaluate(() => {
+    const { game, view } = window.testApi
+    const text = 'Rez-de-chaussée à étage 14 : 108 000 €'
+    if (view.placement.value) view.placement.value = { ...view.placement.value, error: undefined, canConfirm: true, text }
+    if (game.ui.hint) Object.assign(game.ui.hint, { isError: false, text })
+  })
+  await show('place-service', true)
+  await press('build-service')
+  await fake(RICH)
   await press('demolish')
   await show('demolish')
   await touch(await findRoom(ROOM.id))
   await show('demolish-chosen')
   await clear()
+}
+
+/** A service elevator beside every floor, only in what the interface sees. Returns the way to take it back. */
+async function addServiceLift(page: Stage['page']): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const { building } = window.testApi.game
+    const { shafts, slabs } = building.value!
+    building.value = { ...building.value!, shafts: [...shafts, { ...shafts[0], id: shafts.length, kind: 'service', served: slabs.map(() => true) }] }
+  })
+  return () => page.evaluate(() => {
+    const { building } = window.testApi.game
+    building.value = { ...building.value!, shafts: building.value!.shafts.slice(0, -1) }
+  })
 }
 
 /** What is selected in the tower. */
@@ -213,6 +256,10 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
   await showSheet('room-incident', 'room', ROOM.id, { ...poor, detail: { ...ROOM, isReachable: false, closedMinutes: 700 } })
   await press('demolish-selected')
   await show('room-demolish')
+  await showSheet('room-technician', 'room', ROOM.id, { ...RICH, requests: [REPAIRS[1]], detail: { ...ROOM, closedMinutes: 90 } })
+  const takeServiceLift = await addServiceLift(page)
+  await showSheet('room-staff-only', 'room', ROOM.id, { ...RICH, detail: { ...ROOM, isReachable: false } })
+  await takeServiceLift()
 
   const [LIFT, EXPRESS, LIFT_TO_SHORTEN] = [0, 1, 8]
   await showSheet('lift', 'shaft', LIFT, { ...RICH, detail: LONG_SHAFT })
@@ -223,6 +270,8 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
   await press('demolish-selected')
   await show('lift-demolish')
   await showSheet('lift-broken', 'shaft', LIFT, { ...troubled, detail: { ...LONG_SHAFT, brokenCars: 1 } })
+  await showSheet('lift-technician', 'shaft', LIFT, { ...troubled, requests: [{ ...INCIDENTS[0], repair: 'planned' }], detail: { ...LONG_SHAFT, brokenCars: 1 } })
+  await showSheet('lift-service', 'shaft', LIFT, { ...RICH, detail: { ...LONG_SHAFT, shaftKind: 'service' } })
   await showSheet('lift-express', 'shaft', EXPRESS, { ...RICH, detail: LONG_SHAFT })
   await clear()
   await fake(RICH)
@@ -273,12 +322,26 @@ async function visitPanels({ page, isPhone, show, has, press, reveal, fake, clea
     await reveal(`request-${id}`)
     await show(`request-${template}`, true)
   }
+  await fake({ ...RICH, requests: REPAIRS })
+  await show('requests-technician')
+  for (const { id, repair } of isPhone ? REPAIRS : []) {
+    await press(`request-${id}`)
+    await reveal(`request-${id}`)
+    await show(`request-technician-${repair}`, true)
+  }
+  await fake({ ...RICH, requests: REPAIRS.slice(0, 1), unlocked: [] })
+  await show('requests-technician-locked', true)
   await fake({ ...RICH, answeredRequests: [], requests: INCIDENTS.map((incident) => ({ ...incident, isAccepted: true })) })
   await show('requests-accepted', true)
   await fake(RICH)
   await show('requests-none')
   await openPanel('reviews')
   await show('reviews')
+  await page.evaluate((base) => {
+    const { reviews } = window.testApi.game.status.value!
+    window.showStatus({ ...base, reviews: reviews.map((review) => ({ ...review, cause: 'full', rating: 3 })) })
+  }, RICH)
+  await show('reviews-full')
   await fake({ ...RICH, reviews: [] })
   await show('reviews-none')
   await fake(RICH)
@@ -349,6 +412,25 @@ async function visitNotices({ page, show, press, clear }: Stage): Promise<void> 
   await press('strip-close')
 }
 
+/** Requests that have just come: at rest over the card of Odette, then beside a sheet. */
+async function visitArrivals({ show, fake, announce, clear, select }: Stage, { troubled }: Trouble): Promise<void> {
+  await fake({ ...troubled, ...guideFake('star') })
+  for (const { id, template } of WISHES) {
+    await announce([id])
+    await show(`arrival-${template}`, true)
+  }
+  await announce([...WISHES, ...INCIDENTS].map(({ id }) => id))
+  await show('arrival-incident', true)
+  await fake({ ...RICH, ...guideFake('star'), requests: REPAIRS })
+  for (const { id, repair } of REPAIRS) {
+    await announce([id])
+    await show(`arrival-technician-${repair}`, true)
+  }
+  await select('room', ROOM.id)
+  await show('arrival-beside-sheet', true)
+  await clear()
+}
+
 async function visitCelebrations({ page, show, fake, clear }: Stage, { poor }: Trouble): Promise<void> {
   /** A new start forgets the celebration before. */
   async function celebrate(name: string, event: GameEvent, status: Fake = RICH): Promise<void> {
@@ -357,7 +439,7 @@ async function visitCelebrations({ page, show, fake, clear }: Stage, { poor }: T
     await page.waitForTimeout(60)
     await show(name)
   }
-  const stepPassed: GameEvent = { type: 'guideStep', step: 'reviews', money: 15_000, isAlready: false, target: undefined }
+  const stepPassed: GameEvent = { type: 'guideStep', step: 'janitor', money: 15_000, isAlready: false, target: undefined }
   await celebrate('success', { type: 'success', request: WISHES[1], target: undefined })
   await celebrate('expired', { type: 'expired', request: WISHES[1] })
   await celebrate('step-passed', stepPassed, { ...RICH, ...guideFake('stretch') })
@@ -380,4 +462,12 @@ async function visitTitleWithSaves({ page, isPhone, show, has, press, openDialog
   await show('title-leave')
   await page.evaluate(() => (window.testApi.game.status.value = undefined))
   await show('title-saves')
+}
+
+/** An older game opened again: the settings of the test browser start anew with the page. */
+async function visitNews({ page, show }: Stage): Promise<void> {
+  await page.reload()
+  await page.waitForFunction(() => window.testApi?.game.status.value !== undefined)
+  await page.evaluate(() => (window.testApi.game.ui.isBack = false))
+  await show('news')
 }

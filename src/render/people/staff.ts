@@ -16,7 +16,7 @@ export const SAME_FLOOR_PX = 10
 export const STROLL_PX_PER_SECOND = 40
 
 /** A gesture that only people of the right trade know, for the places where the spot itself does not tell. */
-const TRADES: Partial<Record<PlacedRoom['type'], string>> = { janitor: 'sweep', technical: 'repair', security: 'openArms', spa: 'sweep' }
+const TRADES: Partial<Record<PlacedRoom['type'], string>> = { security: 'openArms', spa: 'sweep' }
 /** Another gesture that tells the trade: cooks can serve too, but not at a counter. */
 const TRADE_OF: Record<string, string> = { idleFront: 'openArms', serve: 'till' }
 

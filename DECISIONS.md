@@ -111,3 +111,66 @@
 | Touche ouverte | Soulignée comme un onglet ; le laiton plein reste aux actions | « Reprendre », « Vues » et « Construire » formaient une seule barre |
 | Anneau d'Odette | À 2 px de son bouton, avec un halo court | Il touchait les mots voisins |
 | Essai des textes | `npm run e2e:texts` ouvre tous les écrans à 9 tailles avec les valeurs les plus longues : rien de coupé, de recouvert, de trop près du bord ou sous 14 px | L'œil ne revoit pas tous les écrans à chaque changement |
+
+## Deuxièmes retours (voir RETOURS-2.md)
+
+### Personnel et ménage
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Agents et techniciens | De vraies personnes de la simulation, 3 agents et 2 techniciens par local, comptés ni dans la population ni dans l'humeur | Ils prennent une place dans l'ascenseur, et l'emplacement du local compte |
+| Journée d'une équipe | 1 300 minutes trajets compris, 16 minutes par pièce, retour au local toutes les 8 pièces | 57 pièces par jour quand le local est proche, 32 à 44 en bas d'une tour de 80 étages |
+| Choix de la pièce | Trajet partagé entre les pièces à faire sur le même étage, moins un avantage aux plus sales | Sans cela, les agents changeaient d'étage à chaque pièce |
+| Heures | De 5 h à 22 h ; chambres à partir de 11 h, commerces au quart de leurs places au plus | Personne n'est dérangé |
+| Coupure de courant | Les agents nettoient l'étage fermé ; une pièce inondée, inspectée ou sans livraison reste fermée pour eux | Sinon l'étage entier restait sale jusqu'au lendemain |
+| Anciennes parties | Les équipes sont embauchées au premier contrôle, sans rien à faire | `grand-projet.json` reste propre avec ses locaux au sous-sol |
+
+### Ascenseur de service
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Vitesse et prix | 4 étages par minute comme l'express ; 10 000 €, 500 € par étage, 4 000 € par cabine | Au premier réglage (2 étages, prix double), une équipe de plus était toujours un meilleur achat : 110 000 € pour 13 pièces par jour, contre 54 000 € pour 28. Là où les équipes manquent, il en donne maintenant 27 à 51 pour 55 000 à 85 000 €, et l'attente du public baisse |
+| Pièce desservie par lui seul | Hors d'atteinte pour le public, et la pose le dit | Les visiteurs ne le prennent jamais |
+| Entretien | Aucun local technique exigé pour ses cabines, qui ne tombent pas en panne | Il ne compte pas dans la condition de la 4e étoile |
+
+### Petites pannes et réparations
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Fréquence | Environ une par jour pour 40 pièces, dès la 2e étoile ; finies seules après 2 jours | 5 ouvertes au plus chez un débutant sans local technique |
+| Incident pris en main | Plus un problème : ni cadre rouge, ni clé, ni « Problème suivant ». Une clé à molette prune marque la pièce où va le technicien, une seule pour tout un étage | La tour criait « Panne » pendant que la demande disait « Réparation en cours » |
+| Payer l'urgence | 20 minutes au lieu de 60, et refusé une fois le technicien au travail | Payer ne faisait rien gagner, ou allongeait la panne |
+
+### Places dans les locaux
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Places | Une place est retenue dès le départ du client ; la fiche dit combien sont « en route » | Un café paraissait à moitié vide tout en refusant du monde |
+| Complet | Un autre local du même genre, sinon le client repart avec une humeur de −10 et parfois un avis | 0,1 à 4,5 % de refus selon les locaux dans les parties jouées par les robots |
+
+### Décor et zoom
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Horloge du décor | Un temps à part, qui s'additionne à la vitesse du jeu et l'atteint en moins d'une demi-seconde ; pluie, neige et oiseaux n'accélèrent que de 1,7 fois à ×6 | Rien ne saute quand la vitesse change |
+| Palier de plus | Un demi-pixel d'écran par pixel de dessin, sur téléphone à écran dense seulement, quand un pas net ne montre pas toute la tour | Un pixel d'écran y montre la moyenne de 2 × 2, sans scintiller |
+| Tour entière | Un état de la caméra, plus une comparaison de zooms | L'interface laisse moins de place autour de la tour entière : le zoom allait et venait entre les deux tailles |
+| Doigts au plus petit zoom | L'image attend un écart de 3 % avant de repartir | Elle suivait les tremblements |
+| Signes des problèmes | Redessinés quand ils changent, plus à chaque état reçu, sauf de près où ils s'écartent des gens | 7 ms toutes les 0,3 s avec 1 182 pièces sales : le banc d'essai passait ou non selon la chance |
+| Clés des problèmes au téléphone | Posées sur la tour, elles ne la déplacent plus ; ce que le joueur demande à voir les évite (`v-cover.lightly`) | La tour glissait de 19 px à chaque clé |
+
+### Fiches, tiroir et annonces
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Fiche tirée | Se pose sur la taille la plus proche, ou la suivante au-delà de 0,35 px par ms ; tirée par son contenu, elle se réduit mais ne se ferme pas | On ne ferme pas une fiche en lisant |
+| Tour derrière une fiche tirée | Ne bouge qu'une fois la fiche posée | Elle sautait à chaque image |
+| Tiroir « Construire » | Toutes les catégories dans une rangée ; l'onglet suit un point qui va d'un bord à l'autre de l'écran | La première et la dernière catégorie ont leur tour, même courtes |
+| Annonce d'une demande | Une seule à la fois, 8 s, la plus pressante parle ; en haut de l'écran quand une fiche ou la carte dépliée d'Odette occupe le bas ; jamais pendant une pose | Rien ne couvre Odette ni une construction |
+| Demande expirée pendant une pose | Pas de carte ; « Dernières demandes » la garde | Elle cachait le prix de l'ascenseur tiré |
+
+### Montagnes
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Massif | Relief calculé (`tools/art/places/terrain.ts`), puis éclairé et peint avant la livraison ; neige et roche selon la pente | Les triangles posés un à un ne formaient pas un massif |

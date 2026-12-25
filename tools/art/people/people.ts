@@ -119,9 +119,9 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     bottom: '#3a3642', shoes: '#241a1c', isSlim: true,
   },
   housekeeper: {
-    group: 'staff', hair: 'lowBun', hairColor: 'black', skin: 5, hat: { shape: 'maidCap', color: '#fff8ee' }, top: '#3f6f8a',
+    group: 'cleaner', hair: 'lowBun', hairColor: 'black', skin: 5, hat: { shape: 'maidCap', color: '#fff8ee' }, top: '#3f6f8a',
     collar: '#fff8ee', cuffs: '#fff8ee', apron: '#fff8ee', cut: 'dress', bottom: '#3f6f8a', legs: '#2a2632', shoes: '#1b161c',
-    isSlim: true,
+    isSlim: true, holds: { shape: 'broom' },
   },
   bellhop: {
     group: 'staff', hair: 'short', hairColor: 'brown', skin: 2, hat: { shape: 'pillbox', color: '#d8323a' }, top: '#b3202e',
@@ -129,7 +129,7 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
   },
   technician: {
-    group: 'staff', hair: 'short', hairColor: 'brown', skin: 3, hat: { shape: 'hardHat', color: '#f2c53a' }, top: '#e0661e',
+    group: 'technician', hair: 'short', hairColor: 'brown', skin: 3, hat: { shape: 'hardHat', color: '#f2c53a' }, top: '#e0661e',
     sleeves: '#4a5a6a', collar: '#d8d0c0', cut: 'trousers', bottom: '#e0661e', shoes: '#3a281c',
     holds: { shape: 'toolbox', colors: { A: '#a8322e' } },
   },
@@ -429,13 +429,14 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
   },
   staff6: {
-    group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'black', skin: 5, hat: { shape: 'hardHat', color: '#f4ead2' },
-    top: '#f0c9a0', hasShortSleeves: true, bib: '#2f5f8a', cut: 'trousers', bottom: '#2f5f8a', shoes: '#3a2822', isSlim: true,
-    worn: [{ shape: 'toolBelt', colors: { 7: '#8a5a28' } }],
+    group: 'technician', isExtra: true, hair: 'ponytail', hairColor: 'black', skin: 5, hat: { shape: 'hardHat', color: '#f2c53a' },
+    top: '#4a5a6a', hasShortSleeves: true, bib: '#e0661e', cut: 'trousers', bottom: '#e0661e', shoes: '#3a2822', isSlim: true,
+    worn: [{ shape: 'toolBelt', colors: { 7: '#8a5a28' } }], holds: { shape: 'toolbox', colors: { A: '#a8322e' } },
   },
   staff7: {
-    group: 'staff', isExtra: true, hair: 'bald', hairColor: 'grey', skin: 1, beard: 'long', top: '#6a8a4a', sleeves: '#8a2f3a',
-    bib: '#6a8a4a', belt: '#3a2822', cut: 'trousers', bottom: '#4a6636', shoes: '#2b1a16', extraWidth: 1,
+    group: 'technician', isExtra: true, hair: 'bald', hairColor: 'grey', skin: 1, beard: 'long', hat: { shape: 'hardHat', color: '#f2c53a' },
+    top: '#e0661e', sleeves: '#4a5a6a', belt: '#3a2822', cut: 'trousers', bottom: '#e0661e', shoes: '#2b1a16', extraWidth: 1,
+    holds: { shape: 'toolbox', colors: { A: '#a8322e' } },
   },
   staff8: {
     group: 'staff', isExtra: true, hair: 'lowBun', hairColor: 'red', skin: 1, hat: { shape: 'chefHat', color: '#fffaf0' },
@@ -443,13 +444,18 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     worn: [{ shape: 'buttons', colors: { A: '#a8322e' } }],
   },
   staff9: {
-    group: 'staff', isExtra: true, hair: 'short', hairColor: 'chestnut', skin: 2, top: '#c9a24a', hasShortSleeves: true,
-    apron: '#fff6ea', cut: 'trousers', bottom: '#5a4a3a', shoes: '#fff6ea',
+    group: 'cleaner', isExtra: true, hair: 'short', hairColor: 'chestnut', skin: 2, top: '#3f6f8a', hasShortSleeves: true, collar: '#fff8ee',
+    apron: '#fff8ee', cut: 'trousers', bottom: '#2f5468', shoes: '#fff6ea', holds: { shape: 'broom' },
   },
   staff10: {
     group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
     top: '#3a4a6a', collar: '#fff3de', belt: '#16121a', cut: 'trousers', bottom: '#2a3248', shoes: '#16121a', isSlim: true,
     worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
+  },
+  staff11: {
+    group: 'cleaner', isExtra: true, hair: 'short', hairColor: 'black', skin: 3, hat: { shape: 'bandana', color: '#fff8ee' }, top: '#3f6f8a',
+    collar: '#fff8ee', apron: '#fff8ee', cut: 'trousers', bottom: '#2f5468', shoes: '#1b161c', gloves: '#e8b93a', isSlim: true,
+    holds: { shape: 'broom' },
   },
 }
 

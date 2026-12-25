@@ -8,6 +8,7 @@ import ShaftCars from '../content/ShaftCars.vue'
 import ShaftEnds from '../content/ShaftEnds.vue'
 import ShaftFloors from '../content/ShaftFloors.vue'
 import ShaftIncident from '../content/ShaftIncident.vue'
+import StaffLiftUse from '../content/StaffLiftUse.vue'
 import { useUi } from '../context.ts'
 import { useDemolition } from '../demolition.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -21,7 +22,7 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: ShaftDetail }>()
 const { game } = useUi()
-const { name, span, waiting, slots, busiest, demolitionRefund, setPriority } = useShaft(() => detail)
+const { isForStaff, name, span, waiting, slots, busiest, demolitionRefund, setPriority } = useShaft(() => detail)
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
@@ -31,19 +32,22 @@ const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
 
 <template>
   <BottomSheet v-model:unfolded="isUnfolded" :label="name" @close="game.select(undefined)">
-    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="isUnfolded ? `${span}\n${waiting}` : `${span} ${detail.waiting === 0 ? waiting : `${detail.waiting}\u00a0en attente.`}`" icon="move" can-fold /></template>
+    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="`${span} ${detail.waiting === 0 ? waiting : `${detail.waiting}\u00a0en attente.`}`" icon="move" can-fold /></template>
     <div class="stack">
-      <ShaftIncident :detail="detail" />
-      <div v-if="!isOnlyBroken" class="waits">
+      <ShaftIncident :detail="detail" :is-short="!isUnfolded" />
+      <StaffLiftUse v-if="isForStaff" :detail="detail" />
+      <div v-else-if="!isOnlyBroken" class="waits">
         <p class="row"><b>Attente d’hier</b><span class="second">Trop longue au-delà de {{ WAIT_LIMIT }} min</span></p>
         <p v-if="detail.boardings === 0" class="second">Pas encore de trajet mesuré.</p>
         <ul v-else><li v-for="{ index, name: slot, minutes, isLong } in slots" :key="index" :class="{ loss: isLong }"><span><DigitText :text="minutes" size="m" /> <span class="unit">min</span></span><span class="slot"><ProblemSign v-if="isLong" kind="wait" :size="18" />{{ slot }}</span></li></ul>
       </div>
-      <p v-if="isUnfolded && busiest" class="busiest">{{ busiest }}</p>
-      <ShaftAdvice v-if="isUnfolded" :detail="detail" />
+      <template v-if="isUnfolded && !isForStaff">
+        <p v-if="busiest" class="busiest">{{ busiest }}</p>
+        <ShaftAdvice :detail="detail" />
+      </template>
       <div v-if="!isOnlyBroken" class="cars-line"><ShaftCars :detail="detail" /></div>
       <template v-if="isUnfolded">
-        <div class="section">
+        <div v-if="!isForStaff" class="section">
           <p class="title">Priorité des cabines libres</p>
           <div class="priorities"><label v-for="{ index, name: slot, priority } in slots" :key="index"><span>{{ slot }}</span><DropDown :options="PRIORITY_OPTIONS" :chosen="priority" :data-test="`priority-${index}`" @choose="(value) => setPriority(index, value)" /></label></div>
         </div>
@@ -75,6 +79,7 @@ li:not(.loss) .slot { color: var(--second); }
 .short .cars-line :deep(.digits) { --t: var(--n-l) !important; }
 .short .cars-line :deep(p) { font-size: var(--t-legend); line-height: var(--lh-title); font-stretch: var(--w-narrow); white-space: nowrap; }
 .short .stack :deep(.urgent) { min-height: var(--target); }
+.short .stack :deep(.technician) { font-size: var(--t-legend); font-stretch: var(--w-snug); }
 .cars-line { padding-top: var(--s-xs); border-top: 1px solid var(--gold); }
 .unfolded .cars-line { margin-top: var(--s-m); padding-top: var(--s-m); }
 .unfolded .waits { margin-top: var(--s-xs); }

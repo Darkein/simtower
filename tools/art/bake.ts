@@ -28,8 +28,8 @@ function previousPages(): string[] {
 }
 
 const start = performance.now()
-const roomPacker = new Packer('rooms')
-const partPacker = new Packer('parts')
+const roomPacker = new Packer('rooms', true)
+const partPacker = new Packer('parts', true)
 const peoplePacker = new Packer('people')
 const placePacker = new Packer('places')
 

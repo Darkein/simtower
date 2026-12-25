@@ -5,7 +5,7 @@ import { GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep, ty
 import type { Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
-import { PersonState } from './people.ts'
+import { PersonState, isStaff } from './people.ts'
 import { projectType, reachableRooms } from './progress.ts'
 import { openDemand } from './requests.ts'
 import type { Shaft } from './shaft.ts'
@@ -68,7 +68,7 @@ export function adoptGuide(world: World): void {
 /** The rooms that a step asks for. */
 const ROOMS_OF_STEP: Partial<Record<GuideStep, RoomType[]>> = { tenants: ['office', 'apartment'], cafe: ['cafe'], janitor: ['janitor'], hotel: ['hotelRoom'] }
 
-const activeShafts = (world: World) => world.building.shafts.filter(({ isDemolished }) => !isDemolished)
+const activeShafts = (world: World) => world.building.publicShafts.filter(({ isDemolished }) => !isDemolished)
 const tallestShaft = (world: World): Shaft | undefined =>
   activeShafts(world).reduce<Shaft | undefined>((best, shaft) => (!best || shaft.top > best.top ? shaft : best), undefined)
 const countOf = (world: World, step: GuideStep) => ROOMS_OF_STEP[step]!.reduce((sum, type) => sum + reachableRooms(world, type).length, 0)
@@ -219,7 +219,8 @@ const brokenShaft = (world: World): Shaft | undefined => activeShafts(world).fin
 function hasLongQueue({ people, tick }: World): boolean {
   let impatient = 0
   for (let person = 0; person < people.count; person++) {
-    if (people.state[person] === PersonState.Waiting && tick - people.waitStart[person] > IMPATIENT_AFTER_TICKS) impatient++
+    const isPublic = !isStaff(people.role[person])
+    if (isPublic && people.state[person] === PersonState.Waiting && tick - people.waitStart[person] > IMPATIENT_AFTER_TICKS) impatient++
   }
   return impatient >= IMPATIENT_PEOPLE
 }

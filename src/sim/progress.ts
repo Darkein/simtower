@@ -88,7 +88,7 @@ export function starConditions(world: World): Condition[] {
   const conditions = [condition('population', world.population, rule.population), condition('reputation', world.reputation, rule.reputation)]
   if (rule.needsSecurity) conditions.push(condition('security', reachableRooms(world, 'security').length, 1))
   if (rule.needsMaintenance) {
-    const cars = world.building.shafts.reduce((sum, { carCount }) => sum + carCount, 0)
+    const cars = world.building.publicShafts.reduce((sum, { carCount }) => sum + carCount, 0)
     conditions.push(condition('maintenance', reachableRooms(world, 'technical').length * TECHNICAL_ROOM_CARS, Math.max(1, cars)))
   }
   if (rule.usedFloors) {

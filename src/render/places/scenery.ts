@@ -19,8 +19,10 @@ export type Outline = readonly { start: number; end: number }[]
 export interface Moment {
   view: Viewpoint
   tick: number
-  /** Milliseconds of movement: it stands still for reduced motion. */
+  /** Milliseconds of movement at the speed of the game: they stay at 0 for reduced motion. */
   motion: number
+  /** The same for what must not hurry when the game goes fast. */
+  calmMotion: number
   season: Season | undefined
   outline: Outline
   /** Number of basements: the level of the ground floor. */

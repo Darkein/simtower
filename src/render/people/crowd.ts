@@ -1,8 +1,10 @@
+import type { Texture } from 'pixi.js'
 import { PUBLICS, SHAFTS, type Public } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
+import { isStaffRoom } from '../../sim/building.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
 import {
-  MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
+  CLEANER_KIND, MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
 } from '../../worker/protocol.ts'
 import type { Body, Gesture, TowerAtlas } from '../atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Spot } from '../atlas/types.ts'
@@ -64,6 +66,11 @@ const STANDING = ['idle', 'calm', 'idleFront']
 const RIDING = ['idle', 'calm', 'idleFront', 'phone', 'checkWatch']
 /** By patience. */
 const WAITING = [['calm', 'idle', 'phone', 'talk', 'listen', 'idleFront'], ['checkWatch', 'checkWatch', 'tired'], ['openArms', 'angry', 'openArms']]
+/** Of the cleaners, then of the technicians. */
+const AT_WORK = [['sweep'], ['repair', 'repairHigh']]
+const AT_SHAFT = ['repair']
+/** So much of a technician stands in the opening of a broken elevator. */
+const REPAIR_REACH_PX = 6
 const CHILD_WALK = ['trot']
 const CHILD_WAIT = ['wait']
 const FAMILY = PUBLICS.indexOf('family')
@@ -99,6 +106,8 @@ export interface CrowdFrame {
   elapsed: number
   ticksPerSecond: number
   hasMotion: boolean
+  /** The people are drawn at half a device pixel per art pixel: small gestures cannot be seen, and the numbers are hidden. */
+  isReduced: boolean
   planes: readonly Layer[]
   marks: Layer
 }
@@ -176,6 +185,12 @@ export class Crowd {
   private isStrolling = new Uint8Array(0)
   /** The last frame in which they were on screen. */
   private seenIn = new Int32Array(0)
+  /** At the reduced step, those settled in a room are drawn as they were, up to this time of the clock. */
+  private stillUntil = new Float64Array(0)
+  private stillTexture: Texture[] = []
+  private stillX = new Int32Array(0)
+  private stillY = new Int32Array(0)
+  private stillPlane = new Uint8Array(0)
   private frame = 0
   private framesAtLastTick = 0
   /** What the last snapshot said of each person: nothing is worked out again when it says the same. */
@@ -190,7 +205,7 @@ export class Crowd {
   constructor({ bodies }: TowerAtlas) {
     const adultsOf = (group: string) => bodies.filter(({ art }) => art.group === group && !art.isChild)
     const children = bodies.filter(({ art }) => art.isChild)
-    const groups = [...PUBLICS, ...FIGURES].map((group) => {
+    const groups = [...PUBLICS, ...FIGURES, 'cleaner', 'technician'].map((group) => {
       const own = adultsOf(group)
       return own.length > 0 ? own : adultsOf('retiree')
     })
@@ -343,7 +358,7 @@ export class Crowd {
         continue
       }
       const index = this.cellIndex(Math.floor(xs[person] / UNITS_PER_CELL), Math.floor(ys[person] / Y_UNITS_PER_LEVEL))
-      const places = state === PersonState.InRoom ? this.roomAt[index] : undefined
+      const places = state === PersonState.InRoom && !this.workplaceAt(lookKind(look), index) ? this.roomAt[index] : undefined
       const queue = state === PersonState.Waiting ? this.queueAt[index] : undefined
       // First, while `spotOf` still tells the seat in the car.
       if (state !== PersonState.Riding && this.carOf[person] !== NOWHERE) this.leaveCar(person)
@@ -354,6 +369,12 @@ export class Crowd {
     }
     this.mustReadAll = false
     for (const riders of this.riders.values()) this.closeRanks(riders)
+  }
+
+  /** The room where somebody of the staff works: they take nobody's place there. */
+  private workplaceAt(kind: number, index: number): PlacedRoom | undefined {
+    const room = kind >= CLEANER_KIND ? this.roomAt[index]?.room : undefined
+    return room && !isStaffRoom(room.type) ? room : undefined
   }
 
   private hasNews({ freedAt }: { freedAt: number }): boolean {
@@ -412,6 +433,11 @@ export class Crowd {
     this.mustReadAll = true
     this.isStrolling = new Uint8Array(capacity)
     this.seenIn = new Int32Array(capacity).fill(-1)
+    this.stillUntil = new Float64Array(capacity)
+    this.stillTexture = new Array(capacity)
+    this.stillX = new Int32Array(capacity)
+    this.stillY = new Int32Array(capacity)
+    this.stillPlane = new Uint8Array(capacity)
     this.adults.allocate(capacity)
     this.children.allocate(capacity)
   }
@@ -429,6 +455,7 @@ export class Crowd {
       else before.freedAt = this.reading
       for (const spot of [this.spotOf[person], this.childSpotOf[person]]) if (before.taken[spot] === person) before.taken[spot] = NOBODY
     }
+    this.stillUntil[person] = 0
     this.childSpotOf[person] = NO_SPOT
     this.roomOf[person] = places?.room.id ?? NOWHERE
     if (!places) return
@@ -530,9 +557,11 @@ export class Crowd {
       for (const room of frame.visibleRooms) this.light.setRoom(room)
       this.drawPeople(frame)
       for (const { id } of frame.visibleRooms) this.drawStaff(this.places.get(id), frame)
-      this.drawRoomExtras(frame)
-      this.drawQueueExtras(frame)
-      this.drawCarExtras(frame)
+      if (!frame.isReduced) {
+        this.drawRoomExtras(frame)
+        this.drawQueueExtras(frame)
+        this.drawCarExtras(frame)
+      }
     }
     for (const layer of frame.planes) layer.flush()
   }
@@ -557,6 +586,10 @@ export class Crowd {
       const look = looks[person]
       const state = lookState(look)
       if (state === PersonState.Outside || state === PersonState.Free) continue
+      if (frame.isReduced && state === PersonState.InRoom && this.stillUntil[person] > this.clock && !this.isClosed(this.roomOf[person])) {
+        this.drawStill(person, frame, enterStep)
+        continue
+      }
       const previousState = lookState(previousLooks[person])
       const isNew = previousState === PersonState.Outside || previousState === PersonState.Free
       const share = isNew ? 1 : progress
@@ -569,6 +602,12 @@ export class Crowd {
       }
       const kind = lookKind(look)
       const body = this.adults.of(person, kind)
+      const isAtWork = kind >= CLEANER_KIND && state === PersonState.InRoom
+      const workplace = isAtWork ? this.workplaceAt(kind, this.cellIndex(Math.floor(currentX[person] / UNITS_PER_CELL), Math.floor(y / Y_UNITS_PER_LEVEL))) : undefined
+      if (workplace || state === PersonState.Repairing) {
+        this.drawAtWork(person, body, kind, x, floorY, workplace, frame)
+        continue
+      }
       if (state === PersonState.InRoom) {
         this.drawInRoom(person, body, frame, enterStep)
         continue
@@ -594,6 +633,15 @@ export class Crowd {
         if (child) this.drawBody(frame, 2, child, isMoving ? CHILD_WALK : CHILD_WAIT, person, this.shownX[person] - facing * CHILD_BEHIND_PX, floorY, facing, color)
       }
     }
+  }
+
+  /** In a room, where they came in and in front of the furniture. Without a room, beside the elevator they repair. */
+  private drawAtWork(person: number, body: Body, kind: number, x: number, floorY: number, room: PlacedRoom | undefined, frame: CrowdFrame): void {
+    this.shownX[person] = room ? x : x + REPAIR_REACH_PX
+    this.shownY[person] = floorY
+    const color = room && !this.isClosed(room.id) ? this.light.inRoom(room, x - room.x) : this.light.outside
+    const facing = !room || hash(person, room.id) % 2 === 0 ? 1 : -1
+    this.drawBody(frame, 2, body, room ? AT_WORK[kind - CLEANER_KIND] : AT_SHAFT, person, this.shownX[person], floorY, facing, color, room?.id)
   }
 
   /** Nobody is seen in front of the upper levels of a tall room. */
@@ -639,8 +687,17 @@ export class Crowd {
       this.isStrolling[person] = 0
       this.shownY[person] = targetY
       const turn = turnOf(person, this.clock, ACTIVITY_MS)
-      this.drawBody(frame, spot.plane, body, this.activitiesAt(spot, body, room.id, person, turn), person, targetX, targetY, spot.facing, color, turn, isAsleep)
+      this.drawBody(frame, spot.plane, body, this.activitiesAt(spot, body, room.id, person, turn), person, targetX, targetY, spot.facing, color, turn, isAsleep, frame.isReduced)
     }
+    this.drawChildInRoom(person, places, frame, enterStep)
+  }
+
+  private drawStill(person: number, frame: CrowdFrame, enterStep: number): void {
+    const places = this.places.get(this.roomOf[person])!
+    const color = this.light.inRoom(places.room, places.spots[this.spotOf[person]].x)
+    frame.planes[this.stillPlane[person]].add(this.stillTexture[person], this.stillX[person], this.stillY[person], color)
+    this.seenIn[person] = this.frame
+    this.visiblePeople++
     this.drawChildInRoom(person, places, frame, enterStep)
   }
 
@@ -687,6 +744,7 @@ export class Crowd {
     places.freedAt = this.reading
     this.spotOf[person] = to
     this.isStrolling[person] = 1
+    this.stillUntil[person] = 0
   }
 
   private drawStaff(places: RoomPlaces | undefined, frame: CrowdFrame): void {
@@ -730,20 +788,28 @@ export class Crowd {
   }
 
   /** `turn` chooses among the activities that this body knows. */
-  private drawBody(frame: CrowdFrame, plane: number, body: Body, activities: readonly string[], person: number, x: number, y: number, facing: number, color: number, turn = 0, isAsleep = false): void {
+  private drawBody(frame: CrowdFrame, plane: number, body: Body, activities: readonly string[], person: number, x: number, y: number, facing: number, color: number, turn = 0, isAsleep = false, isStill = false): void {
     if (x < frame.area.left - MARGIN_PX || x > frame.area.right + MARGIN_PX || color >>> 24 === 0) return
     const gestures = gesturesFor(body, activities, isAsleep)
     if (gestures.length === 0) return
-    this.drawGesture(frame, plane, gestures[hash(person, turn) % gestures.length], person, x, y, facing, color)
+    this.drawGesture(frame, plane, gestures[hash(person, turn) % gestures.length], person, x, y, facing, color, isStill)
     this.seenIn[person] = this.frame
   }
 
-  private drawGesture({ planes, hasMotion }: CrowdFrame, plane: number, gesture: Gesture, person: number, x: number, y: number, facing: number, color: number): void {
-    const phase = hash(person, 17) % gesture.length
-    const picture = gesture.pictures[hasMotion ? pictureAt(gesture, (this.clock + phase) % gesture.length) : 0]
+  private drawGesture({ planes, hasMotion }: CrowdFrame, plane: number, gesture: Gesture, person: number, x: number, y: number, facing: number, color: number, isStill = false): void {
+    const picture = gesture.pictures[hasMotion && !isStill ? pictureAt(gesture, (this.clock + (hash(person, 17) % gesture.length)) % gesture.length) : 0]
     const { anchorX, anchorY } = gesture
-    if (facing < 0) planes[plane].add(picture.texture, Math.round(x) - anchorX + picture.offsetX, Math.round(y) - anchorY + picture.offsetY, color)
-    else planes[plane].add(picture.mirrored, Math.round(x) + anchorX - picture.offsetX - picture.width, Math.round(y) - anchorY + picture.offsetY, color)
+    const texture = facing < 0 ? picture.texture : picture.mirrored
+    const left = Math.round(x) + (facing < 0 ? picture.offsetX - anchorX : anchorX - picture.offsetX - picture.width)
+    const top = Math.round(y) - anchorY + picture.offsetY
+    planes[plane].add(texture, left, top, color)
+    if (isStill) {
+      this.stillUntil[person] = this.clock + ACTIVITY_MS - ((this.clock + phaseOf(person, ACTIVITY_MS)) % ACTIVITY_MS)
+      this.stillTexture[person] = texture
+      this.stillX[person] = left
+      this.stillY[person] = top
+      this.stillPlane[person] = plane
+    }
     this.visiblePeople++
   }
 
@@ -810,16 +876,17 @@ export class Crowd {
     return queues
   }
 
-  /** How many people look like somebody else in their room, beside it or in their car. */
+  /** How many people look like somebody else in their room, beside it or in their car. Uniforms do not count. */
   lookalikes(): number {
     let count = 0
+    const looksOf = (people: readonly number[]) => people.filter((person) => person !== NOBODY && lookKind(this.lastLook[person]) < CLEANER_KIND).map((person) => this.adults.current(person))
     for (const places of this.places.values()) {
-      const looks = [places, ...places.beside].map(({ order, taken }) => order.filter((index) => taken[index] !== NOBODY).map((index) => this.adults.current(taken[index])))
+      const looks = [places, ...places.beside].map(({ order, taken }) => looksOf(order.map((index) => taken[index])))
       const [own, ...others] = looks
       count += own.filter((look, index) => own.indexOf(look) !== index || others.some((other) => other.includes(look))).length
     }
     for (const riders of this.riders.values()) {
-      const looks = riders.slice(0, MOST_RIDERS_SHOWN).filter((person) => person !== NOBODY).map((person) => this.adults.current(person))
+      const looks = looksOf(riders.slice(0, MOST_RIDERS_SHOWN))
       count += looks.length - new Set(looks).size
     }
     return count
@@ -846,7 +913,8 @@ function hasElbowRoom({ spots, order, taken }: RoomPlaces, index: number): boole
 }
 
 /** Everybody changes at their own time. */
-const turnOf = (person: number, clock: number, length: number) => Math.floor((clock + (hash(person, 5) % length)) / length)
+const phaseOf = (person: number, length: number) => hash(person, 5) % length
+const turnOf = (person: number, clock: number, length: number) => Math.floor((clock + phaseOf(person, length)) / length)
 const strollTurn = (person: number, clock: number) => turnOf(person, clock, STROLL_MS)
 
 function pictureAt({ ends }: Gesture, time: number): number {

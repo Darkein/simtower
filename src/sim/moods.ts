@@ -1,5 +1,5 @@
 import {
-  ANGRY_MOOD, ANGRY_REVIEW_PERCENT, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING,
+  ANGRY_MOOD, ANGRY_REVIEW_PERCENT, BREAKDOWN_MOOD, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING,
 } from '../data/balance.ts'
 import { PUBLICS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_BONUS } from '../data/figures.ts'
@@ -7,7 +7,7 @@ import { TASTES, type Rejected, type Sought } from '../data/tastes.ts'
 import type { Room } from './building.ts'
 import { Parking } from './people.ts'
 import { currentNoise } from './survey.ts'
-import type { MoodCause, World } from './world.ts'
+import type { Breakdown, MoodCause, World } from './world.ts'
 
 const MAX_REVIEWS = 40
 
@@ -15,6 +15,8 @@ export interface MoodFactor {
   cause: MoodCause
   points: number
 }
+
+export const breakdownOf = (world: World, room: number): Breakdown | undefined => world.breakdowns?.find((breakdown) => breakdown.room === room)
 
 /** Lists what weighs on the mood of a person today, in the room they use. */
 export function moodFactors(world: World, person: number, room: Room): MoodFactor[] {
@@ -33,6 +35,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     penalty('noise', MOOD.noise[currentNoise(world, room)]),
     room.price === 'high' ? penalty('highPrice', -PRICES.high.mood) : { cause: 'lowPrice', points: PRICES[room.price].mood },
     ...placeFactors(world, room),
+    { cause: 'trouble', points: breakdownOf(world, room.id) ? BREAKDOWN_MOOD : 0 },
   ]
   let sought = 0
   for (const cause of seeks) {

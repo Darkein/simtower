@@ -92,8 +92,9 @@ const TITLES: Record<PlaceId, TitlePicture> = {
     tick: at(20, 50), tower: 152, walls: { dark: '#10141f', face: '#1a2030', rim: '#7d6f8c' },
     drawBehind(brush, moment) {
       drawHeavens(brush, moment, { up: 60, band: 10 })
-      brush.picture('range', -688, GROUND - 330, 1, { haze: { ink: 'haze0', top: 0, bottom: 0.6 } })
-      brush.picture('ridge', -330, GROUND - 196, 1, { haze: { ink: 'haze1', top: 0, bottom: 0.4 } })
+      brush.picture('farRange', -480, GROUND - 292, 1)
+      brush.picture('range', -1232, GROUND - 290, 1)
+      brush.picture('ridge', -640, GROUND - 176, 1)
       brush.picture('vale', -250, GROUND - 128, 1, { haze: { ink: 'haze2', top: 0, bottom: 0.2 } })
       for (const x of [-120, 60]) brush.picture('mist/1', x - 300, GROUND - 170, 1)
     },
@@ -148,7 +149,7 @@ for (const place of PLACE_IDS) {
   const brush = new PictureBrush(WIDTH, HEIGHT, sheet, frames, colors.bytes)
   const size = PLACES[place]
   const view = new Viewpoint({ x: size.width * 16 - WIDTH / 2, y: size.floors * 64 - GROUND, zoom: 1 }, size, WIDTH, HEIGHT, HEIGHT - GROUND)
-  title.drawBehind(brush, { view, tick: title.tick, motion: 0, season: undefined, outline: [], groundLevel: size.basements })
+  title.drawBehind(brush, { view, tick: title.tick, motion: 0, calmMotion: 0, season: undefined, outline: [], groundLevel: size.basements })
   drawTower(brush.pixels, place, title)
   title.drawFront(brush)
   writeFileSync(join(folder, `place-${place}.png`), encodePng(brush.pixels))

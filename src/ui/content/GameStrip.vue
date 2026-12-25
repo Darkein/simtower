@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { STAFF_NEWS } from '../../data/texts.ts'
+import { settings } from '../../storage/settings.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import type { IconName } from '../icons.ts'
 import { useSummary } from '../summary.ts'
 import { applyUpdate, isUpdateReady } from '../updates.ts'
 
-/** One line above the tower for what concerns the whole game: opened again, or out of date. */
+/** One line above the tower for what concerns the whole game: opened again, out of date, or changed since the last time. */
 const { game } = useUi()
 const { day, clock } = useSummary()
 const isUpdatePostponed = ref(false)
@@ -17,12 +19,14 @@ interface Strip {
   action: string
   icon?: IconName
   run: () => void
-  close: () => void
+  /** Missing when it would say the same as the action. */
+  close?: () => void
 }
 const strip = computed((): Strip | undefined => {
   const isPlaying = game.ui.dialog !== 'title'
   if (isPlaying && game.ui.isBack) return { name: 'back', text: `Jour ${day.value}, ${clock.value}.`, action: 'Reprendre', icon: 'play', run: () => game.togglePause(), close: () => (game.ui.isBack = false) }
   if (isUpdateReady.value && !isUpdatePostponed.value) return { name: 'update', text: 'Nouvelle version.', action: 'Mettre à jour', run: applyUpdate, close: () => (isUpdatePostponed.value = true) }
+  if (isPlaying && !settings.isStaffNewsRead) return { name: 'news', text: STAFF_NEWS, action: 'Compris', run: () => (settings.isStaffNewsRead = true) }
   return undefined
 })
 </script>
@@ -31,7 +35,7 @@ const strip = computed((): Strip | undefined => {
   <div v-if="strip" class="leather game-strip" role="status" :data-test="`strip-${strip.name}`">
     <p>{{ strip.text }}</p>
     <button class="button major" :data-test="`strip-${strip.name}-action`" @click="strip.run()"><AppIcon v-if="strip.icon" :name="strip.icon" :size="20" />{{ strip.action }}</button>
-    <button class="button bare" aria-label="Fermer" data-test="strip-close" @click="strip.close()"><AppIcon name="close" :size="20" /></button>
+    <button v-if="strip.close" class="button bare" aria-label="Fermer" data-test="strip-close" @click="strip.close()"><AppIcon name="close" :size="20" /></button>
   </div>
 </template>
 

@@ -12,7 +12,8 @@ import BuildCard from '../content/BuildCard.vue'
 
 const { game, vCover } = useUi()
 const status = useStatus()
-const { family, items, advice, chosen, choose } = useBuildItems()
+const { family, families, advice, chosen, choose } = useBuildItems()
+const items = computed(() => families.value.find(({ id }) => id === family.value)!.items)
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
 const PICTURE_SCALE = 1.5
 
@@ -44,7 +45,7 @@ function moveTab(step: 1 | -1): void {
         <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countHidden">
           <BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="PICTURE_SCALE" @choose="choose(item.tool)" />
         </div>
-        <button v-if="hidden.after > 0" class="more" :aria-label="`${plural(hidden.after, 'autre pièce', 'autres pièces')}`" @click="scroll(1)"><DigitText :text="hidden.after" /><span>autres<AppIcon name="right" :size="18" /></span></button>
+        <button v-if="hidden.after > 0" class="more" :aria-label="`${plural(hidden.after, 'autre pièce', 'autres pièces')}`" @click="scroll(1)"><DigitText :text="hidden.after" /><span>{{ hidden.after > 1 ? 'autres' : 'autre' }}<AppIcon name="right" :size="18" /></span></button>
       </div>
       <p class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b v-if="chosen">{{ chosen.name }}. </b><FineText :text="advice" /></template></p>
     </div>

@@ -18,7 +18,7 @@ const refund = refundFor(STAIRS.cost)
 </script>
 
 <template>
-  <BottomSheet :label="STAIRS_TEXTS.name" @close="game.select(undefined)">
+  <BottomSheet :label="STAIRS_TEXTS.name" size="short" @close="game.select(undefined)">
     <template #head><SheetHead :title="STAIRS_TEXTS.name" :subtitle="`${floorName(bottom)} à ${floorName(bottom + 1).toLowerCase()}`" icon="stairs" /></template>
     <p>{{ STAIRS_TEXTS.about }}</p>
     <DemolishRow v-if="!isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />

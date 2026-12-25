@@ -27,9 +27,4 @@ defineProps<{ floor?: string; icon?: IconName }>()
 .phone .digits { --t: var(--n-l); margin-bottom: 8px; }
 .phone .digits.long { --t: var(--n-m); margin-bottom: 9px; }
 .phone .icon { width: 25px; height: 25px; margin-bottom: 6px; }
-.phone .unfolded .key-tag { width: 76px; height: 78px; margin-top: 15px; }
-.phone .unfolded .string { left: 26px; top: -18px; }
-.phone .unfolded .digits { --t: var(--n-2xl); margin-bottom: 10px; }
-.phone .unfolded .digits.long { --t: var(--n-xl); margin-bottom: 15px; }
-.phone .unfolded .icon { width: 40px; height: 40px; margin-bottom: 11px; }
 </style>

@@ -29,6 +29,7 @@ function adaptFrame(look: Look, activity: string, frame: GestureFrame): GestureF
   if (look.usesWheelchair && frame.legs) return inWheelchair(frame)
   if (activity !== 'walk') return frame
   if (look.holds?.shape === 'suitcase') return { ...frame, near: 'backward', far: undefined }
+  if (look.holds?.shape === 'broom') return { ...frame, near: 'forward' }
   if (look.holds?.shape === 'cane' && frame.near === 'backward') return { ...frame, near: 'hang' }
   return frame
 }

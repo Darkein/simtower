@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
+import ArrivalNotice from '../content/ArrivalNotice.vue'
 import GameStrip from '../content/GameStrip.vue'
 import NoticeList from '../content/NoticeList.vue'
 import { useStatus, useUi } from '../context.ts'
@@ -66,6 +67,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
         <DecisionStrip v-if="starMoment === undefined" />
         <div v-show="starMoment === undefined" class="low" :class="{ raised: canChoosePolicy || canTakeLoan, whole: isWhole }">
           <NoticeList class="wide" :notices="game.ui.toasts" />
+          <ArrivalNotice class="wide arrival-place" @show="game.openPanel('requests')" />
           <template v-if="!isWhole"><UndoButton class="undo" /><PlanButton class="plan" /></template>
           <GameStrip class="wide" />
           <div v-if="!isWhole" v-cover="'bottom'" class="wide guide-place"><GuideCard is-compact /></div>
@@ -88,6 +90,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
     </template>
     <div v-if="!isAtRest || panel === 'views'" class="high" :class="{ calm: view.problems.value.length === 0 }">
       <p v-if="reminder && isCardHidden" v-cover="'top'" class="leather reminder" role="status" data-test="reminder"><FineText :text="reminder.text" /><b v-if="reminder.progress">{{ reminder.progress }}</b></p>
+      <ArrivalNotice class="arrival-place" @show="game.openPanel('requests')" />
       <NoticeList :notices="game.ui.toasts" />
     </div>
     <PhoneOpening v-if="dialog === 'finished'" />
@@ -102,7 +105,11 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
 .phone-layout > .strip:not(.leather), .phone-layout > .handles { pointer-events: none; }
 /* From top to bottom: what has just happened, « Défaire » and the plan, what waits for an answer, Odette. */
 .low { position: absolute; left: var(--edge); right: 0; bottom: var(--foot); z-index: 2; display: grid; grid-template-columns: 1fr auto; justify-items: center; align-items: end; }
-.low > :is(.undo, .plan, .game-strip), .guide-place { pointer-events: auto; }
+.low > :is(.undo, .plan, .game-strip), .arrival-place, .guide-place { pointer-events: auto; }
+.arrival-place { width: 100%; max-width: 460px; }
+.low > .arrival-place { width: calc(100% - var(--edge)); }
+/* Unfolded, Odette speaks of a place just above her card: the notice goes to the top of the screen. */
+.low:has(.guide-card.full) > .arrival-place { position: fixed; top: calc(var(--head) + 46px); }
 .low > .wide { grid-column: 1 / -1; margin: 0 var(--edge) var(--s-s) 0; }
 .low > .wide:empty { margin: 0; }
 .low > .guide-place { width: calc(100% - var(--edge)); max-width: 460px; }

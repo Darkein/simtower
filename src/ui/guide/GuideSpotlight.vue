@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ROOMS, type RoomType } from '../../data/catalog.ts'
-import { isSameTool } from '../building.ts'
+import type { RoomType } from '../../data/catalog.ts'
+import { familyOf, isSameTool } from '../building.ts'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import type { Tool } from '../../game.ts'
@@ -29,7 +29,7 @@ function toBuild(tool: Tool, item: string, tab: string): string[] {
   if (isSameTool(held, tool)) return placement.value?.canConfirm && !placement.value.isOutOfReach ? ['ghost-confirm'] : []
   return panel === 'build' ? [`build-${item}`, tab] : ['open-build', ...LEAVE]
 }
-const toBuildRoom = (room: RoomType) => toBuild({ kind: 'room', room }, room, ROOMS[room].use === 'hotel' ? 'tab-rental' : `tab-${ROOMS[room].use}`)
+const toBuildRoom = (room: RoomType) => toBuild({ kind: 'room', room }, room, `tab-${familyOf(room)}`)
 
 function isLiftToRaise(): boolean {
   const { size } = game.building.value!
@@ -76,7 +76,10 @@ const ring = ref<{ left: number; top: number; width: number; height: number }>()
 
 function isVisible(element: Element): boolean {
   const { x, y, width, height } = element.getBoundingClientRect()
-  const isOnScreen = width > 0 && x + width / 2 > 0 && x + width / 2 < window.innerWidth && y + height / 2 > 0 && y + height / 2 < window.innerHeight
+  /** Cards go on beyond the edges of their row. */
+  const { left, right, top, bottom } = (element.closest('.rail, .scrolls') ?? document.documentElement).getBoundingClientRect()
+  const [middleX, middleY] = [x + width / 2, y + height / 2]
+  const isOnScreen = width > 0 && middleX > left && middleX < right && middleY > top && middleY < bottom
   return isOnScreen && element.checkVisibility()
 }
 
@@ -89,7 +92,8 @@ function isUnderCard(element: Element): boolean {
 }
 
 /** Brought in sight only once: the player stays free to scroll. */
-let lastFound: Element | undefined
+let broughtInSight = new WeakSet<Element>()
+const bringAgain = () => (broughtInSight = new WeakSet())
 /** Panels open, scroll and fold at any moment: their buttons are looked for a few times per second. */
 function look(): void {
   let found: Element | undefined
@@ -97,11 +101,15 @@ function look(): void {
     const candidates = [...document.querySelectorAll(`[data-test="${name}"]`)]
     const candidate = candidates.find(isVisible) ?? candidates[0]
     if (!candidate) continue
-    if (candidate !== lastFound && !isVisible(candidate)) candidate.scrollIntoView({ block: 'nearest', inline: 'center' })
+    if (!isVisible(candidate)) {
+      // Scrolled away since: what follows leads back to it, once it has been pressed.
+      if (broughtInSight.has(candidate)) continue
+      candidate.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+    broughtInSight.add(candidate)
     found = candidate
     break
   }
-  lastFound = found
   if (!found || isUnderCard(found)) {
     ring.value = undefined
     return
@@ -111,8 +119,14 @@ function look(): void {
   if (JSON.stringify(next) !== JSON.stringify(ring.value)) ring.value = next
 }
 let timer = 0
-onMounted(() => (timer = window.setInterval(look, LOOK_EVERY_MS)))
-onBeforeUnmount(() => clearInterval(timer))
+onMounted(() => {
+  timer = window.setInterval(look, LOOK_EVERY_MS)
+  window.addEventListener('click', bringAgain)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.removeEventListener('click', bringAgain)
+})
 watch(targets, look, { flush: 'post' })
 </script>
 

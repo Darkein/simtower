@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { OUT_OF_REACH, floorName } from '../../data/texts.ts'
+import { floorName } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
 import { LANDSCAPE, layout } from '../layout.ts'
@@ -11,7 +11,7 @@ import type { BuildCommand } from '../../sim/commands.ts'
 
 /** Arrows around the ghost. A shaft has a handle at each end, which also slides under the finger. */
 const { game, view, followGhost, freeHeight, scrollAtEdge } = useUi()
-const { rect, floors } = useGhostPlace()
+const { rect, floors, reachWarning } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
 const NOTE_WIDTH = 210
@@ -41,7 +41,7 @@ const note = computed(() => {
   const floorNames = current.text.split(' : ')[0]
   // « Rez-de-chaussée à étage 3 » is too long for one line.
   const place = floorNames.includes('chaussée') ? floorNames.replace(' à ', '\nà ') : floorNames
-  return { place, reason: current.canConfirm ? (current.isOutOfReach ? OUT_OF_REACH : undefined) : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
+  return { place, reason: current.canConfirm ? reachWarning.value : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
 })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
@@ -56,7 +56,7 @@ const notePlace = computed(() => {
   if (!isShaft.value) {
     const isBelow = y + height + ARROW + NOTE_HEIGHT <= freeHeight().bottom
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
-    return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${y - ARROW}px`, translate: '-50% -100%' }
+    return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${Math.max(freeHeight().top + NOTE_HEIGHT, y - ARROW)}px`, translate: '-50% -100%' }
   }
   // On a short shaft, the label is beside the arrow; on the others, above it.
   const hasThreeLines = note.value?.answered || (note.value?.reason && note.value.place.includes('\n'))

@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, SHAFTS } from '../data/catalog.ts'
-import { ERROR_TEXTS, HALL_FLOOR_RULE, SHAFT_LIMIT_RULE, SHAFT_SHORTEST_RULE } from '../data/texts.ts'
+import { ERROR_TEXTS, HALL_FLOOR_RULE, SHAFT_SHORTEST_RULE, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
@@ -185,7 +185,7 @@ function limitAt(shaft: ShaftView, end: ShaftEnd, floor: number, view: BuildingV
   if (floor >= floors || floor < -basements) return ERROR_TEXTS['out-of-bounds']
   if (shaft.kind === 'express' && floor < 0) return HALL_FLOOR_RULE
   if (span < 1) return SHAFT_SHORTEST_RULE
-  if (span > maxSpan) return SHAFT_LIMIT_RULE
+  if (span > maxSpan) return shaftLimitRule(shaft.kind)
   const isOwn = level >= shaft.bottom && level <= shaft.top
   return isOwn || isAreaFree(view, shaft.x, width, floor, floor) ? undefined : ERROR_TEXTS.occupied
 }

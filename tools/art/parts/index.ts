@@ -1,4 +1,4 @@
-import { HALL_LEVEL_STEP, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
+import { HALL_LEVEL_STEP, SHAFTS, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
 import { PLACES, PLACE_IDS } from '../../../src/data/places.ts'
 import { atNight, type Pixels } from '../engine.ts'
 import type { Picture } from '../painted.ts'
@@ -10,7 +10,7 @@ import { paintStairRail, paintStairs } from './stairs.ts'
 import { paintFloor, paintWall } from './structure.ts'
 
 const PROJECTS = ['worldSeat', 'palace', 'opera'] satisfies RoomType[]
-const SHAFT_KINDS = ['standard', 'express'] satisfies ShaftKind[]
+const SHAFT_KINDS = Object.keys(SHAFTS) as ShaftKind[]
 const DIRT_VARIANTS = 3
 const HIGHEST_FLOOR = Math.max(...PLACE_IDS.map((place) => PLACES[place].floors))
 /** Dirt and grilles are laid over rooms, which are never as dark as the outside. */

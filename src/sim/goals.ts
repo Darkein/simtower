@@ -16,7 +16,7 @@ const MIN_WAIT_MINUTES = 3
 export function averageWaitYesterday(world: World): { minutes: number; boardings: number } {
   let minutes = 0
   let boardings = 0
-  for (const { slotWait, slotBoardings } of world.building.shafts) {
+  for (const { slotWait, slotBoardings } of world.building.publicShafts) {
     for (let index = slotWait.length / 2; index < slotWait.length; index++) {
       minutes += slotWait[index]
       boardings += slotBoardings[index]

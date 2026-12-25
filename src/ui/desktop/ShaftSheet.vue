@@ -6,13 +6,14 @@ import ShaftCars from '../content/ShaftCars.vue'
 import ShaftEnds from '../content/ShaftEnds.vue'
 import ShaftFloors from '../content/ShaftFloors.vue'
 import ShaftIncident from '../content/ShaftIncident.vue'
+import StaffLiftUse from '../content/StaffLiftUse.vue'
 import { useDemolition } from '../demolition.ts'
 import { useShaft } from '../shafts.ts'
 import ShaftSlots from './ShaftSlots.vue'
 import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: ShaftDetail }>()
-const { name, span, waiting, demolitionRefund } = useShaft(() => detail)
+const { isForStaff, name, span, waiting, demolitionRefund } = useShaft(() => detail)
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
 </script>
 
@@ -21,9 +22,10 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: det
     <ShaftIncident :detail="detail" class="incident" />
     <div class="halves">
       <div>
-        <ShaftSlots :detail="detail" />
+        <StaffLiftUse v-if="isForStaff" :detail="detail" class="staff-use" />
+        <ShaftSlots v-else :detail="detail" />
         <ShaftEnds :detail="detail" />
-        <ShaftAdvice :detail="detail" />
+        <ShaftAdvice v-if="!isForStaff" :detail="detail" />
       </div>
       <div>
         <div class="section first"><p class="title">Cabines</p><ShaftCars :detail="detail" /></div>
@@ -37,5 +39,6 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: det
 <style scoped>
 .incident { margin-top: var(--s-l); }
 .halves { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: var(--s-xl); }
+.staff-use { margin-top: var(--s-l); }
 .first { border-top: 0; margin-top: var(--s-xs); }
 </style>

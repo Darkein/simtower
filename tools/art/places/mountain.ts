@@ -1,88 +1,12 @@
 import { random } from '../engine.ts'
 import type { InkPixels, NewPicture, Pictures } from './inkPixels.ts'
+import { farRange, range, ridge } from './massif.ts'
 import { neonWidth } from './neon.ts'
 import { paintHeavens } from './sky.ts'
 import { beam, bus, halos, sedan, van, wagon } from './street.ts'
+import { noise } from './terrain.ts'
 
 type Next = () => number
-
-/* ------------------------------ Peaks ------------------------------ */
-
-interface Peak {
-  x: number
-  height: number
-  /** Pixels sideways for one pixel down, on each side. */
-  left: number
-  right: number
-}
-
-const PEAKS_WIDTH = 1640
-const PEAKS: Peak[] = [
-  { x: 210, height: 372, left: 0.86, right: 1.02 }, { x: 830, height: 402, left: 0.92, right: 0.8 }, { x: 1300, height: 350, left: 1.0, right: 0.95 },
-  { x: 480, height: 312, left: 0.8, right: 0.9 }, { x: 1070, height: 290, left: 0.76, right: 0.84 }, { x: 1560, height: 300, left: 0.9, right: 0.8 },
-  { x: 20, height: 268, left: 0.9, right: 0.8 }, { x: 660, height: 236, left: 0.9, right: 0.9 }, { x: 1440, height: 224, left: 0.8, right: 0.9 },
-]
-
-/** One peak: the ridge falls towards us in zigzag and parts the sunny side from the shade; rock shows through on the steep parts. */
-function peak(p: InkPixels, { x, height, left, right }: Peak, seed: number): void {
-  const next = random(seed)
-  const base = p.height
-  const top = base - height
-  let ridge = x
-  let drift = 0
-  let [edgeLeft, edgeRight] = [x, x]
-  let [steepLeft, steepRight] = [1, 1]
-  const ridgeAt: number[] = []
-  const outline: [left: number, right: number][] = []
-  for (let y = top; y < base; y++) {
-    const down = y - top
-    if (down % 9 === 0) drift = (next() - 0.42) * 1.9
-    ridge += drift
-    if (next() < 0.07) steepLeft = 0.35 + next() * 1.35
-    if (next() < 0.07) steepRight = 0.35 + next() * 1.35
-    edgeLeft -= left * steepLeft * (0.5 + next())
-    edgeRight += right * steepRight * (0.5 + next())
-    outline.push([edgeLeft, edgeRight])
-    ridge = Math.max(edgeLeft + 1, Math.min(edgeRight - 1, ridge))
-    ridgeAt.push(ridge)
-    const isLow = down > height * 0.62
-    p.rect(edgeLeft, y, ridge - edgeLeft, 1, isLow ? 'peakSnowLow' : 'peakSnow').rect(ridge, y, edgeRight - ridge, 1, isLow ? 'peakShadeLow' : 'peakShade')
-  }
-  const inside = (px: number, py: number) => {
-    const down = Math.floor(py - top)
-    return down > 0 && down < outline.length && px > outline[down][0] && px < outline[down][1]
-  }
-  const gully = (startX: number, startY: number, length: number, slope: number, ink: string, thickness: number) => {
-    let px = startX
-    for (let step = 0; step < length; step++) {
-      px += slope * (0.4 + next() * 1.2)
-      const wide = Math.max(1, thickness * Math.sin(((step + 1) / (length + 1)) * Math.PI))
-      if (inside(px, startY + step) && inside(px + wide, startY + step)) p.rect(px, startY + step, wide, 1, ink)
-    }
-  }
-  /* Spurs: shade on the sunny side, sun on the shaded side. */
-  for (let spur = 0; spur < height / 17; spur++) {
-    const down = 16 + next() * (height - 60)
-    const start = ridgeAt[Math.floor(down)]
-    const length = 26 + next() * 70
-    if (next() < 0.56) gully(start - next() * down * left * 0.75, top + down, length, -left * 0.62, down > height * 0.62 ? 'peakShadeLow' : 'peakShade', 5 + down * 0.035)
-    else gully(start + next() * down * right * 0.7, top + down, length, right * 0.62, down > height * 0.62 ? 'peakSnowLow' : 'peakSnow', 4 + down * 0.03)
-  }
-  for (let rock = 0; rock < height / 3.2; rock++) {
-    const down = 10 + next() ** 0.7 * (height - 20)
-    const isSunny = next() < 0.5
-    const start = ridgeAt[Math.floor(down)]
-    const px = isSunny ? start - next() * down * left * 0.85 : start + next() * down * right * 0.85
-    gully(px, top + down, 5 + next() * 20, (isSunny ? -left : right) * 0.7, isSunny ? 'peakRock' : 'peakRockShade', 2 + down * 0.012)
-  }
-}
-
-function range(picture: NewPicture): InkPixels {
-  const p = picture(PEAKS_WIDTH, 410)
-  const wide = picture(PEAKS_WIDTH * 3, 410)
-  for (const [index, shape] of PEAKS.toReversed().entries()) for (const turn of [0, 1, 2]) peak(wide, { ...shape, x: shape.x + turn * PEAKS_WIDTH }, 100 + index)
-  return p.stamp(wide, -PEAKS_WIDTH, 0)
-}
 
 /* ------------------------------ Forests ------------------------------ */
 
@@ -90,35 +14,14 @@ function range(picture: NewPicture): InkPixels {
 function farFir(p: InkPixels, x: number, foot: number, height: number, ink: string, snow: string): void {
   for (let row = 0; row < height; row++) {
     const half = Math.round((row / height) * height * 0.24 + (row % 4 === 3 ? 1 : 0))
-    p.rect(x - half, foot - height + row, half + 1, 1, row % 4 === 0 && row > 2 ? `${ink}Light` : ink).rect(x + 1, foot - height + row, half, 1, `${ink}Dark`)
+    p.rect(x - half, foot - height + row, half + 1, 1, ink).rect(x + 1, foot - height + row, half, 1, `${ink}Dark`)
+    if (row % 4 === 0 && row > 2) p.rect(x - half, foot - height + row, 2, 1, `${ink}Light`)
   }
   p.rect(x, foot - height - 1, 1, 3, snow)
 }
 
 const wave = (x: number, width: number, parts: readonly (readonly [turns: number, size: number, shift: number])[]) =>
   parts.reduce((sum, [turns, size, shift]) => sum + Math.sin((x / width) * Math.PI * 2 * turns + shift) * size, 0)
-
-function ridge(picture: NewPicture): InkPixels {
-  const [width, height] = [1500, 236]
-  const p = picture(width, height)
-  const next = random(61)
-  const crest = (x: number) => 128 + wave(x, width, [[2, 44, 0.6], [5, 16, 1.9], [11, 6, 0.3]])
-  for (let x = 0; x < width; x++) {
-    const up = Math.round(crest(x))
-    for (let y = height - up; y < height; y++) {
-      const slope = x - (y - height + up) * 0.7
-      p.rect(x, y, 1, 1, crest(slope + 7) < crest(slope) ? 'ridgeSnowShade' : 'ridgeSnow')
-    }
-  }
-  for (let row = 0; row < 13; row++) {
-    for (let x = 3; x < width - 3; x += 4 + next() * 5) {
-      const up = crest(x) - 6 - row * 11 + next() * 8
-      const clearing = wave(x + row * 26, width, [[7, 1, 0], [13, 0.8, 1]])
-      if (up > 4 && clearing < 0.75) farFir(p, Math.round(x), Math.round(height - up + 10), 12 + Math.round(next() * 9), 'ridgeForest', 'ridgeSnow')
-    }
-  }
-  return p
-}
 
 function chaletFar(p: InkPixels, x: number, foot: number, width: number, next: Next): void {
   const height = Math.round(width * 0.62)
@@ -203,16 +106,17 @@ function cableCar(picture: NewPicture): Pictures {
   return { cabin, pylon }
 }
 
+/** Long flat wisps that rise and sink: neither their top nor their bottom makes a line. */
 function mist(picture: NewPicture, seed: number): InkPixels {
   const [width, height] = [900, 86]
   const p = picture(width, height)
-  const next = random(seed)
-  for (let row = 0; row < height; row++) {
-    const share = Math.sin(((row + 0.5) / height) * Math.PI)
-    for (const [ink, reach] of [['mist1', 1], ['mist2', 0.72], ['mist3', 0.4]] as const) {
-      const shape = (x: number) => share * reach * 1.25 + wave(x, width, [[2, 0.24, seed], [5, 0.16, row * 0.05], [9, 0.1, seed + row * 0.09]]) - 0.42
-      const step = 6
-      for (let x = 0; x < width; x += step) if (shape(x) > next() * 0.03) p.rect(x, row, step, 1, ink)
+  const [banks, wisps] = [noise(seed, width, 130, 22), noise(seed + 1, width, 50, 6)]
+  for (let x = 0; x < width; x++) {
+    const middle = height / 2 + wave(x, width, [[2, 11, seed], [5, 7, seed * 2]])
+    const reach = height * 0.32 + wave(x, width, [[3, 9, seed * 3], [7, 4, seed]])
+    for (let y = 0; y < height; y++) {
+      const density = 1 - Math.abs(y - middle) / reach + banks(x, y) * 0.4 + wisps(x, y) * 0.35
+      if (density > 0.1) p.dot(x, y, density > 0.95 ? 'mist3' : density > 0.55 ? 'mist2' : 'mist1')
     }
   }
   return p
@@ -399,7 +303,7 @@ function skiRack(p: InkPixels): InkPixels {
 export function paintMountain(picture: NewPicture): Pictures {
   return {
     ...paintHeavens(picture),
-    range: range(picture), ridge: ridge(picture), ...vale(picture), ...cableCar(picture), 'mist/0': mist(picture, 3), 'mist/1': mist(picture, 8),
+    farRange: farRange(picture), range: range(picture), ridge: ridge(picture), ...vale(picture), ...cableCar(picture), 'mist/0': mist(picture, 3), 'mist/1': mist(picture, 8),
     'chalet/0': chalet(picture, 236, 2, 5), 'chalet/1': chalet(picture, 196, 3, 12), lodge: lodge(picture),
     'fir/0': fir(picture, 168, 4), 'fir/1': fir(picture, 128, 7), 'fir/2': fir(picture, 98, 9), drift: drift(picture),
     ...snowRoad(picture), ...rock(picture),

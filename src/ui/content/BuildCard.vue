@@ -28,7 +28,7 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 </template>
 
 <style scoped>
-.card { flex: none; width: 192px; padding: var(--s-s) var(--s-s) var(--s-m); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.card { flex: none; min-width: 192px; padding: var(--s-s) var(--s-s) var(--s-m); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .card > :not(.window) { margin-left: var(--s-s); }
 .window { position: relative; height: 80px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #1a120c; }
 .name { font: 400 var(--t-title-s)/var(--lh-title) var(--title); margin-top: var(--s-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: var(--s-hair); }

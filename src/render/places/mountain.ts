@@ -72,10 +72,10 @@ export const MOUNTAIN_SCENE: PlaceScene = {
     const { view } = moment
     drawHeavens(brush, moment, { up: 90, band: 22 })
     drawClouds(brush, moment, { depth: 0.05, lowest: 520, highest: 900, step: 460, speed: 3, shapes: [0, 1, 2, 3, 4] })
-    drawLandscape(brush, moment, 'range', 0.07, { ink: 'haze0', top: 0, bottom: 0.7 }, 96)
-    drawClouds(brush, moment, { depth: 0.09, lowest: 330, highest: 420, step: 640, speed: 4, shapes: [3, 4, 1] })
+    drawLandscape(brush, moment, 'farRange', 0.05, { ink: 'haze0', top: 0, bottom: 0 }, 258)
+    drawLandscape(brush, moment, 'range', 0.07, { ink: 'haze0', top: 0, bottom: 0 }, 96)
     drawMist(brush, moment, 0.1, 230, 3, 1)
-    drawLandscape(brush, moment, 'ridge', 0.15, { ink: 'haze1', top: 0, bottom: 0.55 }, 58)
+    drawLandscape(brush, moment, 'ridge', 0.15, { ink: 'haze1', top: 0, bottom: 0 }, 58)
     drawMist(brush, moment, 0.2, 170, -5, 2)
     drawLandscape(brush, moment, 'vale', VALE_DEPTH, { ink: 'haze2', top: 0, bottom: 0.25 })
     drawLandscapeLights(brush, view)

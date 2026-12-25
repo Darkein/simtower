@@ -28,6 +28,8 @@ export interface BuildItem {
   name: string
   about: string
   price: number
+  /** The one from which it can be built. */
+  star: number
   perFloor?: number
   demand?: { wanted: number; offered: number }
   /** Why it stays closed. */
@@ -35,10 +37,14 @@ export interface BuildItem {
   isTooExpensive: boolean
 }
 
-const familyOf = (type: RoomType): FamilyId => {
+export const familyOf = (type: RoomType): FamilyId => {
   const { use } = roomSpec(type)
   return use === 'hotel' ? 'rental' : use === 'hall' ? 'move' : use
 }
+
+/** What can be built comes first, then the nearest star. Otherwise the order stays. */
+export const sortItems = <Item extends Pick<BuildItem, 'lock' | 'star'>>(items: Item[]): Item[] =>
+  items.toSorted((one, two) => Number(one.lock !== undefined) - Number(two.lock !== undefined) || one.star - two.star)
 
 export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON.stringify(one) === JSON.stringify(two)
 
@@ -69,7 +75,7 @@ export function useBuildItems() {
     const { star, cost } = roomSpec(type)
     const price = priceOf(cost)
     return {
-      id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about: ROOM_TEXTS[type].about, price,
+      id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about: ROOM_TEXTS[type].about, price, star,
       demand: status.value.demand.find((other) => other.type === type),
       lock: status.value.unlocked.includes(type) ? undefined : (lockBefore(star) ?? lockReason(type)),
       isTooExpensive: price > status.value.money,
@@ -80,25 +86,28 @@ export function useBuildItems() {
     const { cost, costPerCar, costPerFloor, star } = SHAFTS[kind]
     const price = priceOf(cost + NEW_SHAFT_CARS * costPerCar)
     return {
-      id: kind, tool: { kind: 'shaft', shaft: kind }, name: SHAFT_NAMES[kind], about: SHAFT_ABOUT[kind][view.input.value], price,
+      id: kind, tool: { kind: 'shaft', shaft: kind }, name: SHAFT_NAMES[kind], about: SHAFT_ABOUT[kind][view.input.value], price, star,
       perFloor: priceOf(costPerFloor), lock: lockBefore(star), isTooExpensive: price > status.value.money,
     }
   }
 
   function stairsItem(): BuildItem {
     const price = priceOf(STAIRS.cost)
-    return { id: 'stairs', tool: { kind: 'stairs' }, name: STAIRS_TEXTS.name, about: STAIRS_TEXTS.about, price, isTooExpensive: price > status.value.money }
+    return { id: 'stairs', tool: { kind: 'stairs' }, name: STAIRS_TEXTS.name, about: STAIRS_TEXTS.about, price, star: 1, isTooExpensive: price > status.value.money }
   }
 
-  const items = computed<BuildItem[]>(() => {
-    const rooms = ROOM_TYPES.filter((type) => familyOf(type) === family.value).map(roomItem)
-    if (family.value !== 'move') return rooms
-    return [shaftItem('standard'), stairsItem(), ...rooms, shaftItem('express')]
-  })
-  const chosen = computed(() => items.value.find(({ tool }) => isSameTool(tool, game.ui.tool)))
+  function itemsOf(id: FamilyId): BuildItem[] {
+    const rooms = ROOM_TYPES.filter((type) => familyOf(type) === id).map(roomItem)
+    if (id !== 'move') return sortItems(rooms)
+    const [firstShaft, ...otherShafts] = (Object.keys(SHAFTS) as ShaftKind[]).map(shaftItem)
+    return sortItems([firstShaft, stairsItem(), ...rooms, ...otherShafts])
+  }
+
+  const families = computed(() => FAMILIES.map((one) => ({ ...one, items: itemsOf(one.id) })))
+  const chosen = computed(() => families.value.flatMap(({ items }) => items).find(({ tool }) => isSameTool(tool, game.ui.tool)))
   return {
     family,
-    items,
+    families,
     chosen,
     /** The rule of the chosen piece, or a word about the closed ones. */
     advice: computed(() => {

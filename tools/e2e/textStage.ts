@@ -36,7 +36,7 @@ export function prepareBrowser(): void {
 }
 
 /** Every status that comes from the simulation is completed by the fake one, until the next fake. */
-function installFakes(): void {
+export function installFakes(): void {
   const game = window.testApi.game as unknown as { receive(message: { type: string; status: GameStatus }): void }
   const receive = game.receive.bind(game)
   let real: GameStatus | undefined
@@ -127,10 +127,15 @@ export async function openStage(page: Page, { size, isTouch, components, capture
   const PROBLEMS_MS = 200
   let shownRequests: Fake['requests']
   async function fake(status: Fake, events: GameEvent[] = []): Promise<void> {
-    await page.evaluate(([value, news]) => window.showStatus(value, news), [status, events] as const)
+    await page.evaluate(([value, news]) => {
+      window.showStatus(value, news)
+      window.testApi.game.forgetNewRequests()
+    }, [status, events] as const)
     if (status.requests !== shownRequests) await page.waitForTimeout(PROBLEMS_MS)
     shownRequests = status.requests
   }
+  /** As if these requests of the status had just arrived. */
+  const announce = (ids: number[]) => page.evaluate((news) => Object.assign(window.testApi.game.ui, { newRequests: [...news], announcedRequests: [...news] }), ids)
   const clear = () => page.evaluate(() => {
     const { game } = window.testApi
     game.ui.dialog = undefined
@@ -163,7 +168,7 @@ export async function openStage(page: Page, { size, isTouch, components, capture
   /** A small window on a computer has the interface of a phone too. */
   const isPhone = await page.evaluate(() => document.documentElement.classList.contains('phone'))
   return {
-    page, isTouch, isPhone, measures, settle, show, has, press, reveal, fake, clear, openPanel, openDialog, select, waitForView, touch, findRoom,
+    page, isTouch, isPhone, measures, settle, show, has, press, reveal, fake, announce, clear, openPanel, openDialog, select, waitForView, touch, findRoom,
     installFakes: () => page.evaluate(installFakes),
   }
 }

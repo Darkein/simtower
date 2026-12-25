@@ -1,12 +1,12 @@
 import { ref, shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
-import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, HALL_FLOOR_RULE, floorName, formatMoney } from '../data/texts.ts'
+import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, HALL_FLOOR_RULE, floorName, formatMoney, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
 import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
-import { heightOf } from '../sim/building.ts'
+import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
 import { NEW_SHAFT_CARS, isAreaFree } from './building.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
@@ -30,6 +30,8 @@ const EDGE_PX = 40
 const EDGE_MOVE_PX_PER_MS = 0.4
 const WHEEL_STEP = 1.35
 const PINCH_WHEEL_SPEED = 0.012
+/** On screen, a floor lower than this is too thin to aim at a room. */
+const AIMED_FLOOR_PX = 20
 
 type Cell = { x: number; floor: number }
 type Point = { x: number; y: number }
@@ -248,11 +250,12 @@ export class PointerControls {
     this.game.ui.hint = { text: target ? DEMOLISH_TEXTS.about : 'Choisis quoi démolir.', isError: false, x, y, target, isConfirming: this.condemned !== undefined }
   }
 
-  /** Selects what is there; in the far view, goes there. */
+  /** Selects what is there, and goes there when it is too small to be sure. */
   private choose(cell: Cell): void {
     this.game.select(this.targetAt(cell))
     const { size } = this.game.building.value ?? {}
-    if (size && this.camera.farShare > 0) this.camera.centerOn(cell.x, cell.floor + size.basements)
+    const { farShare, zoom } = this.camera
+    if (size && (farShare > 0 || zoom * LEVEL_PX < AIMED_FLOOR_PX)) this.camera.centerOn(cell.x, cell.floor + size.basements)
   }
 
   private selectNewestShaft(): void {
@@ -466,7 +469,8 @@ export class PointerControls {
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
     const { size, slabs, shafts } = this.game.building.value!
-    const isServed = (level: number) => level === size.basements || shafts.some(({ served }) => served[level])
+    const isForStaff = tool?.kind === 'room' && isStaffRoom(tool.room)
+    const isServed = (level: number) => level === size.basements || shafts.some(({ kind, served }) => served[level] && (kind !== 'service' || isForStaff))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
     for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
@@ -635,6 +639,7 @@ function sentence(command: BuildCommand, cost: number, error: CommandError | und
 }
 
 function explain(error: CommandError, command: BuildCommand): string {
+  if (error === 'invalid-shaft' && command.type === 'buildShaft') return shaftLimitRule(command.kind)
   if (error !== 'invalid-floor' || command.type !== 'buildRoom') return ERROR_TEXTS[error]
   return { hall: HALL_FLOOR_RULE, basement: BASEMENT_RULE, above: ABOVE_RULE, any: ERROR_TEXTS[error] }[roomSpec(command.room as RoomType).floors]
 }

@@ -44,7 +44,7 @@ function isQuiet(blocks: Block[], x: number, width: number, level: number): bool
 }
 
 export function tallestLift({ shafts, size }: BuildingView): ShaftView | undefined {
-  return shafts.filter(({ bottom, top }) => bottom <= size.basements && top > size.basements).sort((one, two) => two.top - one.top)[0]
+  return shafts.filter(({ kind, bottom, top }) => kind !== 'service' && bottom <= size.basements && top > size.basements).sort((one, two) => two.top - one.top)[0]
 }
 
 function spotForLift(building: BuildingView): Spot | undefined {

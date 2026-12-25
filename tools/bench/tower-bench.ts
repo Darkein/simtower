@@ -9,6 +9,8 @@ const PHONE_SLOWDOWN = 4
 const VIEWS = {
   near: () => window.testApi.camera.centerOn(28, 40, 1),
   smallest: () => window.testApi.camera.centerOn(28, 40, 1 / devicePixelRatio),
+  /** The step of phones before the whole tower. */
+  overview: () => window.testApi.camera.centerOn(28, 40, 0.5 / devicePixelRatio),
   whole: () => window.testApi.view.fitTower(),
 }
 

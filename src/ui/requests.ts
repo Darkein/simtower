@@ -3,11 +3,13 @@ import { ROOMS, type RoomType } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
 import { GOALS, type Goal } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
-import { FIGURE_TEXTS, PUBLIC_NAMES, REVIEW_TEXTS, ROOM_TEXTS, floorName, formatMoney, formatRating, plural, reviewerName } from '../data/texts.ts'
+import { FIGURE_TEXTS, PUBLIC_NAMES, REPAIR_NAMES, REVIEW_TEXTS, ROOM_TEXTS, TECHNICIAN_WORDS, floorName, formatMoney, formatRating, plural, reviewerName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
+import type { RepairState } from '../sim/repairs.ts'
 import type { ClosedRequest, Request, RequestKind } from '../sim/requestTypes.ts'
 import type { MoodCause, Review } from '../sim/world.ts'
+import type { RequestView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
 
@@ -20,15 +22,24 @@ const KIND_NAMES: Record<RequestKind, string> = { demand: 'Demande', desire: 'En
 export const KIND_ICONS: Record<RequestKind, IconName> = { demand: 'requests', desire: 'desire', incident: 'warning', opportunity: 'opportunity', story: 'story' }
 const LOW_RATING = 3
 const SHOWN_REVIEWS = 12
+const SHOWN_ROOM_REVIEWS = 3
 
 export interface RequestCard {
   id: number
   kind: RequestKind
+  /** An incident that nobody takes care of: the only one in red. */
+  isPressing: boolean
+  /** The look of its stub. */
+  tone: RequestKind
   sign?: ProblemKind
   icon: IconName
   from: string
+  /** In one line: what is being done, or else who asks. */
+  summary: string
   title: string
   body: string
+  /** Who repairs for free. When nobody does, also how to have somebody. */
+  technician?: { state: string; advice?: string }
   timeLeft: string
   reward?: string
   isAccepted: boolean
@@ -47,6 +58,7 @@ export interface ReviewCard {
   rating: string
   isBad: boolean
   sign?: ProblemKind
+  icon?: IconName
   author: string
   quote: string
   where: string
@@ -88,7 +100,7 @@ export function useRequests() {
 
   function placeOf({ id, room, shaft, level }: Request): { x: number; level: number } | undefined {
     /** The request of a broken car says which shaft: only the display knows where the car stopped. */
-    const problem = view.problems.value.flatMap(({ problems }) => problems).find(({ incident }) => incident?.request === id)
+    const problem = [...view.problems.value.flatMap(({ problems }) => problems), ...view.repairs.value].find(({ incident }) => incident?.request === id)
     if (problem) return { x: problem.x, level: problem.level }
     const place = rooms.value.get(room)
     if (place) return { x: place.x + ROOMS[place.type].width / 2, level: place.level }
@@ -98,19 +110,25 @@ export function useRequests() {
     return slab && { x: (slab.start + slab.end) / 2, level }
   }
 
-  function toCard(request: Request): RequestCard {
-    const { id, kind, template, amount, public: audience, isAccepted, cost } = request
+  function toCard(request: RequestView): RequestCard {
+    const { id, kind, template, amount, public: audience, isAccepted, cost, repair } = request
     const { title, accept, decline } = REQUEST_TEXTS[template]
     const place = placeOf(request)
     const floor = place && place.level - basements.value
     const type = rooms.value.get(request.room)?.type
     const group = audience ? PUBLIC_NAMES[audience].toLowerCase() : ''
-    const isIncidentOnFloor = kind === 'incident' && floor !== undefined
+    const where = kind === 'incident' && floor !== undefined ? floorName(floor) : undefined
+    const from = senderOf(request) + (where ? `, ${where.toLowerCase()}` : '')
+    const isInHand = repair !== undefined && repair !== 'nobody'
+    const isPressing = kind === 'incident' && !isInHand
     return {
-      id, kind, title, isAccepted,
-      sign: kind === 'incident' ? INCIDENT_KINDS[template] : undefined,
-      icon: KIND_ICONS[kind],
-      from: senderOf(request) + (isIncidentOnFloor ? `, ${floorName(floor).toLowerCase()}` : ''),
+      id, kind, title, isAccepted, isPressing,
+      tone: isInHand ? 'demand' : kind,
+      sign: isPressing ? INCIDENT_KINDS[template] : undefined,
+      icon: isInHand ? 'services' : KIND_ICONS[kind],
+      from,
+      summary: repair && where ? `${where}, ${REPAIR_NAMES[repair].toLowerCase()}` : from,
+      technician: repair && describeRepair(repair),
       body: requestBody(template, {
         floor: request.level - basements.value, amount: String(amount), rating: formatRating(amount / 10),
         public: template === 'lostItem' && audience ? PUBLIC_NAMES[audience] : group,
@@ -118,36 +136,53 @@ export function useRequests() {
       }),
       timeLeft: timeLeft(request, status.value.tick),
       reward: rewardOf(request),
-      repair: kind === 'incident' && accept && !isAccepted ? { label: accept, cost, isTooExpensive: cost > status.value.money } : undefined,
+      repair: kind === 'incident' && accept && !isAccepted && repair !== 'repairing' ? { label: accept, cost, isTooExpensive: cost > status.value.money } : undefined,
       offer: kind === 'opportunity' && accept && decline ? { accept, decline } : undefined,
       canIgnore: kind === 'demand' || kind === 'desire',
       x: place?.x, level: place?.level, floor,
     }
   }
 
+  function describeRepair(repair: RepairState): RequestCard['technician'] {
+    if (repair !== 'nobody') return { state: `${REPAIR_NAMES[repair]} : ${TECHNICIAN_WORDS.free}` }
+    return { state: `${REPAIR_NAMES.nobody}.`, advice: status.value.unlocked.includes('technical') ? TECHNICIAN_WORDS.wanted : TECHNICIAN_WORDS.locked }
+  }
+
   /** Incidents first: they cost something every hour. */
   const cards = computed(() => status.value.requests.toSorted((one, two) => Number(two.kind === 'incident') - Number(one.kind === 'incident')).map(toCard))
-  const reviews = computed<ReviewCard[]>(() =>
-    status.value.reviews.filter(({ room }) => rooms.value.has(room)).slice(0, SHOWN_REVIEWS).map((review) => {
-      const { type, level } = rooms.value.get(review.room)!
-      const isBad = review.rating < LOW_RATING
-      return {
-        key: `${review.tick}-${review.variant}-${review.room}`,
-        room: review.room,
-        rating: formatRating(review.rating),
-        isBad,
-        sign: isBad ? CAUSE_KINDS[review.cause] : undefined,
-        author: reviewerName(review.public, review.figure, review.variant),
-        quote: quoteOf(review),
-        where: `${ROOM_TEXTS[type].name}, ${floorName(level - basements.value).toLowerCase()}`,
-      }
-    }),
-  )
+  const newCards = computed(() => cards.value.filter(({ id }) => game.ui.newRequests.includes(id)))
+
+  function toReviewCard(review: Review): ReviewCard {
+    const { type, level } = rooms.value.get(review.room)!
+    const isBad = review.rating < LOW_RATING
+    return {
+      key: `${review.tick}-${review.variant}-${review.room}`,
+      room: review.room,
+      rating: formatRating(review.rating),
+      isBad,
+      sign: isBad ? CAUSE_KINDS[review.cause] : undefined,
+      icon: review.cause === 'full' ? 'closed' : undefined,
+      author: reviewerName(review.public, review.figure, review.variant),
+      quote: quoteOf(review),
+      where: `${ROOM_TEXTS[type].name}, ${floorName(level - basements.value).toLowerCase()}`,
+    }
+  }
   return {
     cards,
-    reviews,
+    newCards,
+    /** Marks the key of the requests until they are read. */
+    newMark: computed(() => (newCards.value.length === 0 ? undefined : newCards.value.some(({ isPressing }) => isPressing) ? 'pressing' : 'new')),
+    countLabel: computed(() => [plural(cards.value.length, 'demande'), newCards.value.length > 0 && `dont ${plural(newCards.value.length, 'nouvelle')}`].filter(Boolean).join(', ')),
+    /** The requests are open: nothing is new any more. Gives the one to look at first. */
+    readNewRequests(): number | undefined {
+      const [first] = newCards.value
+      game.forgetNewRequests()
+      return first?.id
+    },
+    reviews: computed(() => status.value.reviews.filter(({ room }) => rooms.value.has(room)).slice(0, SHOWN_REVIEWS).map(toReviewCard)),
+    reviewsOf: (room: number) => status.value.reviews.filter((review) => review.room === room).slice(0, SHOWN_ROOM_REVIEWS).map(toReviewCard),
     /** An incident without a floor would otherwise stay hidden while the requests are folded. */
-    placelessIncident: computed(() => cards.value.find(({ kind, sign }) => kind === 'incident' && !sign)?.title),
+    placelessIncident: computed(() => cards.value.find(({ kind, level }) => kind === 'incident' && level === undefined)?.title),
     answer: (id: number, accept: boolean) => game.command({ type: 'answerRequest', request: id, accept }),
   }
 }

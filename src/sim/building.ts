@@ -1,4 +1,4 @@
-import type { Price } from '../data/balance.ts'
+import { CREW_SIZE, type Price, type StaffRoomType } from '../data/balance.ts'
 import type { Amenity } from '../data/tastes.ts'
 import {
   HALL_LEVEL_STEP, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
@@ -7,6 +7,13 @@ import type { BuildCommand, CommandError, Target, WorldSize } from './commands.t
 import { MAX_SHAFTS, Shaft } from './shaft.ts'
 
 export const MAX_ROOMS = 12_288
+
+/** What the staff of a room did today, then yesterday. */
+export interface Crew {
+  jobs: [number, number]
+  workMinutes: [number, number]
+  travelMinutes: [number, number]
+}
 
 export interface Room {
   id: number
@@ -30,6 +37,11 @@ export interface Room {
   revenueToday: number
   revenueYesterday: number
   closedUntil: number
+  /** Clients who found no free place. Missing in a game saved before the seats were limited. */
+  refusedToday?: number
+  refusedYesterday?: number
+  /** Only in the rooms of the staff, once hired. */
+  crew?: Crew
   /** Computed by the survey after each change of the building. */
   isReachable: boolean
   noise: Noise
@@ -73,6 +85,11 @@ export class Building {
     this.slabStart = new Int16Array(this.levels).fill(size.width)
     this.slabEnd = new Int16Array(this.levels)
     this.cells = new Uint8Array(this.levels * size.width)
+  }
+
+  /** Those that visitors may take, and that count in what they expect. */
+  get publicShafts(): Shaft[] {
+    return this.shafts.filter(({ kind }) => kind !== 'service')
   }
 
   toLevel(floor: number): number {
@@ -219,7 +236,7 @@ export class Building {
     if (shaft.isDemolished) return
     shaft.served.fill(0)
     for (let level = shaft.bottom; level <= shaft.top; level++) {
-      const canServe = shaft.kind === 'standard' || this.isHallLevel(level)
+      const canServe = shaft.kind !== 'express' || this.isHallLevel(level)
       shaft.served[level] = canServe && !shaft.skippedLevels.includes(level) ? 1 : 0
     }
   }
@@ -294,6 +311,8 @@ export class Building {
   }
 }
 
+export const isStaffRoom = (type: RoomType): type is StaffRoomType => type in CREW_SIZE
+
 export const heightOf = (type: RoomType) => roomSpec(type).height ?? 1
 
 export const shaftCost = (kind: Shaft['kind'], levels: number, cars: number) =>
@@ -303,6 +322,6 @@ function newRoom(id: number, type: RoomType, x: number, level: number, tick: num
   return {
     id, type, x, level, isDemolished: false, builtAt: tick, price: 'normal', dirt: 0, occupants: 0, present: 0,
     bookedToday: 0, clientsToday: 0, clientsYesterday: 0, revenueToday: 0, revenueYesterday: 0, closedUntil: 0,
-    isReachable: false, noise: 'low', amenities: [], audience: OCCUPANTS[type]?.[0],
+    refusedToday: 0, refusedYesterday: 0, isReachable: false, noise: 'low', amenities: [], audience: OCCUPANTS[type]?.[0],
   }
 }

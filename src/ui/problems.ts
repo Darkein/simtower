@@ -59,7 +59,7 @@ const byFloor = (one: Problem, two: Problem) => one.level - two.level || one.x -
 /** People who wait stand before a lift: its sheet has the remedies. */
 function liftNear({ x, level }: Problem, shafts: ShaftView[]): Target | undefined {
   const distance = (shaft: ShaftView) => Math.abs(shaft.x + SHAFTS[shaft.kind].width / 2 - x)
-  const [nearest] = shafts.filter(({ served }) => served[level]).toSorted((one, two) => distance(one) - distance(two))
+  const [nearest] = shafts.filter(({ kind, served }) => kind !== 'service' && served[level]).toSorted((one, two) => distance(one) - distance(two))
   return nearest && { kind: 'shaft', id: nearest.id }
 }
 

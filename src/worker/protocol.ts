@@ -1,7 +1,7 @@
 import type { StressOptions } from '../data/scenes.ts'
-import type { Public, RoomType, ShaftKind } from '../data/catalog.ts'
+import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
-import type { FigureName } from '../data/figures.ts'
+import { FIGURES, type FigureName } from '../data/figures.ts'
 import type { PlaceId } from '../data/places.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import type { Advice } from '../sim/advisor.ts'
@@ -11,11 +11,12 @@ import type { GuideView } from '../sim/guide.ts'
 import type { MoodFactor } from '../sim/moods.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import type { Condition } from '../sim/progress.ts'
+import type { RepairState } from '../sim/repairs.ts'
 import type { ClosedRequest, Request } from '../sim/requestTypes.ts'
 import type { SaveData } from '../sim/save.ts'
 import { MAX_SHAFTS } from '../sim/shaft.ts'
 import type { Season } from '../sim/weather.ts'
-import type { GameEvent, Ledger, Review } from '../sim/world.ts'
+import type { Breakdown, GameEvent, Ledger, Review } from '../sim/world.ts'
 import type { SaveSlot, SavedView } from '../storage/saves.ts'
 
 export const TICKS_PER_SECOND_AT_X1 = 4
@@ -73,6 +74,25 @@ export interface BuildingView {
   slabs: { start: number; end: number }[]
 }
 
+export interface CrewView {
+  size: number
+  /** Rooms cleaned, or repairs done. */
+  jobsToday: number
+  jobsYesterday: number
+  /** Share of their time spent on trips since yesterday, queues included. Missing until they have worked. */
+  travelPercent?: number
+}
+
+/** A small one: the room stays open. */
+export interface BreakdownView {
+  kind: Breakdown['kind']
+  repair: RepairState
+  minutesLeft: number
+}
+
+/** `repair` only for the incidents that a technician can end: a leak, a power cut, a broken car, until the player pays. */
+export type RequestView = Request & { repair?: RepairState }
+
 export interface RoomDetail {
   kind: 'room'
   id: number
@@ -86,6 +106,16 @@ export interface RoomDetail {
   audience: Public | undefined
   clientsToday: number
   clientsYesterday: number
+  /** Only where clients come. Those on their way have their seat already: the room may look half empty. */
+  seats?: number
+  takenSeats: number
+  clientsOnTheWay: number
+  /** Clients who found no free seat. */
+  refusedToday: number
+  refusedYesterday: number
+  /** Only in the rooms of the staff, once hired. */
+  crew?: CrewView
+  breakdown?: BreakdownView
   revenueToday: number
   revenueYesterday: number
   rating: number
@@ -145,7 +175,7 @@ export interface GameStatus {
   ledgers: Ledger[]
   reviews: Review[]
   /** Those that still wait for an answer. */
-  requests: Request[]
+  requests: RequestView[]
   /** Answered while the game is paused: they pay once the time runs again. */
   answeredRequests: Request[]
   closedRequests: ClosedRequest[]
@@ -216,14 +246,23 @@ export class Snapshot {
   }
 }
 
-/** The kind is the public, then one value for each named figure. */
-export const packLook = (state: number, kind: number, patience: number) => state | (kind << 3) | (patience << 7)
+/** The kind is the public, then one value for each named figure, then the two trades of the staff. */
+export const CLEANER_KIND = PUBLICS.length + FIGURES.length
+export const TECHNICIAN_KIND = CLEANER_KIND + 1
+export const packLook = (state: number, kind: number, patience: number) => state | (kind << 3) | (patience << 8)
 export const lookState = (look: number) => look & 7
-export const lookKind = (look: number) => (look >> 3) & 15
-export const lookPatience = (look: number) => look >> 7
+export const lookKind = (look: number) => (look >> 3) & 31
+export const lookPatience = (look: number) => look >> 8
 
 export const NO_MOOD = 255
 /** Under this mood, people write bad reviews. */
 export const UNHAPPY_UNDER = 40
 
-export const RoomFlag = { Occupied: 1, Present: 2, Dirty: 4, Closed: 8, Unreachable: 16 } as const
+export const RoomFlag = {
+  Occupied: 1, Present: 2, Dirty: 4, Closed: 8, Unreachable: 16,
+  /** An agent is at work in the room now. */
+  Cleaning: 32,
+  Repairing: 64,
+  /** A small breakdown, and no technician in the tower. */
+  Neglected: 128,
+} as const

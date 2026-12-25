@@ -8,6 +8,7 @@ import type { StressOptions } from './data/scenes.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './sim/commands.ts'
 import { fromSaveFile, toSaveFile } from './sim/save.ts'
 import { TICKS_PER_DAY } from './sim/time.ts'
+import type { Request } from './sim/requestTypes.ts'
 import type { GameEvent } from './sim/world.ts'
 import { Sound } from './audio/sound.ts'
 import { celebrate, forgetCelebrations, openStarMoment, settleGains } from './ui/guide/celebrations.ts'
@@ -63,6 +64,10 @@ export class Game {
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
     toasts: [] as Notice[],
+    /** Arrived since the player last looked at the requests, by their id. */
+    newRequests: [] as number[],
+    /** Those that a notice still has to announce. */
+    announcedRequests: [] as number[],
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
     /** A game that has just been opened waits for the player. */
@@ -93,6 +98,7 @@ export class Game {
   private onLoaded: ((isLoaded: boolean) => void) | undefined
   /** From the start of a game until its first status. */
   private isStarting = false
+  private lastRequest = 0
   private hasSaveFailed = false
   private isStorageKept = false
   private turn: Turn | undefined
@@ -307,6 +313,8 @@ export class Game {
     if (panel !== 'build') this.setTool(undefined)
     this.select(undefined)
     this.ui.panel = panel
+    // The header of a phone stays above the menu and the report.
+    if (panel) this.ui.dialog = undefined
   }
 
   /** The Back key of a phone closes what is open, or opens the menu. From the title screen, it leaves the page. */
@@ -360,6 +368,8 @@ export class Game {
         this.current = undefined
         this.ui.selected = undefined
         this.ui.tool = undefined
+        this.lastRequest = 0
+        this.forgetNewRequests()
         this.ui.panel = settings.isRequestBoardOpen ? 'requests' : undefined
         this.setOverlay('none')
         this.holdBackKey()
@@ -388,6 +398,7 @@ export class Game {
         break
       case 'status':
         this.status.value = message.status
+        this.noteArrivals(message.status.requests)
         if (this.isStarting) {
           this.isStarting = false
           this.onLoaded?.(true)
@@ -404,6 +415,20 @@ export class Game {
     }
   }
 
+  /** Those of a game that opens are no news, nor are those that arrive under the eyes of the player. */
+  private noteArrivals(requests: Request[]): void {
+    const arrived = requests.map(({ id }) => id).filter((id) => id > this.lastRequest)
+    this.lastRequest = Math.max(this.lastRequest, ...arrived)
+    if (this.isStarting || this.ui.panel === 'requests') return
+    this.ui.newRequests.push(...arrived)
+    this.ui.announcedRequests.push(...arrived)
+  }
+
+  forgetNewRequests(): void {
+    this.ui.newRequests = []
+    this.ui.announcedRequests = []
+  }
+
   private finish(): void {
     settings.finishedTowers++
     settleGains()
@@ -415,7 +440,8 @@ export class Game {
     // The room that Odette asked for is built: the same one again, still in hand, would hide what she says next.
     if (event.type === 'guideStep' && this.ui.tool && (event.step === 'lift' || ROOM_OF_STEP[event.step])) this.openPanel(undefined)
     if (event.type === 'success' || event.type === 'expired' || event.type === 'guideStep') {
-      celebrate(event)
+      // Nothing comes over what is being placed: the board remembers it.
+      if (event.type !== 'expired' || !this.ui.tool) celebrate(event)
       return
     }
     this.sound.play(event)

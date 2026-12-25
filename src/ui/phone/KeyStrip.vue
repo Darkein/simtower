@@ -15,7 +15,7 @@ const areNamed = computed(() => groups.value.length <= NAMED_KEYS)
 </script>
 
 <template>
-  <div v-if="groups.length > 0" v-cover="'top'" class="strip" role="group" aria-label="Problèmes" data-test="keys">
+  <div v-if="groups.length > 0" v-cover.lightly="'top'" class="strip" role="group" aria-label="Problèmes" data-test="keys">
     <button v-for="group in groups" :key="group.kind" class="key" :class="{ urgent: group.isUrgent }" :aria-pressed="shownKind === group.kind" :aria-label="groupLabel(group, problemOnKey(group))" :data-test="`key-${group.kind}`" @click="showKind(group.kind)">
       <span class="plate">
         <ProblemSign :kind="group.kind" :size="20" />

@@ -7,10 +7,10 @@ import { LIGHT_STATES } from '../src/render/atlas/types.ts'
 import { Crowd } from '../src/render/people/crowd.ts'
 import { placeRooms, type PlacedRoom } from '../src/render/placedRooms.ts'
 import { findProblems } from '../src/render/problems.ts'
-import type { Request } from '../src/sim/requestTypes.ts'
+import { PersonState } from '../src/sim/people.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import { Simulation } from '../src/sim/simulation.ts'
-import { RoomFlag, Snapshot, type BuildingView } from '../src/worker/protocol.ts'
+import { RoomFlag, Snapshot, type BuildingView, type RequestView } from '../src/worker/protocol.ts'
 import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 
@@ -41,6 +41,12 @@ const takeSnapshot = () => {
   return snapshot
 }
 
+/** Back in their own room: those at work elsewhere take nobody's place. */
+const staffIn = (room: number) => {
+  const { people, staff } = simulation.world
+  return staff.filter((person) => people.state[person] === PersonState.InRoom && people.destination[person] === room && people.home[person] === room).length
+}
+
 describe('furniture', () => {
   it('differs from the one of the neighbour', () => {
     const besides = rooms.flatMap((room) => rooms.filter((other) => other.type === room.type && other.level === room.level && other.cell === room.cell + room.cells).map((other) => [room, other]))
@@ -67,7 +73,7 @@ describe('people on screen', () => {
       for (const { id } of rooms) {
         const people = crowd.peopleIn(id)
         expect(new Set(people).size).toBe(people.length)
-        expect(people.length).toBeLessThanOrEqual(simulation.world.building.rooms[id].present)
+        expect(people.length).toBeLessThanOrEqual(simulation.world.building.rooms[id].present + staffIn(id))
         if (people.length === SPOTS) fullRooms++
       }
     }
@@ -88,10 +94,10 @@ describe('people on screen', () => {
 })
 
 describe('problems', () => {
-  const request = (template: Request['template'], details: Partial<Request>) => ({ kind: 'incident', template, id: 1, room: -1, shaft: -1, level: -1, ...details }) as Request
-  const problemsWith = (change: (looks: Uint8Array) => Request[], queues: Parameters<typeof findProblems>[0]['queues'] = []) => {
+  const request = (template: RequestView['template'], details: Partial<RequestView>) => ({ kind: 'incident', template, id: 1, room: -1, shaft: -1, level: -1, ...details }) as RequestView
+  const problemsWith = (change: (looks: Uint8Array) => RequestView[], queues: Parameters<typeof findProblems>[0]['queues'] = []) => {
     const status = gameStatus(simulation, undefined, 'none')
-    status.roomLooks = status.roomLooks.map((look) => look & ~(RoomFlag.Dirty | RoomFlag.Closed))
+    status.roomLooks = status.roomLooks.map((look) => look & ~(RoomFlag.Dirty | RoomFlag.Closed | RoomFlag.Neglected))
     status.requests = change(status.roomLooks)
     return findProblems({ status, view, rooms, snapshot: takeSnapshot(), queues, before: [] })
   }
@@ -103,6 +109,31 @@ describe('problems', () => {
       return [request('waterLeak', { room: id, level })]
     })
     expect(problems.map(({ kind, target }) => [kind, target?.id])).toEqual([['breakdown', id]])
+  })
+
+  it('count a small breakdown only when nobody will come for it', () => {
+    const [{ id }] = rooms
+    const kindsWith = (flag: number) => problemsWith((looks) => {
+      looks[id] |= flag
+      return []
+    }).map(({ kind, target }) => [kind, target?.id])
+    expect(kindsWith(RoomFlag.Neglected)).toEqual([['breakdown', id]])
+    expect(kindsWith(RoomFlag.Repairing | RoomFlag.Cleaning)).toEqual([])
+  })
+
+  it('keep one calm sign where a technician goes, even for a whole floor and a flooded room', () => {
+    const floor = rooms.filter(({ level }) => level === rooms[60].level)
+    const [{ id, level }] = floor
+    const problems = (template: RequestView['template'], repair: RequestView['repair']) => problemsWith((looks) => {
+      for (const { id: dark } of floor) looks[dark] |= RoomFlag.Closed
+      looks[id] |= RoomFlag.Dirty
+      return [request(template, { room: id, level, repair })]
+    }).map(({ target, isInHand }) => [target?.id, isInHand])
+    expect(problems('powerCut', 'nobody').length).toBe(floor.length)
+    for (const repair of ['planned', 'coming', 'repairing'] as const) {
+      expect(problems('powerCut', repair)).toEqual([[id, true]])
+      expect(problems('waterLeak', repair)).toEqual([[id, true]])
+    }
   })
 
   it('leave the lost item to the requests: it has no floor', () => {

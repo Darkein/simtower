@@ -1,6 +1,7 @@
 import type { Shaft } from './shaft.ts'
 import { Shaft as ShaftClass } from './shaft.ts'
-import { People } from './people.ts'
+import { People, PersonState, isStaff } from './people.ts'
+import { countStaff } from './tasks.ts'
 import { World, type WorldConfig } from './world.ts'
 
 export const SAVE_VERSION = 2
@@ -17,7 +18,7 @@ export interface SaveData {
   rng: number
 }
 
-const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild']
+const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff']
 const BUILDING_PLAIN = ['rooms', 'stairs', 'version']
 const BUILDING_ARRAYS = ['slabStart', 'slabEnd', 'cells']
 
@@ -69,7 +70,17 @@ export function loadWorld(data: SaveData): World {
     return shaft
   })
   world.rng.state[0] = saved.rng
+  countComing(world)
+  countStaff(world)
   return world
+}
+
+function countComing({ people, comingTo }: World): void {
+  const onTheWay: number[] = [PersonState.Walking, PersonState.Waiting, PersonState.Riding, PersonState.Climbing]
+  for (let person = 0; person < people.count; person++) {
+    const isComing = onTheWay.includes(people.state[person]) && people.destination[person] >= 0 && !isStaff(people.role[person])
+    if (isComing) comingTo[people.destination[person]]++
+  }
 }
 
 function restore(owner: People | World['building'] | Shaft, fields: Fields): void {

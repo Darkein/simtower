@@ -188,6 +188,7 @@ export const ROOF_ORNAMENTS: Record<PlaceId, Record<string, (isNight: boolean) =
 export function paintShaftTop(kind: ShaftKind, place: PlaceId, isNight: boolean): Pixels {
   const width = SHAFTS[kind].width * CELL_PX
   const p = new Pixels(width, LEVEL_PX)
+  if (kind === 'service') return paintServiceHut(p, place)
   const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42' }[place])
   const top = 24
   p.rect(1, top, width - 2, LEVEL_PX - top, wall.base).rect(1, top, 2, LEVEL_PX - top, wall.light).rect(width - 4, top, 3, LEVEL_PX - top, wall.dark)
@@ -204,4 +205,14 @@ export function paintShaftTop(kind: ShaftKind, place: PlaceId, isNight: boolean)
   p.rect(door, 34, 13, 30, wall.deep).rect(door + 1, 35, 11, 29, GREEN.base).rect(door + 1, 35, 11, 1, GREEN.rim).rect(door + 9, 48, 2, 3, BRASS.light)
   lit(p, isNight, () => p.rect(door + 4, 30, 5, 2, isNight ? '#ffe3a6' : IVORY.light))
   return p
+}
+
+/** Lower than the others: a plain steel box with air slots, and nothing that shines. */
+function paintServiceHut(p: Pixels, place: PlaceId): Pixels {
+  const [left, top, width] = [6, 36, p.width - 12]
+  p.rect(left, top, width, LEVEL_PX - top, '#8b8a84').rect(left, top, 2, LEVEL_PX - top, '#a5a49d').rect(left + width - 3, top, 3, LEVEL_PX - top, '#65645f')
+  p.rect(left - 2, top - 3, width + 4, 3, '#a5a49d').rect(left - 2, top - 3, width + 4, 1, '#c2c1b9').rect(left - 2, top - 1, width + 4, 1, '#5b564e')
+  for (let y = top + 6; y < LEVEL_PX - 6; y += 4) p.rect(left + 24, y, 20, 2, '#5b5a55').rect(left + 24, y + 2, 20, 1, '#a5a49d')
+  p.rect(left + 7, top + 6, 12, LEVEL_PX - top - 6, '#6f6e69').rect(left + 7, top + 6, 12, 1, '#a5a49d').rect(left + 16, top + 16, 1, 3, '#c2c1b9')
+  return place === 'mountain' ? snowCap(p, left - 2, top - 6, width + 4) : p
 }

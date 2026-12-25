@@ -1,8 +1,11 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { OUT_OF_REACH, STAFF_ONLY_REACH } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
+import { isStaffRoom } from '../sim/building.ts'
+import { RoomFlag } from '../worker/protocol.ts'
 import { useUi } from './context.ts'
 
-/** Where the ghost is on screen, and on which floors. */
+/** Where the ghost is on screen, on which floors, and why nobody would come. */
 export function useGhostPlace() {
   const { game, view } = useUi()
   const rect = ref<ScreenRect>()
@@ -17,11 +20,25 @@ export function useGhostPlace() {
     const bottomLevel = Math.round((ground - (y + ghostHeight - height / 2)) / height)
     floors.value = { bottom: bottomLevel - basements, top: bottomLevel - basements + Math.round(ghostHeight / height) - 1 }
   }
+  /** A service elevator alone brings nobody, neither to a new room nor to those that wait for an elevator. */
+  const reachWarning = computed(() => {
+    const { tool, hint } = game.ui
+    const building = game.building.value
+    if (!tool || !building || hint?.isError || view.placement.value?.error) return undefined
+    const { rooms, shafts, size } = building
+    const [bottom, top] = [floors.value.bottom + size.basements, floors.value.top + size.basements]
+    if (tool.kind === 'shaft' && tool.shaft === 'service') {
+      const isStranded = ({ id, type, level }: (typeof rooms)[number]) => level >= bottom && level <= top && !isStaffRoom(type) && (game.status.value!.roomLooks[id] & RoomFlag.Unreachable) > 0
+      return shafts.every(({ kind }) => kind === 'service') || rooms.some(isStranded) ? STAFF_ONLY_REACH.shaft : undefined
+    }
+    if (!(view.placement.value ?? hint)?.isOutOfReach) return undefined
+    return shafts.some(({ kind, served }) => kind === 'service' && served[bottom]) ? STAFF_ONLY_REACH.room : OUT_OF_REACH
+  })
   let stop = () => {}
   onMounted(() => {
     update()
     stop = view.onMove(update)
   })
   onBeforeUnmount(() => stop())
-  return { rect, floors }
+  return { rect, floors, reachWarning }
 }

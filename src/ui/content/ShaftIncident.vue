@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatMoney } from '../../data/texts.ts'
 import type { ShaftDetail } from '../../worker/protocol.ts'
 import { useStatus } from '../context.ts'
-import DigitText from '../parts/DigitText.vue'
+import AppIcon from '../parts/AppIcon.vue'
 import ProblemSign from '../parts/ProblemSign.vue'
 import { useRequests } from '../requests.ts'
+import RepairOffer from './RepairOffer.vue'
 
-const { detail } = defineProps<{ detail: ShaftDetail }>()
+const { detail } = defineProps<{ detail: ShaftDetail; isShort?: boolean }>()
 const status = useStatus()
-const { cards, answer } = useRequests()
+const { cards } = useRequests()
 const incident = computed(() => {
   const request = status.value.requests.find(({ template, shaft }) => template === 'brokenCar' && shaft === detail.id)
   return request && cards.value.find(({ id }) => id === request.id)
@@ -17,17 +17,13 @@ const incident = computed(() => {
 </script>
 
 <template>
-  <div v-if="detail.brokenCars > 0">
-    <p><ProblemSign kind="breakdown" :size="32" /><span>Une cabine est en panne.</span></p>
-    <button v-if="incident?.repair" class="button urgent wide" :disabled="incident.repair.isTooExpensive" data-test="repair" @click="answer(incident.id, true)">{{ incident.repair.label }}<DigitText :text="formatMoney(incident.repair.cost)" /></button>
-    <p v-else-if="incident?.isAccepted" class="second plain">Intervention en cours.</p>
-    <p v-if="incident?.repair?.isTooExpensive" class="lacking loss">Pas assez d’argent.</p>
+  <div v-if="detail.brokenCars > 0" class="shaft-incident">
+    <p><ProblemSign v-if="!incident || incident.sign" kind="breakdown" :size="32" /><AppIcon v-else :name="incident.icon" :size="32" /><span>Une cabine est en panne.</span></p>
+    <RepairOffer v-if="incident" :card="incident" :is-short="isShort" />
   </div>
 </template>
 
 <style scoped>
+.shaft-incident { display: grid; gap: var(--s-s); }
 p { display: grid; grid-template-columns: 32px 1fr; gap: var(--s-m); align-items: center; font-weight: 600; }
-.plain { display: block; margin-top: var(--s-s); }
-.lacking { display: block; margin-top: var(--s-s); }
-.button { margin-top: var(--s-s); }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { ROOMS } from '../../data/catalog.ts'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
@@ -17,13 +17,22 @@ import FoldedTicket from './FoldedTicket.vue'
 
 /** Requests and reviews. One ticket is open at a time, the first one to start with. */
 const { game, view, lookAt } = useUi()
-const { cards, reviews, answer } = useRequests()
+const { cards, reviews, answer, readNewRequests } = useRequests()
 const { canChoosePolicy, canTakeLoan, loanText, openPolicies, takeLoan } = useOffers()
 const isUnfolded = ref(false)
 const openedCard = ref<number>()
 const opened = computed(() => (cards.value.some(({ id }) => id === openedCard.value) ? openedCard.value : cards.value[0]?.id))
 const chosenReview = ref<string>()
 const areRequests = computed(() => game.ui.panel === 'requests')
+watch(areRequests, (areOpen) => areOpen && (openedCard.value = readNewRequests()), { immediate: true })
+
+const sheet = useTemplateRef('sheet')
+/** Beside its room, the review stays in full above the edge of the short sheet. */
+function revealChosen(): void {
+  const body = sheet.value?.body
+  const line = body?.querySelector('[aria-pressed="true"]')
+  if (body && line && !isUnfolded.value) body.scrollTop += line.getBoundingClientRect().top - body.getBoundingClientRect().top
+}
 
 function showPlace({ x, level }: RequestCard): void {
   isUnfolded.value = false
@@ -31,6 +40,8 @@ function showPlace({ x, level }: RequestCard): void {
 }
 function showRoom({ room, key }: ReviewCard): void {
   chosenReview.value = key
+  isUnfolded.value = false
+  void nextTick(revealChosen)
   const place = game.building.value?.rooms.find(({ id }) => id === room)
   if (!place) return
   game.select({ kind: 'room', id: room })
@@ -40,14 +51,14 @@ function showRoom({ room, key }: ReviewCard): void {
 </script>
 
 <template>
-  <BottomSheet v-model:unfolded="isUnfolded" label="Demandes et avis" material="leather" @close="game.openPanel(undefined)">
+  <BottomSheet ref="sheet" v-model:unfolded="isUnfolded" label="Demandes et avis" material="leather" @settled="revealChosen" @close="game.openPanel(undefined)">
     <template #head>
       <div class="heads">
         <div class="tabs" role="tablist">
           <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" size="m" /></button>
           <button class="tab" role="tab" data-test="tab-reviews" :aria-selected="!areRequests" @click="game.openPanel('reviews')">Avis</button>
         </div>
-        <FoldButton v-if="!layout.isLandscape" v-model="isUnfolded" folded-label="Agrandir" />
+        <FoldButton v-model="isUnfolded" folded-label="Agrandir" :is-icon-only="layout.isLandscape" />
       </div>
     </template>
     <div class="content" role="tabpanel">

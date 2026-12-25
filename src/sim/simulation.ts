@@ -1,26 +1,29 @@
-import { DIRT_PER_DAY, JANITOR_ROOMS, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
+import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
 import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
-import { FIGURES, FIGURE_BONUS, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
+import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { PLACES, type PlaceId } from '../data/places.ts'
 import type { Room } from './building.ts'
+import { closeDay } from './closeDay.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
-import { findClientRoom, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
-import { canTakeLoan, clientIncome, earn, refundFor, settleDay, spend, takeLoan, worksPrice } from './economy.ts'
+import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
+import { canTakeLoan, clientIncome, earn, refundFor, spend, takeLoan, worksPrice } from './economy.ts'
 import { settleFigures } from './figures.ts'
 import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
 import { hashBuffers } from './hash.ts'
-import { maybeReview, moodFactors, moodFrom, waitPenalty } from './moods.ts'
-import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Role } from './people.ts'
-import { advanceProject, availablePolicies, isUnlocked, reachableRooms, starConditions } from './progress.ts'
-import { answerRequest, runRequests } from './requests.ts'
+import { maybeReview, moodFactors, moodFrom, waitPenalty, type MoodFactor } from './moods.ts'
+import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Role, isStaff } from './people.ts'
+import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
+import { isUnderRepair, runBreakdowns } from './repairs.ts'
+import { REQUEST_CHECK_MINUTES, answerRequest, runRequests } from './requests.ts'
 import { plainState } from './save.ts'
 import { Router } from './routing.ts'
 import type { Shaft } from './shaft.ts'
+import { directStaff, hireStaff, onStaffOut, startTask } from './staff.ts'
 import { surveyRooms } from './survey.ts'
 import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
 import { Traffic, type TrafficListener } from './traffic.ts'
 import { isStormy, planStorms } from './weather.ts'
-import { World, emptyLedger, type WorldConfig } from './world.ts'
+import { World, type WorldConfig } from './world.ts'
 
 const Phase = { Away: 0, Home: 1, Out: 2, Afternoon: 3, Leaving: 4 } as const
 
@@ -28,11 +31,8 @@ const LUNCH_OUT_PERCENT = 70
 const OUTING_PERCENT = 60
 const DINNER_PERCENT = 60
 const SECOND_VISIT_PERCENT = 25
-const LEDGER_DAYS = DAYS_PER_CYCLE * 3
-const CLEANING_TIME = at(3)
 const PLANNING_TIME = at(6)
 const REVIEW_TIME = at(22)
-const REQUEST_CHECK_MINUTES = 10
 const GUIDE_CHECK_MINUTES = 5
 /** An elevator is often pulled while the time runs: a mistake can still be undone for a while. */
 const RESIZE_UNDO_MINUTES = 120
@@ -87,14 +87,17 @@ export class Simulation implements TrafficListener {
     this.refresh()
     this.openNewRooms()
     const time = timeOfDay(world.tick)
-    if (time === 0) this.closeDay()
-    if (time === CLEANING_TIME) this.cleanRooms()
+    if (time === 0) closeDay(world)
     if (time === PLANNING_TIME) {
       planDay(world)
       settleFigures(world)
     }
     if (time === REVIEW_TIME) this.concludeDays()
-    if (time % REQUEST_CHECK_MINUTES === 0) runRequests(world, this.traffic)
+    if (time % REQUEST_CHECK_MINUTES === 0) {
+      runBreakdowns(world)
+      runRequests(world, this.traffic)
+      hireStaff(world, this.traffic)
+    }
     if (time % GUIDE_CHECK_MINUTES === 0) runGuide(world)
     this.traffic.step()
   }
@@ -115,7 +118,7 @@ export class Simulation implements TrafficListener {
     const error = this.isLocked(command) ? 'locked' : building.check(command)
     if (error) return { cost: 0, error, cutOffRooms: 0 }
     const cost = worksPrice(building.cost(command), this.world.star)
-    const isOutOfReach = command.type === 'buildRoom' && !this.traffic.router.isReachable(building.toLevel(command.floor))
+    const isOutOfReach = command.type === 'buildRoom' && !this.traffic.router.isReachable({ type: command.room, level: building.toLevel(command.floor) })
     return { cost, error: cost > this.world.money ? 'not-enough-money' : undefined, cutOffRooms: isOutOfReach ? 1 : 0 }
   }
 
@@ -137,12 +140,12 @@ export class Simulation implements TrafficListener {
   private countCutOffRooms(shaft: Shaft, bottom: number, top: number): number {
     if (bottom <= shaft.bottom && top >= shaft.top) return 0
     const { building } = this.world
-    const reachable = building.rooms.filter(({ isDemolished, level }) => !isDemolished && this.traffic.router.isReachable(level))
+    const reachable = building.rooms.filter((room) => !room.isDemolished && this.traffic.router.isReachable(room))
     const served = shaft.served.slice()
     shaft.served.fill(0, 0, bottom)
     shaft.served.fill(0, top + 1)
     const routerAfter = new Router(building)
-    const cutOff = reachable.filter(({ level }) => !routerAfter.isReachable(level))
+    const cutOff = reachable.filter((room) => !routerAfter.isReachable(room))
     shaft.served.set(served)
     return cutOff.length
   }
@@ -187,6 +190,7 @@ export class Simulation implements TrafficListener {
         world.policies.push(command.policy)
         return undefined
       case 'answerRequest':
+        if (isUnderRepair(world, command.request)) return 'unavailable'
         return answerRequest(world, command.request, command.accept) ? undefined : 'unavailable'
       case 'guide':
         return answerGuide(world, command.action) ? undefined : 'unavailable'
@@ -325,7 +329,7 @@ export class Simulation implements TrafficListener {
       if (target.kind === 'room') {
         for (let person = 0; person < people.count; person++) {
           if (people.state[person] === PersonState.Free) continue
-          if (people.home[person] === target.id && people.role[person] !== Role.Leaving) sendAway(this.world, person)
+          if (people.home[person] === target.id && people.role[person] !== Role.Leaving && !isStaff(people.role[person])) sendAway(this.world, person)
           else if (people.destination[person] === target.id && people.state[person] === PersonState.InRoom) {
             people.nextActionTick[person] = this.world.tick
           }
@@ -356,59 +360,12 @@ export class Simulation implements TrafficListener {
     }
   }
 
-  private closeDay(): void {
-    const { world } = this
-    settleDay(world)
-    const { rooms, shafts } = world.building
-    const settled = rooms.reduce((sum, { occupants }) => sum + occupants, 0)
-    world.populations.unshift(settled + world.visitorsToday / 4)
-    world.populations.length = Math.min(world.populations.length, DAYS_PER_CYCLE)
-    for (const room of rooms) {
-      const isUsed = room.occupants > 0 || room.clientsToday > 0
-      if (roomSpec(room.type).use === 'rental' && room.occupants > 0) world.establishmentOf(room).attendance[0] += room.occupants
-      if (isUsed) room.dirt = Math.min(100, room.dirt + DIRT_PER_DAY)
-      room.clientsYesterday = room.clientsToday
-      room.revenueYesterday = room.revenueToday
-      room.clientsToday = 0
-      room.revenueToday = 0
-      room.bookedToday = 0
-    }
-    for (const { attendance } of Object.values(world.establishments)) {
-      attendance.unshift(0)
-      attendance.length = DAYS_PER_CYCLE + 1
-    }
-    for (const shaft of shafts) shaft.closeDay()
-    world.visitorsToday = 0
-    this.awardStar()
-    advanceProject(world)
-    planStorms(world)
-    world.ledgers.unshift(emptyLedger())
-    world.ledgers.length = Math.min(world.ledgers.length, LEDGER_DAYS + 1)
-    world.events.push({ type: 'dayEnd' })
-  }
-
-  private awardStar(): void {
-    const { world } = this
-    const conditions = starConditions(world)
-    if (conditions.length === 0 || !conditions.every(({ isDone }) => isDone)) return
-    world.star++
-    world.events.push({ type: 'star', star: world.star })
-  }
-
-  private cleanRooms(): void {
-    const { world } = this
-    if (world.isCleaningUnpaid) return
-    const bonus = world.bonuses.includes('odette') ? FIGURE_BONUS.cleaningPercent : 0
-    const cleaned = Math.floor((reachableRooms(world, 'janitor').length * JANITOR_ROOMS * (100 + bonus)) / 100)
-    world.building.rooms
-      .filter((room) => !room.isDemolished && room.dirt > 0 && room.isReachable && room.closedUntil <= world.tick)
-      .sort((a, b) => b.dirt - a.dirt || a.id - b.id)
-      .slice(0, cleaned)
-      .forEach((room) => (room.dirt = 0))
-  }
-
   onDepartureDue(person: number): void {
     const { people } = this.world
+    if (isStaff(people.role[person])) {
+      directStaff(this.world, this.traffic, person)
+      return
+    }
     const isEntering = people.state[person] === PersonState.Outside
     if (isEntering && people.role[person] !== Role.Leaving) this.parkCar(person)
     const destination = this.nextDestination(person)
@@ -469,12 +426,28 @@ export class Simulation implements TrafficListener {
         }
         const target = building.rooms[home]
         if (target.isDemolished || target.closedUntil > world.tick) return OUTSIDE_ROOM
+        if (!hasFreeSeat(world, target) && !this.findOtherSeat(person, target)) return OUTSIDE_ROOM
         phase[person] = rng.chance(SECOND_VISIT_PERCENT) ? Phase.Out : Phase.Leaving
-        return home
+        return people.home[person]
       }
       default:
         return OUTSIDE_ROOM
     }
+  }
+
+  /** A visitor whose room is full tries another one of the same type, or leaves a little disappointed. */
+  private findOtherSeat(person: number, full: Room): boolean {
+    const { world } = this
+    const other = closestClientRoom(world, full.level, (type) => type === full.type)
+    if (other && hasFreeSeat(world, other)) {
+      other.bookedToday++
+      world.people.home[person] = other.id
+      return true
+    }
+    countRefusal(full)
+    const factors: MoodFactor[] = [{ cause: 'full', points: FULL_MOOD }]
+    maybeReview(world, person, full, moodFrom(factors), factors)
+    return false
   }
 
   /** People who find no free table go back to their room. */
@@ -484,11 +457,15 @@ export class Simulation implements TrafficListener {
     return this.world.people.home[person]
   }
 
-  onArrived(person: number, room: Room): void {
+  onArrived(person: number, room: Room | undefined): void {
     const { world } = this
     const { people, rng, tick } = world
-    this.recordTrip(person)
     const role = people.role[person]
+    if (isStaff(role) || !room) {
+      startTask(world, person, room)
+      return
+    }
+    this.recordTrip(person)
     const { use, stayMinutes } = roomSpec(room.type)
     if (use === 'client' && role !== Role.Leaving) this.serveClient(room, role)
     if (role === Role.Employee) this.planEmployee(person, room)
@@ -563,6 +540,10 @@ export class Simulation implements TrafficListener {
   onLeftTower(person: number): void {
     const { world } = this
     const { people, tick, rng } = world
+    if (isStaff(people.role[person])) {
+      onStaffOut(world, person)
+      return
+    }
     if (people.parking[person] === Parking.Parked) {
       people.parking[person] = Parking.UsedToday
       world.parkedCars--

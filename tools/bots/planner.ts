@@ -9,14 +9,19 @@ import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf } from '../../src/sim/progress.ts'
+import { Role } from '../../src/sim/people.ts'
+import { repairPlace, repairState } from '../../src/sim/repairs.ts'
 import type { Shaft } from '../../src/sim/shaft.ts'
 import type { Simulation } from '../../src/sim/simulation.ts'
+import { tasksOf } from '../../src/sim/tasks.ts'
 import { at, dayOf, timeOfDay } from '../../src/sim/time.ts'
 
 interface Layout {
   /** Columns of the elevators, in building order. */
   locals: number[]
   express: number[]
+  /** The one of the staff. None in the city, where every cell counts. */
+  service?: number
   /** Farthest walk accepted from the entrance, in cells, then the one accepted once the tower cannot grow. */
   reach: number
   farReach: number
@@ -24,8 +29,8 @@ interface Layout {
 
 const LAYOUTS: Record<PlaceId, Layout> = {
   city: { locals: [21, 19], express: [15, 11, 7], reach: 56, farReach: 56 },
-  sea: { locals: [63, 75, 61, 77], express: [57, 79], reach: 40, farReach: 70 },
-  mountain: { locals: [43, 55, 41, 57], express: [37, 59], reach: 40, farReach: 50 },
+  sea: { locals: [63, 75, 61, 77], express: [57, 79], service: 55, reach: 40, farReach: 70 },
+  mountain: { locals: [43, 55, 41, 57], express: [37, 59], service: 35, reach: 40, farReach: 50 },
 }
 
 const ZONE_FLOORS = HALL_LEVEL_STEP
@@ -38,6 +43,8 @@ const NOISE_MARGIN = 5
 const LACKING_PEOPLE = 40
 /** Tenants and guests for each café or restaurant of a zone. */
 const PEOPLE_PER_TABLE_ROOM = 30
+/** From so many janitors, an elevator of their own is worth its price. */
+const JANITORS_PER_SERVICE_SHAFT = 4
 const REPUTATION_MARGIN = 0.15
 
 export interface BotStyle {
@@ -104,8 +111,12 @@ export class Bot {
   }
 
   private answerRequests(): void {
-    for (const { id, kind, cost, template, room } of [...this.world.requests]) {
-      const isWorthIt = kind === 'opportunity' || (kind === 'incident' && this.world.money > cost + CASH_RESERVE)
+    const repairs = tasksOf(this.world, Role.Technician)
+    for (const request of [...this.world.requests]) {
+      const { id, kind, cost, template, room } = request
+      const place = repairPlace(request)
+      const isTakenCareOf = place !== undefined && repairState(this.world, place, repairs) !== 'nobody'
+      const isWorthIt = kind === 'opportunity' || (kind === 'incident' && !isTakenCareOf && this.world.money > cost + CASH_RESERVE)
       if (isWorthIt) this.simulation.apply({ type: 'answerRequest', request: id, accept: true })
       if (template in GOALS && GOALS[template as keyof typeof GOALS].goal.kind === 'price') this.simulation.apply({ type: 'setPrice', room, price: 'low' })
     }
@@ -131,16 +142,17 @@ export class Bot {
 
   private buildSomething(): boolean {
     if (!this.isNegligent && this.improveElevators()) return true
+    if (this.serveStaff()) return true
     const project = projectType(this.world)
     if (project && isUnlocked(this.world, project)) return this.place(project) || this.grow()
     const service = this.missingService()
-    if (service) return this.place(service) || this.grow()
+    if (service) return (service === 'janitor' && this.place(service, this.busiestZone(roomsPerJanitor))) || this.place(service) || this.grow()
     const lacking = this.style.onlyRoom ? undefined : this.lackingAmenity()
     if (lacking && this.place(lacking.type, lacking.near)) return true
     const noisyFloor = this.style.onlyRoom ? undefined : this.noisiestFloor()
     if (noisyFloor !== undefined && this.place('garden', { floor: noisyFloor, floors: 2 })) return true
-    const zone = this.hungriestZone()
-    const isHungry = !this.style.onlyRoom && this.world.star >= 3 && zone.crowd > PEOPLE_PER_TABLE_ROOM
+    const zone = this.busiestZone(peoplePerTableRoom)
+    const isHungry = !this.style.onlyRoom && this.world.star >= 3 && zone.load > PEOPLE_PER_TABLE_ROOM
     if (isHungry && this.place('cafe', zone)) return true
     const wanted = this.nextRooms()
     if (wanted.length === 0) return false
@@ -153,10 +165,10 @@ export class Bot {
     const { building, tick } = this.world
     if (this.elevatorsCheckedOn === dayOf(tick)) return false
     this.elevatorsCheckedOn = dayOf(tick)
-    for (const { id, priorities } of building.shafts) {
+    for (const { id, priorities } of building.publicShafts) {
       if (priorities[0] !== 'up') this.simulation.apply({ type: 'configureShaft', shaft: id, priorities: ['up', 'balanced', 'balanced', 'balanced'] })
     }
-    const slow = building.shafts
+    const slow = building.publicShafts
       .map((shaft) => ({ shaft, ...waitOf(shaft) }))
       .filter(({ minutes, boardings }) => boardings >= MIN_BOARDINGS && minutes > MAX_WAIT_MINUTES)
       .sort((a, b) => b.minutes * b.boardings - a.minutes * a.boardings)
@@ -174,6 +186,18 @@ export class Bot {
     const isBuilt = columns.some((x) => this.tryToBuild({ type: 'buildShaft', kind: shaft.kind, x, bottom, top, cars: 3 }) === 'built')
     if (isBuilt && shaft.kind === 'express') this.keepForLowZones(building.shafts.at(-1)!)
     return isBuilt
+  }
+
+  /** One elevator for the staff, as high as it may go. */
+  private serveStaff(): boolean {
+    const { building } = this.world
+    const { bottom, layout } = this
+    if (layout.service === undefined) return false
+    const top = Math.min(this.top, bottom + SHAFTS.service.maxSpan)
+    const shaft = building.shafts.find(({ kind }) => kind === 'service')
+    if (shaft) return building.toFloor(shaft.top) < top && this.spendable > 0 && !this.simulation.apply({ type: 'resizeShaft', shaft: shaft.id, bottom, top })
+    if (this.isNegligent || this.count('janitor') < JANITORS_PER_SERVICE_SHAFT) return false
+    return this.tryToBuild({ type: 'buildShaft', kind: 'service', x: layout.service, bottom, top, cars: 2 }) === 'built'
   }
 
   /** A second express skips the highest halls, so that the low zones are not passed by full cars. */
@@ -197,16 +221,14 @@ export class Bot {
     return disturbed[best] >= LACKING_PEOPLE ? best : undefined
   }
 
-  /** The zone with the most people for each of its tables, so that nobody crosses the tower for lunch. */
-  private hungriestZone(): Wish['near'] & { crowd: number } {
+  /** The zone that most needs another café or janitor, so that nobody crosses the tower for lunch or with a broom. */
+  private busiestZone(loadOf: (rooms: Room[]) => number): Wish['near'] & { load: number } {
     const { building } = this.world
     const zones = range(0, Math.floor(this.top / ZONE_FLOORS)).map((zone) => {
       const rooms = building.rooms.filter((room) => !room.isDemolished && Math.max(0, Math.floor(building.toFloor(room.level) / ZONE_FLOORS)) === zone)
-      const people = rooms.reduce((sum, { occupants }) => sum + occupants, 0)
-      const crowd = people / (1 + rooms.filter(({ type }) => roomSpec(type).isFood).length)
-      return { floor: zone * ZONE_FLOORS + 7, floors: 8, crowd }
+      return { floor: zone * ZONE_FLOORS + 7, floors: 8, load: loadOf(rooms) }
     })
-    return zones.sort((a, b) => b.crowd - a.crowd)[0]
+    return zones.sort((a, b) => b.load - a.load)[0]
   }
 
   private count(type: RoomType): number {
@@ -216,7 +238,7 @@ export class Bot {
   private missingService(): RoomType | undefined {
     const { world } = this
     const used = world.building.rooms.filter((room) => !room.isDemolished && roomSpec(room.type).use !== 'service').length
-    const cars = world.building.shafts.reduce((sum, { carCount }) => sum + carCount, 0)
+    const cars = world.building.publicShafts.reduce((sum, { carCount }) => sum + carCount, 0)
     if (!this.isNegligent && used > 5 && used > this.count('janitor') * 38) return 'janitor'
     if (world.star >= 2 && this.count('security') === 0) return 'security'
     if (world.star >= 2 && cars > this.count('technical') * 10) return 'technical'
@@ -292,7 +314,7 @@ export class Bot {
 
   private get bottom(): number {
     const { building } = this.world
-    return Math.min(...building.shafts.map((shaft) => building.toFloor(shaft.bottom)))
+    return Math.min(...building.publicShafts.map((shaft) => building.toFloor(shaft.bottom)))
   }
 
   /** Puts a room in the best free place. True as soon as a place exists, even when the money is still missing. */
@@ -342,7 +364,7 @@ export class Bot {
     const isProject = roomSpec(type).use === 'project'
     const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
     return this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
-      this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || (isHallFloor && overlaps(hallX, ROOMS.hall.width))
+      this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || (this.layout.service !== undefined && overlaps(this.layout.service, SHAFTS.service.width)) || (isHallFloor && overlaps(hallX, ROOMS.hall.width))
   }
 
   /** Would this room annoy a quiet neighbour, or be annoyed by a noisy one? */
@@ -440,6 +462,11 @@ export class Bot {
       `${name}${audience ?? room ?? ''} ${value.toFixed(1)}/${goal}`).join(', ')
   }
 }
+
+const peoplePerTableRoom = (rooms: Room[]) =>
+  rooms.reduce((sum, { occupants }) => sum + occupants, 0) / (1 + rooms.filter(({ type }) => roomSpec(type).isFood).length)
+
+const roomsPerJanitor = (rooms: Room[]) => rooms.filter(({ type }) => roomSpec(type).income > 0).length / (1 + rooms.filter(({ type }) => type === 'janitor').length)
 
 function waitOf(shaft: Shaft): { minutes: number; boardings: number } {
   const half = shaft.slotWait.length / 2

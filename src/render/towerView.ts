@@ -8,7 +8,7 @@ import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
 import { FarView } from './farView.ts'
 import { Layer, colorOf } from './layer.ts'
-import { MarksView, type GhostMark } from './marks/marksView.ts'
+import { MarksView, hasCornerSigns, type GhostMark } from './marks/marksView.ts'
 import { Crowd } from './people/crowd.ts'
 import { placeRooms, type PlacedRoom } from './placedRooms.ts'
 import { findProblems, type TowerProblem } from './problems.ts'
@@ -55,6 +55,8 @@ export class TowerView {
   readonly marksWorld = new Container()
   hasMotion = true
   problems: TowerProblem[] = []
+  /** Those that a technician takes care of. */
+  repairs: TowerProblem[] = []
   readonly marks = new MarksView()
   rooms: PlacedRoom[] = []
   private readonly atlas: TowerAtlas
@@ -72,6 +74,9 @@ export class TowerView {
   private lastSnapshot: Snapshot | undefined
   private marksKey = ''
   private marksVersion = 0
+  private statusVersion = 0
+  /** What the marks show, to draw them again only when it changes. */
+  private marked = ''
 
   constructor(atlas: TowerAtlas) {
     this.atlas = atlas
@@ -96,6 +101,7 @@ export class TowerView {
   reset(): void {
     this.rooms = []
     this.problems = []
+    this.repairs = []
     this.view = undefined
     this.status = undefined
     this.crowd.reset()
@@ -117,8 +123,13 @@ export class TowerView {
     this.status = status
     this.roomsView.showStatus(status)
     this.crowd.showStatus(status)
-    this.problems = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
-    this.marksVersion++
+    const found = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
+    this.problems = found.filter(({ isInHand }) => !isInHand)
+    this.repairs = found.filter(({ isInHand }) => isInHand)
+    const marked = found.map(({ key, isInHand, kind, area }) => `${key} ${isInHand ? 'repair' : kind} ${area.x} ${area.y} ${area.width}`).join() + status.overlayLevels.join('')
+    if (marked !== this.marked) this.marksVersion++
+    this.marked = marked
+    this.statusVersion++
   }
 
   update(frame: TowerFrame): void {
@@ -132,7 +143,8 @@ export class TowerView {
     const area = { left: camera.x, right: camera.x + camera.viewWidth, top: camera.y, bottom: camera.y + camera.viewHeight }
     const { farShare } = camera
     this.near.visible = farShare < 1
-    this.numbers.container.visible = farShare === 0
+    this.numbers.container.visible = farShare === 0 && !camera.isReduced
+    this.atlas.smooth(camera.isReduced)
     this.far.container.visible = farShare > 0
     this.far.container.alpha = farShare
 
@@ -156,7 +168,7 @@ export class TowerView {
       this.drawCars(view, previous ?? current, current, progress, night, area)
       this.crowd.draw({
         previous: previous ?? current, current, progress, peopleCount: frame.peopleCount, area, visibleRooms: this.roomsView.visible, night,
-        elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, ticksPerSecond: frame.ticksPerSecond, hasMotion: this.hasMotion,
+        elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, ticksPerSecond: frame.ticksPerSecond, hasMotion: this.hasMotion, isReduced: frame.camera.isReduced,
         planes: this.planes, marks: this.numbers,
       })
     }
@@ -188,11 +200,12 @@ export class TowerView {
   }
 
   private showMarks({ zoom, farShare }: Camera): void {
-    const key = `${this.marksVersion}/${zoom.toFixed(4)}/${this.marks.hasOwnFarLabels}`
+    // Corner signs also make way for the people, who move all the time.
+    const key = `${this.marksVersion}/${hasCornerSigns(zoom) ? this.statusVersion : ''}/${zoom.toFixed(4)}/${this.marks.hasOwnFarLabels}`
     if (key === this.marksKey) return
     this.marksKey = key
     this.marks.showProblems({
-      problems: this.problems, levels: this.status?.overlayLevels ?? new Uint8Array(0), rooms: this.rooms, slabs: this.view?.slabs ?? [],
+      problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), rooms: this.rooms, slabs: this.view?.slabs ?? [],
       peopleIn: (room) => this.crowd.peopleIn(room), zoom, farShare,
     })
   }

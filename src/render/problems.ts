@@ -31,7 +31,7 @@ export interface Situation {
   before: readonly TowerProblem[]
 }
 
-/** Everything the key board, the tower and the plan show in red. A room counts once, under its first problem. */
+/** Everything the key board, the tower and the plan show in red, and what a technician takes care of. A room counts once, under its first problem. */
 export function findProblems(situation: Situation): TowerProblem[] {
   const { status, view, rooms, queues, before } = situation
   const topLevel = view.size.floors + view.size.basements - 1
@@ -39,11 +39,11 @@ export function findProblems(situation: Situation): TowerProblem[] {
   const add = (problem: TowerProblem) => {
     if (!problems.has(problem.key)) problems.set(problem.key, problem)
   }
-  const addRoom = (kind: ProblemKind, room: PlacedRoom | undefined, incident?: Problem['incident']) => {
+  const addRoom = (kind: ProblemKind, room: PlacedRoom | undefined, details?: Pick<Problem, 'incident' | 'isInHand'>) => {
     if (!room) return
     add({
       key: `room/${room.id}`, kind, x: room.cell + room.cells / 2, level: room.level, floor: room.level - view.size.basements,
-      target: { kind: 'room', id: room.id }, room: room.type, incident, area: { x: room.x, y: room.y, width: room.width, height: room.height },
+      target: { kind: 'room', id: room.id }, room: room.type, ...details, area: { x: room.x, y: room.y, width: room.width, height: room.height },
     })
   }
 
@@ -51,13 +51,21 @@ export function findProblems(situation: Situation): TowerProblem[] {
   for (const request of incidents) {
     const template = request.template as IncidentTemplate
     const kind = KIND_OF_INCIDENT[template]
-    const incident = { template, request: request.id }
+    const isInHand = request.repair !== undefined && request.repair !== 'nobody'
+    const details = { incident: { template, request: request.id }, isInHand }
     if (template === 'brokenCar') {
       const problem = brokenCar(situation, request, topLevel)
-      if (problem) add({ ...problem, incident })
-    } else if (kind) for (const room of roomsHit(request, rooms, status)) addRoom(kind, room, incident)
+      if (problem) add({ ...problem, ...details })
+    } else if (kind) {
+      const hit = roomsHit(request, rooms, status)
+      // One sign where the technician goes says enough for the whole floor.
+      for (const room of isInHand ? hit.slice(0, 1) : hit) addRoom(kind, room, details)
+    }
   }
-  for (const room of rooms) if (status.roomLooks[room.id] & RoomFlag.Dirty) addRoom('dirt', room)
+  for (const room of rooms) {
+    if (status.roomLooks[room.id] & RoomFlag.Dirty) addRoom('dirt', room)
+    if (status.roomLooks[room.id] & RoomFlag.Neglected) addRoom('breakdown', room)
+  }
 
   const waitsBefore = new Set(before.filter(({ kind }) => kind === 'wait').map(({ key }) => key))
   for (const { key: place, level, left, right, people, impatient, longestWait } of queues) {

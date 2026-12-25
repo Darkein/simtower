@@ -17,7 +17,7 @@ import App from './ui/App.vue'
 import { PointerControls } from './ui/pointer.ts'
 import './ui/style.css'
 import { followUpdates } from './ui/updates.ts'
-import { MAX_CARS_PER_SHAFT, lookState } from './worker/protocol.ts'
+import { MAX_CARS_PER_SHAFT, TICKS_PER_SECOND_AT_X1, lookState } from './worker/protocol.ts'
 
 const IS_TEST_MODE = import.meta.env.MODE === 'test'
 const TITLE_TICKS_PER_MS = 0.02
@@ -26,9 +26,8 @@ const LOUD_CROWD = 250
 const STATUS_REFRESH_MS = 300
 const LONGEST_FRAME_MS = 100
 const SHEET_RETRY_MS = 4000
-/** In a paused game, lamps and weather take this long to settle. Then only the street and the sky move, and more slowly. */
+/** In a paused game, lamps and weather take this long to settle. Then nothing moves. */
 const SETTLED_AFTER_MS = 3000
-const REST_FRAME_MS = 50
 
 const app = new Application()
 await app.init({
@@ -146,15 +145,14 @@ let keysReadAt = 0
 
 let shownState: unknown[] = []
 
-/** While a game is paused and nothing else changes, most frames would show the same picture again. */
+/** While a game is paused and nothing else changes, every frame would show the same picture again. */
 function isAtRest(now: number): boolean {
   const state = [
     camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, controls.ghost, settings.reduceMotion, tower?.marks.isGlowing(now),
   ]
   if (state.some((value, index) => value !== shownState[index])) changedAt = now
   shownState = state
-  if (!game.status.value || game.ticksPerSecond > 0 || now - changedAt < SETTLED_AFTER_MS) return false
-  return settings.reduceMotion || now - lastFrameAt < REST_FRAME_MS
+  return game.status.value !== undefined && game.ticksPerSecond === 0 && now - changedAt > SETTLED_AFTER_MS
 }
 
 function drawFrame(startedAt: number): void {
@@ -178,7 +176,7 @@ function drawFrame(startedAt: number): void {
   const weather = weatherOf(place, tick, status?.storm === 'now')
   const night = darkness(tick)
   scenery.update({
-    tick, now, camera, screenWidth: app.screen.width, screenHeight: app.screen.height, weather, season: status?.season, groundFromBottom: camera.groundFromBottom,
+    tick, elapsed, speed: isTitle ? 1 : ticksPerSecond / TICKS_PER_SECOND_AT_X1, camera, screenWidth: app.screen.width, screenHeight: app.screen.height, weather, season: status?.season, groundFromBottom: camera.groundFromBottom,
   })
   if (tower) {
     if (status && now - statusShownAt > STATUS_REFRESH_MS) {

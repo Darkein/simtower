@@ -3,15 +3,15 @@ import AppIcon from '../parts/AppIcon.vue'
 import ProblemSign from '../parts/ProblemSign.vue'
 import type { RequestCard } from '../requests.ts'
 
-/** A folded ticket: its name, then who asks and until when. */
+/** A folded ticket: its name, then what is being done or who asks, and until when. */
 defineProps<{ card: RequestCard }>()
 </script>
 
 <template>
-  <button class="paper folded" :class="card.kind" aria-expanded="false" :data-test="`request-${card.id}`">
+  <button class="paper folded" :class="card.tone" aria-expanded="false" :data-test="`request-${card.id}`">
     <span class="stub"><ProblemSign v-if="card.sign" :kind="card.sign" :size="30" /><AppIcon v-else :name="card.icon" :size="28" /></span>
     <b class="title">{{ card.title }}</b>
-    <span class="second">{{ card.from }}</span>
+    <span class="second">{{ card.summary }}</span>
     <span v-if="card.timeLeft" class="time"><AppIcon name="duration" :size="17" />{{ card.timeLeft }}</span>
     <AppIcon name="down" :size="18" class="unfold" />
   </button>

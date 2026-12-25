@@ -30,11 +30,13 @@ const LEISURE: readonly Activity[] = [
 ]
 
 const ON_DUTY: readonly Activity[] = ['idle', 'idleFront', 'calm', 'talk', 'tired', 'walk', 'enterLift', 'browse', 'type', 'drink', 'sitTired', 'sit']
+/** They go from room to room, and never sit where they are seen. */
+const ON_THE_MOVE: readonly Activity[] = ['idle', 'idleFront', 'calm', 'checkWatch', 'tired', 'browse', 'walk']
 
 /** The trades, by person. */
 const WAITING: readonly Activity[] = ['serve', 'till', 'carryTray', 'presentTray']
 const COUNTER: readonly Activity[] = ['serve', 'till']
-const CLEANING: readonly Activity[] = ['sweep', 'pushCart']
+const CLEANING: readonly Activity[] = ['sweep']
 const SPA: readonly Activity[] = ['serve', 'sweep', 'pushCart']
 const REPAIRS: readonly Activity[] = ['repair', 'repairHigh', 'readStanding']
 const DOOR: readonly Activity[] = ['till', 'openArms', 'happy']
@@ -42,7 +44,7 @@ const KITCHEN: readonly Activity[] = ['cook', 'serve']
 const ART: readonly Activity[] = ['paint', 'sketch', 'sculpt']
 const TRADES: Readonly<Record<string, readonly Activity[]>> = {
   waiter: WAITING, staff1: WAITING, barista: COUNTER, staff3: COUNTER, housekeeper: CLEANING, staff4: SPA, technician: REPAIRS,
-  staff6: REPAIRS, staff7: REPAIRS, bellhop: DOOR, staff5: DOOR, staff10: DOOR, staff2: KITCHEN, staff8: KITCHEN, staff9: CLEANING,
+  staff6: REPAIRS, staff7: REPAIRS, bellhop: DOOR, staff5: DOOR, staff10: DOOR, staff2: KITCHEN, staff8: KITCHEN, staff9: CLEANING, staff11: CLEANING,
   odette: CLEANING, bruno: KITCHEN, nour: REPAIRS, salome: ART, painter: ART, leatherApron: ART, redStole: ART,
 }
 
@@ -61,8 +63,7 @@ function isUnsuited(look: Look, activity: Activity): boolean {
 
 export function repertoireOf(id: string, look: Look): Activity[] {
   const trade = TRADES[id] ?? []
-  const isStaff = look.group === 'staff'
   const habits = look.isExtra ? [...EVERYDAY, ...(EXTRA_HABITS[look.group] ?? [])] : LEISURE
-  const known = isStaff ? [...ON_DUTY, ...trade] : [...habits, ...trade, ...(look.usesWheelchair ? ['wheel' as const] : [])]
+  const known = look.group === 'staff' ? [...ON_DUTY, ...trade] : look.group === 'cleaner' || look.group === 'technician' ? [...ON_THE_MOVE, ...trade] : [...habits, ...trade, ...(look.usesWheelchair ? ['wheel' as const] : [])]
   return [...new Set(known)].filter((activity) => !isUnsuited(look, activity))
 }

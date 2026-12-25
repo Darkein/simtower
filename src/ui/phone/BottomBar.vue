@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { plural } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -7,7 +6,7 @@ import { useRequests } from '../requests.ts'
 import SpeedKey from './SpeedKey.vue'
 
 const { game, vCover } = useUi()
-const { cards, placelessIncident } = useRequests()
+const { cards, countLabel, newMark, placelessIncident } = useRequests()
 const toggle = (panel: 'build' | 'views' | 'requests') => game.openPanel(game.ui.panel === panel ? undefined : panel)
 </script>
 
@@ -16,8 +15,8 @@ const toggle = (panel: 'build' | 'views' | 'requests') => game.openPanel(game.ui
     <SpeedKey />
     <button class="key" data-test="open-views" :aria-expanded="game.ui.panel === 'views'" @click="toggle('views')"><AppIcon name="views" :size="20" />Vues</button>
     <button class="button major" data-test="open-build" @click="toggle('build')"><AppIcon name="plus" :size="18" />Construire</button>
-    <button class="key" data-test="open-requests" :aria-label="`${plural(cards.length, 'demande')}${placelessIncident ? ', dont un incident sans étage' : ''}`" @click="toggle('requests')">
-      <span class="count"><AppIcon name="requests" :size="20" /><DigitText v-if="cards.length > 0" :text="cards.length" data-test="request-count" /><i v-if="placelessIncident" class="placeless">!</i></span>Demandes
+    <button class="key" data-test="open-requests" :aria-label="`${countLabel}${placelessIncident ? ', dont un incident sans étage' : ''}`" @click="toggle('requests')">
+      <span class="count"><AppIcon name="requests" :size="20" /><DigitText v-if="cards.length > 0" :text="cards.length" :class="newMark" data-test="request-count" /><i v-if="placelessIncident" class="placeless">!</i></span>Demandes
     </button>
     <button class="key" data-test="open-menu" @click="game.ui.dialog = 'menu'"><AppIcon name="menu" :size="20" />Menu</button>
   </nav>
@@ -30,6 +29,9 @@ const toggle = (panel: 'build' | 'views' | 'requests') => game.openPanel(game.ui
 .key[aria-expanded='true'] { color: var(--lamp); box-shadow: inset 0 -2px var(--lamp); }
 .count { display: flex; align-items: center; gap: var(--s-xs); }
 .count .digits { --t: var(--n-s); }
+/* Until they are read. */
+.count :is(.new, .pressing) { padding: var(--s-xs); color: var(--ink); background: var(--brass); border-radius: var(--radius); }
+.count .pressing { color: var(--alert-ink); background: var(--alert-fill); box-shadow: 0 0 0 1.5px var(--rim); }
 .placeless { width: 18px; height: 18px; display: grid; place-items: center; font: 700 var(--t-legend)/var(--lh-title) var(--text); color: var(--alert-ink); background: var(--alert-fill); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--rim); }
 .major { gap: var(--s-xs); padding: 0; font-size: var(--t-title-s); }
 @media (max-width: 339px) {

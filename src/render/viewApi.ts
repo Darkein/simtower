@@ -20,6 +20,8 @@ export interface Problem {
   /** The same as long as the problem lasts. */
   key: string
   kind: ProblemKind
+  /** A technician takes care of it: it is no longer a problem for the player. */
+  isInHand?: boolean
   /** Middle of the room, of the shaft or of the queue. */
   x: number
   level: number
@@ -146,7 +148,7 @@ export interface ViewApi {
   readonly isWholeTower: Readonly<Ref<boolean>>
   readonly canZoomIn: Readonly<Ref<boolean>>
   readonly canZoomOut: Readonly<Ref<boolean>>
-  /** One crisp step nearer (1) or further (-1), around the middle of the free area. */
+  /** One step nearer (1) or further (-1), around the middle of the free area. */
   zoomBy(steps: 1 | -1): void
   fitTower(): void
   /** Back to the zoom used before `fitTower`. */
@@ -167,6 +169,8 @@ export interface ViewApi {
   floorMarks(): FloorMark[]
   /** One group per kind that has problems, in the order of PROBLEM_KINDS. */
   readonly problems: Readonly<ShallowRef<ProblemGroup[]>>
+  /** The incidents that a technician takes care of, with the place where he works. */
+  readonly repairs: Readonly<ShallowRef<Problem[]>>
   showProblem(problem: Problem): void
   /** Lights up a room, a shaft or stairs for a moment, after a success. */
   glow(target: Target): void

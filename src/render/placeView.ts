@@ -3,6 +3,7 @@ import { PLACES, type PlaceId } from '../data/places.ts'
 import type { WorldSize } from '../sim/commands.ts'
 import type { Season } from '../sim/weather.ts'
 import type { Frame } from './atlas/types.ts'
+import { OutsideClock } from './places/clock.ts'
 import { InkColors, type Weather } from './places/light.ts'
 import { InkTexture, QuadMesh, type Sheet } from './places/quadMesh.ts'
 import type { Moment, Outline } from './places/scenery.ts'
@@ -23,8 +24,10 @@ const WAITING_INK = 24
 export interface PlaceFrame {
   /** Minutes of the simulation, with decimals. */
   tick: number
-  /** Milliseconds, from performance.now(). */
-  now: number
+  /** Milliseconds since the last frame. */
+  elapsed: number
+  /** 1 at the normal speed of the game, 0 in pause. */
+  speed: number
   camera: CameraPosition
   screenWidth: number
   screenHeight: number
@@ -51,7 +54,7 @@ export class PlaceView {
   private hasSheet = false
   private weatherKind: Exclude<Weather, undefined> = 'rain'
   private weatherAmount = 0
-  private updatedAt = 0
+  private readonly clock = new OutsideClock()
 
   constructor() {
     this.backdrop.addChild(this.waitingSky)
@@ -93,11 +96,12 @@ export class PlaceView {
     this.roofs = roofHeights(outline, this.size.basements, this.size.width)
   }
 
-  update({ tick, now, camera, screenWidth, screenHeight, weather, season, groundFromBottom = GROUND_FROM_BOTTOM_PX }: PlaceFrame): void {
-    this.changeWeather(weather, now)
-    const motion = this.hasMotion ? now : 0
+  update({ tick, elapsed, speed, camera, screenWidth, screenHeight, weather, season, groundFromBottom = GROUND_FROM_BOTTOM_PX }: PlaceFrame): void {
+    this.changeWeather(weather, elapsed)
+    this.clock.advance(elapsed, speed)
+    const { motion, calmMotion } = this.hasMotion ? this.clock : { motion: 0, calmMotion: 0 }
     this.colors.update({
-      tick, season, glintTurns: motion / GLINT_TURN_MS,
+      tick, season, glintTurns: calmMotion / GLINT_TURN_MS,
       weather: this.weatherAmount > 0 ? { kind: this.weatherKind, amount: this.weatherAmount } : undefined,
     })
     const { planes } = this
@@ -115,20 +119,19 @@ export class PlaceView {
 
     const density = globalThis.devicePixelRatio || 1
     const view = new Viewpoint(camera, this.size, screenWidth, screenHeight, groundFromBottom, density)
-    const moment: Moment = { view, tick, motion, season, outline: this.outline, groundLevel: this.size.basements }
+    const moment: Moment = { view, tick, motion, calmMotion, season, outline: this.outline, groundLevel: this.size.basements }
     const { behind, front, falling } = planes
     const scene = SCENES[this.place]
     for (const plane of [behind, front, falling]) plane.start(screenWidth, screenHeight, density)
     scene.drawBackdrop(behind, moment)
     scene.drawStreet(front, moment)
-    if (this.weatherAmount > 0 && this.hasMotion) drawWeather(falling, view, this.weatherKind, this.weatherAmount, motion, this.roofs)
+    if (this.weatherAmount > 0 && this.hasMotion) drawWeather(falling, view, this.weatherKind, this.weatherAmount, calmMotion, this.roofs)
     for (const plane of [behind, front, falling]) plane.finish()
   }
 
   /** Clouds and rain come and go little by little. One weather leaves before the next one comes. */
-  private changeWeather(weather: Weather, now: number): void {
-    const step = this.updatedAt === 0 ? 1 : Math.max(0, now - this.updatedAt) / WEATHER_FADE_MS
-    this.updatedAt = now
+  private changeWeather(weather: Weather, elapsed: number): void {
+    const step = elapsed / WEATHER_FADE_MS
     if (weather && this.weatherAmount === 0) this.weatherKind = weather
     const goal = weather === this.weatherKind ? 1 : 0
     this.weatherAmount = Math.max(0, Math.min(1, this.weatherAmount + (goal === 1 ? step : -step)))

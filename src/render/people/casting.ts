@@ -56,6 +56,8 @@ export class Casting {
     const current = this.indexOf(person, kind)
     const own = this.own[kind]
     if (own.length === 1) return
+    // The staff keeps its uniform.
+    const canChangeKind = this.others.includes(current)
     const pick = (choices: readonly number[], taken: ReadonlySet<number>) => {
       const start = hash(person, kind) % Math.max(1, choices.length)
       for (let step = 0; step < choices.length; step++) {
@@ -66,7 +68,7 @@ export class Casting {
     }
     for (const taken of [around, near, room]) {
       if (!taken.has(current)) return
-      const found = pick(own, taken) ?? (taken === near || taken === room ? pick(this.others, taken) : undefined)
+      const found = pick(own, taken) ?? (canChangeKind && (taken === near || taken === room) ? pick(this.others, taken) : undefined)
       if (found === undefined) continue
       this.bodyOf[person] = found
       return

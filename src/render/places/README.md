@@ -24,7 +24,7 @@ place.showPlace(placeId, view.size, sheet)
 place.setOutline(view.slabs)
 
 /** Once per frame, before app.render(). */
-place.update({ tick, now, camera, screenWidth, screenHeight, weather, season: status?.season, groundFromBottom })
+place.update({ tick, elapsed, speed, camera, screenWidth, screenHeight, weather, season: status?.season, groundFromBottom })
 place.hasMotion = !reduceMotion
 ```
 
@@ -63,6 +63,7 @@ After any change in `tools/art/places/` or in `inks.ts`, run `node tools/art/bak
 |---|---|
 | `inks.ts` | Every ink of the three places at night, dawn, midday and dusk |
 | `light.ts` | Course of the day, hours of the lamps, bad weather, seasons: computes the colours of the moment |
+| `clock.ts` | The time of what moves: it follows the speed of the game |
 | `viewpoint.ts` | From the camera to the screen, for the world and for the landscapes |
 | `scenery.ts` | What the places share: sky, clouds, landscapes, road, traffic, lamps, neighbours |
 | `city.ts`, `sea.ts`, `mountain.ts` | One place each |

@@ -5,7 +5,7 @@ import type { GuideStep } from '../data/guide.ts'
 import type { Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Sought } from '../data/tastes.ts'
-import { Building, type Room } from './building.ts'
+import { Building, MAX_ROOMS, type Room } from './building.ts'
 import type { Target } from './commands.ts'
 import type { GuideProgress } from './guide.ts'
 import { People } from './people.ts'
@@ -39,7 +39,7 @@ export interface Establishment {
 
 export type MoodCause =
   | 'wait' | 'walk' | 'dirt' | 'noise' | 'highPrice' | 'lowPrice'
-  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'neutral'
+  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'neutral'
 
 export interface Review {
   tick: number
@@ -68,6 +68,15 @@ export interface LoudLevel {
   level: number
   until: number
   request?: number
+}
+
+export const BREAKDOWN_KINDS = ['tap', 'bulb', 'socket', 'heating'] as const
+
+/** A small one: the room stays open, and it ends by itself at the given time if nobody repairs it. */
+export interface Breakdown {
+  room: number
+  kind: (typeof BREAKDOWN_KINDS)[number]
+  until: number
 }
 
 export type GameEvent =
@@ -117,8 +126,14 @@ export class World {
   guide: GuideProgress | undefined
   /** The last ones, newest first. Missing until the first one, for the same reason. */
   closedRequests: ClosedRequest[] | undefined
+  /** Missing until the first one, for the same reason. */
+  breakdowns: Breakdown[] | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
+  /** Clients on their way to each room. Not saved: counted again from the people. */
+  readonly comingTo = new Int32Array(MAX_ROOMS)
+  /** Cleaners and technicians. Not saved either: some may have left since the last count. */
+  staff: number[] = []
   /** Not saved: lets the display react, then emptied. */
   events: GameEvent[] = []
   /** Not saved: only valid while the game stays paused, and a little longer for an elevator whose ends moved. */

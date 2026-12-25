@@ -61,7 +61,7 @@ const FLEETS: Fleet[] = [
   { picture: 'sailBig', share: 0.46, step: 900, speed: 5 },
 ]
 
-function drawFleets(brush: Brush, { view, motion, season }: Moment): void {
+function drawFleets(brush: Brush, { view, motion, calmMotion, season }: Moment): void {
   for (const { picture, share, step, speed } of FLEETS) {
     const depth = waterDepth(share)
     const shift = (motion / 1000) * speed
@@ -70,13 +70,13 @@ function drawFleets(brush: Brush, { view, motion, season }: Moment): void {
     const [first, last] = view.landscapeSlots(spacing, depth, shift, 200)
     for (let slot = first; slot <= last; slot++) {
       const x = slot * spacing + shift + chance(slot, step) * (spacing - width)
-      const swell = picture === 'cargo' || motion === 0 ? 0 : Math.round(Math.sin(motion / 1100 + slot * 2))
+      const swell = picture === 'cargo' || motion === 0 ? 0 : Math.round(Math.sin(calmMotion / 1100 + slot * 2))
       brush.picture(picture, view.landscapeX(x, depth), waterY(view, share) - (height + swell) * view.scale, view.scale, { isFlipped: speed < 0 })
     }
   }
 }
 
-function drawCoast(brush: Brush, { view, motion }: Moment): void {
+function drawCoast(brush: Brush, { view, calmMotion }: Moment): void {
   const depth = 0.07
   const step = 2100
   const [first, last] = view.landscapeSlots(step, depth, 0, 700)
@@ -87,7 +87,7 @@ function drawCoast(brush: Brush, { view, motion }: Moment): void {
     brush.picture('isle', view.landscapeX(slot * step + 150, depth), base - (isle.height + 2) * view.scale, view.scale)
     const x = slot * step + 620
     brush.picture('cape', view.landscapeX(x, depth), base - cape.height * view.scale, view.scale)
-    const turn = motion === 0 ? 0.4 : Math.sin(motion / 2600)
+    const turn = calmMotion === 0 ? 0.4 : Math.sin(calmMotion / 2600)
     const beam = brush.sizeOf('lighthouseBeam')
     const length = Math.abs(turn)
     const [lampX, lampY] = [view.landscapeX(x + 35, depth), base - (124 - 49) * view.scale]
@@ -129,17 +129,17 @@ function drawBeach(brush: Brush, { view, season, tick }: Moment): void {
   }
 }
 
-function drawGulls(brush: Brush, { view, motion, season }: Moment): void {
+function drawGulls(brush: Brush, { view, calmMotion, season }: Moment): void {
   const step = season === 'low' ? 260 : 420
   for (const [flock, up, speed] of [[0, 330, 34], [1, 500, 26], [2, 860, 30], [3, 1300, 24]]) {
     const depth = 0.55
-    const shift = (motion / 1000) * speed
+    const shift = (calmMotion / 1000) * speed
     const [first, last] = view.landscapeSlots(step, depth, shift)
     for (let slot = first; slot <= last; slot++) {
-      const wingStep = Math.floor(motion / 170 + slot * 5 + flock * 3) % 14
+      const wingStep = Math.floor(calmMotion / 170 + slot * 5 + flock * 3) % 14
       const beat = wingStep < 0 ? wingStep + 14 : wingStep
-      const picture = beat < 6 && motion > 0 ? [0, 1, 2, 2, 1, 0][beat] : 1
-      const height = up + chance(slot, flock) * 130 + (motion > 0 ? Math.sin(motion / 1300 + slot * 2) * 9 : 0)
+      const picture = beat < 6 && calmMotion > 0 ? [0, 1, 2, 2, 1, 0][beat] : 1
+      const height = up + chance(slot, flock) * 130 + (calmMotion > 0 ? Math.sin(calmMotion / 1300 + slot * 2) * 9 : 0)
       brush.picture(`gull/${picture}`, view.landscapeX(slot * step + shift + chance(slot, flock + 5) * step, depth), view.landscapeY(height, depth), view.scale)
     }
   }

@@ -9,6 +9,7 @@ import { SCENES } from '../src/render/places/scenes.ts'
 import { Viewpoint } from '../src/render/places/viewpoint.ts'
 import { drawWeather, roofHeights } from '../src/render/places/weather.ts'
 import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
+import { Terrain } from '../tools/art/places/terrain.ts'
 
 const WIDTH = 1600
 const HEIGHT = 960
@@ -44,7 +45,7 @@ class ListBrush implements Brush {
 function momentOf(place: PlaceId, zoom: number, middleFloor: number, tick: number, side = 0): Moment {
   const size = PLACES[place]
   const camera = { x: size.width * 16 + side - WIDTH / zoom / 2, y: (size.floors - middleFloor) * 64 - HEIGHT / zoom / 2, zoom }
-  return { view: new Viewpoint(camera, size, WIDTH, HEIGHT, 230), tick, motion: 123_456, season: 'high', outline: [], groundLevel: size.basements }
+  return { view: new Viewpoint(camera, size, WIDTH, HEIGHT, 230), tick, motion: 123_456, calmMotion: 123_456, season: 'high', outline: [], groundLevel: size.basements }
 }
 
 describe.each(PLACE_IDS)('%s', (place) => {
@@ -116,4 +117,14 @@ it('lets rain and snow fall outside the building only', () => {
       expect(brush.drawn.filter(isInside)).toEqual([])
     }
   }
+})
+
+it('repeats the mountains sideways without a step at the joint', () => {
+  const [width, depth] = [400, 120]
+  const terrain = new Terrain(width, depth, 1)
+  terrain.crest([{ x: 0, z: 90, height: 60 }, { x: 180, z: 80, height: 110 }, { x: 400, z: 90, height: 60 }], { steep: 0.9, gentle: 0.9, reach: 30, couloirs: 0.1 }, { every: 60, length: 90, fall: 0.8, branches: 1 })
+  const stepAt = (x: number) => Math.max(...Array.from({ length: depth }, (_, z) => Math.abs(terrain.heightAt(x, z) - terrain.heightAt(x - 1, z))))
+  const steps = Array.from({ length: width - 1 }, (_, index) => stepAt(index + 1))
+  expect(stepAt(width)).toBeLessThanOrEqual(Math.max(...steps))
+  expect(Math.max(...steps)).toBeGreaterThan(0)
 })

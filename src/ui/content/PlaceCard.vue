@@ -17,7 +17,10 @@ const perks = computed(() => (isFolded ? PLACE_TEXTS[place].perks.slice(0, FOLDE
 const isConfirming = ref(false)
 function start(): void {
   if (game.status.value && !isConfirming.value) isConfirming.value = true
-  else void game.newGame(place)
+  else {
+    settings.isStaffNewsRead = true
+    void game.newGame(place)
+  }
 }
 const picture = new URL(`../materials/place-${place}.png`, import.meta.url).href
 </script>

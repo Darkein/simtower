@@ -41,7 +41,7 @@ for (const [index, view] of (views.length > 0 ? views : ['1']).entries()) {
     colors.update({ tick, glintTurns: 0.2, season: season as Season, weather: kind && { kind, amount: 1 } })
     const brush = new PictureBrush(width, height, sheet, frames, colors.bytes)
     const moment: Moment = {
-      view: new Viewpoint(camera, { width: cells, floors, basements }, width, height, GROUND_FROM_BOTTOM), tick, motion: 40_000, season: season as Season, outline: [], groundLevel: basements,
+      view: new Viewpoint(camera, { width: cells, floors, basements }, width, height, GROUND_FROM_BOTTOM), tick, motion: 40_000, calmMotion: 40_000, season: season as Season, outline: [], groundLevel: basements,
     }
     SCENES[place].drawBackdrop(brush, moment)
     SCENES[place].drawStreet(brush, moment)

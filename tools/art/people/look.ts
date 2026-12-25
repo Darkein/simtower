@@ -1,5 +1,5 @@
 import type { Public } from '../../../src/data/catalog.ts'
-import type { FigureName } from '../../../src/data/figures.ts'
+import type { PersonArt } from '../../../src/render/atlas/types.ts'
 import type { Color } from '../colors.ts'
 
 export type SkinTone = 1 | 2 | 3 | 4 | 5 | 6
@@ -17,7 +17,7 @@ export interface Item {
 
 /** An adult, in words and colours. Shapes are names of maps in heads.ts and props.ts. */
 export interface Look {
-  group: Public | 'staff' | FigureName
+  group: PersonArt['group']
   isChild?: boolean
   /** One of many: they only learn the gestures of the places where they are seen. */
   isExtra?: boolean

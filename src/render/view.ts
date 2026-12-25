@@ -33,6 +33,7 @@ export class View implements ViewApi {
   readonly canZoomIn = ref(true)
   readonly canZoomOut = ref(true)
   readonly problems = shallowRef<ProblemGroup[]>([])
+  readonly repairs = shallowRef<Problem[]>([])
   readonly input: PointerControls['input']
   readonly placement: PointerControls['placement']
   readonly hoveredShaft: PointerControls['resizer']['hovered']
@@ -201,6 +202,8 @@ export class View implements ViewApi {
       groups.push({ kind, problems: own.map(({ problem }) => problem), isUrgent, ...this.wayTo(own[0].area) })
     }
     if (JSON.stringify(groups) !== JSON.stringify(this.problems.value)) this.problems.value = groups
+    const repairs = this.tower?.repairs ?? []
+    if (JSON.stringify(repairs) !== JSON.stringify(this.repairs.value)) this.repairs.value = repairs
   }
 
   private canRepair(id: number): boolean {

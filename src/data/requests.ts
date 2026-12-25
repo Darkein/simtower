@@ -158,7 +158,8 @@ export const REQUEST_INTERVAL = { min: 240, max: 540 }
 export const REQUEST_COOLDOWN_DAYS = 10
 export const STORY_DELAY_DAYS = 2
 export const STORY_RETRY_DAYS = 9
-export const URGENT_FIX_MINUTES = 60
+/** Shorter than a repair for free, or paying would buy nothing. */
+export const URGENT_FIX_MINUTES = 20
 export const REWARD_DAYS = 3
 export const DESIRE_REWARD_DAYS = 9
 export const MOOD_REWARD = 5

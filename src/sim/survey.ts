@@ -12,7 +12,7 @@ export function surveyRooms(world: World, router: Router): void {
   const { building } = world
   const byLevel: Room[][] = Array.from({ length: building.levels }, () => [])
   for (const room of building.rooms) if (!room.isDemolished) byLevel[room.level].push(room)
-  const levelsWith = (type: Room['type']) => building.activeRooms(type).filter((room) => router.isReachable(room.level)).map((room) => room.level)
+  const levelsWith = (type: Room['type']) => building.activeRooms(type).filter((room) => router.isReachable(room)).map((room) => room.level)
   const gardens = levelsWith('garden')
   const offers = AMENITY_NAMES.map((name) => ({ name, floors: AMENITIES[name].floors, levels: AMENITIES[name].rooms.flatMap(levelsWith) }))
   const isWithin = (levels: number[], level: number, distance: number) =>
@@ -20,7 +20,7 @@ export function surveyRooms(world: World, router: Router): void {
 
   for (const room of building.rooms) {
     if (room.isDemolished) continue
-    room.isReachable = router.isReachable(room.level)
+    room.isReachable = router.isReachable(room)
     room.amenities = offers.filter(({ levels, floors }) => isWithin(levels, room.level, floors)).map(({ name }) => name)
     room.noise = noiseAround(world, room, byLevel, isWithin(gardens, room.level, GARDEN_FLOORS))
   }

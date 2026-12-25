@@ -21,7 +21,7 @@ function update(): void {
 }
 
 /** What floats over the tower without closing one of its sides. */
-const FLOATING = ['odette', 'open-plan', 'undo', 'paused', 'strip-back', 'strip-update', 'shaft-top', 'shaft-bottom'].map((name) => `[data-test="${name}"]`).join()
+const FLOATING = ['odette', 'open-plan', 'undo', 'paused', 'strip-back', 'strip-update', 'strip-news', 'shaft-top', 'shaft-bottom'].map((name) => `[data-test="${name}"]`).join()
 const LOOK_EVERY_MS = 150
 const LABEL_GAP = { beside: 14, above: 10, edge: 8 }
 const labelElement = useTemplateRef('label')

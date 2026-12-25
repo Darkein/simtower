@@ -3,6 +3,9 @@ export const MAX_LEGS = 3
 export const UNITS_PER_CELL = 4
 export const NOBODY = -1
 export const OUTSIDE_ROOM = -1
+/** The elevator where a technician goes, in place of a room. */
+export const shaftDestination = (shaft: number) => -2 - shaft
+export const shaftOfDestination = (destination: number) => -2 - destination
 
 export const PersonState = {
   Outside: 0,
@@ -12,11 +15,15 @@ export const PersonState = {
   Climbing: 4,
   InRoom: 5,
   Free: 6,
+  /** A technician beside a broken elevator. Work in a room is InRoom. */
+  Repairing: 7,
 } as const
 
 export const Parking = { None: 0, Parked: 1, UsedToday: 2 } as const
 
-export const Role = { Employee: 0, Resident: 1, Guest: 2, Visitor: 3, Leaving: 4, Figure: 5 } as const
+export const Role = { Employee: 0, Resident: 1, Guest: 2, Visitor: 3, Leaving: 4, Figure: 5, Cleaner: 6, Technician: 7 } as const
+/** They work in the whole tower, and count neither as inhabitants nor as clients. */
+export const isStaff = (role: number) => role === Role.Cleaner || role === Role.Technician
 
 /** Structure of arrays: one slot per person, reused once the person is gone. */
 export class People {
@@ -56,6 +63,7 @@ export class People {
   readonly parking: Uint8Array
   readonly mood: Uint8Array
   readonly moodSum: Int16Array
+  /** Days in the sum. For a cleaner, rooms done since the cart was filled. */
   readonly moodDays: Uint8Array
 
   constructor(capacity: number) {

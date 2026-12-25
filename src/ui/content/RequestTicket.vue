@@ -12,16 +12,17 @@ const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
 </script>
 
 <template>
-  <article class="paper ticket" :class="[card.kind, { chosen: isChosen }]" :data-test="`request-${card.id}`">
+  <article class="paper ticket" :class="[card.tone, { chosen: isChosen }]" :data-test="`request-${card.id}`">
     <span class="stub"><ProblemSign v-if="card.sign" :kind="card.sign" :size="34" /><AppIcon v-else :name="card.icon" :size="28" /></span>
     <div>
       <p class="kind"><b>{{ card.from }}</b><span v-if="card.timeLeft" class="time"><AppIcon name="duration" :size="17" /><span class="hidden-text">Reste </span>{{ card.timeLeft }}</span><span v-else-if="card.kind === 'story'">Histoire</span></p>
       <h3>{{ card.title }}</h3>
       <p><FineText :text="card.body" /></p>
+      <p v-if="card.technician" class="technician" data-test="technician"><FineText :text="`${card.technician.state} ${card.technician.advice ?? ''}`" /></p>
       <p v-if="card.reward" class="reward"><FineText :text="card.reward" /></p>
       <div v-if="card.repair || card.offer || card.canIgnore || card.isAccepted || card.level !== undefined" class="answers">
         <span v-if="card.isAccepted" class="second">Intervention en cours.</span>
-        <button v-if="card.repair" class="button urgent" :disabled="card.repair.isTooExpensive" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" size="m" /></button>
+        <button v-if="card.repair" class="button" :class="card.isPressing ? 'urgent' : 'outlined'" :disabled="card.repair.isTooExpensive" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" size="m" /></button>
         <span v-if="card.repair?.isTooExpensive" class="lacking loss">Pas assez d’argent.</span>
         <template v-if="card.offer">
           <button class="button strong" data-test="accept" @click="emit('answer', true)">{{ card.offer.accept }}</button>
@@ -42,9 +43,10 @@ const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
 .time { display: flex; gap: var(--s-hair); align-items: center; white-space: nowrap; }
 h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0 var(--s-s); }
 .reward { margin-top: var(--s-s); font-size: var(--t-text); color: var(--plus); font-weight: 600; }
+.technician { margin-top: var(--s-s); font-weight: 600; line-height: var(--lh-label); }
 .answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-s); margin-top: var(--s-m); }
 .answers .button { flex: 1 1 auto; }
-.answers .urgent { justify-content: space-between; white-space: normal; line-height: var(--lh-label); }
+.answers .button:has(.digits) { justify-content: space-between; white-space: normal; line-height: var(--lh-label); }
 .lacking { flex-basis: 100%; font-weight: 600; }
 .desire .stub { color: var(--ink); background: none; border-right: 2px dashed var(--paper-edge); }
 .incident .stub { background: var(--alert-fill); border-right: 3px double var(--rim); }

@@ -1,7 +1,7 @@
 import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS } from '../data/catalog.ts'
-import { MAX_LEGS, PersonState, UNITS_PER_CELL } from '../sim/people.ts'
+import { MAX_LEGS, PersonState, Role, UNITS_PER_CELL } from '../sim/people.ts'
 import type { World } from '../sim/world.ts'
-import { MAX_CARS_PER_SHAFT, Y_UNITS_PER_LEVEL, packLook, type Snapshot } from './protocol.ts'
+import { CLEANER_KIND, MAX_CARS_PER_SHAFT, TECHNICIAN_KIND, Y_UNITS_PER_LEVEL, packLook, type Snapshot } from './protocol.ts'
 
 const RIDER_SPACING_UNITS = 2
 
@@ -19,9 +19,7 @@ export function writeSnapshot(world: World, snapshot: Snapshot): void {
     const patience = waited > FURIOUS_AFTER_TICKS ? 2 : waited > IMPATIENT_AFTER_TICKS ? 1 : 0
     snapshot.x[person] = people.x[person]
     snapshot.y[person] = y
-    const figure = people.figure[person]
-    const kind = figure === 0 ? people.public[person] : PUBLICS.length + figure - 1
-    snapshot.look[person] = packLook(state, kind, patience)
+    snapshot.look[person] = packLook(state, kindOf(world, person), patience)
   }
   building.shafts.forEach((shaft, index) => {
     const seatsAcross = shaft.kind === 'express' ? 8 : 4
@@ -35,4 +33,12 @@ export function writeSnapshot(world: World, snapshot: Snapshot): void {
       }
     }
   })
+}
+
+function kindOf({ people }: World, person: number): number {
+  const role = people.role[person]
+  if (role === Role.Cleaner) return CLEANER_KIND
+  if (role === Role.Technician) return TECHNICIAN_KIND
+  const figure = people.figure[person]
+  return figure === 0 ? people.public[person] : PUBLICS.length + figure - 1
 }

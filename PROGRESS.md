@@ -170,3 +170,24 @@ Non vérifié :
 - Les nouveaux sons n'ont pas été écoutés.
 - Deux fenêtres visibles côte à côte sur la même partie peuvent perdre jusqu'à 30 s de jeu.
 - En paysage à 740 × 330, le rez-de-chaussée sort de l'écran pendant la pose du premier ascenseur.
+
+## Deuxièmes retours : ménage, réparations, places, zoom, fiches (25 décembre 2026)
+
+Critères de [RETOURS-2.md](RETOURS-2.md), choix dans [DECISIONS.md](DECISIONS.md). Trois joueurs d'essai ont relevé un défaut bloquant et plusieurs importants, tous corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 189 réussis |
+| Parties dans Chrome | Les 11 essais, dont fiches tirées au doigt, gestes, guide sur ordinateur et téléphone, hors ligne : réussis |
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage, 153 parties de robots | Tous les critères tenus, fin entre les jours 126 et 148 |
+| Ancienne tour de 80 étages, 15 jours | Au plus 0,9 % de pièces sales |
+| 10 000 personnes | 60 images/s, 4,1 à 4,9 ms au 95e centile (limite 8) |
+| Tour 5★ réelle | 4,4 ms au plus sur ordinateur, 3,4 ms au plus au téléphone, processeur ralenti 4 fois |
+
+Limites connues :
+
+- Aucun essai sur un vrai téléphone ; les sons n'ont pas été écoutés.
+- L'annonce d'une demande peut cacher 8 s la pièce dont la fiche est ouverte.
+- Sur une tour basse, la vue se réduit encore quand les doigts quittent l'écran en arrivant à la tour entière.
+- Un café complet conseille d'en construire un autre même quand beaucoup de clients sont encore en route.

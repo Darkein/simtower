@@ -9,6 +9,7 @@ import { OBJECTS } from './props.ts'
 
 /** Small enough to be put in a pocket when both hands are busy. */
 const POCKET_OBJECTS = ['notebook', 'closedBook', 'spanner', 'hammer']
+const BROOM_PX = 31
 /** Arms with nothing to do: that hand can keep what the person carries. */
 const IDLE_ARMS: Record<View, { near: readonly string[]; far: readonly string[] }> = {
   quarter: { near: ['hang'], far: ['hang'] },
@@ -32,8 +33,9 @@ function paintCane(picture: Pixels, handX: number, handY: number, color: Color):
 }
 
 function paintBroom(picture: Pixels, handX: number, handY: number, slant: number): void {
-  const length = ANCHOR_Y - handY + 2
-  for (let i = 0; i <= length; i++) picture.dot(handX + Math.round((slant * i) / length) + 1, handY - 4 + i, '#8a5630')
+  const top = Math.min(handY - 4, ANCHOR_Y - BROOM_PX)
+  const length = ANCHOR_Y - 2 - top
+  for (let i = 0; i <= length; i++) picture.dot(handX + Math.round((slant * i) / length) + 1, top + i, '#8a5630')
   paintRows(picture, ['.CCC', 'CCCCC', 'ccccc'], handX + slant - 1, ANCHOR_Y - 2, objectColors())
 }
 
@@ -65,7 +67,7 @@ export function paintHeldObject(picture: Pixels, { shape, colors }: Item, { fram
   const farPose = frame.far ?? frame.left ?? ''
   if (canHold && idle.near.includes(nearPose)) return paintObject(picture, shape, ...nearHand(), palette)
   if (canHold && idle.far.includes(farPose) && shape !== 'suitcase') return paintObject(picture, shape, ...farHand(), palette)
-  if (shape === 'cane') return paintObject(picture, shape, TORSO_X + (isSeated ? 3 : 17), ANCHOR_Y - (isSeated ? 19 : 21), palette)
+  if (shape === 'cane' || shape === 'broom') return paintObject(picture, shape, TORSO_X + (isSeated ? 3 : 17), ANCHOR_Y - (isSeated ? 19 : 21), palette)
   if (POCKET_OBJECTS.includes(shape) || isLeaning) return
   const x = TORSO_X + (isSeated ? 17 : 18)
   if (shape === 'suitcase') return paintObject(picture, shape, x, ANCHOR_Y - 17, palette)

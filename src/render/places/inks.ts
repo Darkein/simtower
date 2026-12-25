@@ -78,6 +78,14 @@ const materials = (bases: Record<string, Color>, daylight: Daylight, veil?: numb
 const plain = (veil: number, entries: Record<string, Hours>): Inks =>
   Object.fromEntries(Object.entries(entries).map(([name, colors]) => [name, { colors, veil }]))
 
+/** Inks of something that fades in the distance: `name`0 as it is, then one more ink for each share of the colour of the air. */
+const distant = (veil: number, air: string, airColors: Hours, shares: readonly number[], entries: Record<string, Hours>): Inks =>
+  plain(veil, {
+    ...Object.fromEntries(Object.entries(entries).flatMap(([name, colors]) =>
+      shares.map((share, level) => [`${name}${level}`, each(colors, (color, hour) => mix(color, airColors[hour], share))]))),
+    [air]: airColors,
+  })
+
 /** Dark glass by day, a lit window in the evening. */
 const lit = (off: Hours, group: LampGroup, color: Color, veil: number): Ink => ({ colors: off, lamp: { group, color }, veil })
 
@@ -397,22 +405,26 @@ const MOUNTAIN: Inks = {
     cloudShade: ['#19253b', '#9c94b4', '#d0e2ec', '#7c6286'],
     cloudDeep: ['#131d30', '#7484ac', '#b0cee2', '#564e78'],
   }),
-  ...plain(0.93, {
-    peakSnow: ['#6d83a4', '#fbd0c0', '#fdfdf8', '#8a769c'],
-    peakSnowLow: ['#5b7192', '#e4b8b4', '#e8f1f4', '#726690'],
-    peakShade: ['#3a4d6e', '#8796bc', '#a3c4e0', '#f8ae8e'],
-    peakShadeLow: ['#314362', '#7788b0', '#8cb2d2', '#dc9488'],
-    peakRock: ['#2f3d56', '#a08690', '#8d96a0', '#4e4a6c'],
-    peakRockShade: ['#212d44', '#5a688a', '#5d7690', '#9c6c70'],
-    haze0: ['#33486a', '#dcb8b8', '#cfe2ee', '#c88a8c'],
+  ...distant(0.93, 'haze0', ['#33486a', '#dcb8b8', '#cfe2ee', '#c88a8c'], [0, 0.17, 0.34, 0.51, 0.68, 0.85], {
+    peakSun: ['#7d93b2', '#ffe0cc', '#ffffff', '#ffc2a0'],
+    peakSnow: ['#6a80a2', '#f6c8bc', '#f1f6f8', '#f0a48e'],
+    peakHalf: ['#516789', '#c8aebc', '#cadeec', '#b98292'],
+    peakShade: ['#3a4e70', '#8c98be', '#a0c0dc', '#7f6e98'],
+    peakDeep: ['#2b3c5b', '#6a7aa6', '#7fa4c6', '#5f5682'],
+    peakRockSun: ['#56688a', '#d0a89c', '#a9a6a6', '#cc8c7c'],
+    peakRock: ['#42526e', '#a98a8e', '#8b8d97', '#a06c70'],
+    peakRockShade: ['#263650', '#64709a', '#5f7b98', '#524a72'],
+    peakRockDeep: ['#1c2940', '#4d5880', '#4c6784', '#3f3a5e'],
   }),
-  ...plain(0.62, {
-    ridgeSnow: ['#4a5e80', '#dcb8b8', '#e4eff4', '#685f88'],
-    ridgeSnowShade: ['#2c3c5a', '#7c8cb2', '#a2c2dc', '#c08a8c'],
-    ridgeForest: ['#16233a', '#5c6c88', '#5b7f88', '#4c4666'],
-    ridgeForestDark: ['#101b2f', '#455676', '#456a78', '#363556'],
-    ridgeForestLight: ['#22334c', '#94849a', '#7c9c9c', '#8a5f70'],
-    haze1: ['#293c5a', '#c0a8b4', '#bcd6e4', '#94708a'],
+  ...distant(0.62, 'haze1', ['#293c5a', '#c0a8b4', '#bcd6e4', '#94708a'], [0, 0.2, 0.4, 0.62], {
+    ridgeSnow: ['#566b8e', '#f0c8c0', '#eef5f8', '#dc9a90'],
+    ridgeSnowHalf: ['#425578', '#bca8bc', '#c8dcea', '#a8788c'],
+    ridgeSnowShade: ['#2f4060', '#8c96b8', '#a4c2dc', '#74648e'],
+    ridgeRock: ['#33425c', '#94828e', '#8a929c', '#8a6270'],
+    ridgeRockShade: ['#202d46', '#5c6688', '#5f7890', '#4e4568'],
+    ridgeFir: ['#1a2a40', '#6c7488', '#5a7f84', '#6a5068'],
+    ridgeFirShade: ['#132036', '#4c5c7c', '#446a76', '#423e5e'],
+    ridgeFirDeep: ['#0d182a', '#3a4a6c', '#345868', '#302f50'],
   }),
   ...plain(0.36, {
     valeSnow: ['#5a6e90', '#e8c4c0', '#f4f9f8', '#cc9490'],

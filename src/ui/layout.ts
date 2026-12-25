@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 export type LayoutKind = 'desktop' | 'phone'
 
@@ -9,6 +9,9 @@ const ROOMY = { width: 1400, height: 960 }
 
 /** Width of the bar and of a short sheet, side by side on a phone in landscape. */
 export const LANDSCAPE = { bar: 80, sheet: 300 }
+
+/** A sheet of a phone hides nearly all of the tower. */
+export const isSheetLarge = ref(false)
 
 const coarsePointer = matchMedia('(pointer: coarse)')
 
