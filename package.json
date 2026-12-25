@@ -8,8 +8,9 @@
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "deploy": "npm run build && sh tools/deploy.sh",
-    "deploy:preview": "npm run build && sh tools/deploy.sh apercu",
+    "deploy:preview": "npm run build -- --mode apercu && sh tools/deploy.sh apercu",
     "art": "node tools/art/bake.ts",
+    "icons": "node tools/art/icon.ts",
     "balance": "node tools/bots/balance.ts",
     "test": "vitest run",
     "bench:sim": "node tools/bench/sim-bench.ts",
@@ -18,7 +19,7 @@
     "bench:browser": "npm run build:test && node tools/bench/browser-bench.ts",
     "bot": "node tools/bots/run.ts",
     "build:test": "vite build --mode test --outDir dist-test",
-    "e2e": "npm run build:test && node tools/e2e/play.ts && node tools/e2e/finish.ts && node tools/e2e/touch.ts && node tools/e2e/leave.ts"
+    "e2e": "npm run build:test && node tools/e2e/play.ts && node tools/e2e/finish.ts && node tools/e2e/touch.ts && node tools/e2e/leave.ts && node tools/e2e/guide.ts && node tools/e2e/guide.ts phone && node tools/e2e/guideCases.ts && node tools/e2e/install.ts"
   },
   "dependencies": {
     "pixi.js": "^8.24.0",

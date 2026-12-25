@@ -1,6 +1,7 @@
 import { reactive, watch } from 'vue'
+import { storageName } from './storageName.ts'
 
-const KEY = 'tower-game-settings'
+const KEY = storageName('tower-game-settings')
 
 const DEFAULTS = {
   musicVolume: 0.4,

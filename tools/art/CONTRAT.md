@@ -20,7 +20,7 @@ Lire aussi `SPEC-REFONTE.md` et `REFONTE.md` à la racine. Le dossier `maquettes
 | Habitants | `tools/art/people/**`, `src/render/people/**` |
 | Lieux | `tools/art/places/**`, `src/render/placeView.ts`, `src/render/places/**` |
 | Affichage | `src/main.ts`, `src/render/**` (hors dossiers ci-dessus), `src/ui/pointer.ts`, `tools/bench/**` |
-| Interface | `src/ui/**` (hors `pointer.ts`), `src/game.ts`, `src/data/texts.ts`, `index.html`, `public/fonts/` |
+| Interface | `src/ui/**` (hors `pointer.ts`), `src/game.ts`, `src/data/texts.ts`, `index.html`, `src/ui/fonts/` |
 | Son | `src/audio/**` |
 
 Personne ne touche `src/sim/`, `src/worker/` sauf demande écrite dans son rapport. Pas de git, pas de `npm install` d'une dépendance d'exécution. Une erreur de types dans le fichier d'une autre équipe n'est pas la sienne : la signaler, continuer.
@@ -38,5 +38,5 @@ Celles du projet : identifiants et commentaires en anglais, textes du jeu en fra
 
 ## Nouvelles pour les équipes
 
-- **Interface :** le propriétaire a donné son accord, les polices sont dans `public/fonts/` en TrueType (`libre-caslon-display.ttf`, `libre-caslon-condensed.ttf`, `cabin.ttf`, et leurs licences `*-OFL.txt`). Pas de woff2 : `format('truetype')`. Ne rien télécharger d'autre.
+- **Interface :** le propriétaire a donné son accord, les polices sont dans `src/ui/fonts/` en TrueType (`libre-caslon-display.ttf`, `libre-caslon-condensed.ttf`, `cabin.ttf`, et leurs licences `*-OFL.txt`). Pas de woff2 : `format('truetype')`. Ne rien télécharger d'autre.
 - **Interface :** `requestBody(template, details)` dans `src/data/requestTexts.ts` remplit le texte d'une demande et gère « 1 boutique ».

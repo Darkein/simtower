@@ -1,22 +1,34 @@
 import type { PlaceId } from '../data/places.ts'
 import type { SaveData } from '../sim/save.ts'
+import { storageName } from './storageName.ts'
 
-/** `previous` keeps the last game that was left for another one. */
-export const SAVE_SLOTS = ['auto', 'previous', 'slot1', 'slot2', 'slot3'] as const
+/** `previous` keeps the last game that was left for another one, `unopened` an automatic save that could not be opened. */
+export const SAVE_SLOTS = ['auto', 'previous', 'unopened', 'slot1', 'slot2', 'slot3'] as const
 export type SaveSlot = (typeof SAVE_SLOTS)[number]
+
+/** Where the player was looking: the middle of what can be seen, in cells and levels. */
+export interface SavedView {
+  x: number
+  level: number
+  zoom: number
+  isWholeTower: boolean
+}
 
 export interface SavedGame {
   data: SaveData
   checksum: string
   savedAt: number
   summary: { tick: number; star: number; money: number; population: number; place?: PlaceId }
+  /** Missing in the saves of the first versions, like the speed. */
+  view?: SavedView
+  speed?: number
 }
 
 const STORE = 'saves'
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('tower-game', 1)
+    const request = indexedDB.open(storageName('tower-game'), 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE)
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -39,6 +51,27 @@ async function run<Result>(mode: IDBTransactionMode, action: (store: IDBObjectSt
 
 export const writeSave = (slot: SaveSlot, game: SavedGame) => run('readwrite', (store) => store.put(game, slot))
 export const readSave = (slot: SaveSlot) => run<SavedGame | undefined>('readonly', (store) => store.get(slot))
+
+/** Refuses when another tab has saved since `knownSavedAt`, the date of the last automatic save this tab has read or written. */
+export async function replaceAutoSave(game: SavedGame, knownSavedAt: number | undefined): Promise<boolean> {
+  let isReplaced = false
+  await run<SavedGame | undefined>('readwrite', (store) => {
+    const request = store.get('auto')
+    request.onsuccess = () => {
+      if (request.result && request.result.savedAt !== knownSavedAt) return
+      store.put(game, 'auto')
+      isReplaced = true
+    }
+    return request
+  })
+  return isReplaced
+}
+
+/** The next automatic save will not erase it, and another version of the game may open it. */
+export const setAutoSaveAside = (game: SavedGame) => run('readwrite', (store) => {
+  store.put(game, 'unopened')
+  return store.delete('auto')
+})
 
 export async function listSaves(): Promise<Record<SaveSlot, SavedGame | undefined>> {
   const games = await Promise.all(SAVE_SLOTS.map(readSave))

@@ -8,9 +8,12 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="icon" href="data:," />
+    <meta name="version" content="__VERSION__" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-48.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Gratte-ciel</title>
-    <link rel="preload" href="/fonts/libre-caslon-display.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/src/ui/fonts/libre-caslon-display.ttf" as="font" type="font/ttf" crossorigin />
     <style>
       /* Shown until the script has arrived; LoadingScreen.vue takes over with the same look. */
       html, body { margin: 0; height: 100%; background: #0b0805; }
@@ -18,6 +21,12 @@
       #splash b { color: #f1e6cf; font: 400 clamp(56px, 14vw, 100px)/1 'Libre Caslon Display', Georgia, serif; }
       #splash i { width: min(280px, 70vw); height: 6px; background: #2a1a10; border-radius: 3px; }
     </style>
+    <script>
+      /* The connection may drop between the page and the game. */
+      addEventListener('error', ({ target }) => {
+        if (target.tagName === 'SCRIPT') document.querySelector('#splash span').textContent = 'La connexion s’est coupée. Recharge la page.'
+      }, true)
+    </script>
   </head>
   <body>
     <div id="ui"><div id="splash"><b>Gratte-ciel</b><span>La tour se prépare…</span><i></i></div></div>

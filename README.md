@@ -19,6 +19,7 @@ Node 26 ou plus récent.
 - `npm run e2e` : partie jouée dans Chrome
 - `npm run balance` : bots d'équilibrage
 - `npm run art` : repeint les planches de dessins après un changement dans `tools/art/`
+- `npm run icons` : repeint l'icône du jeu installé (`tools/art/icon.ts`)
 - `npm run deploy:preview` : publie un aperçu sous `/apercu`
 - `npm run deploy` : met le jeu en ligne sur GitHub Pages
 

@@ -63,3 +63,39 @@
 | Musique | Un morceau de 6 parties par lieu, ordre et ton changés à chaque écoute, 20 à 60 s de silence entre deux | La boucle durait 10 à 13 s |
 | Polices | Trois polices libres livrées entières, 436 Ko | Aucun appel extérieur ; aucun outil de réduction installé |
 | Aperçu | Publié sous `/apercu`, à côté de l'ancienne version | Essai sur téléphone sans toucher au jeu en ligne |
+
+## Installer, enregistrer, reprendre (voir RETOURS-1.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Mise en cache | Tous les fichiers portent leur empreinte ou sont vérifiés par SHA-256 avant usage ; un cache par version et par dossier (`tools/pwa/`) | Une mise à jour ne mélange jamais deux versions |
+| Aperçu | Ses parties, ses réglages et son cache sont à part, et il s'appelle « Aperçu » une fois installé | Même origine que le jeu : ils partageaient jusque-là les sauvegardes |
+| Enregistrement automatique | Copié et écrit par le worker, 1 s après une action, toutes les 30 s de jeu et en quittant la page (qui attend alors 0,15 s) | Aucune image perdue sur la tour 5 étoiles |
+| Plusieurs onglets | Le dernier ouvert joue ; les autres sont couverts d'un message et rien ne s'y joue avant « Reprendre ici ». À égalité, un nombre tiré au sort tranche | Un onglet qui n'enregistre plus ne doit pas laisser jouer |
+| « Partie précédente » | Une partie de moins d'un jour n'y remplace pas une tour plus avancée | Deux essais à la suite effaçaient la vraie tour |
+| Partie qui ne s'ouvre plus | Rangée dans « Partie abîmée », jamais effacée | Une version corrigée pourra peut-être l'ouvrir |
+
+## Guide d'Odette et réussites (voir RETOURS-1.md, `src/ui/guide/README.md`)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Parcours | 15 étapes dans la simulation (`src/sim/guide.ts`), 90 000 € en tout, vérifiées après chaque commande et toutes les 5 minutes de jeu | Une étape passe même en pause, et la sauvegarde la garde |
+| Étapes à regarder | Fiche, avis, vue du bruit et demandes : l'interface les signale à la fermeture, ou après 4 s de lecture | Fermer aussitôt ce que le joueur vient d'ouvrir l'empêcherait de lire |
+| Anciennes parties | Les 3 anciennes demandes deviennent les étapes 1, 2 et 3 du guide ; un guide déjà fini reste arrêté, à reprendre dans le menu à l'étape 6 | Même total de gains, et rien ne change pour qui a déjà appris |
+| Débuts calmes | Aucune demande ni envie avant l'étape qui les explique, 3 jours au plus | Une chose à la fois |
+| « Défaire » et le guide | L'étape passée grâce à la construction revient, et son gain est repris | Refaire paie de nouveau : jamais deux gains, jamais une carte qui ment |
+| Étape de l'ascenseur | Ne se passe pas ; elle revient sans gain si l'ascenseur est démoli | Rien ne marche sans ascenseur ; on peut toujours arrêter le guide |
+| Pièce hors d'atteinte | Odette dit d'étirer l'ascenseur jusqu'à elle, et la pose prévient | Le joueur payait une pièce inutile sans savoir pourquoi |
+| Après une construction demandée | L'outil est rangé, et la vue du bruit se referme une fois l'étape réussie | Le tiroir cachait l'étape suivante et reproposait la même pièce |
+| Demande satisfaite en pause | Annoncée tout de suite, payée et fêtée quand le temps repart | « Défaire » rendrait sinon le prix en gardant le gain |
+| Vers la 2e étoile | Odette nomme la pièce qui apporte le plus de monde pour son prix, tant qu'il reste 40 000 € ensuite ; sinon elle fait passer le temps | En la suivant : 2e étoile entre le jour 4 et le jour 8 |
+
+## Ascenseurs étirés et téléphone (voir RETOURS-1.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Pièces coupées | Au lâcher, une question « Raccourcir ? » dans la tour, comme dans la fiche | 48 pièces perdues d'un geste, temps en marche |
+| « Défaire » un étirement | Possible 2 heures de jeu, même quand le temps tourne ; le reste seulement en pause | On étire souvent sans mettre en pause |
+| Étages retirés | Les planchers qui ne portaient que l'ascenseur partent avec lui | Il restait un mât vide, impossible à enlever |
+| Prise du haut | La machinerie dessinée au-dessus de l'ascenseur se saisit aussi, à la souris | C'est elle que l'œil prend pour le haut |
+| Touche de vitesse | Un appui met en pause et montre ×1, ×3, ×6 ; l'appui long les montre sans arrêter | Rien ne disait qu'on pouvait accélérer |

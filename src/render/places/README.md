@@ -55,7 +55,7 @@ After any change in `tools/art/places/` or in `inks.ts`, run `node tools/art/bak
 
 ## Title pictures
 
-`node tools/art/places/titles.ts public/ui` writes `place-city.png`, `place-sea.png` and `place-mountain.png`, 284 × 400 in normal colours, for the cards of the title screen. They are not in the atlas.
+`node tools/art/places/titles.ts src/ui/materials` writes `place-city.png`, `place-sea.png` and `place-mountain.png`, 284 × 400 in normal colours, for the cards of the title screen. They are not in the atlas.
 
 ## Files
 
