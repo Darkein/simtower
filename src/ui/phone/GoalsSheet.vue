@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { PROJECT_DAYS } from '../../data/policies.ts'
-import { formatCount, plural } from '../../data/texts.ts'
+import { formatCount, formatSigned, plural } from '../../data/texts.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import DigitText from '../parts/DigitText.vue'
 import GoalList from '../parts/GoalList.vue'
 import StarIcon from '../parts/StarIcon.vue'
 import StarRow from '../parts/StarRow.vue'
@@ -13,13 +15,21 @@ import SheetHead from './SheetHead.vue'
 
 const { game } = useUi()
 const status = useStatus()
-const { goals, aim, place, weekPart, weather } = useSummary()
+const { day, dailyResult, reputation, goals, aim, place, weekPart, weather } = useSummary()
+const isUnfolded = ref(false)
+const result = computed(() => dailyResult.value ?? 0)
 const { canChoosePolicy, openPolicies } = useOffers()
 </script>
 
 <template>
-  <BottomSheet label="Objectifs" @close="game.openPanel(undefined)">
-    <template #head><SheetHead :title="aim.title" :subtitle="`${place}, ${weekPart}`"><div class="rank"><StarRow :star="status.star" /><p class="second">Tour {{ plural(status.star, 'étoile') }}</p></div></SheetHead></template>
+  <BottomSheet v-model:unfolded="isUnfolded" label="Objectifs" @close="game.openPanel(undefined)">
+    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="aim.title" can-fold /></template>
+    <ul class="facts">
+      <li><DigitText :text="day" data-test="day" /><span class="second">Jour, {{ weekPart }}</span></li>
+      <li><DigitText :text="`${formatSigned(result)} €`" :class="result < 0 ? 'loss' : result > 0 ? 'plus' : undefined" /><span class="second">Gain par jour</span></li>
+      <li><DigitText :text="reputation ?? '–'" /><span class="second">{{ reputation ? 'Réputation' : 'Pas encore d’avis' }}</span></li>
+    </ul>
+    <div v-if="isUnfolded" class="rank"><span>{{ place }}, tour {{ plural(status.star, 'étoile') }}</span><StarRow :star="status.star" /></div>
     <div v-if="weather" class="weather"><AppIcon :name="weather.icon" /><p><b>{{ weather.name }}</b>. {{ weather.about }}</p></div>
     <p v-if="status.project?.isStarted && !status.isFinished" class="second">Travaux, {{ plural(status.project.days, 'jour') }} sur {{ PROJECT_DAYS }}. Le chantier avance chaque nuit où toutes ces conditions sont remplies.</p>
     <p v-else-if="status.project && !status.isFinished" class="second">À construire, onglet Grand projet.</p>
@@ -31,8 +41,11 @@ const { canChoosePolicy, openPolicies } = useOffers()
 </template>
 
 <style scoped>
-.rank { display: grid; justify-items: end; gap: 5px; }
-.rank .second { white-space: nowrap; }
+.facts { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 7px; border-bottom: 1px solid var(--paper-line); }
+.facts li { display: grid; gap: 1px; white-space: nowrap; }
+.facts .digits { --t: 27px; padding-top: 3px; }
+.facts .second { font-size: 14px; font-stretch: 84%; line-height: 1.15; }
+.rank { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--paper-line); }
 .weather { display: grid; grid-template-columns: 24px 1fr; gap: 10px; padding-bottom: 8px; line-height: 1.25; border-bottom: 1px solid var(--paper-line); }
 .button { margin-top: 6px; }
 .button .star { width: 18px; height: 18px; color: #8a5a14; }

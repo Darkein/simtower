@@ -16,6 +16,7 @@ import { settings } from './storage/settings.ts'
 import App from './ui/App.vue'
 import { PointerControls } from './ui/pointer.ts'
 import './ui/style.css'
+import { followUpdates } from './ui/updates.ts'
 import { MAX_CARS_PER_SHAFT, lookState } from './worker/protocol.ts'
 
 const IS_TEST_MODE = import.meta.env.MODE === 'test'
@@ -80,16 +81,18 @@ view.onLoaded = (atlas) => {
   app.stage.addChild(tower.marksWorld)
   const building = game.building.value
   if (building) tower.showBuilding(building)
+  void followUpdates(() => game.saveAuto())
 }
 void view.load()
 
 let isCameraPlaced = false
-game.onStarted = () => {
+game.readView = () => camera.place
+game.onStarted = (isLoaded) => {
   isCameraPlaced = false
   tower?.reset()
   controls.clearGhost()
   game.ui.dialog = undefined
-  game.setSpeed(settings.hasTutorial || IS_TEST_MODE || !tower ? 0 : 1)
+  game.setSpeed(isLoaded || settings.hasTutorial || IS_TEST_MODE || !tower ? 0 : 1)
 }
 watch(game.building, (building) => {
   if (!building) return
@@ -98,7 +101,8 @@ watch(game.building, (building) => {
   scenery.setOutline(building.slabs)
   if (isCameraPlaced) return
   isCameraPlaced = true
-  camera.showGround(PLACES[building.place].hallX + 5)
+  if (game.startView) camera.showPlace(game.startView)
+  else camera.showGround(PLACES[building.place].hallX + 5)
   void showPlace(building.place, building.size)
 })
 watch(() => game.ui.tool, () => controls.changeTool())
@@ -145,7 +149,7 @@ let shownState: unknown[] = []
 /** While a game is paused and nothing else changes, most frames would show the same picture again. */
 function isAtRest(now: number): boolean {
   const state = [
-    camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, controls.ghost, settings.reduceMotion,
+    camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, controls.ghost, settings.reduceMotion, tower?.marks.isGlowing(now),
   ]
   if (state.some((value, index) => value !== shownState[index])) changedAt = now
   shownState = state
@@ -191,11 +195,12 @@ function drawFrame(startedAt: number): void {
 }
 requestAnimationFrame(drawFrame)
 
+const parameters = new URLSearchParams(location.search)
+if (IS_TEST_MODE && parameters.get('scene') === 'stress') {
+  game.startStress({ blocks: Number(parameters.get('blocks') ?? 1), floors: Number(parameters.get('floors') ?? 60) })
+} else void game.resume()
+
 if (IS_TEST_MODE) {
-  const parameters = new URLSearchParams(location.search)
-  if (parameters.get('scene') === 'stress') {
-    game.startStress({ blocks: Number(parameters.get('blocks') ?? 1), floors: Number(parameters.get('floors') ?? 60) })
-  }
   Object.assign(window, {
     testApi: {
       game,

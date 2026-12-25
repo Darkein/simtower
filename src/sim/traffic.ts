@@ -70,11 +70,54 @@ export class Traffic {
 
   /** Takes everybody out of the queues of a shaft and of its cars from the given one, then replans their trips. */
   releasePassengers(shaft: Shaft, fromCar: number, applyChange: () => void): void {
-    const displaced = this.emptyQueues(shaft)
+    const displaced = this.takeFromQueues(shaft, () => true)
     for (let car = fromCar; car < shaft.carCount; car++) displaced.push(...this.emptyCar(shaft, car))
     applyChange()
     this.refreshRoutes()
     for (const person of displaced) this.continueTrip(person, MAX_LEGS)
+  }
+
+  /** Moves the ends of a shaft. Its cars stay between them, and nobody waits or rides for a floor it has left. */
+  resizeShaft(shaft: Shaft, bottom: number, top: number): void {
+    const isShorter = bottom > shaft.bottom || top < shaft.top
+    const isCutOff = (level: number) => level < bottom || level > top
+    const displaced = this.takeFromQueues(shaft, (person) => isCutOff(this.world.people.level[person]) || isCutOff(this.exitOf(person)))
+    this.world.building.resize(shaft, bottom, top)
+    this.refreshRoutes()
+    if (isShorter) {
+      for (let car = 0; car < shaft.maxCars; car++) {
+        shaft.carLevel[car] = Math.max(bottom, Math.min(top, shaft.carLevel[car]))
+        displaced.push(...this.redirectRiders(shaft, car))
+      }
+    }
+    for (const person of displaced) this.continueTrip(person, MAX_LEGS)
+  }
+
+  /** Riders whose floor is gone get out at the nearest one still served. Returns those who have none. */
+  private redirectRiders(shaft: Shaft, car: number): number[] {
+    const { people } = this.world
+    const lowest = shaft.served.indexOf(1)
+    const highest = shaft.served.lastIndexOf(1)
+    if (lowest === -1) return this.emptyCar(shaft, car)
+    shaft.releaseClaim(car)
+    shaft.exitsAt.fill(0, car * shaft.levels, (car + 1) * shaft.levels)
+    const firstSeat = car * shaft.capacity
+    for (const person of shaft.passengers.subarray(firstSeat, firstSeat + shaft.carLoad[car])) {
+      const exit = Math.max(lowest, Math.min(highest, this.exitOf(person)))
+      if (exit !== this.exitOf(person)) {
+        const leg = people.legIndex[person]
+        people.legExit[person * MAX_LEGS + leg] = exit
+        // Once out, a whole new trip is allowed: the one planned before no longer exists.
+        people.legCount[person] = leg + 1 + MAX_LEGS
+      }
+      shaft.exitsAt[car * shaft.levels + exit]++
+    }
+    return []
+  }
+
+  private exitOf(person: number): number {
+    const { people } = this.world
+    return people.legExit[person * MAX_LEGS + people.legIndex[person]]
   }
 
   private leaveRoom(person: number): void {
@@ -82,22 +125,28 @@ export class Traffic {
     if (people.state[person] === PersonState.InRoom) building.rooms[people.destination[person]].present--
   }
 
-  private emptyQueues(shaft: Shaft): number[] {
+  /** Takes some people out of the lines of a shaft; the others keep their place. */
+  private takeFromQueues(shaft: Shaft, mustLeave: (person: number) => boolean): number[] {
     const { people, tick } = this.world
     const displaced: number[] = []
     for (let call = 0; call < shaft.queueHead.length; call++) {
+      let lastKept = NOBODY
       for (let person = shaft.queueHead[call]; person !== NOBODY; ) {
-        displaced.push(person)
-        this.addWait(person, tick - people.waitStart[person])
         const next = people.nextInQueue[person]
-        people.nextInQueue[person] = NOBODY
+        if (mustLeave(person)) {
+          displaced.push(person)
+          this.addWait(person, tick - people.waitStart[person])
+          people.nextInQueue[person] = NOBODY
+          if (lastKept === NOBODY) shaft.queueHead[call] = next
+          else people.nextInQueue[lastKept] = next
+          shaft.queueSize[call]--
+          shaft.waitingTotal--
+        } else lastKept = person
         person = next
       }
+      shaft.queueTail[call] = lastKept
+      if (lastKept !== NOBODY) shaft.callStart[call] = people.waitStart[shaft.queueHead[call]]
     }
-    shaft.queueHead.fill(NOBODY)
-    shaft.queueTail.fill(NOBODY)
-    shaft.queueSize.fill(0)
-    shaft.waitingTotal = 0
     return displaced
   }
 
@@ -263,8 +312,7 @@ export class Traffic {
     let load = 0
     for (let seat = 0; seat < shaft.carLoad[car]; seat++) {
       const person = shaft.passengers[firstSeat + seat]
-      const exit = people.legExit[person * MAX_LEGS + people.legIndex[person]]
-      if (exit === level) this.finishLeg(person)
+      if (this.exitOf(person) === level) this.finishLeg(person)
       else shaft.passengers[firstSeat + load++] = person
     }
     shaft.exitsAt[car * shaft.levels + level] = 0
@@ -277,7 +325,7 @@ export class Traffic {
       shaft.queueSize[call]--
       shaft.waitingTotal--
       shaft.passengers[firstSeat + load++] = person
-      shaft.exitsAt[car * shaft.levels + people.legExit[person * MAX_LEGS + people.legIndex[person]]]++
+      shaft.exitsAt[car * shaft.levels + this.exitOf(person)]++
       people.state[person] = PersonState.Riding
       people.x[person] = shaft.x * UNITS_PER_CELL
       this.recordWait(person, shaft, level)

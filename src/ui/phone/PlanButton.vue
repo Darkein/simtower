@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { useUi } from '../context.ts'
+import { layout } from '../layout.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import TowerPlan from '../TowerPlan.vue'
+
+/** The plan of the tower waits behind a small tab. It opens beside it, and closes as soon as the player touches the tower. */
+const { game } = useUi()
+const isOpen = ref(false)
+const holder = useTemplateRef('holder')
+const WIDTH = 40
+const LARGEST_FLOOR_PX = 3
+/** Header, bar, tab and « Tour entière ». */
+const TAKEN = { portrait: 260, landscape: 130 }
+const height = computed(() => {
+  const { floors, basements } = game.building.value!.size
+  const free = layout.height - (layout.isLandscape ? TAKEN.landscape : TAKEN.portrait)
+  return Math.min(free, (floors + basements) * LARGEST_FLOOR_PX)
+})
+
+const closeOutside = ({ target }: PointerEvent) => {
+  if (!holder.value?.contains(target as Node)) isOpen.value = false
+}
+onMounted(() => window.addEventListener('pointerdown', closeOutside, { capture: true }))
+onBeforeUnmount(() => window.removeEventListener('pointerdown', closeOutside, { capture: true }))
+</script>
+
+<template>
+  <div ref="holder" class="plan-place" @keydown.esc.stop="isOpen = false">
+    <TowerPlan v-if="isOpen" class="opened" :width="WIDTH" :height="height" is-bare />
+    <button class="walnut flat tab" data-test="open-plan" :aria-expanded="isOpen" aria-label="Plan de la tour" @click="isOpen = !isOpen"><AppIcon :name="isOpen ? 'close' : 'tower'" :size="22" />Plan</button>
+  </div>
+</template>
+
+<style scoped>
+.plan-place { position: relative; }
+.tab { width: 46px; height: 46px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 14px; line-height: 14px; border-radius: var(--radius-l) 0 0 0; box-shadow: 0 0 0 1px #160c07, 0 0 6px #0006; }
+.tab .icon { color: var(--lamp); }
+.opened { position: absolute; right: 0; bottom: 100%; width: 64px; border-radius: var(--radius-l) 0 0; }
+.landscape .opened { right: 100%; bottom: 0; }
+</style>

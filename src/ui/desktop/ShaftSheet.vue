@@ -3,6 +3,7 @@ import type { ShaftDetail } from '../../worker/protocol.ts'
 import DemolishRow from '../content/DemolishRow.vue'
 import ShaftAdvice from '../content/ShaftAdvice.vue'
 import ShaftCars from '../content/ShaftCars.vue'
+import ShaftEnds from '../content/ShaftEnds.vue'
 import ShaftFloors from '../content/ShaftFloors.vue'
 import ShaftIncident from '../content/ShaftIncident.vue'
 import { useDemolition } from '../demolition.ts'
@@ -21,14 +22,15 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: det
     <div class="halves">
       <div>
         <ShaftSlots :detail="detail" />
+        <ShaftEnds :detail="detail" />
         <ShaftAdvice :detail="detail" />
       </div>
       <div>
         <div class="section first"><p class="title">Cabines</p><ShaftCars :detail="detail" /></div>
         <ShaftFloors :detail="detail" />
-        <DemolishRow :refund="demolitionRefund" :is-confirming="isConfirming" @demolish="demolish" />
       </div>
     </div>
+    <template #foot><DemolishRow :refund="demolitionRefund" :is-confirming="isConfirming" @demolish="demolish" /></template>
   </SideSheet>
 </template>
 

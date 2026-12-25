@@ -28,7 +28,8 @@ const FLAGS_BESIDE_BOARD_FROM_PX = 1700
 const hasFlags = computed(() => !areRequestsOpen.value || (layout.width >= FLAGS_BESIDE_BOARD_FROM_PX && groups.value.length > 0))
 const FLAG_GAP = 14
 /** Room kept for the aim above the labels, and for the buttons below. */
-const PHONE_MARGINS = { top: 240, bottom: 236 }
+const PHONE_MARGINS = { top: 190, bottom: 190 }
+const LANDSCAPE_MARGINS = { top: 70, bottom: 34 }
 const DESKTOP_MARGINS = { top: 40, bottom: 40 }
 const flagHeight = computed(() => (isPhone.value ? 50 : 70))
 
@@ -60,7 +61,7 @@ const yOf = (level: number) => edges.value.ground - level * edges.value.floorHei
 
 /** Pushes the labels apart, from top to bottom, and tells how far each one is from its floor. */
 function spread<Item extends { level: number }>(items: Item[], height: number) {
-  const { top, bottom } = isPhone.value ? PHONE_MARGINS : DESKTOP_MARGINS
+  const { top, bottom } = layout.isLandscape ? LANDSCAPE_MARGINS : isPhone.value ? PHONE_MARGINS : DESKTOP_MARGINS
   const limit = window.innerHeight - bottom
   let last = status.value.star === LAST_STAR ? top - height : -Infinity
   const placed = items.toSorted((one, two) => two.level - one.level).map((item) => {

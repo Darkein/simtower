@@ -3,16 +3,19 @@ import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_BONUS, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { PLACES, type PlaceId } from '../data/places.ts'
 import type { Room } from './building.ts'
-import type { BuildCommand, Command, CommandError, Target } from './commands.ts'
+import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
 import { findClientRoom, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
 import { canTakeLoan, clientIncome, earn, refundFor, settleDay, spend, takeLoan, worksPrice } from './economy.ts'
 import { settleFigures } from './figures.ts'
+import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
 import { hashBuffers } from './hash.ts'
 import { maybeReview, moodFactors, moodFrom, waitPenalty } from './moods.ts'
 import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Role } from './people.ts'
 import { advanceProject, availablePolicies, isUnlocked, reachableRooms, starConditions } from './progress.ts'
 import { answerRequest, runRequests } from './requests.ts'
 import { plainState } from './save.ts'
+import { Router } from './routing.ts'
+import type { Shaft } from './shaft.ts'
 import { surveyRooms } from './survey.ts'
 import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
 import { Traffic, type TrafficListener } from './traffic.ts'
@@ -30,6 +33,9 @@ const CLEANING_TIME = at(3)
 const PLANNING_TIME = at(6)
 const REVIEW_TIME = at(22)
 const REQUEST_CHECK_MINUTES = 10
+const GUIDE_CHECK_MINUTES = 5
+/** An elevator is often pulled while the time runs: a mistake can still be undone for a while. */
+const RESIZE_UNDO_MINUTES = 120
 /** Odette stands at the reception of the hall. */
 const ODETTE_FIGURE = FIGURES.indexOf('odette') + 1
 const CAR_OWNERS = ['executive', 'family']
@@ -61,7 +67,8 @@ export class Simulation implements TrafficListener {
     simulation.traffic.place(odette, world.building.rooms[0])
     world.figures = FIGURES.map((name) => ({ name, step: 0, nextStepAt: FIGURE_SPECS[name].day * TICKS_PER_DAY, person: NOBODY }))
     world.figures[0].person = odette
-    if (!config.hasTutorial) {
+    if (config.hasTutorial) startGuide(world)
+    else {
       world.figures[0].step = STORY_STEPS
       world.bonuses.push('odette')
     }
@@ -88,6 +95,7 @@ export class Simulation implements TrafficListener {
     }
     if (time === REVIEW_TIME) this.concludeDays()
     if (time % REQUEST_CHECK_MINUTES === 0) runRequests(world, this.traffic)
+    if (time % GUIDE_CHECK_MINUTES === 0) runGuide(world)
     this.traffic.step()
   }
 
@@ -101,15 +109,54 @@ export class Simulation implements TrafficListener {
   }
 
   /** What a construction would cost, or why it is refused. */
-  quote(command: BuildCommand): { cost: number; error: CommandError | undefined } {
+  quote(command: BuildCommand | ResizeCommand): Quote {
+    if (command.type === 'resizeShaft') return this.quoteResize(command)
     const { building } = this.world
     const error = this.isLocked(command) ? 'locked' : building.check(command)
-    if (error) return { cost: 0, error }
+    if (error) return { cost: 0, error, cutOffRooms: 0 }
     const cost = worksPrice(building.cost(command), this.world.star)
-    return { cost, error: cost > this.world.money ? 'not-enough-money' : undefined }
+    const isOutOfReach = command.type === 'buildRoom' && !this.traffic.router.isReachable(building.toLevel(command.floor))
+    return { cost, error: cost > this.world.money ? 'not-enough-money' : undefined, cutOffRooms: isOutOfReach ? 1 : 0 }
+  }
+
+  private quoteResize({ shaft: id, bottom: bottomFloor, top: topFloor }: ResizeCommand): Quote {
+    const { building, star, money } = this.world
+    const shaft = building.shafts[id]
+    if (!shaft || shaft.isDemolished) return { cost: 0, error: 'invalid-target', cutOffRooms: 0 }
+    const bottom = building.toLevel(bottomFloor)
+    const top = building.toLevel(topFloor)
+    const error = building.checkResize(shaft, bottom, top)
+    if (error) return { cost: 0, error, cutOffRooms: 0 }
+    const { added, removed } = building.resizeValues(shaft, bottom, top)
+    const cost = worksPrice(added, star) - refundFor(removed)
+    const isTooExpensive = cost > 0 && cost > money
+    return { cost, error: isTooExpensive ? 'not-enough-money' : undefined, cutOffRooms: this.countCutOffRooms(shaft, bottom, top) }
+  }
+
+  /** Rooms that can be reached now, but not if this shaft no longer served the floors out of these ends. */
+  private countCutOffRooms(shaft: Shaft, bottom: number, top: number): number {
+    if (bottom <= shaft.bottom && top >= shaft.top) return 0
+    const { building } = this.world
+    const reachable = building.rooms.filter(({ isDemolished, level }) => !isDemolished && this.traffic.router.isReachable(level))
+    const served = shaft.served.slice()
+    shaft.served.fill(0, 0, bottom)
+    shaft.served.fill(0, top + 1)
+    const routerAfter = new Router(building)
+    const cutOff = reachable.filter(({ level }) => !routerAfter.isReachable(level))
+    shaft.served.set(served)
+    return cutOff.length
   }
 
   apply(command: Command): CommandError | undefined {
+    const error = this.execute(command)
+    if (!error && this.world.guide) {
+      this.refresh()
+      runGuide(this.world)
+    }
+    return error
+  }
+
+  private execute(command: Command): CommandError | undefined {
     const { world } = this
     const { building } = world
     switch (command.type) {
@@ -117,8 +164,8 @@ export class Simulation implements TrafficListener {
       case 'buildShaft':
       case 'buildStairs':
         return this.build(command)
-      case 'extendShaft':
-        return this.extendShaft(command)
+      case 'resizeShaft':
+        return this.resizeShaft(command)
       case 'configureShaft':
         return this.configureShaft(command)
       case 'demolish':
@@ -141,6 +188,11 @@ export class Simulation implements TrafficListener {
         return undefined
       case 'answerRequest':
         return answerRequest(world, command.request, command.accept) ? undefined : 'unavailable'
+      case 'guide':
+        return answerGuide(world, command.action) ? undefined : 'unavailable'
+      case 'seeSight':
+        seeSight(world, command.sight)
+        return undefined
     }
   }
 
@@ -154,32 +206,30 @@ export class Simulation implements TrafficListener {
     const { building } = world
     const { cost, error } = this.quote(command)
     if (error) return error
+    const moneyBefore = world.money
     const slabStart = building.slabStart.slice()
     const slabEnd = building.slabEnd.slice()
     const target = building.build(command, world.tick)
     spend(world, 'construction', cost)
-    world.lastBuild = { target, tick: world.tick, cost, slabStart, slabEnd }
+    world.lastBuild = { target, tick: world.tick, cost, moneyBefore, slabStart, slabEnd }
     world.events.push({ type: 'built' })
     this.traffic.refreshRoutes()
     return undefined
   }
 
-  private extendShaft(command: Extract<Command, { type: 'extendShaft' }>): CommandError | undefined {
+  private resizeShaft(command: ResizeCommand): CommandError | undefined {
     const { world } = this
     const { building } = world
-    const shaft = building.shafts[command.shaft]
-    if (!shaft || shaft.isDemolished) return 'invalid-target'
-    const bottom = building.toLevel(command.bottom)
-    const top = building.toLevel(command.top)
-    const error = building.checkExtension(shaft, bottom, top)
+    const { cost, error } = this.quoteResize(command)
     if (error) return error
-    const cost = worksPrice(building.extensionCost(shaft, bottom, top), world.star)
-    if (cost > world.money) return 'not-enough-money'
-    building.extend(shaft, bottom, top)
+    const shaft = building.shafts[command.shaft]
+    const { bottom, top, skippedLevels } = shaft
+    const before = { moneyBefore: world.money, slabStart: building.slabStart.slice(), slabEnd: building.slabEnd.slice() }
+    this.traffic.resizeShaft(shaft, building.toLevel(command.bottom), building.toLevel(command.top))
     spend(world, 'construction', cost)
-    world.lastBuild = undefined
-    world.events.push({ type: 'built' })
-    this.traffic.refreshRoutes()
+    const lostSkips = skippedLevels.filter((level) => !shaft.skippedLevels.includes(level))
+    world.lastBuild = { target: { kind: 'shaft', id: shaft.id }, tick: world.tick, cost, ...before, resizedFrom: { bottom, top, lostSkips } }
+    world.events.push({ type: cost < 0 ? 'demolished' : 'built' })
     return undefined
   }
 
@@ -231,17 +281,38 @@ export class Simulation implements TrafficListener {
     return room?.isDemolished === false && !isEntrance
   }
 
+  /** In pause only, except for the ends of an elevator. */
+  get undoable(): 'in-pause' | 'any-time' | undefined {
+    const { lastBuild, tick } = this.world
+    if (lastBuild?.resizedFrom) return tick - lastBuild.tick <= RESIZE_UNDO_MINUTES ? 'any-time' : undefined
+    return lastBuild?.tick === tick ? 'in-pause' : undefined
+  }
+
   private undo(): CommandError | undefined {
     const { world } = this
     const { lastBuild, building } = world
-    if (!lastBuild || lastBuild.tick !== world.tick) return 'nothing-to-undo'
-    this.remove(lastBuild.target)
+    if (!lastBuild || !this.undoable) return 'nothing-to-undo'
+    const { target, cost, moneyBefore, resizedFrom } = lastBuild
+    const isRefundSpent = cost < 0 && world.money + cost < Math.min(0, moneyBefore)
+    if (isRefundSpent) return 'not-enough-money'
+    if (resizedFrom) this.restoreShaft(building.shafts[target.id], resizedFrom)
+    else this.remove(target)
     building.slabStart.set(lastBuild.slabStart)
     building.slabEnd.set(lastBuild.slabEnd)
-    spend(world, 'construction', -lastBuild.cost)
+    spend(world, 'construction', -cost)
+    if (lastBuild.guide) takeBackSteps(world, lastBuild.guide)
     world.lastBuild = undefined
-    world.events.push({ type: 'demolished' })
+    world.events.push({ type: cost < 0 ? 'built' : 'demolished' })
     return undefined
+  }
+
+  /** The floors it no longer skipped are skipped again. */
+  private restoreShaft(shaft: Shaft, { bottom, top, lostSkips }: { bottom: number; top: number; lostSkips: number[] }): void {
+    this.traffic.resizeShaft(shaft, bottom, top)
+    if (lostSkips.length === 0) return
+    shaft.skippedLevels.push(...lostSkips)
+    this.world.building.refreshServedLevels(shaft)
+    this.traffic.refreshRoutes()
   }
 
   /** Demolishes an item and sends away the people who depend on it. */

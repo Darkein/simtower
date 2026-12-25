@@ -4,7 +4,7 @@ import { PROJECTS, VOCATIONS } from '../data/policies.ts'
 import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
-import { shaftCost } from '../sim/building.ts'
+import { heightOf, shaftCost } from '../sim/building.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
@@ -14,10 +14,10 @@ export const NEW_SHAFT_CARS = 2
 
 export const FAMILIES = [
   { id: 'move', name: 'Circulation', short: 'Circulation', icon: 'move' },
-  { id: 'rental', name: 'Habiter et travailler', short: 'Habiter, travailler', icon: 'live' },
+  { id: 'rental', name: 'Habiter et travailler', short: 'Habiter', icon: 'live' },
   { id: 'client', name: 'Commerces', short: 'Commerces', icon: 'shops' },
   { id: 'service', name: 'Services', short: 'Services', icon: 'services' },
-  { id: 'project', name: 'Grand projet', short: 'Grand projet', icon: 'project' },
+  { id: 'project', name: 'Grand projet', short: 'Projet', icon: 'project' },
 ] as const
 export type FamilyId = (typeof FAMILIES)[number]['id']
 
@@ -143,6 +143,20 @@ export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: Buildi
   }
   const shaft = shafts.find((other) => other.id === id)
   return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.max(shaft.bottom, Math.min(shaft.top, lookedLevel)) }
+}
+
+/** Does nothing stand there? Floors, from the ground. */
+export function isAreaFree({ rooms, shafts, stairs, size }: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): boolean {
+  const [low, high] = [bottomFloor + size.basements, topFloor + size.basements]
+  const isClear = (otherX: number, otherWidth: number, otherLow: number, otherHigh: number) =>
+    otherX >= x + width || otherX + otherWidth <= x || otherLow > high || otherHigh < low
+  return (
+    x >= 0 &&
+    x + width <= size.width &&
+    rooms.every((room) => isClear(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)) &&
+    shafts.every((shaft) => isClear(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) &&
+    stairs.every((flight) => isClear(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))
+  )
 }
 
 export const shaftRefund = (kind: ShaftKind, floors: number, cars: number) => refundFor(shaftCost(kind, floors, cars))

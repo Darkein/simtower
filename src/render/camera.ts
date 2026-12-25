@@ -1,4 +1,5 @@
 import type { WorldSize } from '../sim/commands.ts'
+import type { SavedView } from '../storage/saves.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Insets, ScreenRect } from './viewApi.ts'
@@ -195,6 +196,22 @@ export class Camera implements View {
     this.zoom = this.settledZoom = openingZoom < PLAY_ZOOM ? this.crispZoom(openingZoom, -1) : this.crispZoom(PLAY_ZOOM, 0)
     this.x = x * CELL_PX - (left + width / 2) / this.zoom
     this.y = this.size.floors * LEVEL_PX - (this.screen.height - this.groundFromBottom) / this.zoom
+    this.version++
+  }
+
+  /** What stands in the middle of the free area, once the view has arrived. */
+  get place(): SavedView {
+    const { x, width } = this.freeArea
+    const view = this.target ?? this
+    return { x: (view.x + (x + width / 2) / view.zoom) / CELL_PX, level: this.aimedLevel, zoom: view.zoom, isWholeTower: this.isWholeTower }
+  }
+
+  /** Goes at once where the player was looking. */
+  showPlace({ x, level, zoom, isWholeTower }: SavedView): void {
+    if (isWholeTower) this.fitTower()
+    else this.centerOn(x, level, clamp(zoom, this.fitZoom, this.largestZoom))
+    Object.assign(this, this.target)
+    this.target = undefined
     this.version++
   }
 

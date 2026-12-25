@@ -5,7 +5,7 @@ import { dayOf } from '../src/sim/time.ts'
 import { Bot } from '../tools/bots/planner.ts'
 
 function play(vocation: Vocation, lastDay: number, isCareless = false) {
-  const simulation = Simulation.create(defaultConfig(1))
+  const simulation = Simulation.create({ ...defaultConfig(1), hasTutorial: false })
   const bot = new Bot(simulation, vocation, { isCareless })
   const { world } = simulation
   while (dayOf(world.tick) < lastDay && world.star < 3) {

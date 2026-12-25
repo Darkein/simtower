@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { SHAFTS } from '../../data/catalog.ts'
-import { DEMOLISH_TEXTS, floorName, formatMoney, plural } from '../../data/texts.ts'
+import { DEMOLISH_TEXTS, floorName, formatCount, formatMoney } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
 import { FAMILIES, designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
@@ -16,10 +16,10 @@ import DecisionFoot from './DecisionFoot.vue'
 
 /** Choose a card, place its ghost with the arrows, confirm. Nothing is built by accident. */
 const { game, view, lookAt, centerCell, followGhost } = useUi()
-const { family, items, advice, choose } = useBuildItems()
+const { family, items, chosen, advice, choose } = useBuildItems()
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
 const rail = useTemplateRef('rail')
-const { hidden, countHidden, scroll } = useRail(rail, () => `${family.value}-${isDemolishing.value}-${layout.width}`)
+const { hidden, countHidden } = useRail(rail, () => `${family.value}-${isDemolishing.value}-${layout.width}`)
 
 /** Rooms are placed from near. */
 onMounted(() => {
@@ -54,8 +54,8 @@ function openFamily(id: FamilyId): void {
 }
 function giveUp(): void {
   view.cancelGhost()
-  if (game.ui.tool && !isDemolishing.value) game.setTool(undefined)
-  else game.openPanel(undefined)
+  if (isDemolishing.value) game.openPanel(undefined)
+  else game.setTool(undefined)
 }
 const placement = computed(() => view.placement.value)
 const LONG_PRICE = 100_000
@@ -68,10 +68,10 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 </script>
 
 <template>
-  <BottomSheet label="Construire" material="leather" @close="game.openPanel(undefined)">
+  <BottomSheet label="Construire" material="leather" is-low @close="game.openPanel(undefined)">
     <template #head>
       <div class="families" role="tablist">
-        <button v-for="{ id, short, icon } in FAMILIES" :key="id" role="tab" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
+        <button v-for="{ id, name, short, icon } in FAMILIES" :key="id" role="tab" :aria-label="name" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
         <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="game.setTool({ kind: 'demolish' })"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
       </div>
     </template>
@@ -80,15 +80,13 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
       <p class="second">{{ condemned ? DEMOLISH_TEXTS.about : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
     </div>
     <template v-else>
-      <div class="shelf">
-        <button class="more" :class="{ gone: hidden.before === 0 }" :tabindex="hidden.before === 0 ? -1 : 0" :aria-label="`${plural(hidden.before, 'pièce')} avant`" @click="scroll(-1)"><DigitText :text="hidden.before" :size="34" /><AppIcon name="left" :size="18" /></button>
-        <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countHidden"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1.5" @choose="pick(item.tool)" /></div>
-        <button class="more" :class="{ gone: hidden.after === 0 }" :tabindex="hidden.after === 0 ? -1 : 0" :aria-label="`${plural(hidden.after, 'pièce')} après`" @click="scroll(1)"><DigitText :text="hidden.after" :size="34" /><AppIcon name="right" :size="18" /></button>
+      <div class="shelf" :class="{ 'more-before': hidden.before > 0, 'more-after': hidden.after > 0 }">
+        <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countHidden"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="pick(item.tool)" /></div>
       </div>
-      <p class="about"><FineText :text="advice" /></p>
+      <p class="about"><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
     </template>
-    <template #foot>
-      <DecisionFoot :cancel-label="game.ui.tool && !isDemolishing ? 'Annuler' : 'Fermer'" @cancel="giveUp">
+    <template v-if="game.ui.tool" #foot>
+      <DecisionFoot :cancel-label="isDemolishing ? 'Fermer' : 'Annuler'" @cancel="giveUp">
         <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" /><span>{{ condemned ? `Démolir et récupérer ${formatMoney(condemned.refund)}` : 'Démolir' }}</span></button>
         <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>
@@ -97,16 +95,20 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 </template>
 
 <style scoped>
-.families { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; padding: 9px 8px 0; }
-.families button { width: min-content; min-width: 46px; min-height: 62px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 6px 0 4px; text-align: center; font-size: var(--t-legend); line-height: 15px; letter-spacing: -.015em; }
-.families .icon { width: 28px; height: 28px; }
+.families { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; padding: 8px 6px 0; }
+.families button { min-width: 44px; height: 46px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 14px; font-stretch: 84%; line-height: 14px; letter-spacing: -.02em; }
+.families .icon { width: 22px; height: 22px; }
 .families [aria-selected='true'] { color: var(--lamp); font-weight: 700; box-shadow: inset 0 -2px var(--lamp); }
-.shelf { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: stretch; }
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 6px) / 2); gap: 6px; padding: 9px 5px; margin: 0 -2px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x mandatory; scroll-padding: 5px; scrollbar-width: none; }
-.rail > * { scroll-snap-align: start; }
-.more { display: grid; justify-items: center; align-content: center; gap: 10px; min-width: 44px; border-radius: var(--radius); }
-.gone { visibility: hidden; }
-.about { margin: 0 12px 8px; text-align: center; text-wrap: balance; font-size: 15px; line-height: 1.2; color: var(--soft); }
-.condemned { margin: 12px 14px 14px; padding: 14px 16px; }
-.condemned .second { margin-top: 6px; }
+/* The cards fade out on the side where there are more of them. */
+.shelf { --before: 0px; --after: 0px; mask-image: linear-gradient(90deg, #0000, #000 var(--before), #000 calc(100% - var(--after)), #0000); }
+.more-before { --before: 26px; }
+.more-after { --after: 26px; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: 7px; padding: 8px 10px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scroll-padding: 28px; scrollbar-width: none; }
+.rail > * { min-width: 146px; scroll-snap-align: start; }
+.about { margin: 0 12px 7px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 17px; color: var(--soft); }
+.about b { font-weight: 600; color: var(--ivory); }
+.condemned { margin: 8px 10px 10px; padding: 9px 12px; }
+.condemned .title { font-size: 21px; }
+.condemned .second { margin-top: 4px; font-size: 15px; }
+.landscape .families { grid-template-columns: repeat(3, 1fr); }
 </style>

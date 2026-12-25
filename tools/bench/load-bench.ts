@@ -2,7 +2,8 @@ import { createStressTower } from '../../src/data/scenes.ts'
 import { PersonState } from '../../src/sim/people.ts'
 import { TICKS_PER_DAY } from '../../src/sim/time.ts'
 
-const [blocks, floors] = process.argv.slice(2).map(Number)
+/** The size of the tower, or the one of the benchmark. */
+const [blocks = 1, floors = 60] = process.argv.slice(2).map(Number)
 
 const buildStart = performance.now()
 const simulation = createStressTower(1, { blocks, floors })

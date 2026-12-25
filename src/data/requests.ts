@@ -19,7 +19,6 @@ export type Goal =
   | { kind: 'rating'; room: RoomType; tenths: number }
   | { kind: 'people'; public: Public; count: number }
   | { kind: 'clean' }
-  | { kind: 'shaftTop'; floor: number }
 
 interface GoalSpec {
   public: Public
@@ -71,10 +70,8 @@ export const DESIRES = pick({
   artistCafe: { public: 'artist', goal: { kind: 'near', wanted: 'cafe', homes: 'studio', floors: [6, 3] }, money: 0 },
 })
 
+/** Odette has no story: she has the guide. */
 export const STORIES = pick({
-  odette1: { public: 'retiree', goal: { kind: 'shaftTop', floor: 3 }, money: 10_000 },
-  odette2: { public: 'retiree', goal: { kind: 'total', rooms: ['office', 'apartment'], count: 3 }, money: 15_000 },
-  odette3: { public: 'retiree', goal: { kind: 'total', rooms: ['janitor'], count: 1 }, money: 15_000 },
   malik1: { public: 'executive', goal: { kind: 'floor', room: 'office', floor: 5 }, money: 15_000 },
   malik2: { public: 'executive', goal: { kind: 'near', wanted: 'cafe', homes: 'office', floors: [8, 5] }, money: 20_000 },
   malik3: { public: 'executive', goal: { kind: 'people', public: 'executive', count: 70 }, money: 40_000 },
@@ -102,7 +99,7 @@ export const STORIES = pick({
   nour1: { public: 'executive', goal: { kind: 'total', rooms: ['technical'], count: 1 }, money: 20_000 },
   nour2: { public: 'executive', goal: { kind: 'wait', percent: 85 }, money: 30_000 },
   nour3: { public: 'executive', goal: { kind: 'wait', minutes: 4 }, money: 45_000 },
-}) satisfies Record<`${FigureName}${1 | 2 | 3}`, GoalSpec>
+}) satisfies Record<`${Exclude<FigureName, 'odette'>}${1 | 2 | 3}`, GoalSpec>
 
 /** Trouble in the tower. Paying ends it within the hour, otherwise it lasts the given days. */
 export const INCIDENTS = {

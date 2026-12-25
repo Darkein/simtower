@@ -2,7 +2,6 @@ import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
 import type { LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
-import type { RequestTemplate } from '../sim/requestTypes.ts'
 import type { Overlay } from '../worker/protocol.ts'
 import type { Price } from './balance.ts'
 import type { Public, RoomType, ShaftKind } from './catalog.ts'
@@ -43,7 +42,8 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
 }
 
 export const SHAFT_NAMES: Record<ShaftKind, string> = { standard: 'Ascenseur', express: 'Ascenseur express' }
-export const SHAFT_LIMIT_RULE = 'Un ascenseur monte de 30 étages au plus.'
+export const SHAFT_LIMIT_RULE = 'Un ascenseur dessert 31 étages au plus.'
+export const SHAFT_SHORTEST_RULE = 'Un ascenseur relie au moins 2 étages.'
 /** The gesture is not the same with a mouse and with a finger. */
 export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> = {
   standard: {
@@ -56,6 +56,8 @@ export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> =
   },
 }
 export const STAIRS_TEXTS = { name: 'Escalier', about: 'Relie deux étages. On en prend 3 au plus par trajet.' }
+export const OUT_OF_REACH = 'Aucun ascenseur ne dessert cet étage.'
+export const cutOffText = (rooms: number) => (rooms < 2 ? '1 pièce ne serait plus desservie.' : `${plural(rooms, 'pièce')} ne seraient plus desservies.`)
 export const DEMOLISH_TEXTS = { name: 'Démolir', about: 'Rembourse la moitié du prix de base.' }
 
 export const PUBLIC_NAMES: Record<Public, string> = { 
@@ -68,12 +70,6 @@ export const PRICE_ABOUT: Record<Price, string> = {
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
 export const PROBLEM_NAMES = { breakdown: 'Panne', wait: 'Attente', noise: 'Bruit', dirt: 'Saleté' }
-/** The first steps, said in one line while the player builds. */
-export const FIRST_STEP_REMINDERS: Partial<Record<RequestTemplate, string>> = {
-  odette1: 'Il faut monter ! Au moins à l’étage 3.',
-  odette2: 'Installe 3 bureaux ou appartements près des ascenseurs.',
-  odette3: 'Construis un local d’entretien.',
-}
 export const SLOT_NAMES = ['Matin', 'Midi', 'Soir', 'Nuit']
 export const SLOT_HOURS = ['5 h à 11 h', '11 h à 15 h', '15 h à 21 h', '21 h à 5 h']
 export const PRIORITY_NAMES: Record<Priority, string> = { up: 'Montée', down: 'Descente', balanced: 'Équilibré' }
@@ -140,13 +136,13 @@ export const ERROR_TEXTS: Record<CommandError, string> = {
   'out-of-bounds': 'Hors du terrain.',
   occupied: 'La place est déjà prise.',
   'invalid-floor': 'Impossible à cet étage.',
-  'invalid-shaft': `Un ascenseur relie au moins 2 étages. ${SHAFT_LIMIT_RULE}`,
+  'invalid-shaft': `${SHAFT_SHORTEST_RULE} ${SHAFT_LIMIT_RULE}`,
   'invalid-target': 'Impossible ici.',
   'too-many-shafts': 'Trop d’ascenseurs.',
   'too-many-rooms': 'Trop de pièces.',
   locked: 'Pas encore débloqué.',
   'not-enough-money': 'Pas assez d’argent.',
-  'nothing-to-undo': 'Rien à défaire. On défait la dernière construction tant que la partie est en pause.',
+  'nothing-to-undo': 'Rien à défaire. On défait la dernière construction en pause, ou un ascenseur que tu viens d’étirer.',
   unavailable: 'Ce n’est pas possible maintenant.',
 }
 export const HALL_FLOOR_RULE = 'Un hall se place aux étages 0, 15, 30, 45…'

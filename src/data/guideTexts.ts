@@ -1,0 +1,200 @@
+import type { GuideStep, Novelty } from './guide.ts'
+
+interface GuideStepText {
+  title: string
+  /** What to do. {goal} is the floor or the quantity to reach. */
+  todo: string
+  /** The same with fingers, when the gesture differs. */
+  touchTodo?: string
+  /** Said instead while the player can only let the time run, and the same in one short line. */
+  waiting?: string
+  touchWaiting?: string
+  waitingReminder?: string
+  why: string
+  /** One line kept in sight while the player builds, or while a panel hides the card. */
+  reminder: string
+  touchReminder?: string
+  /** Said with the stamp. */
+  done: string
+  /** Said when the step was done before Odette asked for it. */
+  already: string
+}
+
+export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
+  lift: {
+    title: 'Il faut monter !',
+    todo: 'Pose un ascenseur à côté du hall, du rez-de-chaussée à l’étage 3 au moins.',
+    why: 'Bonjour ! Je suis Odette, la concierge. Ici, personne ne monte à pied : sans ascenseur, une pièce reste vide.',
+    reminder: 'Un ascenseur, jusqu’à l’étage 3 au moins.',
+    done: 'Et voilà, ça monte tout seul.',
+    already: 'Ton ascenseur monte déjà.',
+  },
+  tenants: {
+    title: 'Des locataires',
+    todo: 'Installe 3 bureaux ou appartements, près de l’ascenseur.',
+    why: 'Ils paient un loyer chaque nuit. Une tour vide, quelle tristesse.',
+    reminder: 'Des bureaux ou des appartements.',
+    done: 'Te voilà propriétaire. Félicitations !',
+    already: 'Tu as déjà tes premiers locataires.',
+  },
+  time: {
+    title: 'Ouvre les portes',
+    todo: 'Fais passer le temps, et regarde les gens arriver.',
+    why: 'Tu bâtis en pause si tu veux, mais la tour ne vit que quand l’horloge tourne. Les cadres arrivent vers 8 h.',
+    waiting: 'Les gens arrivent vers 8 h. Pour aller plus vite, clique sur ×6, sous l’horloge.',
+    touchWaiting: 'Les gens arrivent vers 8 h. Pour aller plus vite, touche ×1, puis choisis ×6.',
+    waitingReminder: 'Ils arrivent vers 8 h. Plus vite : ×6.',
+    reminder: 'Fais passer le temps.',
+    done: 'Les voilà ! Dis bonjour, ils apprécient.',
+    already: 'Tes portes sont déjà ouvertes.',
+  },
+  cafe: {
+    title: 'Un café en bas',
+    todo: 'Construis un café au rez-de-chaussée.',
+    why: 'Il attire du monde de toute la ville, et les cadres y déjeunent. En bas, son bruit ne dérange personne.',
+    reminder: 'Un café, au rez-de-chaussée.',
+    done: 'Ça sent déjà bon dans le hall.',
+    already: 'Ton café sert déjà.',
+  },
+  janitor: {
+    title: 'Un coup de balai',
+    todo: 'Construis un local d’entretien.',
+    why: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Un seul local nettoie 40 pièces par nuit.',
+    reminder: 'Un local d’entretien.',
+    done: 'Le balai passera chaque nuit.',
+    already: 'Tu as déjà pensé au ménage.',
+  },
+  sheet: {
+    title: 'Qui vit ici ?',
+    todo: 'Clique sur une pièce occupée pour ouvrir sa fiche.',
+    touchTodo: 'Touche une pièce occupée pour ouvrir sa fiche.',
+    why: 'Tu y lis l’humeur des gens, et ce qui la fait monter ou baisser.',
+    reminder: 'Ouvre la fiche d’une pièce.',
+    done: 'Tu connais tes gens, c’est le début du métier.',
+    already: 'Tu sais déjà lire une fiche.',
+  },
+  reviews: {
+    title: 'Ce qu’on dit de toi',
+    todo: 'Ouvre les avis et lis le premier.',
+    waiting: 'Laisse passer le temps : le premier avis arrive après une visite au café.',
+    waitingReminder: 'Un avis arrive : laisse passer le temps.',
+    why: 'Les avis font ta réputation, et la réputation fait venir les gens. Chacun dit pourquoi il est content, ou non.',
+    reminder: 'Lis un avis.',
+    done: 'On apprend plus d’un avis que d’un miroir.',
+    already: 'Tu as déjà lu tes avis.',
+  },
+  stretch: {
+    title: 'Plus haut',
+    todo: 'Saisis le haut de l’ascenseur et tire-le jusqu’à l’étage {goal}.',
+    touchTodo: 'Touche l’ascenseur, puis tire sa poignée du haut jusqu’à l’étage {goal}.',
+    why: 'Un ascenseur s’étire dans les deux sens : pas besoin d’en bâtir un autre à chaque étage.',
+    reminder: 'Tire le haut de l’ascenseur à l’étage {goal}.',
+    touchReminder: 'Touche l’ascenseur, puis tire sa poignée.',
+    done: 'La tour prend de la hauteur.',
+    already: 'Ton ascenseur monte déjà bien haut.',
+  },
+  car: {
+    title: 'Personne n’aime attendre',
+    todo: 'Clique sur l’ascenseur et ajoute une cabine : il en faut 3.',
+    touchTodo: 'Touche l’ascenseur et ajoute une cabine : il en faut 3.',
+    why: 'Après 5 minutes d’attente, les gens râlent. Plus de cabines, moins de file, surtout le matin.',
+    reminder: '3 cabines dans un ascenseur.',
+    done: 'Les matins seront plus doux.',
+    already: 'Tu as déjà assez de cabines.',
+  },
+  hotel: {
+    title: 'Des voyageurs',
+    todo: 'Construis 3 chambres d’hôtel, le plus haut possible.',
+    why: 'Les touristes paient chaque nuit, même le week-end quand les bureaux sont vides. Ils aiment la hauteur et le calme.',
+    reminder: '3 chambres d’hôtel, en hauteur.',
+    done: 'Les valises arrivent dès ce soir.',
+    already: 'Ton hôtel est déjà ouvert.',
+  },
+  noise: {
+    title: 'Chut !',
+    todo: 'Ouvre les vues, puis choisis « Bruit ».',
+    why: 'Un café s’entend à cinq cases, et juste au-dessus ou au-dessous. La vue montre qui en souffre.',
+    reminder: 'Regarde la vue « Bruit ».',
+    done: 'Tu entends ? Justement, non.',
+    already: 'Tu connais déjà la vue du bruit.',
+  },
+  price: {
+    title: 'Le juste prix',
+    todo: 'Ouvre la fiche du café et change son prix.',
+    why: 'Bas, il attire du monde et fait plaisir. Élevé, il rapporte plus, mais on vient moins et on râle.',
+    reminder: 'Change le prix d’une pièce.',
+    done: 'On verra demain ce qu’ils en disent.',
+    already: 'Tu as déjà réglé un prix.',
+  },
+  requests: {
+    title: 'On te réclame',
+    todo: 'Ouvre les demandes et lis la première.',
+    why: 'Les habitants te disent ce qui leur manque. Tu gagnes de l’argent et leur bonne humeur, mais ils n’attendent pas toujours.',
+    reminder: 'Lis une demande.',
+    done: 'Écouter, c’est la moitié du travail.',
+    already: 'Tu as déjà lu les demandes.',
+  },
+  star: {
+    title: 'Vise la 2e étoile',
+    todo: 'Fais vivre 150 personnes dans la tour, avec 3 de réputation.',
+    why: 'La population est une moyenne sur 3 jours : laisse le temps passer. Chaque étoile ouvre des pièces nouvelles.',
+    reminder: 'Il faut 150 personnes dans la tour.',
+    done: 'Une 2e étoile ! Je le savais.',
+    already: 'Ta tour a déjà sa 2e étoile.',
+  },
+  policy: {
+    title: 'Choisis ta voie',
+    todo: 'Choisis ta première politique.',
+    waiting: 'Ta première politique s’ouvre avec la 2e étoile.',
+    waitingReminder: 'Elle s’ouvre avec la 2e étoile.',
+    why: 'Affaires, tourisme ou culture : elle ouvre une pièce et attire un public. Prends ton temps, c’est définitif.',
+    reminder: 'Choisis une politique.',
+    done: 'Beau choix. La tour a trouvé sa voie.',
+    already: 'Tu as déjà choisi ta politique.',
+  },
+}
+
+/** What Odette adds before the second star. {room} is a room with its article. */
+export const STAR_ADVICE = {
+  build: 'Ce qui manque le plus : {room}.',
+  full: 'La tour est pleine : étire l’ascenseur.',
+  save: 'Garde un peu d’argent : les loyers tombent à minuit.',
+  wait: 'Tout le monde a sa place : laisse le temps passer.',
+}
+/** A room built where the elevator does not go. {floor} is « au sous-sol 1 » or « à l’étage 4 ». */
+export const STRANDED_TEXTS = {
+  todo: 'Personne ne peut entrer dans cette pièce : étire l’ascenseur jusqu’{floor}.',
+  touchTodo: 'Personne ne peut entrer dans cette pièce : touche l’ascenseur, puis tire sa poignée jusqu’{floor}.',
+  reminder: 'Étire l’ascenseur jusqu’{floor}.',
+}
+export const ADVISED_ROOM_NAMES: Partial<Record<string, string>> = {
+  office: 'un bureau', apartment: 'un appartement', hotelRoom: 'une chambre d’hôtel', shop: 'une boutique', cafe: 'un café', studio: 'un atelier',
+}
+
+/** `line` is what a folded card says. */
+export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body: string }> = {
+  farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
+  policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
+  overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },
+  breakdown: { title: 'Une cabine en panne', line: 'Elle repart seule, ou contre un dépannage.', body: 'Elle repart seule dans la journée. Tu peux payer un dépannage, et un local technique rend les pannes plus rares.' },
+  queue: { title: 'On fait la queue', line: 'Ajoute une cabine ou un ascenseur.', body: 'Le bon remède : une cabine de plus, ou un deuxième ascenseur. Le matin, tu peux aussi donner la priorité à la montée.' },
+  dirt: { title: 'Une pièce sale', line: 'Il manque peut-être un local d’entretien.', body: 'Le ménage passe chaque nuit à 3 h, 40 pièces par local. S’il en reste, construis un autre local d’entretien.' },
+  storm: { title: 'Une tempête arrive', line: 'Demain, moitié moins de visiteurs.', body: 'Demain, moitié moins de visiteurs. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
+  season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
+  project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },
+}
+
+export const GUIDE_WORDS = {
+  why: 'Pourquoi ?',
+  skip: 'Passer',
+  stop: 'Arrêter le guide',
+  stopShort: 'Arrêter',
+  show: 'Montre-moi',
+  close: 'Compris',
+  stopped: 'Entendu. Tu me retrouves dans le menu.',
+  resume: 'Reprendre le guide d’Odette',
+  about: 'Odette t’explique la tour pas à pas.',
+}
+export const OUTCOME_WORDS = {
+  done: 'Réussi', expired: 'Expirée', answered: 'Le gain arrive quand le temps repart.', recent: 'Dernières demandes', expiredGain: 'Trop tard pour cette fois.',
+}

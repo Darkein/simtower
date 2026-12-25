@@ -1,13 +1,15 @@
 import { MOOD, START_RATING } from '../data/balance.ts'
 import type { Public, RoomType } from '../data/catalog.ts'
 import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
+import type { GuideStep } from '../data/guide.ts'
 import type { Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Sought } from '../data/tastes.ts'
 import { Building, type Room } from './building.ts'
 import type { Target } from './commands.ts'
+import type { GuideProgress } from './guide.ts'
 import { People } from './people.ts'
-import type { FigureProgress, Request, RequestTemplate } from './requestTypes.ts'
+import type { ClosedRequest, FigureProgress, Request } from './requestTypes.ts'
 import { Rng } from './rng.ts'
 import { at } from './time.ts'
 
@@ -69,9 +71,11 @@ export interface LoudLevel {
 }
 
 export type GameEvent =
-  | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' }
+  | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' | 'guideNote' }
   | { type: 'star'; star: number }
-  | { type: 'success'; template: RequestTemplate; money: number }
+  | { type: 'success'; request: Request; target: Target | undefined }
+  | { type: 'expired'; request: Request }
+  | { type: 'guideStep'; step: GuideStep; money: number; isAlready: boolean; target: Target | undefined }
   | { type: 'review'; rating: number }
 
 /** Everything that defines a game. Plain data only, so that it can be saved as it is. */
@@ -109,12 +113,29 @@ export class World {
   /** Days of work done on the great project. */
   projectDays = 0
   finishedAt = -1
+  /** Missing without Odette, and in a game saved before the guide: its checksum must not change. */
+  guide: GuideProgress | undefined
+  /** The last ones, newest first. Missing until the first one, for the same reason. */
+  closedRequests: ClosedRequest[] | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Not saved: lets the display react, then emptied. */
   events: GameEvent[] = []
-  /** Not saved: only valid while the game stays paused. */
-  lastBuild: { target: Target; tick: number; cost: number; slabStart: Int16Array; slabEnd: Int16Array } | undefined
+  /** Not saved: only valid while the game stays paused, and a little longer for an elevator whose ends moved. */
+  lastBuild:
+    | {
+        target: Target
+        tick: number
+        cost: number
+        moneyBefore: number
+        slabStart: Int16Array
+        slabEnd: Int16Array
+        /** What an elevator was before its ends moved. */
+        resizedFrom?: { bottom: number; top: number; lostSkips: number[] }
+        /** Where Odette was, and what she has given since. */
+        guide?: { step: number; gain: number }
+      }
+    | undefined
 
   constructor(config: WorldConfig) {
     const { width, floors, basements } = config.place

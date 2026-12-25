@@ -68,46 +68,26 @@ test('a removed elevator car pays back half of its base price', () => {
   expect(simulation.apply({ type: 'configureShaft', shaft: 0, priorities: ['up', 'up', 'up', 'up'] })).toBeUndefined()
 })
 
-test('Odette teaches the first steps, one request at a time', () => {
-  const simulation = newGame({}, [])
-  const odetteRequest = () => simulation.world.requests.find(({ template }) => template.startsWith('odette'))?.template
-  const steps: [string, Command[]][] = [
-    ['odette1', [{ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 }]],
-    ['odette2', [9, 13, 20].map((x) => ({ type: 'buildRoom', room: 'office', x, floor: 2 }))],
-    ['odette3', [{ type: 'buildRoom', room: 'janitor', x: 13, floor: 3 }]],
-  ]
-  for (const [template, commands] of steps) {
-    run(simulation, 60)
-    expect(odetteRequest()).toBe(template)
-    for (const command of commands) expect(simulation.apply(command)).toBeUndefined()
-  }
-  run(simulation, 60)
-  expect(odetteRequest()).toBeUndefined()
-  expect(simulation.world.bonuses).toContain('odette')
-})
-
-test('a request answered in pause is no longer shown, and pays once the time runs', () => {
-  const simulation = newGame({}, [])
+test('a request answered in pause waits for the time to run, then pays', () => {
+  const simulation = newGame({ hasTutorial: false })
   const { world } = simulation
-  const shown = () => {
+  while (!world.requests.some(({ template }) => template === 'moreShops')) run(simulation, 10)
+  const status = () => {
     simulation.refresh()
-    return gameStatus(simulation, undefined, 'none').requests.map(({ template }) => template)
+    return gameStatus(simulation, undefined, 'none')
   }
-  expect(shown()).toEqual(['odette1'])
-  expect(simulation.apply(START[0])).toBeUndefined()
-  expect(shown()).toEqual([])
+  const shop: Command = { type: 'buildRoom', room: 'shop', x: 1, floor: 0 }
+  expect(simulation.apply(shop)).toBeUndefined()
+  expect(status().answeredRequests.map(({ template }) => template)).toEqual(['moreShops'])
+  expect(status().requests.map(({ template }) => template)).not.toContain('moreShops')
   expect(simulation.apply({ type: 'undo' })).toBeUndefined()
-  expect(shown()).toEqual(['odette1'])
-  expect(simulation.apply(START[0])).toBeUndefined()
+  expect(status().requests.map(({ template }) => template)).toContain('moreShops')
+  expect(simulation.apply(shop)).toBeUndefined()
   world.events = []
   run(simulation, 10)
-  expect(world.events).toContainEqual({ type: 'success', template: 'odette1', money: 10_000 })
-})
-
-test('without the tutorial, Odette asks nothing', () => {
-  const simulation = newGame({ hasTutorial: false })
-  run(simulation, TICKS_PER_DAY)
-  expect(simulation.world.requests.some(({ template }) => template.startsWith('odette'))).toBe(false)
+  const shopId = world.building.rooms.length - 1
+  expect(world.events).toContainEqual(expect.objectContaining({ type: 'success', target: { kind: 'room', id: shopId } }))
+  expect(status().closedRequests[0]).toMatchObject({ template: 'moreShops', isDone: true })
 })
 
 test('a saved game continues exactly like the original', () => {

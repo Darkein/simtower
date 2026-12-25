@@ -16,7 +16,7 @@ export interface TestApi {
   measureDay(): Promise<{ meanMs: number; p95Ms: number; maxMs: number }>
   startRecording(): void
   stopRecording(): { startedAt: number; workMs: number; visible: number }[]
-  camera: { x: number; y: number; zoom: number; centerOn(x: number, level: number, zoom?: number): void }
+  camera: { x: number; y: number; zoom: number; place: { x: number; level: number; zoom: number }; centerOn(x: number, level: number, zoom?: number): void }
   view: View
 }
 
@@ -45,7 +45,7 @@ export async function openGame(query = '', screen: keyof typeof SCREENS = 'deskt
     headless: true,
     args: ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--window-size=1600,1100'],
   })
-  const page = await browser.newPage(SCREENS[screen])
+  const page = await (await browser.newContext(SCREENS[screen])).newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))

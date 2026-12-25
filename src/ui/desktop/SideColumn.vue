@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { OVERLAY_TEXTS, formatMoney, formatSigned } from '../../data/texts.ts'
 import type { Panel } from '../../game.ts'
 import { useStatus, useUi } from '../context.ts'
+import { useShownMoney } from '../guide/celebrations.ts'
 import { layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -27,7 +28,8 @@ const hasOffer = computed(() => canChoosePolicy.value || canTakeLoan.value)
 const isTight = computed(() => hasOffer.value || (layout.isCompact && otherGoals.value.length > 1))
 /** From 10 000 000 €, the amount no longer fits at full size. */
 const LONG_MONEY = 10_000_000
-const isMoneyLong = computed(() => Math.abs(status.value.money) >= LONG_MONEY)
+const money = useShownMoney()
+const isMoneyLong = computed(() => Math.abs(money.value) >= LONG_MONEY)
 
 function toggle(panel: Panel): void {
   const next = game.ui.panel === panel ? undefined : panel
@@ -48,7 +50,7 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
       </div>
       <SpeedButtons />
       <div class="money" title="Argent disponible, et résultat du dernier jour complet hors travaux">
-        <p data-test="money" :class="{ long: isMoneyLong }"><DigitText :text="formatMoney(status.money)" /></p>
+        <p data-test="money" :class="{ long: isMoneyLong }"><DigitText :text="formatMoney(money)" /></p>
         <p v-if="dailyResult !== undefined" :class="dailyResult < 0 ? 'loss-on-wood' : 'gain'">{{ formatSigned(dailyResult) }}&nbsp;€ par jour</p>
       </div>
     </div>

@@ -42,9 +42,13 @@ b { display: flex; align-items: center; height: 44px; padding-right: 5px; }
 :is(.hall, .aimed) .sign { left: -13px; }
 .aimed b { position: absolute; left: 0; right: -7px; justify-content: flex-end; padding-right: 9px; color: var(--ink); background: var(--brass); border-radius: 3px 16px 16px 3px; }
 .aimed .digits { --t: 32px; }
-.phone .digits { --t: 20px; }
+/* On the phone the numbers are written on the tower itself: their dark edge keeps them readable on any wall. */
+.phone .ruler { background: none; }
+.phone .mark { color: var(--ivory); }
+.phone .digits { --t: 19px; -webkit-text-stroke: 3.4px #1e120b; paint-order: stroke fill; }
+.phone .aimed .digits { -webkit-text-stroke: 0; }
 .phone b { padding-right: 4px; }
-.phone :is(.hall, .aimed) .digits { --t: 28px; }
+.phone :is(.hall, .aimed) .digits { --t: 26px; }
 .phone .aimed b { right: -8px; padding-right: 10px; }
 .phone .sign, .phone :is(.hall, .aimed) .sign { left: auto; right: -13px; z-index: 1; }
 </style>

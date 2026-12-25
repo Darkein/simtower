@@ -1,8 +1,10 @@
-/** Leaving a game on a phone: nothing built is lost, the previous tower is kept, and Back closes what is open. */
+/** Leaving a game on a phone: it opens again where it was, the previous tower is kept, and Back closes what is open. */
 import assert from 'node:assert/strict'
 import { loadSave, openGame } from '../bench/openGame.ts'
 
-const LONGER_THAN_SAVE_DELAY_MS = 3500
+const LONGER_THAN_SAVE_DELAY_MS = 1500
+/** Moves of the view are over. */
+const ARRIVAL_MS = 600
 
 const { page, errors, close } = await openGame('', 'phone')
 const game = () => page.evaluate(() => {
@@ -20,11 +22,33 @@ await page.waitForFunction(() => window.testApi.game.status.value!.tick < 1440 &
 await page.evaluate(() => window.testApi.game.command({ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 }))
 await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
 
-await page.reload()
-await page.waitForFunction(() => window.testApi?.view.loadProgress.value === 1)
-await press('continue')
-await page.waitForFunction(() => window.testApi.game.building.value !== undefined)
+const reopen = async () => {
+  await page.reload()
+  await page.waitForFunction(() => window.testApi?.view.loadProgress.value === 1 && window.testApi.game.status.value !== undefined)
+  await page.waitForTimeout(ARRIVAL_MS)
+}
+const place = () => page.evaluate(() => {
+  const { x, level, zoom } = window.testApi.camera.place
+  return [x, level, zoom].map((value) => Math.round(value * 10) / 10)
+})
+await reopen()
 assert.equal((await game()).shafts, 1, 'the first day is saved without waiting for midnight')
+assert.equal((await game()).dialog, undefined, 'the game opens again without the title')
+
+await page.evaluate(() => {
+  window.testApi.camera.centerOn(20, 14)
+  window.testApi.setSpeed(3)
+})
+await page.waitForTimeout(ARRIVAL_MS)
+const seen = await place()
+const { tick } = await page.evaluate(() => window.testApi.state())
+await reopen()
+assert.deepEqual(await place(), seen, 'the view is the same')
+assert.ok((await page.evaluate(() => window.testApi.state())).tick >= tick, 'the time played since the last action is kept')
+assert.equal(await page.evaluate(() => window.testApi.game.ui.speed), 0, 'the game waits for the player')
+await press('strip-back-action')
+assert.equal(await page.evaluate(() => window.testApi.game.ui.speed), 3, 'and goes on at the same speed')
+await page.evaluate(() => window.testApi.setSpeed(0))
 
 await press('open-build')
 assert.equal((await game()).panel, 'build')
@@ -36,6 +60,56 @@ await press('load-previous')
 await press('load-previous')
 await page.waitForFunction((day) => Math.floor(window.testApi.game.status.value!.tick / 1440) === day, old.day)
 assert.equal((await game()).rooms, old.rooms, 'the tower left for a new game is still there')
+
+// A second game of a few minutes does not take the place of the real tower.
+await page.evaluate(() => window.testApi.game.newGame('city'))
+await page.waitForFunction(() => window.testApi.game.status.value!.tick < 1440)
+assert.equal(await page.evaluate(() => window.testApi.game.ui.speed), 0)
+await page.evaluate(() => window.testApi.game.command({ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 }))
+await page.waitForTimeout(300)
+await page.evaluate(() => window.testApi.game.togglePause())
+assert.equal(await page.evaluate(() => window.testApi.game.ui.speed), 1, 'a new game starts at the normal speed')
+await page.evaluate(() => window.testApi.setSpeed(0))
+await page.evaluate(() => window.testApi.game.newGame('city'))
+await page.waitForTimeout(300)
+await page.evaluate(() => window.testApi.game.command({ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 5, cars: 2 }))
+await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
+await press('open-menu')
+await page.locator('[data-test="load-previous"]').waitFor()
+assert.match(await page.locator('.saves').innerText(), new RegExp(`Partie précédente[^]*jour ${old.day + 1},`))
+await press('close-sheet')
+
+// Two tabs: the last one opened plays, the other can do nothing until it takes the game back.
+const isReady = () => window.testApi?.view.loadProgress.value === 1 && window.testApi.game.status.value !== undefined
+const second = await page.context().newPage()
+await second.goto(page.url())
+await second.waitForFunction(isReady)
+await page.locator('[data-test="elsewhere"]').waitFor()
+await second.close()
+await page.keyboard.press('Space')
+await page.evaluate(() => {
+  window.testApi.setSpeed(6)
+  void window.testApi.game.command({ type: 'buildRoom', room: 'office', x: 13, floor: 1 })
+})
+await page.waitForTimeout(300)
+assert.deepEqual([(await game()).rooms, await page.evaluate(() => window.testApi.game.ui.speed)], [1, 0], 'nothing can be played there without being saved')
+await press('elsewhere-resume')
+await page.locator('[data-test="elsewhere"]').waitFor({ state: 'detached' })
+await page.evaluate(() => window.testApi.game.command({ type: 'buildRoom', room: 'office', x: 13, floor: 1 }))
+await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
+await reopen()
+assert.equal((await game()).rooms, 2, 'taken back, the game is saved again')
+
+// Tabs that start together, as when the browser restores them: one of them plays.
+for (let round = 0; round < 6; round++) {
+  const twins = await Promise.all([page.context().newPage(), page.context().newPage()])
+  await Promise.all(twins.map((twin) => twin.goto(page.url())))
+  await Promise.all(twins.map((twin) => twin.waitForFunction(isReady)))
+  await twins[0].waitForTimeout(400)
+  const areElsewhere = await Promise.all([page, ...twins].map((tab) => tab.evaluate(() => window.testApi.game.ui.isElsewhere)))
+  assert.equal(areElsewhere.filter((isElsewhere) => !isElsewhere).length, 1, 'exactly one tab plays')
+  await Promise.all(twins.map((twin) => twin.close()))
+}
 
 await close()
 assert.deepEqual(errors, [])

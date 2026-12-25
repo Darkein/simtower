@@ -7,6 +7,7 @@ import { canTakeLoan } from '../sim/economy.ts'
 import { moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
 import { PersonState, Role } from '../sim/people.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
+import { guideView } from '../sim/guide.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
@@ -56,10 +57,13 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     policies: world.policies,
     availablePolicies: availablePolicies(world),
     canTakeLoan: canTakeLoan(world),
-    canUndo: world.lastBuild?.tick === world.tick,
+    undoable: simulation.undoable,
     ledgers: world.ledgers,
     reviews: world.reviews,
     requests: world.requests.filter((request) => !isAnswered(world, request)),
+    answeredRequests: world.requests.filter((request) => isAnswered(world, request)),
+    closedRequests: world.closedRequests ?? [],
+    guide: guideView(world),
     demand: ROOM_TYPES.filter((type) => roomSpec(type).income > 0 && isUnlocked(world, type)).map((type) => ({ type, ...demandBalance(world, type) })),
     unlocked: ROOM_TYPES.filter((type) => isUnlocked(world, type)),
     establishments: Object.entries(world.establishments).map(([key, { rating, reviewCount, attendance }]) => ({

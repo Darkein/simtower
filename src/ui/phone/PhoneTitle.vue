@@ -4,6 +4,7 @@ import { PLACE_IDS, type PlaceId } from '../../data/places.ts'
 import { GAME_NAME, PLACE_TEXTS, TAGLINE } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
 import FileButton from '../content/FileButton.vue'
+import InstallButton from '../content/InstallButton.vue'
 import PlaceCard from '../content/PlaceCard.vue'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
@@ -25,6 +26,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
   <div class="phone-title" :class="{ landscape: layout.isLandscape }">
     <div class="welcome"><h1>{{ GAME_NAME }}</h1><p>{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p></div>
     <main class="leather drawer scrolls" aria-label="Accueil">
+      <p v-if="game.ui.isSaveDamaged" class="damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
       <button v-if="game.status.value" class="button major wide resume" data-test="resume" @click="game.ui.dialog = undefined">Revenir à la partie</button>
       <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="row heads"><h2 class="title">Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></div>
@@ -38,6 +40,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
         <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ slotToLoad === slot ? 'Quitter la partie en cours et charger celle-ci ?' : summary }}</span></span><AppIcon name="right" :size="18" /></button>
         <FileButton label="Importer une sauvegarde…" class="wide centered" @pick="importFile" />
       </div>
+      <InstallButton class="install" />
     </main>
   </div>
 </template>
@@ -49,6 +52,9 @@ h1 { font: 400 clamp(58px, 19vw, 90px)/1 var(--title); letter-spacing: -.01em; }
 .welcome p { margin-top: 4px; font-size: 18px; line-height: 1.3; }
 .drawer { flex: none; max-height: calc(100dvh - 150px - var(--safe-top)); max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 14px calc(12px + var(--safe-bottom)); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: inset 0 1px #d9b26f99, 0 -2px #14060d, 0 -12px 26px #0009; }
 .resume { display: grid; justify-content: stretch; justify-items: center; align-content: center; gap: 4px; min-height: 68px; text-align: center; }
+.damaged { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; line-height: 1.25; }
+.damaged .icon { color: var(--lamp); }
+.install { margin-top: 8px; }
 .where { font: 600 15px/1.2 var(--text); white-space: normal; text-align: center; }
 .heads { align-items: center; margin: 8px 2px 6px; }
 .heads h2 { font-size: 26px; white-space: nowrap; }

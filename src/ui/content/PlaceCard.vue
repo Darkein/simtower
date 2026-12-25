@@ -19,8 +19,7 @@ function start(): void {
   if (game.status.value && !isConfirming.value) isConfirming.value = true
   else void game.newGame(place)
 }
-/** Relative to the page: the game may be served from a subfolder. */
-const picture = `./ui/place-${place}.png`
+const picture = new URL(`../materials/place-${place}.png`, import.meta.url).href
 </script>
 
 <template>

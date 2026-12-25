@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import type { Game } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { settings } from '../storage/settings.ts'
+import GameStrip from './content/GameStrip.vue'
 import NoticeList from './content/NoticeList.vue'
 import { provideUi } from './context.ts'
 import { createCovers } from './covers.ts'
@@ -10,11 +11,18 @@ import DesktopLayout from './desktop/DesktopLayout.vue'
 import TitleScreen from './desktop/TitleScreen.vue'
 import { centerOf } from './building.ts'
 import { ICON_SYMBOLS } from './icons.ts'
+import ElsewhereVeil from './ElsewhereVeil.vue'
+import CelebrationLayer from './guide/CelebrationLayer.vue'
+import { starMoment } from './guide/celebrations.ts'
+import GoldRain from './guide/GoldRain.vue'
+import GuideReports from './guide/GuideReports.vue'
+import GuideSpotlight from './guide/GuideSpotlight.vue'
+import StarMoment from './guide/StarMoment.vue'
 import { layout } from './layout.ts'
 import LoadingScreen from './LoadingScreen.vue'
 import PhoneLayout from './phone/PhoneLayout.vue'
+import ShaftHandles from './ShaftHandles.vue'
 import PhoneTitle from './phone/PhoneTitle.vue'
-import { figureOf } from './requests.ts'
 import { followHour, isNight, loadMaterials } from './theme.ts'
 
 const { game, view } = defineProps<{ game: Game; view: ViewApi }>()
@@ -23,7 +31,7 @@ provideUi({ game, view, ...covers })
 
 const isTitle = computed(() => game.ui.dialog === 'title')
 const isPhone = computed(() => layout.kind === 'phone')
-const isReady = computed(() => (isTitle.value ? view.isTitleReady.value : view.loadProgress.value >= 1))
+const isReady = computed(() => (isTitle.value ? view.isTitleReady.value : view.loadProgress.value >= 1 && game.status.value !== undefined))
 
 loadMaterials('night')
 watch(view.loadProgress, (progress) => progress === 1 && loadMaterials('day'), { immediate: true })
@@ -42,11 +50,6 @@ watch(() => game.ui.selected, (target) => {
   if (place) covers.keepInSight({ ...target }, place)
 })
 
-/** What is open would hide the next step of Odette. */
-watch(() => game.status.value?.requests.find((request) => figureOf(request) === 'odette')?.id, (step) => {
-  if (step !== undefined && game.ui.selected) game.select(undefined)
-})
-
 /** After a click, the space bar must pause the game, not press the same button again. The keyboard keeps its focus. */
 function dropFocus({ detail }: MouseEvent): void {
   const { activeElement } = document
@@ -62,16 +65,23 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
   <LoadingScreen v-if="!isReady" />
   <template v-else-if="isTitle">
     <div class="title-layer" :class="{ compact: layout.isCompact }"><PhoneTitle v-if="isPhone" /><TitleScreen v-else /></div>
-    <NoticeList class="title-notices" :notices="game.ui.toasts" />
+    <div class="title-notices"><GameStrip /><NoticeList :notices="game.ui.toasts" /></div>
   </template>
-  <template v-else-if="game.status.value"><PhoneLayout v-if="isPhone" /><DesktopLayout v-else /></template>
+  <template v-else-if="game.status.value"><ShaftHandles /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
+    <GuideReports />
+    <GuideSpotlight />
+    <GoldRain v-if="game.ui.dialog === 'finished'" />
+    <StarMoment v-if="starMoment !== undefined && !game.ui.dialog" />
+    <CelebrationLayer v-if="game.ui.dialog !== 'finished'" />
+    <ElsewhereVeil v-if="game.ui.isElsewhere" />
+  </template>
 </template>
 
 <style>
 .symbols { position: absolute; }
 #ui { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 #ui > * { pointer-events: auto; }
-#ui > :is(.desktop, .phone-layout) { pointer-events: none; }
+#ui > :is(.desktop, .phone-layout, .shaft-handles) { pointer-events: none; }
 .title-layer { position: absolute; inset: 0; }
-.title-notices { position: absolute; left: 50%; bottom: 24px; translate: -50%; z-index: 5; justify-items: center; width: max-content; max-width: calc(100% - 24px); }
+.title-notices { position: absolute; left: 50%; bottom: 24px; translate: -50%; z-index: 5; display: grid; justify-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); }
 </style>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { floorName } from '../../data/texts.ts'
+import { OUT_OF_REACH, floorName } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
-import { layout } from '../layout.ts'
+import { LANDSCAPE, layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import { requestAnsweredBy } from '../requests.ts'
 import type { BuildCommand } from '../../sim/commands.ts'
@@ -29,10 +29,10 @@ const note = computed(() => {
   const [, ...reason] = current.text.split(' : ')
   const basements = game.building.value?.size.basements ?? 0
   const answered = game.ui.tool && game.status.value && requestAnsweredBy(game.ui.tool, floors.value, game.status.value.requests, basements)
-  return { place: current.text.split(' : ')[0], reason: current.canConfirm ? undefined : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
+  return { place: current.text.split(' : ')[0], reason: current.canConfirm ? (current.isOutOfReach ? OUT_OF_REACH : undefined) : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
 })
 /** In landscape, the sheet and the bar take the right side. */
-const sheetWidthOf = () => (layout.isLandscape ? 80 + Math.min(400, window.innerWidth * 0.56) : 0)
+const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
 /** On the side where there is room: a room has its label below, or above. */
 const notePlace = computed(() => {
   if (!rect.value) return {}

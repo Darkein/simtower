@@ -35,6 +35,8 @@ export class View implements ViewApi {
   readonly problems = shallowRef<ProblemGroup[]>([])
   readonly input: PointerControls['input']
   readonly placement: PointerControls['placement']
+  readonly hoveredShaft: PointerControls['resizer']['hovered']
+  readonly pulledShaft: PointerControls['resizer']['pulled']
   /** Set once the atlas is loaded. */
   tower: TowerView | undefined
   /** The title screen only needs a landscape: it is shown before the heavy pages of the tower are asked for. */
@@ -59,6 +61,8 @@ export class View implements ViewApi {
     this.controls = controls
     this.input = controls.input
     this.placement = controls.placement
+    this.hoveredShaft = controls.resizer.hovered
+    this.pulledShaft = controls.resizer.pulled
   }
 
   async load(): Promise<void> {
@@ -121,15 +125,7 @@ export class View implements ViewApi {
   }
 
   fitTower(): void {
-    if (!this.camera.isWholeTower) {
-      const { x, y, width, height } = this.camera.freeArea
-      const zoom = this.camera.zoom
-      this.viewBeforeTower = {
-        x: (this.camera.x + (x + width / 2) / zoom) / CELL_PX,
-        level: this.camera.topLevel + 0.5 - (this.camera.y + (y + height / 2) / zoom) / LEVEL_PX,
-        zoom,
-      }
-    }
+    if (!this.camera.isWholeTower) this.viewBeforeTower = this.camera.place
     this.camera.fitTower()
   }
 
@@ -228,6 +224,11 @@ export class View implements ViewApi {
     this.camera.centerOn(x, level)
   }
 
+  glow(target: Target): void {
+    const area = this.tower?.areaOf(target)
+    if (area) this.tower?.marks.startGlow(area, performance.now())
+  }
+
   get hasOwnFarLabels(): boolean {
     return this.hasOwnLabels
   }
@@ -281,6 +282,10 @@ export class View implements ViewApi {
 
   cancelGhost(): void {
     this.controls.clearGhost()
+  }
+
+  answerPull(isAccepted: boolean): void {
+    void this.controls.resizer.answer(isAccepted)
   }
 
   ghostRect(): ScreenRect | undefined {

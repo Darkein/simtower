@@ -4,7 +4,7 @@ import { dayOf } from '../sim/time.ts'
 import { SAVE_SLOTS, listSaves, type SaveSlot, type SavedGame } from '../storage/saves.ts'
 import { useUi } from './context.ts'
 
-const SLOT_NAMES: Record<SaveSlot, string> = { auto: 'Automatique', previous: 'Partie précédente', slot1: 'Emplacement 1', slot2: 'Emplacement 2', slot3: 'Emplacement 3' }
+const SLOT_NAMES: Record<SaveSlot, string> = { auto: 'Automatique', previous: 'Partie précédente', unopened: 'Partie abîmée', slot1: 'Emplacement 1', slot2: 'Emplacement 2', slot3: 'Emplacement 3' }
 
 export interface SaveLine {
   slot: SaveSlot
@@ -34,7 +34,7 @@ export function useSaves() {
   onMounted(refresh)
 
   return {
-    lines: computed<SaveLine[]>(() => SAVE_SLOTS.map((slot) => {
+    lines: computed<SaveLine[]>(() => SAVE_SLOTS.filter((slot) => slot !== 'unopened' || saves.list[slot]).map((slot) => {
       const saved = saves.list[slot]
       return { slot, name: SLOT_NAMES[slot], ...(saved && describe(saved as SavedGame)) }
     })),
@@ -50,7 +50,7 @@ export function useSaves() {
       slotToLoad.value = undefined
       const saved = (await listSaves())[slot]
       if (!saved) return
-      if (!(await game.load(saved.data, saved.checksum))) game.toast('Cette sauvegarde est abîmée, ou vient d’une ancienne version du jeu.', true)
+      if (!(await game.load(saved))) game.toast('Cette sauvegarde est abîmée, ou vient d’une ancienne version du jeu.', true)
     },
     /** Asks twice before replacing another game. */
     async save(slot: SaveSlot) {

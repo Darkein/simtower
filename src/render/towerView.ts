@@ -28,6 +28,8 @@ export interface Ghost {
   isAllowed: boolean
   room?: RoomType
   isDemolition?: boolean
+  /** Floors that a lift would lose. */
+  removed?: { bottomFloor: number; topFloor: number }
 }
 
 export interface TowerFrame {
@@ -142,6 +144,7 @@ export class TowerView {
     if (farShare > 0) this.far.draw({ view, rooms: this.rooms, area, tick, night, sky: frame.sky, snapshot: current })
     if (farShare < 1) this.drawNear(view, frame, area)
     this.showMarks(camera)
+    this.marks.showGlow(now, camera.zoom, this.hasMotion)
   }
 
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
@@ -196,7 +199,7 @@ export class TowerView {
 
   showChoice(selected: Target | undefined, ghost: Ghost | undefined, zoom: number, isNight: boolean): void {
     const area = ghost && this.areaOfGhost(ghost)
-    const mark: GhostMark | undefined = ghost && area && { ...area, kind: ghost.isDemolition ? 'demolish' : ghost.isAllowed ? 'build' : 'refused' }
+    const mark: GhostMark | undefined = ghost && area && { ...area, kind: ghost.isDemolition ? 'demolish' : ghost.isAllowed ? 'build' : 'refused', removed: ghost.removed && this.areaOfGhost({ ...ghost, ...ghost.removed }) }
     const pictures = ghost?.room && this.atlas.roomsOf(ghost.room)[0]
     this.ghostRoom.visible = Boolean(pictures)
     if (pictures && area) {

@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { FIRST_STEP_REMINDERS } from '../../data/texts.ts'
+import GameStrip from '../content/GameStrip.vue'
 import NoticeList from '../content/NoticeList.vue'
-import OdetteCard from '../content/OdetteCard.vue'
 import { useStatus, useUi } from '../context.ts'
-import FirstLiftHint from '../FirstLiftHint.vue'
 import FloorRuler from '../FloorRuler.vue'
-import { layout } from '../layout.ts'
-import AppIcon from '../parts/AppIcon.vue'
+import { useGuide } from '../guide/guide.ts'
+import GuideCard from '../guide/GuideCard.vue'
+import { starMoment } from '../guide/celebrations.ts'
+import GuideMarks from '../guide/GuideMarks.vue'
+import { LANDSCAPE, layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
-import { figureOf, useRequests } from '../requests.ts'
+import FineText from '../parts/FineText.vue'
 import { useShortcuts } from '../shortcuts.ts'
-import TowerPlan from '../TowerPlan.vue'
 import WholeTowerMarks from '../WholeTowerMarks.vue'
 import BottomBar from './BottomBar.vue'
 import BuildDrawer from './BuildDrawer.vue'
@@ -22,62 +22,53 @@ import KeyStrip from './KeyStrip.vue'
 import MenuSheet from './MenuSheet.vue'
 import PhoneHeader from './PhoneHeader.vue'
 import PhoneOpening from './PhoneOpening.vue'
+import PlanButton from './PlanButton.vue'
 import PolicySheet from './PolicySheet.vue'
 import ReportSheet from './ReportSheet.vue'
 import RequestSheet from './RequestSheet.vue'
 import RoomSheet from './RoomSheet.vue'
 import ShaftSheet from './ShaftSheet.vue'
 import StairsSheet from './StairsSheet.vue'
+import UndoButton from './UndoButton.vue'
 import ViewPicker from './ViewPicker.vue'
 import WholeTowerPanel from './WholeTowerPanel.vue'
 
 useShortcuts()
 const { game, view, vCover } = useUi()
 const status = useStatus()
-const { odette } = useRequests()
 const { canChoosePolicy, canTakeLoan } = useOffers()
+const { reminder } = useGuide()
 const NARROW = 375
-const PLAN = { width: 28, pixelsPerFloor: 2 }
 
 const panel = computed(() => game.ui.panel)
 const dialog = computed(() => game.ui.dialog)
 const detail = computed(() => (panel.value || !game.ui.selected ? undefined : status.value.detail))
 const isAtRest = computed(() => !dialog.value && !detail.value && (!panel.value || panel.value === 'views'))
 const isWhole = computed(() => view.isWholeTower.value && isAtRest.value)
-const planHeight = computed(() => {
-  const { floors, basements } = game.building.value!.size
-  return (floors + basements) * PLAN.pixelsPerFloor
-})
-const reminder = computed(() => {
-  const request = status.value.requests.find((other) => figureOf(other) === 'odette')
-  return panel.value === 'build' && request ? FIRST_STEP_REMINDERS[request.template] : undefined
-})
+/** The card of Odette is hidden: one line says what she asks. */
+const isCardHidden = computed(() => !dialog.value && (!isAtRest.value || panel.value === 'views'))
 /** Without its legend, a view would look like a dark tower. */
 watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
-const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
 </script>
 
 <template>
-  <div class="phone-layout" :class="{ landscape: layout.isLandscape, narrow: layout.width < NARROW, weathered: status.storm || status.season }">
+  <div class="phone-layout" :class="{ landscape: layout.isLandscape, narrow: layout.width < NARROW }">
     <WholeTowerMarks v-if="isWhole" />
     <FloorRuler v-else class="floors" />
-    <FirstLiftHint v-if="isAtRest" />
+    <GuideMarks v-if="!isWhole" />
     <PhoneHeader />
-    <KeyStrip v-if="!isWhole" :is-beside-sheet="!isAtRest" />
+    <KeyStrip v-if="!isWhole" />
 
     <template v-if="isAtRest">
       <WholeTowerPanel v-if="isWhole" />
-      <TowerPlan v-else-if="!odette && !layout.isLandscape && panel !== 'views'" class="tower-plan" :width="PLAN.width" :height="planHeight" is-bare />
       <ViewPicker v-if="panel === 'views'" />
       <template v-else>
-        <DecisionStrip />
-        <div class="low" :class="{ raised: canChoosePolicy || canTakeLoan }">
-          <NoticeList :notices="game.ui.toasts" />
-          <div v-if="canUndo && !isWhole" class="resume-row" :class="{ 'beside-plan': !odette && !layout.isLandscape }">
-            <button class="button leather" data-test="undo" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
-            <button class="button leather" data-test="paused" @click="game.togglePause()"><AppIcon name="pause" />En pause. Reprendre</button>
-          </div>
-          <div v-if="!isWhole" v-cover="'bottom'" class="odette-place"><OdetteCard /></div>
+        <DecisionStrip v-if="starMoment === undefined" />
+        <div v-show="starMoment === undefined" class="low" :class="{ raised: canChoosePolicy || canTakeLoan, whole: isWhole }">
+          <NoticeList class="wide" :notices="game.ui.toasts" />
+          <template v-if="!isWhole"><UndoButton class="undo" /><PlanButton class="plan" /></template>
+          <GameStrip class="wide" />
+          <div v-if="!isWhole" v-cover="'bottom'" class="wide guide-place"><GuideCard is-compact /></div>
         </div>
       </template>
       <BottomBar :data-side="layout.isLandscape ? 'right' : 'bottom'" />
@@ -94,36 +85,40 @@ const canUndo = computed(() => status.value.canUndo && game.ui.speed === 0)
         <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
         <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
       </template>
-      <div class="high" :class="{ calm: view.problems.value.length === 0 }"><p v-if="reminder" v-cover="'top'" class="leather reminder" role="status">{{ reminder }}</p><NoticeList :notices="game.ui.toasts" /></div>
     </template>
+    <div v-if="!isAtRest || panel === 'views'" class="high" :class="{ calm: view.problems.value.length === 0 }">
+      <p v-if="reminder && isCardHidden" v-cover="'top'" class="leather reminder" role="status" data-test="reminder"><FineText :text="reminder.text" /><b v-if="reminder.progress">{{ reminder.progress }}</b></p>
+      <NoticeList :notices="game.ui.toasts" />
+    </div>
     <PhoneOpening v-if="dialog === 'finished'" />
   </div>
 </template>
 
 <style scoped>
-.phone-layout { --head: calc(52px + var(--safe-top)); --foot: calc(60px + var(--safe-bottom)); --ruler: 30px; --bar: calc(80px + var(--safe-right)); position: absolute; inset: 0; pointer-events: none; }
-.phone-layout.weathered:not(.landscape) { --head: calc(70px + var(--safe-top)); }
-.phone-layout.landscape { --head: 50px; --foot: 0px; --ruler: 73px; }
+.phone-layout { --head: calc(40px + var(--safe-top)); --foot: calc(50px + var(--safe-bottom)); --ruler: calc(28px + var(--safe-left)); --bar: calc(v-bind('`${LANDSCAPE.bar}px`') + var(--safe-right)); --side-sheet: v-bind('`${LANDSCAPE.sheet}px`'); position: absolute; inset: 0; pointer-events: none; }
+.phone-layout.landscape { --foot: 0px; }
 .phone-layout > :deep(*) { pointer-events: auto; }
-.phone-layout > :is(.first-lift, .floors, .marks, .low, .high) { pointer-events: none; }
+.phone-layout > :is(.floors, .marks, .low, .high) { pointer-events: none; }
 .phone-layout > .strip:not(.leather), .phone-layout > .handles { pointer-events: none; }
-.tower-plan { position: absolute; right: 0; bottom: calc(62px + var(--safe-bottom)); z-index: 1; width: 48px; }
-.low { position: absolute; left: 12px; right: 12px; bottom: calc(76px + var(--safe-bottom)); z-index: 2; display: grid; justify-items: center; gap: 12px; }
-/* Above what waits for a decision. */
-.low.raised { bottom: calc(118px + var(--safe-bottom)); }
-.low > :deep(.notices) { margin-bottom: 40px; }
-.low > .resume-row, .odette-place { pointer-events: auto; }
-.odette-place { width: 100%; max-width: 420px; }
-.resume-row { display: flex; gap: 10px; width: 100%; max-width: 420px; }
-.beside-plan { justify-self: start; width: calc(100% - 48px); }
-.resume-row .button { padding: 0 14px; gap: 8px; box-shadow: 0 0 0 1px #d9b26f99, var(--shadow-panel); }
-.narrow .resume-row .button { padding: 0 8px; gap: 5px; }
-.resume-row .button:last-child { flex: 1; }
-.resume-row .icon { color: var(--lamp); }
-.high { position: absolute; left: 12px; right: 12px; top: calc(var(--head) + 54px); z-index: 4; display: grid; justify-items: center; gap: 8px; }
+/* From top to bottom: what has just happened, « Défaire » and the plan, what waits for an answer, Odette. */
+.low { position: absolute; left: 8px; right: 0; bottom: var(--foot); z-index: 2; display: grid; grid-template-columns: 1fr auto; justify-items: center; align-items: end; }
+.low > :is(.undo, .plan, .game-strip), .guide-place { pointer-events: auto; }
+.low > .wide { grid-column: 1 / -1; margin: 0 8px 8px 0; }
+.low > .wide:empty { margin: 0; }
+.low > .guide-place { width: calc(100% - 8px); max-width: 460px; }
+.low > .plan { grid-column: 2; margin-bottom: 8px; }
+.low > .plan:has(~ .guide-place:empty):not(:has(~ .game-strip)) { margin-bottom: 0; }
+.undo { justify-self: start; margin: 0 0 8px var(--ruler); }
+/* Above what waits for a decision, or beside the way back. */
+.low:is(.raised, .whole) { bottom: calc(var(--foot) + 46px); }
+.high { position: absolute; left: 12px; right: 12px; top: calc(var(--head) + 46px); z-index: 4; display: grid; justify-items: center; gap: 8px; }
 .high.calm { top: calc(var(--head) + 8px); }
-.reminder { padding: 8px 14px; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
-.landscape .low { justify-items: end; right: calc(var(--bar) + 12px); left: calc(var(--ruler) + 12px); bottom: 12px; }
-.landscape .low.raised { bottom: 58px; }
-.landscape .high { right: calc(var(--bar) + 412px); left: var(--ruler); }
+.reminder { display: flex; align-items: center; gap: 10px; padding: 8px 14px; line-height: 1.2; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.reminder b { white-space: nowrap; color: var(--lamp); }
+/* There is room beside the plan. */
+.landscape .low { right: var(--bar); left: calc(var(--ruler) + 8px); justify-items: start; }
+.landscape .low > .wide { grid-column: 1; }
+.landscape .low > .plan { grid-area: 1 / 2 / 6; margin-bottom: 0; }
+.landscape .undo { margin-left: 0; }
+.landscape .high { right: calc(var(--bar) + var(--side-sheet) + 12px); left: var(--ruler); }
 </style>

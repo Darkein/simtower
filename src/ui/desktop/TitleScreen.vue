@@ -4,6 +4,7 @@ import { PLACE_IDS } from '../../data/places.ts'
 import { GAME_NAME, TAGLINE } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
 import FileButton from '../content/FileButton.vue'
+import InstallButton from '../content/InstallButton.vue'
 import PlaceCard from '../content/PlaceCard.vue'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -22,6 +23,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     <div class="welcome">
       <h1>{{ GAME_NAME }}</h1>
       <p class="tagline">{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p>
+      <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
       <button v-if="game.status.value" class="button major resume" data-test="resume" @click="game.ui.dialog = undefined"><span>Revenir à la partie</span></button>
       <button v-else-if="automatic" class="button major resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="walnut flat saves">
@@ -29,6 +31,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
         <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ slotToLoad === slot ? 'Quitter la partie en cours et charger celle-ci ?' : summary }}</span></span><AppIcon name="right" :size="20" /></button>
         <FileButton label="Importer une sauvegarde…" class="import" @pick="importFile" />
       </div>
+      <InstallButton class="install" />
     </div>
     <section class="walnut flat new" aria-label="Nouvelle partie">
       <div class="leather">
@@ -45,6 +48,10 @@ const sentences = TAGLINE.split(/(?<=\.) /)
 h1 { font: 400 100px/1 var(--title); margin-left: -5px; white-space: nowrap; text-shadow: 0 2px 16px #050d13; }
 .tagline { margin: 18px 0 40px; font: 400 27px/1.3 var(--title); text-shadow: 0 2px 16px #050d13; }
 .resume { width: 100%; min-height: 92px; display: grid; justify-content: start; justify-items: start; align-content: center; gap: 5px; padding: 0 24px; }
+.damaged { display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 14px; line-height: 1.3; border-radius: 5px; }
+.damaged .icon { color: var(--lamp); }
+.install { margin-top: 14px; }
+.install :deep(.button) { background-color: #0c0603b8; }
 .where { font: 600 var(--t-text)/1.2 var(--text); white-space: normal; }
 .saves { margin-top: 20px; padding: 14px 20px 6px; border-radius: 5px; }
 .saves h2 { margin-bottom: 4px; }

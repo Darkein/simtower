@@ -62,9 +62,6 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
   tasting: { title: 'Dégustation', body: "{amount} gourmets viendraient demain matin {atFloor}. Les restaurants et les cafés se rempliront.", accept: 'Accepter', decline: 'Refuser' },
   familyDay: { title: 'Fête des familles', body: "{amount} parents et enfants viendraient demain matin {atFloor}. Prévois de la patience.", accept: 'Accepter', decline: 'Refuser' },
 
-  odette1: { title: 'Il faut monter !', body: 'Bonjour ! Je suis Odette, la concierge. Commençons par un ascenseur qui monte au moins à l’étage {amount}.' },
-  odette2: { title: 'Des locataires', body: 'Une tour vide, quelle tristesse. Installe {amount} bureaux ou appartements près des ascenseurs.' },
-  odette3: { title: 'Un coup de balai', body: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Construis un local d’entretien.' },
   malik1: { title: 'Un bureau pour ma start-up', body: 'Je lance ma boîte ! Il me faut un bureau occupé à l’étage {amount} ou plus haut.' },
   malik2: { title: 'L’équipe a besoin de café', body: "On code mieux avec un café à {amount} étages au plus {ofFloor}." },
   malik3: { title: 'Une vraie entreprise', body: 'On recrute ! Fais travailler {amount} cadres dans la tour et ma réussite sera la tienne.' },

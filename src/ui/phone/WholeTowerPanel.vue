@@ -21,7 +21,7 @@ const { aim } = useSummary()
     <p v-for="(detail, index) in aim.details" :key="detail" :class="index > 0 && aim.isReady ? 'ready' : 'soft'"><AppIcon v-if="index > 0 && aim.isReady" name="check" :size="18" />{{ detail }}</p>
   </section>
   <p v-if="!layout.isLandscape" class="help">Touche un étage<br />pour y aller.</p>
-  <button v-if="!layout.isLandscape" class="walnut flat back" data-test="leave-whole-tower" @click="toggle"><AppIcon name="magnifier" /><span>Revenir au<br />zoom de jeu</span></button>
+  <button class="walnut flat back" data-test="leave-whole-tower" @click="toggle"><AppIcon name="magnifier" :size="22" /><span>Revenir au jeu</span></button>
 </template>
 
 <style scoped>
@@ -34,8 +34,8 @@ const { aim } = useSummary()
 .aim .title { font-size: 22px; margin-bottom: 6px; }
 .ready { display: flex; align-items: center; gap: 5px; margin: 5px 0 0 -3px; font-weight: 600; font-stretch: 92%; }
 .ready .icon { color: var(--gain); }
-.help { position: absolute; right: 12px; bottom: calc(136px + var(--safe-bottom)); padding: 6px 10px; font-weight: 600; font-size: 15px; line-height: 1.25; background: #150c07d9; border-radius: 3px; pointer-events: none !important; }
-.back { position: absolute; right: 0; bottom: calc(62px + var(--safe-bottom)); z-index: 2; width: 152px; height: 62px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-weight: 600; line-height: 1.15; border-radius: 5px 0 0 0; }
+.help { position: absolute; right: 12px; bottom: calc(var(--foot) + 56px); padding: 6px 10px; font-weight: 600; font-size: 15px; line-height: 1.25; background: #150c07d9; border-radius: 3px; pointer-events: none !important; }
+.back { position: absolute; right: 0; bottom: var(--foot); z-index: 2; height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 600; line-height: 1.15; border-radius: var(--radius-l) 0 0 0; }
 .back .icon { color: var(--lamp); }
-.landscape .aim { right: var(--bar); }
+.landscape .aim, .landscape .back { right: var(--bar); }
 </style>

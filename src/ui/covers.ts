@@ -74,6 +74,7 @@ export function createCovers(view: ViewApi) {
   }
 
   const freeHeight = () => ({ top: insets.top, bottom: window.innerHeight - insets.bottom })
+  const freeWidth = () => ({ left: insets.left, right: window.innerWidth - insets.right })
 
   const isSeen = ({ x, y, width, height }: ScreenRect) => {
     const across = Math.min(x + width, window.innerWidth - insets.right) - Math.max(x, insets.left)
@@ -118,6 +119,6 @@ export function createCovers(view: ViewApi) {
     lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + Math.min(area.height, free.bottom - free.top) / 2)))
   }
 
-  return { vCover, lookAt, keepInSight, centerCell, freeHeight, scrollAtEdge, followGhost }
+  return { vCover, lookAt, keepInSight, centerCell, freeHeight, freeWidth, scrollAtEdge, followGhost }
 }
 export type Covers = ReturnType<typeof createCovers>

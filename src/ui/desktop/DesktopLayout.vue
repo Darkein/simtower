@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import GameStrip from '../content/GameStrip.vue'
 import NoticeList from '../content/NoticeList.vue'
-import OdetteCard from '../content/OdetteCard.vue'
 import { useUi } from '../context.ts'
-import FirstLiftHint from '../FirstLiftHint.vue'
 import FloorRuler from '../FloorRuler.vue'
+import GuideCard from '../guide/GuideCard.vue'
+import GuideMarks from '../guide/GuideMarks.vue'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import type { RequestCard } from '../requests.ts'
@@ -61,7 +62,7 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
   <div class="desktop" :class="{ compact: layout.isCompact }">
     <WholeTowerMarks v-if="view.isWholeTower.value" @show-request="showRequest" />
     <FloorRuler v-else class="floors" />
-    <FirstLiftHint v-if="!game.ui.tool && !view.isWholeTower.value" />
+    <GuideMarks v-if="!view.isWholeTower.value" />
     <SideColumn />
     <TowerPlan v-cover="'right'" class="tower-plan" :width="PLAN_WIDTH" :height="planHeight" />
     <GhostQuote />
@@ -72,13 +73,14 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
       <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
     </template>
     <RegisterBoard v-if="isBoardOpen" :chosen="chosenRequest" @show-request="showRequest" />
-    <OdetteCard v-if="isRightFree" class="odette-place" />
+    <GuideCard :is-compact="!isRightFree" class="odette-place" :class="{ aside: !isRightFree }" :style="isRightFree ? undefined : { right: `${footRight}px` }" />
 
     <div class="foot" :style="{ right: `${footRight}px` }">
-      <div class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
+      <div v-show="!view.pulledShaft.value" class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
         <NoticeList v-if="!game.ui.dialog" :notices="game.ui.toasts" />
         <TouchBuildButtons v-if="view.placement.value" />
-        <button v-if="game.ui.speed === 0 && !game.ui.dialog" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>
+        <GameStrip />
+        <button v-if="game.ui.speed === 0 && !game.ui.dialog && !game.ui.isBack" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>
       </div>
       <BuildTray v-if="game.ui.panel === 'build'" />
       <ViewBar v-else-if="game.ui.panel === 'views'" />
@@ -98,10 +100,12 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
 .desktop > :deep(*) { pointer-events: auto; }
 .desktop > .floors { left: var(--column); z-index: 4; pointer-events: none; }
 .tower-plan { position: absolute; right: 0; top: 0; z-index: 2; width: 72px; }
-.odette-place { position: absolute; right: 86px; top: 12px; z-index: 2; width: 372px; }
+.odette-place { position: absolute; right: 86px; top: 12px; z-index: 2; width: 384px; }
+/* A sheet takes the right side: two lines are left beside it. */
+.odette-place.aside { left: calc(var(--column) + var(--ruler) + 14px); width: auto; max-width: 384px; }
 .desktop > .foot { position: absolute; left: calc(var(--column) + var(--ruler) + 14px); bottom: 12px; z-index: 2; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
 .foot > :deep(section) { pointer-events: auto; }
-.desktop > .marks, .desktop > .first-lift { pointer-events: none; }
+.desktop > .marks, .desktop > .guide-marks { pointer-events: none; }
 .notices-place { display: grid; justify-items: center; gap: 10px; }
 .notices-place.aside { justify-items: end; }
 .notices-place > :deep(*) { pointer-events: auto; }

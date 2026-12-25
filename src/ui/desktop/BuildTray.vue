@@ -35,7 +35,7 @@ function moveTab(step: 1 | -1): void {
         </div>
         <div class="tools">
           <button class="button" data-test="demolish" :aria-pressed="isDemolishing" :title="DEMOLISH_TEXTS.about" @click="game.setTool(isDemolishing ? undefined : { kind: 'demolish' })"><AppIcon name="demolish" />{{ DEMOLISH_TEXTS.name }}</button>
-          <button class="button" data-test="undo" :disabled="!status.canUndo" title="Défaire la dernière construction, tant que la partie est en pause (Ctrl ou Cmd + Z)" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
+          <button class="button" data-test="undo" :disabled="!status.undoable" title="Défaire la dernière construction, tant que la partie est en pause, ou l’ascenseur que tu viens d’étirer (Ctrl ou Cmd + Z)" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
           <button class="button" aria-label="Fermer" data-test="close-build" @click="game.openPanel(undefined)"><AppIcon name="close" /></button>
         </div>
       </div>

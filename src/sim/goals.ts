@@ -88,8 +88,6 @@ export function createGoal(world: World, goal: Goal, mayBeDone: boolean): Detail
       return goal.count * 2 <= STAR_RULES[Math.min(5, world.star + 1)].population ? { amount: goal.count } : undefined
     case 'clean':
       return mayBeDone || hasDirtyRoom(world) ? {} : undefined
-    case 'shaftTop':
-      return { amount: goal.floor }
   }
 }
 
@@ -116,7 +114,5 @@ export function isGoalDone(world: World, goal: Goal, { createdAt, level, room, a
       return tenantsOf(world, goal.public) >= amount
     case 'clean':
       return !hasDirtyRoom(world)
-    case 'shaftTop':
-      return building.shafts.some((shaft) => !shaft.isDemolished && building.toFloor(shaft.top) >= amount)
   }
 }

@@ -11,7 +11,6 @@ export interface Request {
   kind: RequestKind
   public?: Public
   createdAt: number
-  /** -1 when it never expires. */
   expiresAt: number
   isAccepted: boolean
   room: number
@@ -21,6 +20,12 @@ export interface Request {
   amount: number
   cost: number
   reward: { money: number; mood: number; attendance: number; days: number }
+}
+
+/** What the board remembers of a request that is over. */
+export interface ClosedRequest extends Pick<Request, 'id' | 'template' | 'kind' | 'public' | 'reward'> {
+  tick: number
+  isDone: boolean
 }
 
 export interface FigureProgress {

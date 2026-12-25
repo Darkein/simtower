@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { requestAnsweredBy } from '../requests.ts'
-import { formatMoney, floorName } from '../../data/texts.ts'
+import { OUT_OF_REACH, formatMoney, floorName } from '../../data/texts.ts'
 import { designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
@@ -52,6 +52,7 @@ const position = computed(() => {
       <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" :size="30" /></p>
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
+      <p v-if="game.ui.hint?.isOutOfReach || view.placement.value?.isOutOfReach" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ OUT_OF_REACH }}</p>
       <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
     </template>
   </div>

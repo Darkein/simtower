@@ -1,5 +1,6 @@
 import type { Price } from '../data/balance.ts'
 import type { RoomType, ShaftKind } from '../data/catalog.ts'
+import type { Sight } from '../data/guide.ts'
 import type { PolicyId } from '../data/policies.ts'
 
 export type Priority = 'up' | 'down' | 'balanced'
@@ -11,9 +12,14 @@ export type BuildCommand =
   | { type: 'buildShaft'; kind: ShaftKind; x: number; bottom: number; top: number; cars: number }
   | { type: 'buildStairs'; x: number; floor: number }
 
+/** Moves the ends of an elevator, up or down. */
+export type ResizeCommand = { type: 'resizeShaft'; shaft: number; bottom: number; top: number }
+
+export type GuideAction = 'skip' | 'stop' | 'resume' | 'closeNote'
+
 export type Command =
   | BuildCommand
-  | { type: 'extendShaft'; shaft: number; bottom: number; top: number }
+  | ResizeCommand
   | { type: 'configureShaft'; shaft: number; cars?: number; skippedFloors?: number[]; priorities?: Priorities }
   | { type: 'demolish'; target: Target }
   | { type: 'undo' }
@@ -21,6 +27,9 @@ export type Command =
   | { type: 'takeLoan' }
   | { type: 'choosePolicy'; policy: PolicyId }
   | { type: 'answerRequest'; request: number; accept: boolean }
+  | { type: 'guide'; action: GuideAction }
+  /** The interface tells that the player has looked at something Odette talks about. */
+  | { type: 'seeSight'; sight: Sight }
 
 export type CommandError =
   | 'out-of-bounds'
@@ -34,6 +43,14 @@ export type CommandError =
   | 'not-enough-money'
   | 'nothing-to-undo'
   | 'unavailable'
+
+export interface Quote {
+  /** Below zero when it gives money back. */
+  cost: number
+  error: CommandError | undefined
+  /** Rooms that nobody could reach: the one to build, or those that a shorter elevator would leave. */
+  cutOffRooms: number
+}
 
 export interface WorldSize {
   width: number

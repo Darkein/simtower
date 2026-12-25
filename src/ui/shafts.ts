@@ -1,9 +1,9 @@
-import { computed } from 'vue'
-import { HALL_LEVEL_STEP, IMPATIENT_AFTER_TICKS, ROOMS, SHAFTS, STAIRS } from '../data/catalog.ts'
-import { ERROR_TEXTS, PRIORITY_NAMES, SHAFT_LIMIT_RULE, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes } from '../data/texts.ts'
-import { heightOf } from '../sim/building.ts'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { HALL_LEVEL_STEP, IMPATIENT_AFTER_TICKS, SHAFTS } from '../data/catalog.ts'
+import { ERROR_TEXTS, HALL_FLOOR_RULE, PRIORITY_NAMES, SHAFT_LIMIT_RULE, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes } from '../data/texts.ts'
 import type { Priorities, Priority } from '../sim/commands.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
+import type { ShaftEnd } from '../render/viewApi.ts'
 import type { ShaftDetail } from '../worker/protocol.ts'
 import { shaftRefund } from './building.ts'
 import { useStatus, useUi } from './context.ts'
@@ -11,36 +11,15 @@ import { useStatus, useUi } from './context.ts'
 export const WAIT_LIMIT = IMPATIENT_AFTER_TICKS
 export const PRIORITY_OPTIONS = (['balanced', 'up', 'down'] as const satisfies Priority[]).map((value) => ({ value, name: PRIORITY_NAMES[value] }))
 
+const stopStep = (kind: ShaftDetail['shaftKind']) => (kind === 'express' ? HALL_LEVEL_STEP : 1)
+
 /** What a lift sheet says and changes, for the desk and for the phone. */
 export function useShaft(detail: () => ShaftDetail) {
   const { game } = useUi()
   const status = useStatus()
   const spec = computed(() => SHAFTS[detail().shaftKind])
   /** An express lift only stops at halls: it grows from one possible hall to the next. */
-  const step = computed(() => (detail().shaftKind === 'express' ? HALL_LEVEL_STEP : 1))
-
-  function isTaken(fromFloor: number, toFloor: number): boolean {
-    const { rooms, shafts, stairs, size } = game.building.value!
-    const own = shafts.find(({ id }) => id === detail().id)
-    // Just demolished: the building arrives before the end of the selection.
-    if (!own) return true
-    const { x } = own
-    const [low, high] = [fromFloor + size.basements, toFloor + size.basements]
-    const isInTheWay = (otherX: number, width: number, bottom: number, top: number) => otherX < x + spec.value.width && otherX + width > x && bottom <= high && top >= low
-    return (
-      rooms.some((room) => isInTheWay(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)) ||
-      shafts.some((shaft) => isInTheWay(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) ||
-      stairs.some((flight) => isInTheWay(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))
-    )
-  }
-
-  function refusal(bottom: number, top: number): string | undefined {
-    const { size } = game.building.value!
-    if (top >= size.floors || bottom < -size.basements) return ERROR_TEXTS['out-of-bounds']
-    if (top - bottom > spec.value.maxSpan) return SHAFT_LIMIT_RULE
-    const isBlocked = top > detail().top ? isTaken(detail().top + 1, top) : isTaken(bottom, detail().bottom - 1)
-    return isBlocked ? ERROR_TEXTS.occupied : undefined
-  }
+  const step = computed(() => stopStep(detail().shaftKind))
 
   const configure = (change: { cars?: number; skippedFloors?: number[]; priorities?: Priorities }) => game.command({ type: 'configureShaft', shaft: detail().id, ...change })
 
@@ -58,14 +37,6 @@ export function useShaft(detail: () => ShaftDetail) {
       return busiestFloor === undefined ? undefined : `Étage le plus chargé hier : ${floorName(busiestFloor).toLowerCase()} (${formatMinutes(busiestWait)} min).`
     }),
     floors: computed(() => Array.from({ length: detail().top - detail().bottom + 1 }, (_, index) => detail().bottom + index).filter((floor) => floor % step.value === 0)),
-    extensions: computed(() => {
-      const { bottom, top, shaftKind } = detail()
-      const higher = (Math.floor(top / step.value) + 1) * step.value
-      const lower = (Math.ceil(bottom / step.value) - 1) * step.value
-      const up = { id: 'extend-up', floor: higher, bottom, top: higher, refusal: refusal(bottom, higher) }
-      const down = { id: 'extend-down', floor: lower, bottom: lower, top, refusal: refusal(lower, top) }
-      return shaftKind === 'standard' ? [up, down] : [up]
-    }),
     addPrice: computed(() => worksPrice(spec.value.costPerCar, status.value.star)),
     removeRefund: computed(() => refundFor(spec.value.costPerCar)),
     demolitionRefund: computed(() => shaftRefund(detail().shaftKind, detail().top - detail().bottom + 1, detail().cars)),
@@ -84,12 +55,70 @@ export function useShaft(detail: () => ShaftDetail) {
       priorities[slot] = priority
       return configure({ priorities })
     },
-    extend: (bottom: number, top: number) => game.command({ type: 'extendShaft', shaft: detail().id, bottom, top }),
     study: () => game.advise(detail().id),
     async applyAdvice() {
       const command = game.ui.advice?.command
       /** A reactive proxy cannot be sent to the worker. */
       if (command && !(await game.command(JSON.parse(JSON.stringify(command))))) game.ui.advice = undefined
+    },
+  }
+}
+
+/** One end of a lift, one stop up or down. */
+export interface EndMove {
+  id: string
+  end: ShaftEnd
+  direction: 'up' | 'down'
+  bottom: number
+  top: number
+  /** Below zero when it gives money back. */
+  cost: number
+  cutOffRooms: number
+  refusal?: string
+}
+
+/** The same as pulling the ends of a lift in the tower, for the keyboard. */
+export function useEndMoves(detail: () => ShaftDetail) {
+  const { game } = useUi()
+  const status = useStatus()
+  const quoted = shallowRef<EndMove[]>([])
+  /** Asked once already: it cuts off some rooms. */
+  const confirming = ref<string>()
+  let lastQuote = 0
+
+  async function quote(end: ShaftEnd, direction: 'up' | 'down'): Promise<EndMove> {
+    const { id: shaft, bottom, top, shaftKind } = detail()
+    const step = stopStep(shaftKind)
+    const from = end === 'top' ? top : bottom
+    const floor = direction === 'up' ? (Math.floor(from / step) + 1) * step : (Math.ceil(from / step) - 1) * step
+    const ends = { bottom, top, [end]: floor }
+    const isStretched = ends.top - ends.bottom > top - bottom
+    const { cost, error, cutOffRooms } = await game.quote({ type: 'resizeShaft', shaft, ...ends })
+    const isUnderHalls = shaftKind === 'express' && floor < 0
+    const reason = error === 'invalid-shaft' && isStretched ? SHAFT_LIMIT_RULE : error && ERROR_TEXTS[error]
+    // The money changes all the time: it is compared later.
+    const refusal = isUnderHalls ? HALL_FLOOR_RULE : error === 'not-enough-money' ? undefined : reason
+    return { id: `${end}-${direction}`, end, direction, ...ends, cost, cutOffRooms, refusal }
+  }
+
+  watch(() => [detail().id, detail().bottom, detail().top, game.building.value, status.value.star], async () => {
+    confirming.value = undefined
+    const number = ++lastQuote
+    const moves = await Promise.all([quote('top', 'down'), quote('top', 'up'), quote('bottom', 'down'), quote('bottom', 'up')])
+    if (number === lastQuote) quoted.value = moves
+  }, { immediate: true })
+
+  return {
+    confirming,
+    moves: computed(() => quoted.value.map((move) => ({
+      ...move, refusal: move.refusal ?? (move.cost > 0 && move.cost > status.value.money ? ERROR_TEXTS['not-enough-money'] : undefined),
+    }))),
+    async apply({ id, bottom, top, cutOffRooms }: EndMove): Promise<void> {
+      if (cutOffRooms > 0 && confirming.value !== id) {
+        confirming.value = id
+        return
+      }
+      await game.command({ type: 'resizeShaft', shaft: detail().id, bottom, top })
     },
   }
 }

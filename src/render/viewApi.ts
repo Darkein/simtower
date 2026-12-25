@@ -84,9 +84,39 @@ export interface Placement {
   topFloor: number
   cost: number
   error?: CommandError
+  /** Nobody could go there: no elevator serves this floor. */
+  isOutOfReach?: boolean
   /** Sentence for the player: the floors, then the price or the reason why it is impossible. */
   text: string
   canConfirm: boolean
+}
+
+export type ShaftEnd = 'top' | 'bottom'
+
+export interface HoveredShaft {
+  shaft: number
+  /** Set when a press would grab it. */
+  end?: ShaftEnd
+}
+
+/** A lift while the player pulls one of its ends. Its floors are those it would have. */
+export interface PulledShaft {
+  shaft: number
+  end: ShaftEnd
+  bottom: number
+  top: number
+  isChanged: boolean
+  /** An express lift would not stop at this end yet. */
+  isWithoutHall: boolean
+  /** Why the end cannot follow the pointer further. */
+  limit?: string
+  /** Below zero when it gives money back. */
+  cost: number
+  error?: CommandError
+  /** Rooms that nobody could reach any more. */
+  cutOffRooms: number
+  /** Released, but some rooms would be cut off: the player has to say so. */
+  isConfirming?: boolean
 }
 
 /** Positions on a plan drawn by `drawPlan`, in CSS pixels of its canvas. */
@@ -138,6 +168,8 @@ export interface ViewApi {
   /** One group per kind that has problems, in the order of PROBLEM_KINDS. */
   readonly problems: Readonly<ShallowRef<ProblemGroup[]>>
   showProblem(problem: Problem): void
+  /** Lights up a room, a shaft or stairs for a moment, after a success. */
+  glow(target: Target): void
   /** Set it when the interface writes its own labels beside the tower in the far view: the numbers in the tower go away. */
   hasOwnFarLabels: boolean
 
@@ -163,6 +195,11 @@ export interface ViewApi {
   /** Builds or demolishes. Resolves to false when it was refused. */
   confirmGhost(): Promise<boolean>
   cancelGhost(): void
+  /** The lift under the mouse. */
+  readonly hoveredShaft: Readonly<ShallowRef<HoveredShaft | undefined>>
+  readonly pulledShaft: Readonly<ShallowRef<PulledShaft | undefined>>
+  /** The answer when the pulled lift waits for a confirmation. */
+  answerPull(isAccepted: boolean): void
   /** Screen area of the ghost. */
   ghostRect(): ScreenRect | undefined
 

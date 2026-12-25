@@ -141,28 +141,49 @@ export class Building {
     return { kind: 'stairs', id: this.stairs.length - 1 }
   }
 
-  checkExtension(shaft: Shaft, bottom: number, top: number): CommandError | undefined {
-    if (bottom > shaft.bottom || top < shaft.top || top - bottom > SHAFTS[shaft.kind].maxSpan) return 'invalid-shaft'
-    const { width } = SHAFTS[shaft.kind]
-    if (bottom < shaft.bottom) {
-      const error = this.checkArea({ x: shaft.x, width, bottom, top: shaft.bottom - 1 })
-      if (error) return error
-    }
-    return top > shaft.top ? this.checkArea({ x: shaft.x, width, bottom: shaft.top + 1, top }) : undefined
+  checkResize(shaft: Shaft, bottom: number, top: number): CommandError | undefined {
+    const { width, maxSpan } = SHAFTS[shaft.kind]
+    if (top - bottom < 1 || top - bottom > maxSpan) return 'invalid-shaft'
+    const { x } = shaft
+    return (
+      this.checkArea({ x, width, bottom, top: Math.min(top, shaft.bottom - 1) }) ??
+      this.checkArea({ x, width, bottom: Math.max(bottom, shaft.top + 1), top })
+    )
   }
 
-  extensionCost(shaft: Shaft, bottom: number, top: number): number {
+  /** Base price of the floors added to a shaft, with their slabs, and of the floors taken away. */
+  resizeValues(shaft: Shaft, bottom: number, top: number): { added: number; removed: number } {
     const { width, costPerFloor } = SHAFTS[shaft.kind]
-    const addedLevels = top - bottom - (shaft.top - shaft.bottom)
-    return addedLevels * costPerFloor + this.missingSlabCells({ x: shaft.x, width, bottom, top }) * SLAB_COST_PER_CELL
+    const kept = Math.max(0, Math.min(top, shaft.top) - Math.max(bottom, shaft.bottom) + 1)
+    const slabs = this.missingSlabCells({ x: shaft.x, width, bottom, top }) * SLAB_COST_PER_CELL
+    return {
+      added: (top - bottom + 1 - kept) * costPerFloor + slabs,
+      removed: (shaft.top - shaft.bottom + 1 - kept) * costPerFloor,
+    }
   }
 
-  extend(shaft: Shaft, bottom: number, top: number): void {
-    this.occupy({ x: shaft.x, width: SHAFTS[shaft.kind].width, bottom, top }, USED)
+  resize(shaft: Shaft, bottom: number, top: number): void {
+    const { width } = SHAFTS[shaft.kind]
+    const isShorter = bottom > shaft.bottom || top < shaft.top
+    this.occupy({ x: shaft.x, width, bottom: shaft.bottom, top: shaft.top }, FREE)
+    this.occupy({ x: shaft.x, width, bottom, top }, USED)
+    if (isShorter) this.dropBareSlabs()
     shaft.bottom = bottom
     shaft.top = top
+    shaft.skippedLevels = shaft.skippedLevels.filter((level) => level >= bottom && level <= top)
     this.refreshServedLevels(shaft)
     this.version++
+  }
+
+  /** Above and under everything that stands, the slabs that only carried a shaft go with it. */
+  private dropBareSlabs(): void {
+    const isBare = (level: number) => !this.cells.subarray(level * this.size.width, (level + 1) * this.size.width).includes(USED)
+    const drop = (level: number) => {
+      this.slabStart[level] = this.size.width
+      this.slabEnd[level] = 0
+    }
+    for (let level = this.levels - 1; level > this.groundLevel && isBare(level); level--) drop(level)
+    for (let level = 0; level < this.groundLevel && isBare(level); level++) drop(level)
   }
 
   /** Price paid for the item itself, without slabs. */
@@ -196,6 +217,7 @@ export class Building {
 
   refreshServedLevels(shaft: Shaft): void {
     if (shaft.isDemolished) return
+    shaft.served.fill(0)
     for (let level = shaft.bottom; level <= shaft.top; level++) {
       const canServe = shaft.kind === 'standard' || this.isHallLevel(level)
       shaft.served[level] = canServe && !shaft.skippedLevels.includes(level) ? 1 : 0

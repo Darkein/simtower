@@ -19,10 +19,13 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
-const { spec, name, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
+const { spec, name, about, subtitle, floorNumber, incident, closedText, project, refund } = useRoom(() => detail)
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
+/** Short, the sheet shows one thing to do: repair, or else the price. The noise is a matter of mood. */
+const hasProblem = computed(() => incident.value !== undefined || closedText.value !== undefined || !detail.isReachable)
+const isMoodShown = computed(() => !hasProblem.value || incident.value?.sign === 'noise')
 const isNoisy = computed(() => detail.factors.some(({ cause }) => cause === 'noise'))
 function showNoise(): void {
   game.openPanel('views')
@@ -45,10 +48,10 @@ function showNoise(): void {
         <DemolishRow v-if="refund !== undefined && !isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />
       </template>
       <template v-else>
-        <MoodBlock :detail="detail" is-short />
+        <MoodBlock v-if="isMoodShown" :detail="detail" is-short />
         <RoomProblems :detail="detail" is-short />
-        <PriceChoice v-if="spec.income > 0" :detail="detail" is-short />
-        <p v-if="spec.income === 0" class="second"><FineText :text="about" /></p>
+        <PriceChoice v-if="spec.income > 0 && !hasProblem" :detail="detail" is-short />
+        <p v-if="spec.income === 0 && !hasProblem" class="second"><FineText :text="about" /></p>
       </template>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>
@@ -58,6 +61,8 @@ function showNoise(): void {
 </template>
 
 <style scoped>
-.stack { display: grid; gap: 9px; }
+.stack { display: grid; gap: 7px; }
+.short .stack :deep(.urgent) { min-height: 44px; }
+.short .stack :deep(.urgent .digits) { --t: 28px; }
 .link { justify-self: start; }
 </style>

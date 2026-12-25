@@ -53,13 +53,15 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 .compact .price { --t: 38px !important; }
 .compact .window { height: 68px; }
 
-.phone .card { width: auto; padding: 5px 5px 8px; translate: none; }
-.phone .card > :not(.window) { margin-left: 5px; }
-.phone .window { height: 48px; }
-.phone .name { font-size: 19px; margin-top: 7px; }
-.phone .card > .price { --t: 30px; margin: 3px 0 7px 5px; }
-.phone .pair { grid-template-columns: 67px 1fr; font-size: var(--t-legend); }
-.phone .per-floor { font-stretch: 85%; margin-bottom: 4px; letter-spacing: -.01em; white-space: normal; }
-.phone .per-floor .digits { --t: 20px; }
-.phone .closed { width: auto; padding: 0 4px; align-self: center; }
+/* Low cards: the picture beside the name and the price. The drawer writes the demand of the chosen one below. */
+.phone .card { width: auto; height: 58px; padding: 4px; translate: none; grid-template: 1fr 1fr / 50px minmax(0, 1fr); column-gap: 8px; align-content: stretch; }
+.phone .card > :not(.window) { margin: 0; }
+.phone .window { grid-row: 1 / 3; height: 50px; }
+.phone .name { align-self: end; font-size: 18px; }
+.phone .card > .price { --t: 24px; margin: 0; padding-top: 3px; }
+.phone .pair, .phone .per-floor { display: none; }
+.phone .missing { inset: 0; padding: 0 2px; display: grid; place-items: center; font-size: 14px; font-stretch: 80%; line-height: 1; background: #150c07b8; }
+.phone .closed { width: auto; height: 58px; grid-template: 1fr 1fr / 28px minmax(0, 1fr); gap: 0 6px; padding: 0 4px; font-size: 14px; line-height: 1.1; }
+.phone .closed .icon { grid-row: 1 / 3; align-self: center; width: 26px !important; height: 26px !important; }
+.phone .closed .title { align-self: end; font-size: 18px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

@@ -5,7 +5,7 @@ const DAY = { from: at(6, 45), to: at(19, 30) }
 
 /** Asked for before they are needed: a panel never waits for its picture when the day breaks. */
 export function loadMaterials(time: 'day' | 'night'): void {
-  for (const name of ['walnut', 'walnut-flat', 'leather', 'paper']) new Image().src = `./ui/${name}-${time}.webp`
+  for (const name of ['walnut', 'walnut-flat', 'leather', 'paper']) new Image().src = new URL(`./materials/${name}-${time}.webp`, import.meta.url).href
 }
 
 /** Walnut, leather and paper follow the hour of the game. */

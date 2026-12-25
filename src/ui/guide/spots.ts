@@ -1,0 +1,119 @@
+import { NOISE_CELLS } from '../../data/balance.ts'
+import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
+import { GUIDE_GOALS, type GuideStep } from '../../data/guide.ts'
+import { heightOf } from '../../sim/building.ts'
+import type { BuildingView, DemandView, ShaftView } from '../../worker/protocol.ts'
+
+/** A place to build, in cells and floors. */
+export interface Spot {
+  x: number
+  width: number
+  bottomFloor: number
+  topFloor: number
+}
+
+interface Block {
+  x: number
+  end: number
+  bottom: number
+  top: number
+  isLoud: boolean
+}
+
+/** Farther from the elevator, people would walk too much. */
+const FARTHEST_CELLS = 24
+
+function blocksOf({ rooms, shafts, stairs }: BuildingView): Block[] {
+  return [
+    ...rooms.map(({ type, x, level }) => ({ x, end: x + ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1, isLoud: ROOMS[type].noise !== 'low' })),
+    ...shafts.map(({ kind, x, bottom, top }) => ({ x, end: x + SHAFTS[kind].width, bottom, top, isLoud: false })),
+    ...stairs.map(({ x, bottom }) => ({ x, end: x + STAIRS.width, bottom, top: bottom + 1, isLoud: false })),
+  ]
+}
+
+function isFree(blocks: Block[], x: number, width: number, bottom: number, top: number): boolean {
+  return blocks.every((block) => block.x >= x + width || block.end <= x || block.bottom > top || block.top < bottom)
+}
+
+/** Cafés and shops are heard a few cells away, and right above and below. */
+function isQuiet(blocks: Block[], x: number, width: number, level: number): boolean {
+  return blocks.every(({ isLoud, x: start, end, bottom, top }) => {
+    const margin = bottom <= level && top >= level ? NOISE_CELLS : 0
+    return !isLoud || bottom > level + 1 || top < level - 1 || start >= x + width + margin || end <= x - margin
+  })
+}
+
+export function tallestLift({ shafts, size }: BuildingView): ShaftView | undefined {
+  return shafts.filter(({ bottom, top }) => bottom <= size.basements && top > size.basements).sort((one, two) => two.top - one.top)[0]
+}
+
+function spotForLift(building: BuildingView): Spot | undefined {
+  const { basements, width: ground } = building.size
+  const { width } = SHAFTS.standard
+  const hall = building.rooms.find(({ type, level }) => type === 'hall' && level === basements)
+  if (!hall) return undefined
+  const blocks = blocksOf(building)
+  for (let away = 0; away < FARTHEST_CELLS; away++) {
+    for (const x of [hall.x - width - away, hall.x + ROOMS.hall.width + away]) {
+      if (x < 0 || x + width > ground || !isFree(blocks, x, width, basements, basements + GUIDE_GOALS.liftFloor)) continue
+      return { x, width, bottomFloor: 0, topFloor: GUIDE_GOALS.liftFloor }
+    }
+  }
+  return undefined
+}
+
+/** The free place nearest to the elevator, on the first of these floors that has one. A quiet place comes first. */
+function spotForRoom(building: BuildingView, room: RoomType, floors: number[], needsQuiet: boolean): Spot | undefined {
+  const lift = tallestLift(building)
+  if (!lift) return undefined
+  const { basements, width: ground } = building.size
+  const { width } = ROOMS[room]
+  const blocks = blocksOf(building)
+  const served = floors.filter((floor) => lift.served[floor + basements])
+  for (const isStrict of needsQuiet ? [true, false] : [false]) {
+    for (const floor of served) {
+      const level = floor + basements
+      for (let away = 0; away < FARTHEST_CELLS; away++) {
+        for (const x of [lift.x - width - away, lift.x + SHAFTS[lift.kind].width + away]) {
+          const isInside = x >= 0 && x + width <= ground
+          if (isInside && isFree(blocks, x, width, level, level) && (!isStrict || isQuiet(blocks, x, width, level))) return { x, width, bottomFloor: floor, topFloor: floor }
+        }
+      }
+    }
+  }
+  return undefined
+}
+
+const upFrom = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+
+/** Where Odette would build this room: clients at the bottom, travellers at the top, homes in the calm. */
+export function spotForNew(room: RoomType, building: BuildingView): Spot | undefined {
+  const top = (tallestLift(building)?.top ?? 0) - building.size.basements
+  const { use } = ROOMS[room]
+  if (use === 'client') return spotForRoom(building, room, upFrom(0, top), false)
+  if (use === 'service') return spotForRoom(building, room, upFrom(1, top), false)
+  return spotForRoom(building, room, use === 'hotel' ? upFrom(1, top).reverse() : [...upFrom(2, top), 1], ROOMS[room].noise === 'low')
+}
+
+export const ROOM_OF_STEP: Partial<Record<GuideStep, RoomType>> = { tenants: 'office', cafe: 'cafe', janitor: 'janitor', hotel: 'hotelRoom' }
+
+/** Before the second star: rooms worth advising, all open from the start. */
+const ADVISED_ROOMS: RoomType[] = ['office', 'apartment', 'hotelRoom', 'shop', 'cafe', 'studio']
+/** The population counts a quarter of the visitors. */
+const PEOPLE_PER_CLIENT = 1 / 4
+
+/** The room that would bring the most people for its price, among those that lack places. */
+export function roomToAdvise(demand: DemandView[]): RoomType | undefined {
+  const gains = demand.filter(({ type }) => ADVISED_ROOMS.includes(type)).map(({ type, wanted, offered }) => {
+    const { capacity, cost, use } = ROOMS[type]
+    const people = Math.min(capacity, wanted - offered) * (use === 'client' ? PEOPLE_PER_CLIENT : 1)
+    return { type, people, gain: people / cost }
+  })
+  return gains.filter(({ people }) => people >= 1).sort((one, two) => two.gain - one.gain)[0]?.type
+}
+
+/** Where Odette would build what the step asks for. */
+export function spotFor(step: GuideStep, building: BuildingView): Spot | undefined {
+  const room = ROOM_OF_STEP[step]
+  return step === 'lift' ? spotForLift(building) : room && spotForNew(room, building)
+}

@@ -1,67 +1,51 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatMoney, formatSigned } from '../../data/texts.ts'
+import { formatMoney } from '../../data/texts.ts'
 import { useStatus, useUi } from '../context.ts'
-import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import ClockFace from '../parts/ClockFace.vue'
 import DigitText from '../parts/DigitText.vue'
-import FineText from '../parts/FineText.vue'
+import { useShownMoney } from '../guide/celebrations.ts'
 import { useSummary } from '../summary.ts'
-import { useWholeTower } from '../wholeTower.ts'
 
-/** Two lines: the hour, the money, and one key for the reputation and the aim. */
+/** One thin line: the hour, the money, the reputation. A touch opens the rest. */
 const { game, view, vCover } = useUi()
 const status = useStatus()
-const { clock, day, weather, dailyResult, reputation, aim } = useSummary()
-const { toggle } = useWholeTower()
+const { clock, day, weather, reputation, aim } = useSummary()
+/** Climbs when a gain arrives. */
+const money = useShownMoney()
 /** What would be left once the ghost is built. */
 const left = computed(() => {
   const placement = view.placement.value
   return placement?.command && placement.canConfirm ? status.value.money - placement.cost : undefined
 })
-const result = computed(() => dailyResult.value ?? 0)
-const LONG_MONEY = 10_000_000
+const label = computed(() => [
+  `Jour ${day.value}, ${clock.value}`, formatMoney(status.value.money), reputation.value ? `réputation ${reputation.value} sur 5` : 'pas encore d’avis', weather.value?.name, aim.value.title, 'Voir les détails',
+].filter(Boolean).join('. '))
 </script>
 
 <template>
-  <header v-cover="'top'" class="walnut flat header">
-    <ClockFace :tick="status.tick" />
-    <p><DigitText :text="clock" :size="34" data-test="clock" /><span class="soft" data-test="day">Jour {{ day }}</span></p>
-    <p>
-      <DigitText :text="formatMoney(status.money)" :size="Math.abs(status.money) >= LONG_MONEY ? 25 : 29" class="money" data-test="money" />
-      <span v-if="left !== undefined">Reste <b>{{ formatMoney(left) }}</b></span>
-      <span v-else :class="result < 0 ? 'loss-on-wood' : result > 0 ? 'gain' : 'soft'">{{ formatSigned(result) }}&nbsp;€ par jour</span>
-    </p>
-    <button class="aim" data-test="open-goals" :aria-expanded="game.ui.panel === 'goals'" :aria-label="`${reputation ? `Réputation ${reputation} sur 5` : `Réputation, pas encore d’avis`}. ${aim.title}. Voir les objectifs`" @click="game.openPanel(game.ui.panel === 'goals' ? undefined : 'goals')">
-      <span class="fame"><template v-if="reputation"><DigitText :text="reputation" :size="30" />Réputation</template><template v-else>Pas encore d’avis</template></span>
-      <span class="target" data-test="goal-title"><FineText :text="aim.short" /><AppIcon name="right" :size="11" /></span>
+  <header v-cover="'top'" class="walnut flat">
+    <button data-test="open-goals" :aria-expanded="game.ui.panel === 'goals'" :aria-label="label" @click="game.openPanel(game.ui.panel === 'goals' ? undefined : 'goals')">
+      <span class="hour"><ClockFace :tick="status.tick" /><DigitText :text="clock" data-test="clock" /></span>
+      <DigitText :text="formatMoney(money)" :class="{ 'loss-on-wood': money < 0 }" data-test="money" />
+      <span v-if="left !== undefined" class="left">Reste <b>{{ formatMoney(left) }}</b></span>
+      <span v-else class="fame"><AppIcon v-if="weather" :name="weather.icon" :size="20" data-test="weather" /><template v-if="reputation"><DigitText :text="reputation" />sur 5</template><AppIcon name="down" :size="16" /></span>
     </button>
-    <p v-if="weather" class="weather" :title="weather.about" data-test="weather"><AppIcon :name="weather.icon" :size="20" />{{ layout.isLandscape ? weather.name : weather.short }}</p>
-    <button v-if="layout.isLandscape" class="button whole" data-test="whole-tower" :aria-pressed="view.isWholeTower.value" @click="toggle"><AppIcon name="tower" /><span>Tour<br />entière</span></button>
   </header>
 </template>
 
 <style scoped>
-header.header { position: absolute; inset: 0 0 auto; z-index: 2; height: var(--head); padding: calc(var(--safe-top) + 3px) calc(8px + var(--safe-right)) 0 calc(9px + var(--safe-left)); display: grid; grid-template-columns: 36px auto auto 1fr; grid-template-rows: 46px; column-gap: 7px; white-space: nowrap; background: var(--header-glow), var(--walnut-flat) 0 0 / 1300px 300px; }
-.clock-face { width: 36px; height: 36px; margin-top: 2px; }
-p:not(.weather) { display: grid; align-content: start; gap: 5px; }
-.header .digits { line-height: 26px; }
-p > span:not(.digits), .target { font-size: 14px; line-height: 14px; font-stretch: 86%; }
-b { font-weight: 600; }
-.aim { justify-self: end; display: grid; align-content: start; justify-items: end; gap: 5px; height: 46px; padding: 0 1px 0 3px; border-radius: var(--radius); }
-.fame { display: flex; align-items: baseline; gap: 5px; height: 26px; font-size: 14px; line-height: 26px; font-weight: 600; font-stretch: 86%; }
-.target { display: flex; align-items: center; color: var(--lamp); font-weight: 600; }
-.weather { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; height: 18px; font-size: 15px; line-height: 18px; font-weight: 600; overflow: hidden; }
-.weather .icon { color: var(--lamp); }
-.whole { gap: 7px; padding: 0 6px; font-size: 15px; line-height: 1.1; justify-self: end; }
-.whole .icon { color: var(--lamp); }
-.landscape header.header { right: var(--bar); padding: 4px 6px 0 calc(47px + var(--safe-left)); grid-template-columns: 38px auto auto auto 1fr auto; column-gap: 14px; }
-.landscape p:not(.weather), .landscape .aim { gap: 2px; }
-.landscape .weather { grid-column: 5; height: 44px; }
-.landscape .whole { grid-column: 6; }
-.narrow header.header { column-gap: 5px; padding-left: 5px; padding-right: 5px; grid-template-columns: 30px auto auto 1fr; }
-.narrow .clock-face { width: 30px; height: 30px; margin-top: 5px; }
-.narrow .header .digits { --t: 28px !important; }
-.narrow .header .money { --t: 25px !important; }
+header { position: absolute; inset: 0 0 auto; z-index: 2; height: var(--head); padding-top: var(--safe-top); background: var(--header-glow), var(--walnut-flat) 0 0 / 1300px 300px; box-shadow: 0 1px #160c07, 0 2px 6px #0006; }
+/* Taller than what it shows, for the finger. */
+button { width: 100%; height: 44px; padding: 0 calc(8px + var(--safe-right)) 4px calc(8px + var(--safe-left)); display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.digits { --t: 27px; padding-top: 2px; }
+.hour, .fame { display: flex; align-items: center; gap: 6px; }
+.clock-face { width: 28px; height: 28px; }
+.fame, .left { font-size: 14px; font-stretch: 90%; }
+.fame .icon { color: var(--lamp); }
+.landscape header { right: auto; border-radius: 0 0 var(--radius-l) 0; }
+.landscape button { gap: 20px; }
+.narrow button { gap: 5px; }
+.narrow .digits { --t: 25px; }
 </style>

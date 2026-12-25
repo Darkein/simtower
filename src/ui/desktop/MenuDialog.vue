@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import InstallButton from '../content/InstallButton.vue'
 import SaveList from '../content/SaveList.vue'
 import SettingsForm from '../content/SettingsForm.vue'
 import { useUi } from '../context.ts'
+import GuideMenuItem from '../guide/GuideMenuItem.vue'
 import DeskDialog from './DeskDialog.vue'
 
 const { game } = useUi()
@@ -16,10 +18,11 @@ const SHORTCUTS = [
   <DeskDialog label="Menu" title="Menu" :width="1180">
     <div class="parts">
       <div><h2>Sauvegardes</h2><SaveList /></div>
-      <div><h2>Réglages</h2><SettingsForm /></div>
+      <div><h2>Réglages</h2><SettingsForm /><GuideMenuItem class="guide" /></div>
       <div><h2>Raccourcis</h2><dl><div v-for="[keys, effect] in SHORTCUTS" :key="keys"><dt>{{ keys }}</dt><dd>{{ effect }}</dd></div></dl></div>
     </div>
     <footer>
+      <InstallButton class="install" />
       <button class="button outlined" data-test="show-title" @click="game.showTitle()">Écran d’accueil</button>
       <button class="button major medium" data-test="close-menu" @click="game.ui.dialog = undefined">Fermer</button>
     </footer>
@@ -34,6 +37,8 @@ dl div + div { border-top: 1px solid var(--paper-line); }
 dt { font-weight: 700; }
 dd { color: var(--second); }
 footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--gold); }
+.install { margin-right: auto; width: 220px; }
 footer .button { flex: 0 0 220px; }
+.guide { margin-top: 14px; }
 .compact .parts { gap: 28px; }
 </style>

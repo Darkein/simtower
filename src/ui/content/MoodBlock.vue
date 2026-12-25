@@ -46,7 +46,11 @@ li.nothing { display: block; padding-top: 8px; }
 .phone li, .phone li:first-child { min-height: 30px; grid-template-columns: 42px 1fr; gap: 8px; font-size: 16px; font-weight: 500; }
 .phone li:first-child .digits { --t: 27px; }
 .phone .short { margin-top: 0; }
-.short .value { --t: 48px; }
-.short .title { margin-bottom: 2px; }
-.short :deep(.gauge) { height: 20px; margin: 4px 1px; }
+.short p { gap: 10px; }
+.phone .short .value { --t: 36px; }
+.phone .short .title { font-size: 21px; margin: 0; }
+.short .title + .second { display: none; }
+.short .cause { grid-auto-flow: column; align-items: center; gap: 7px; font-size: 15px; }
+.short .cause .digits { --t: 26px !important; }
+.short :deep(.gauge) { height: 14px; margin: 5px 1px 4px; }
 </style>

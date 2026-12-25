@@ -21,11 +21,12 @@ defineProps<{ floor?: string; icon?: IconName }>()
 .digits { --t: 84px; margin-bottom: 13px; }
 .digits.long { --t: 62px; margin-bottom: 20px; }
 .icon { width: 58px; height: 58px; margin-bottom: 16px; }
-.phone .key-tag { width: 60px; height: 54px; margin-top: 14px; }
-.phone .string { left: 18px; top: -20px; }
-.phone .digits { --t: 38px; margin-bottom: 7px; }
-.phone .digits.long { --t: 34px; margin-bottom: 9px; }
-.phone .icon { width: 30px; height: 30px; margin-bottom: 7px; }
+.phone .key-tag { width: 48px; height: 46px; margin-top: 9px; background: radial-gradient(circle at 50% 8px, #e3d3b0 0 2.6px, #0000 3.2px), var(--leather) 0 0 / 256px; }
+.phone .key-tag::after { inset: 3px; }
+.phone .string { left: 12px; top: -20px; }
+.phone .digits { --t: 32px; margin-bottom: 6px; }
+.phone .digits.long { --t: 27px; margin-bottom: 8px; }
+.phone .icon { width: 25px; height: 25px; margin-bottom: 6px; }
 .phone .unfolded .key-tag { width: 76px; height: 78px; margin-top: 15px; }
 .phone .unfolded .string { left: 26px; top: -18px; }
 .phone .unfolded .digits { --t: 58px; margin-bottom: 10px; }

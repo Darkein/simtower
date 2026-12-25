@@ -414,7 +414,7 @@ export class Bot {
     const { building } = this.world
     if (this.spendable < worksPrice(40_000, this.world.star)) return true
     return shafts.map((shaft) => this.simulation.apply({
-      type: 'extendShaft', shaft: shaft.id, bottom: bottom ?? building.toFloor(shaft.bottom), top: top ?? building.toFloor(shaft.top),
+      type: 'resizeShaft', shaft: shaft.id, bottom: bottom ?? building.toFloor(shaft.bottom), top: top ?? building.toFloor(shaft.top),
     })).some((error) => !error)
   }
 

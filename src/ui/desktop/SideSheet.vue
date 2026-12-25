@@ -17,10 +17,12 @@ const { game, vCover } = useUi()
       <button class="button bare close" aria-label="Fermer" data-test="close-sheet" @click="game.select(undefined)"><AppIcon name="close" /></button>
     </header>
     <div class="body scrolls"><slot /></div>
+    <footer v-if="$slots.foot"><slot name="foot" /></footer>
   </aside>
 </template>
 
 <style scoped>
+footer { flex: none; margin: 0 22px; padding-bottom: 8px; border-top: 1px solid var(--paper-line); }
 .sheet { position: absolute; right: 86px; top: 12px; z-index: 2; width: 322px; max-height: calc(100% - 24px); display: flex; flex-direction: column; }
 .sheet.wide { width: 744px; }
 header { position: relative; flex: none; display: grid; grid-template-columns: auto 1fr; gap: 15px; align-items: center; margin: 0 22px; padding-bottom: 15px; border-bottom: 4px double var(--gold); }

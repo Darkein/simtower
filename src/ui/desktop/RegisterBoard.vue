@@ -4,6 +4,7 @@ import { ROOMS } from '../../data/catalog.ts'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
 import { useUi } from '../context.ts'
+import PastRequests from '../guide/PastRequests.vue'
 import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
 import RegisterTabs from './RegisterTabs.vue'
 
@@ -35,6 +36,7 @@ function showRoom({ room, key }: ReviewCard): void {
         <RequestTicket v-for="card in column" :key="card.id" :card="card" :is-chosen="card.id === chosen" @answer="(accept) => answer(card.id, accept)" @show="emit('showRequest', card)" />
       </div>
       <p v-if="cards.length === 0" class="paper empty">Rien pour le moment.</p>
+      <PastRequests />
     </div>
     <div v-else class="paper reviews scrolls" role="tabpanel">
       <p v-if="reviews.length === 0">Les premiers avis arrivent après une journée de visites.</p>

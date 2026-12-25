@@ -4,6 +4,7 @@ import { ROOMS } from '../../data/catalog.ts'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
 import { useUi } from '../context.ts'
+import PastRequests from '../guide/PastRequests.vue'
 import { layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -18,16 +19,12 @@ import FoldedTicket from './FoldedTicket.vue'
 const { game, view, lookAt } = useUi()
 const { cards, reviews, answer } = useRequests()
 const { canChoosePolicy, canTakeLoan, loanText, openPolicies, takeLoan } = useOffers()
-const isUnfolded = ref(game.ui.panel === 'reviews')
+const isUnfolded = ref(false)
 const openedCard = ref<number>()
 const opened = computed(() => (cards.value.some(({ id }) => id === openedCard.value) ? openedCard.value : cards.value[0]?.id))
 const chosenReview = ref<string>()
 const areRequests = computed(() => game.ui.panel === 'requests')
 
-function showReviews(): void {
-  game.openPanel('reviews')
-  isUnfolded.value = true
-}
 function showPlace({ x, level }: RequestCard): void {
   isUnfolded.value = false
   if (x !== undefined && level !== undefined) lookAt(() => view.centerOn(x, level))
@@ -47,8 +44,8 @@ function showRoom({ room, key }: ReviewCard): void {
     <template #head>
       <div class="heads">
         <div class="tabs" role="tablist">
-          <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" :size="30" /></button>
-          <button class="tab" role="tab" data-test="tab-reviews" :aria-selected="!areRequests" @click="showReviews">Avis</button>
+          <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" :size="25" /></button>
+          <button class="tab" role="tab" data-test="tab-reviews" :aria-selected="!areRequests" @click="game.openPanel('reviews')">Avis</button>
         </div>
         <FoldButton v-if="!layout.isLandscape" v-model="isUnfolded" folded-label="Agrandir" />
       </div>
@@ -62,6 +59,7 @@ function showRoom({ room, key }: ReviewCard): void {
           <FoldedTicket v-else :card="card" @click="openedCard = card.id" />
         </template>
         <p v-if="cards.length === 0" class="empty">Rien pour le moment.</p>
+        <PastRequests />
       </template>
       <template v-else>
         <p v-if="reviews.length === 0" class="empty">Les premiers avis arrivent après une journée de visites.</p>
@@ -75,11 +73,11 @@ function showRoom({ room, key }: ReviewCard): void {
 </template>
 
 <style scoped>
-.heads { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 6px 12px 0; }
+.heads { display: flex; align-items: center; justify-content: space-between; height: 50px; padding: 6px 8px 0; }
 .tabs { display: flex; }
-.tab { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font: 400 var(--t-title)/1 var(--title); border-radius: var(--radius); }
-.tab[aria-selected='true'] { font-size: 28px; color: var(--lamp); }
-.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; padding: 6px 18px 22px; }
+.tab { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font: 400 22px/1 var(--title); border-radius: var(--radius); }
+.tab[aria-selected='true'] { font-size: 25px; color: var(--lamp); }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 4px 12px 14px; }
 .offer { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 14px; font-weight: 600; }
 .offer .star { width: 18px; height: 18px; color: #8a5a14; }
 .offer .icon:last-child:not(.star) { margin-left: auto; }

@@ -40,8 +40,14 @@ interface Marks {
   farShare: number
 }
 
+/** How long a part of the tower shines after a success. */
+const GLOW_MS = 2600
+const GLOW_BEATS = 3
+
 export interface GhostMark extends ScreenRect {
   kind: 'build' | 'refused' | 'demolish'
+  /** The part of a lift that would go away. */
+  removed?: ScreenRect
 }
 
 /** Frames, signs, views, selection and ghosts: all that the player reads on the tower. In art pixels, with lines of constant width on screen. */
@@ -51,6 +57,8 @@ export class MarksView {
   hasOwnFarLabels = false
   private readonly frames = new Layer(true)
   private readonly signs = new Layer(true)
+  private readonly glow = new Graphics()
+  private glowing: { area: ScreenRect; since: number } | undefined
   private readonly choice = new Graphics()
   private readonly refusal = new TilingSprite({ texture: hatchTexture(), width: 1, height: 1 })
   /** Which corner holds the sign of each problem: it only moves when somebody stands there. */
@@ -58,7 +66,7 @@ export class MarksView {
 
   constructor() {
     this.refusal.tint = 0xdc3a1c
-    this.container.addChild(this.frames.container, this.refusal, this.choice, this.signs.container)
+    this.container.addChild(this.glow, this.frames.container, this.refusal, this.choice, this.signs.container)
   }
 
   /** To call only when something changed: problems, view levels or zoom. */
@@ -199,6 +207,7 @@ export class MarksView {
     this.refusal.visible = false
     if (selected) this.drawSolidFrame(selected, SIGN_COLORS.lamp, line)
     if (!ghost) return
+    if (ghost.removed) this.drawCondemned(ghost.removed, line)
     if (ghost.kind === 'build') this.drawDashedFrame(ghost, SIGN_COLORS.line, line * 2)
     if (ghost.kind === 'refused') {
       this.choice.rect(ghost.x, ghost.y, ghost.width, ghost.height).fill({ color: SIGN_COLORS.outline, alpha: 0.45 })
@@ -208,9 +217,35 @@ export class MarksView {
       this.drawSolidFrame(ghost, SIGN_COLORS.alert, line)
     }
     if (ghost.kind !== 'demolish') return
-    this.choice.rect(ghost.x, ghost.y, ghost.width, ghost.height).fill({ color: SIGN_COLORS.outline, alpha: 0.68 })
-    this.drawCross(ghost, line)
+    this.drawCondemned(ghost, line)
     this.drawDashedFrame(ghost, SIGN_COLORS.lamp, line * 2.5)
+  }
+
+  private drawCondemned(area: ScreenRect, line: number): void {
+    this.choice.rect(area.x, area.y, area.width, area.height).fill({ color: SIGN_COLORS.outline, alpha: 0.68 })
+    this.drawCross(area, line)
+  }
+
+  startGlow(area: ScreenRect, now: number): void {
+    this.glowing = { area, since: now }
+  }
+
+  isGlowing(now: number): boolean {
+    return this.glowing !== undefined && now - this.glowing.since < GLOW_MS
+  }
+
+  /** A warm light that beats three times, or stays still when the player wants no motion. */
+  showGlow(now: number, zoom: number, hasMotion: boolean): void {
+    this.glow.clear()
+    if (!this.glowing || !this.isGlowing(now)) return
+    const { area: { x, y, width, height }, since } = this.glowing
+    const share = (now - since) / GLOW_MS
+    const beat = hasMotion ? (1 - share) * Math.abs(Math.cos(share * GLOW_BEATS * Math.PI)) : 0.6
+    this.glow.rect(x, y, width, height).fill({ color: SIGN_COLORS.lamp, alpha: 0.55 * beat })
+    for (const [ring, distance] of [4, 9, 15].entries()) {
+      const away = (distance * (hasMotion ? 1 + share : 1)) / zoom
+      this.glow.rect(x - away, y - away, width + away * 2, height + away * 2).stroke({ color: SIGN_COLORS.lamp, width: (6 - ring) / zoom, alpha: (0.9 - ring * 0.28) * beat })
+    }
   }
 
   private drawSolidFrame({ x, y, width, height }: ScreenRect, color: string, line: number): void {

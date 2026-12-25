@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useStatus, useUi } from '../context.ts'
+import AppIcon from '../parts/AppIcon.vue'
+
+/** Only right after some works, while the game is paused. An elevator just pulled can be undone a little longer. */
+const { game } = useUi()
+const status = useStatus()
+const canUndo = computed(() => status.value.undoable === 'any-time' || (status.value.undoable === 'in-pause' && game.ui.speed === 0))
+</script>
+
+<template>
+  <button v-if="canUndo" class="leather undo" data-test="undo" @click="game.command({ type: 'undo' })"><AppIcon name="undo" :size="20" />Défaire</button>
+</template>
+
+<style scoped>
+.undo { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; font-weight: 600; font-size: 15px; border-radius: 22px; box-shadow: inset 0 0 0 1px #d9b26f99, 0 0 0 1px #14060d, 0 2px 6px #0008; }
+.icon { color: var(--lamp); }
+</style>

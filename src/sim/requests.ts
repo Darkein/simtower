@@ -1,13 +1,15 @@
 import { DIRTY_FROM, MAINTAINED_BREAKDOWN_PERCENT, TECHNICAL_ROOM_CARS } from '../data/balance.ts'
 import { PUBLICS, roomSpec, type Public } from '../data/catalog.ts'
 import { FIGURE_BONUS, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
+import { QUIET_DAYS, guideStepIndex } from '../data/guide.ts'
 import {
   ATTENDANCE_REWARD_PERCENT, CROWD_VISITORS, DEMANDS, DEMAND_DAYS, DESIRES, DESIRES_PER_CYCLE, DESIRE_DAYS, DESIRE_MIN_PEOPLE,
   DESIRE_REWARD_DAYS, GOALS, INCIDENTS, MAX_ACTIVE_REQUESTS, MOOD_REWARD, OPPORTUNITIES, REQUEST_COOLDOWN_DAYS, REQUEST_HOURS,
   REQUEST_INTERVAL, REWARD_DAYS, STORY_DAYS, STORY_DELAY_DAYS, STORY_RETRY_DAYS, TROUBLE_MOOD, URGENT_FIX_MINUTES, opportunity,
-  type DemandTemplate, type DesireTemplate, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
+  type DemandTemplate, type DesireTemplate, type Goal, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
 } from '../data/requests.ts'
 import type { Room } from './building.ts'
+import type { Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
 import { createGoal, isGoalDone, pickOne, type Details } from './goals.ts'
 import { NOBODY, Role } from './people.ts'
@@ -18,7 +20,7 @@ import type { Traffic } from './traffic.ts'
 import type { World } from './world.ts'
 
 const DESIRE_TIME = at(7)
-const NEVER = -1
+const REMEMBERED_REQUESTS = 8
 
 const usedRooms = (world: World) => world.building.rooms.filter(isRoomUsed)
 const locationOf = (room: Room | undefined): Details | undefined => room && { room: room.id, level: room.level }
@@ -31,31 +33,36 @@ export const isAnswered = (world: World, request: Request): boolean =>
 /** Called several times per hour: closes finished requests, then maybe opens a new one. */
 export function runRequests(world: World, traffic: Traffic): void {
   for (const request of [...world.requests]) {
-    const { expiresAt } = request
     if (isAnswered(world, request)) succeed(world, request)
-    else if (expiresAt !== NEVER && expiresAt <= world.tick) expire(world, request)
+    else if (request.expiresAt <= world.tick) expire(world, request)
   }
   world.effects = world.effects.filter(({ until }) => until > world.tick)
   world.loudLevels = world.loudLevels.filter(({ until }) => until > world.tick)
   const time = timeOfDay(world.tick)
-  if (time === DESIRE_TIME && dayOf(world.tick) % DAYS_PER_CYCLE === 0) openDesires(world)
+  if (time === DESIRE_TIME && dayOf(world.tick) % DAYS_PER_CYCLE === 0 && !isLearning(world)) openDesires(world)
   if (world.requests.filter(({ kind }) => kind !== 'desire').length >= MAX_ACTIVE_REQUESTS) return
   if (openStory(world)) return
   const isTooSoon = world.requests.length > 0 && (world.tick < world.nextRequestTick || dayOf(world.tick) === 0)
-  if (isTooSoon || time < at(REQUEST_HOURS.from) || time >= at(REQUEST_HOURS.to)) return
+  if (isTooSoon || isLearning(world) || time < at(REQUEST_HOURS.from) || time >= at(REQUEST_HOURS.to)) return
   openEvent(world, traffic)
+}
+
+function isLearning({ guide, tick }: World): boolean {
+  return guide !== undefined && !guide.isStopped && guide.step < guideStepIndex('requests') && dayOf(tick) < QUIET_DAYS
 }
 
 function openStory(world: World): boolean {
   if (world.requests.some(({ kind }) => kind === 'story')) return false
   for (const figure of world.figures) {
+    // Odette has the guide.
+    if (figure.name === 'odette') continue
     const { star, day } = FIGURE_SPECS[figure.name]
     const isEarly = figure.nextStepAt > world.tick || star > world.star || day > dayOf(world.tick)
     if (figure.step >= STORY_STEPS || isEarly) continue
     const template = `${figure.name}${figure.step + 1}` as StoryTemplate
     const details = createGoal(world, GOALS[template].goal, true)
     if (!details) continue
-    open(world, 'story', template, details, figure.name === 'odette' ? undefined : STORY_DAYS)
+    open(world, 'story', template, details, STORY_DAYS)
     return true
   }
   return false
@@ -76,14 +83,20 @@ function openDesires(world: World): void {
   }
 }
 
+const isReadyIn = (world: World) => (template: RequestTemplate) =>
+  (world.templateReadyAt[template] ?? 0) <= world.tick && world.requests.every((request) => request.template !== template)
+
+export function openDemand(world: World): Request | undefined {
+  const demands = (Object.keys(DEMANDS) as DemandTemplate[]).filter(isReadyIn(world))
+  return openFirstPossible(world, 'demand', demands, (template) => createGoal(world, DEMANDS[template].goal, false))
+}
+
 function openEvent(world: World, traffic: Traffic): void {
-  const isReady = (template: RequestTemplate) =>
-    (world.templateReadyAt[template] ?? 0) <= world.tick && world.requests.every((request) => request.template !== template)
-  const demands = (Object.keys(DEMANDS) as DemandTemplate[]).filter(isReady)
+  const isReady = isReadyIn(world)
   const incidents = world.requests.some(({ kind }) => kind === 'incident') ? [] : (Object.keys(INCIDENTS) as IncidentTemplate[]).filter(isReady)
   const opportunities = (Object.keys(OPPORTUNITIES) as OpportunityTemplate[]).filter(isReady)
   const kinds: (() => Request | undefined)[] = [
-    () => openFirstPossible(world, 'demand', demands, (template) => createGoal(world, DEMANDS[template].goal, false)),
+    () => openDemand(world),
     () => openFirstPossible(world, 'incident', incidents, (template) => prepareIncident(world, template)),
     () => openFirstPossible(world, 'opportunity', opportunities, (template) => prepareOpportunity(world, template)),
   ]
@@ -113,14 +126,13 @@ function daysOf(template: RequestTemplate): number {
   return isGoalTemplate(template) ? (GOALS[template].days ?? DEMAND_DAYS) : 1
 }
 
-/** Opens a request; it never expires without a number of days. */
-function open(world: World, kind: RequestKind, template: RequestTemplate, details: Details, days: number | undefined): Request {
+function open(world: World, kind: RequestKind, template: RequestTemplate, details: Details, days: number): Request {
   const isDesire = kind === 'desire'
   const spec = isGoalTemplate(template) ? GOALS[template] : undefined
   const money = kind === 'opportunity' ? opportunity(template as OpportunityTemplate).money : (spec?.money ?? 0)
   const request: Request = {
     id: world.nextRequestId++, template, kind, public: spec?.public, createdAt: world.tick,
-    expiresAt: days === undefined ? NEVER : world.tick + days * TICKS_PER_DAY,
+    expiresAt: world.tick + days * TICKS_PER_DAY,
     isAccepted: false, room: -1, shaft: -1, level: -1, amount: 0,
     cost: kind === 'incident' ? INCIDENTS[template as IncidentTemplate].cost : 0,
     reward: {
@@ -144,6 +156,10 @@ const close = (world: World, request: Request) => {
   world.requests = world.requests.filter((other) => other !== request)
 }
 
+function remember(world: World, { id, template, kind, public: audience, reward }: Request, isDone: boolean): void {
+  world.closedRequests = [{ id, template, kind, public: audience, reward, tick: world.tick, isDone }, ...(world.closedRequests ?? [])].slice(0, REMEMBERED_REQUESTS)
+}
+
 function succeed(world: World, request: Request): void {
   const { money, mood, attendance, days } = request.reward
   const until = world.tick + days * TICKS_PER_DAY
@@ -152,14 +168,26 @@ function succeed(world: World, request: Request): void {
   if (attendance) world.effects.push({ kind: 'attendance', public: request.public, amount: attendance, until })
   if (request.kind === 'story') advanceStory(world, figureOf(world, request))
   close(world, request)
-  world.events.push({ type: 'success', template: request.template, money })
+  remember(world, request, true)
+  world.events.push({ type: 'success', request, target: answerOf(world, request) })
+}
+
+/** The room or the elevator that pleased them: the last one built, unless the request was about one in particular. */
+function answerOf(world: World, { template, room, shaft }: Request): Target | undefined {
+  if (!isGoalTemplate(template)) return undefined
+  const { goal }: { goal: Goal } = GOALS[template]
+  const types = goal.kind === 'near' ? [goal.wanted] : goal.kind === 'total' ? goal.rooms : 'room' in goal ? [goal.room] : []
+  const answer = world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && isReachable)
+  if (answer) return { kind: 'room', id: answer.id }
+  if (room !== -1) return { kind: 'room', id: room }
+  return shaft === -1 ? undefined : { kind: 'shaft', id: shaft }
 }
 
 const figureOf = (world: World, { template }: Request): FigureProgress => world.figures.find(({ name }) => template.startsWith(name))!
 
 function advanceStory(world: World, figure: FigureProgress): void {
   figure.step++
-  figure.nextStepAt = world.tick + (figure.name === 'odette' ? 0 : STORY_DELAY_DAYS * TICKS_PER_DAY)
+  figure.nextStepAt = world.tick + STORY_DELAY_DAYS * TICKS_PER_DAY
   if (figure.step === STORY_STEPS) world.bonuses.push(figure.name)
 }
 
@@ -167,6 +195,10 @@ function expire(world: World, request: Request): void {
   if (request.template === 'brokenCar') world.building.shafts[request.shaft].brokenCars = 0
   if (request.kind === 'story') figureOf(world, request).nextStepAt = world.tick + STORY_RETRY_DAYS * TICKS_PER_DAY
   close(world, request)
+  // An incident that ends is no failure.
+  if (request.kind === 'incident') return
+  remember(world, request, false)
+  world.events.push({ type: 'expired', request })
 }
 
 function prepareIncident(world: World, template: IncidentTemplate): Details | undefined {

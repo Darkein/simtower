@@ -102,8 +102,23 @@ export class Sound {
         this.strike('epiano', 311, 0.2, 0.17, 0.4)
         this.strike('epiano', 156, 0.2, 0.12, 0.4)
         break
+      // The stamp on the paper, then the bells of the till.
       case 'success':
-        ;[523, 659, 784].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.09, 0.14))
+        this.thud(120, 0.14)
+        ;[659, 784, 1047].forEach((frequency, index) => this.strike('vibes', frequency, 0.16 + index * 0.09, 0.14))
+        this.strike('bell', 2093, 0.5, 0.06, 0.8)
+        break
+      case 'guideStep':
+        this.thud(120, 0.14)
+        ;[523, 659, 784, 1047].forEach((frequency, index) => this.strike('celesta', frequency, 0.16 + index * 0.08, 0.13))
+        this.strike('epiano', 262, 0.4, 0.07, 1)
+        break
+      case 'expired':
+        this.strike('epiano', 330, 0, 0.09, 0.4)
+        this.strike('epiano', 277, 0.22, 0.08, 0.6)
+        break
+      case 'guideNote':
+        ;[784, 1047].forEach((frequency, index) => this.strike('celesta', frequency, index * 0.12, 0.1))
         break
       case 'storm':
         this.slide(220, 330, 0, 0.9, 0.09)

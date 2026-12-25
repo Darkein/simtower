@@ -1,19 +1,22 @@
 import { reactive, shallowRef } from 'vue'
-import { REQUEST_TEXTS } from './data/requestTexts.ts'
-import { ERROR_TEXTS, STORM_TEXTS, formatMoney } from './data/texts.ts'
+import { ERROR_TEXTS, STORM_TEXTS } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
 import type { Vocation } from './data/policies.ts'
 import type { StressOptions } from './data/scenes.ts'
-import type { BuildCommand, Command, CommandError, Target } from './sim/commands.ts'
-import { fromSaveFile, toSaveFile, type SaveData } from './sim/save.ts'
+import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './sim/commands.ts'
+import { fromSaveFile, toSaveFile } from './sim/save.ts'
+import { TICKS_PER_DAY } from './sim/time.ts'
 import type { GameEvent } from './sim/world.ts'
 import { Sound } from './audio/sound.ts'
+import { celebrate, forgetCelebrations, openStarMoment, settleGains } from './ui/guide/celebrations.ts'
+import { ROOM_OF_STEP } from './ui/guide/spots.ts'
 import { settings } from './storage/settings.ts'
-import { readSave, writeSave, type SaveSlot, type SavedGame } from './storage/saves.ts'
+import { readSave, setAutoSaveAside, writeSave, type SaveSlot, type SavedGame, type SavedView } from './storage/saves.ts'
+import { storageName } from './storage/storageName.ts'
 import {
-  Snapshot, TICKS_PER_SECOND_AT_X1, type BuildingView, type DayMeasure, type FromWorker, type GameStatus, type Overlay, type ToWorker,
+  Snapshot, TICKS_PER_SECOND_AT_X1, type BuildingView, type DayMeasure, type FromWorker, type GameStatus, type Overlay, type StoreResult, type ToWorker,
 } from './worker/protocol.ts'
 
 export type Tool = { kind: 'room'; room: RoomType } | { kind: 'shaft'; shaft: ShaftKind } | { kind: 'stairs' } | { kind: 'demolish' }
@@ -27,7 +30,23 @@ export interface Notice {
 }
 
 const TOAST_MS = 4000
-const SAVE_DELAY_MS = 3000
+/** Actions that follow each other closely are saved together. */
+const SAVE_DELAY_MS = 1000
+const SAVE_INTERVAL_MS = 30_000
+const LAST_SAVE_MS = 150
+
+/** The worker dies with the page: this leaves it the time to write the last save. */
+function holdPage(): void {
+  const end = performance.now() + LAST_SAVE_MS
+  while (performance.now() < end);
+}
+
+/** When a tab has started to play. The number decides between two that start together. */
+interface Turn {
+  at: number
+  number: number
+}
+const isLater = (one: Turn, two: Turn) => one.at > two.at || (one.at === two.at && one.number > two.number)
 
 /** Links the simulation worker, the display and the panels. */
 export class Game {
@@ -38,13 +57,20 @@ export class Game {
     tool: undefined as Tool | undefined,
     selected: undefined as Target | undefined,
     overlay: 'none' as Overlay,
-    dialog: 'title' as Dialog | undefined,
+    /** Missing at first, while the last game is looked for. */
+    dialog: undefined as Dialog | undefined,
     panel: undefined as Panel | undefined,
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
-    hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean } | undefined,
+    hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
     toasts: [] as Notice[],
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
+    /** A game that has just been opened waits for the player. */
+    isBack: false,
+    /** Another tab plays: this one no longer saves. */
+    isElsewhere: false,
+    /** The last game could not be opened. */
+    isSaveDamaged: false,
   })
   readonly sound = new Sound()
   previous: Snapshot | undefined
@@ -53,7 +79,11 @@ export class Game {
   peopleCount = 0
   tickReceivedAt = 0
   ticksPerSecond = 0
-  onStarted: (() => void) | undefined
+  onStarted: ((isLoaded: boolean) => void) | undefined
+  /** Set by main.ts: where the player looks. */
+  readView: () => SavedView = () => ({ x: 0, level: 0, zoom: 1, isWholeTower: false })
+  /** Where the player was looking in the game that starts. */
+  startView: SavedView | undefined
   onEvent: ((event: GameEvent) => void) | undefined
   private readonly worker = new Worker(new URL('./worker/simWorker.ts', import.meta.url), { type: 'module' })
   private readonly answers = new Map<number, (message: FromWorker) => void>()
@@ -61,16 +91,45 @@ export class Game {
   private speedBeforePause = 1
   private saveTimer: number | undefined
   private onLoaded: ((isLoaded: boolean) => void) | undefined
+  /** From the start of a game until its first status. */
+  private isStarting = false
+  private hasSaveFailed = false
+  private isStorageKept = false
+  private turn: Turn | undefined
+  private readonly otherTabs = new BroadcastChannel(storageName('tower-game'))
 
   constructor() {
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data)
+    // The last tab that starts to play goes on alone.
+    this.otherTabs.onmessage = ({ data }: MessageEvent<Turn>) => this.turn && isLater(data, this.turn) && this.leaveToOtherTab()
     document.addEventListener('visibilitychange', () => document.hidden && void this.saveAuto())
+    window.addEventListener('pagehide', ({ persisted }) => {
+      void this.saveAuto()
+      if (!persisted && this.status.value) holdPage()
+    })
+    setInterval(() => this.ui.speed > 0 && void this.saveAuto(), SAVE_INTERVAL_MS)
     window.addEventListener('popstate', () => this.goBack())
   }
 
+  /** Straight back to the last game, or to the title when there is none. */
+  async resume(): Promise<void> {
+    try {
+      const saved = await readSave('auto')
+      if (saved && (await this.load(saved))) return
+      if (saved) await setAutoSaveAside(saved)
+      this.ui.isSaveDamaged = saved !== undefined
+    } catch {
+      this.ui.isSaveDamaged = true
+    }
+    this.ui.dialog = 'title'
+  }
+
   async newGame(place: PlaceId): Promise<void> {
-    await this.keepAsPrevious(await this.latestSave())
-    this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial })
+    const left = await this.latestSave()
+    await this.keepAsPrevious(left)
+    this.startView = undefined
+    this.speedBeforePause = 1
+    this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial, autoSavedAt: left?.savedAt })
   }
 
   startStress(stress: StressOptions): void {
@@ -78,11 +137,16 @@ export class Game {
   }
 
   /** Resolves to false when the save is damaged; the current game is then untouched. */
-  async load(data: SaveData, checksum: string): Promise<boolean> {
+  async load({ data, checksum, view, speed = 1 }: Pick<SavedGame, 'data' | 'checksum' | 'view' | 'speed'>): Promise<boolean> {
     const left = await this.latestSave()
-    this.send({ type: 'loadGame', data, checksum })
+    this.startView = view
+    this.send({ type: 'loadGame', data, checksum, autoSavedAt: left?.savedAt })
     const isLoaded = await new Promise<boolean>((resolve) => (this.onLoaded = resolve))
-    if (isLoaded && left?.checksum !== checksum) await this.keepAsPrevious(left)
+    if (isLoaded) this.speedBeforePause = speed
+    if (isLoaded && left?.checksum !== checksum) {
+      await this.keepAsPrevious(left)
+      await this.saveAuto()
+    }
     return isLoaded
   }
 
@@ -92,18 +156,24 @@ export class Game {
     return readSave('auto').catch(() => undefined)
   }
 
-  /** The next automatic save will not erase it. */
+  /** The next automatic save will not erase it. A game of a few hours does not take the place of a real tower. */
   private async keepAsPrevious(left: SavedGame | undefined): Promise<void> {
-    if (left) await writeSave('previous', left).catch(() => this.toastSaveFailure())
+    if (!left) return
+    const kept = await readSave('previous').catch(() => undefined)
+    if (kept && left.summary.tick < TICKS_PER_DAY && kept.summary.tick > left.summary.tick) return
+    await writeSave('previous', left).catch(() => this.toastSaveFailure())
   }
 
   async command(command: Command): Promise<CommandError | undefined> {
+    if (this.ui.isElsewhere) return 'unavailable'
     const answer = await this.ask((id) => ({ type: 'command', id, command }))
     const error = answer.type === 'commandResult' ? answer.error : undefined
     if (error) {
       this.toast(ERROR_TEXTS[error], true)
       this.sound.refuse()
     } else {
+      // Odette's own notes are no sign that the player has started again.
+      if (command.type !== 'seeSight' && command.type !== 'guide') this.ui.isBack = false
       this.saveTimer ??= window.setTimeout(() => {
         this.saveTimer = undefined
         void this.saveAuto()
@@ -112,9 +182,9 @@ export class Game {
     return error
   }
 
-  async quote(command: BuildCommand): Promise<{ cost: number; error: CommandError | undefined }> {
+  async quote(command: BuildCommand | ResizeCommand): Promise<Quote> {
     const answer = await this.ask((id) => ({ type: 'quote', id, command }))
-    return answer.type === 'quoted' ? answer : { cost: 0, error: undefined }
+    return answer.type === 'quoted' ? answer : { cost: 0, error: undefined, cutOffRooms: 0 }
   }
 
   async advise(shaft: number): Promise<void> {
@@ -125,21 +195,38 @@ export class Game {
   }
 
   async save(slot: SaveSlot): Promise<void> {
-    const saved = await this.capture()
-    if (!saved) return
-    try {
-      await writeSave(slot, saved)
-      if (slot !== 'auto') this.toast('Partie sauvegardée.')
-    } catch {
-      this.toastSaveFailure()
-    }
+    if ((await this.store(slot)) === 'stored') this.toast('Partie sauvegardée.')
+    else this.toastSaveFailure()
+  }
+
+  private async store(slot: SaveSlot): Promise<StoreResult> {
+    const speed = this.ui.speed || this.speedBeforePause
+    const answer = await this.ask((id) => ({ type: 'store', id, slot, view: this.readView(), speed }))
+    return answer.type === 'stored' ? answer.result : 'failed'
   }
 
   /** An empty ground must not erase the last tower. */
-  private async saveAuto(): Promise<void> {
+  async saveAuto(): Promise<void> {
     const building = this.building.value
     const isEmpty = !building || building.rooms.length + building.shafts.length + building.stairs.length <= 1
-    if (!isEmpty) await this.save('auto')
+    if (isEmpty || this.ui.isElsewhere) return
+    const result = await this.store('auto')
+    if (result === 'stored') this.keepStorage()
+    if (result === 'newer') this.leaveToOtherTab()
+    if (result === 'failed' && !this.hasSaveFailed) this.toastSaveFailure()
+    this.hasSaveFailed = result === 'failed'
+  }
+
+  /** The browser must not erase the games when it lacks room. */
+  private keepStorage(): void {
+    if (this.isStorageKept || !('storage' in navigator)) return
+    this.isStorageKept = true
+    void navigator.storage.persist()
+  }
+
+  private leaveToOtherTab(): void {
+    this.setSpeed(0)
+    this.ui.isElsewhere = true
   }
 
   private toastSaveFailure(): void {
@@ -147,20 +234,19 @@ export class Game {
   }
 
   async exportFile(): Promise<void> {
-    const saved = await this.capture()
-    if (!saved) return
+    const saved = await this.ask((id) => ({ type: 'save', id }))
+    if (saved.type !== 'saved') return
     const url = URL.createObjectURL(new Blob([toSaveFile(saved.data, saved.checksum)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `tour-jour-${Math.floor(saved.summary.tick / 1440) + 1}.json`
+    link.download = `tour-jour-${Math.floor(this.tick / 1440) + 1}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
 
   async importText(text: string): Promise<boolean> {
     try {
-      const { data, checksum } = fromSaveFile(text)
-      if (await this.load(data, checksum)) return true
+      if (await this.load(fromSaveFile(text))) return true
     } catch {
       // The message below covers both a foreign file and a damaged one.
     }
@@ -179,8 +265,10 @@ export class Game {
   private onDayMeasured: ((measure: DayMeasure) => void) | undefined
 
   setSpeed(speed: number): void {
+    if (this.ui.isElsewhere && speed > 0) return
     if (this.ui.speed > 0) this.speedBeforePause = this.ui.speed
     this.ui.speed = speed
+    if (speed > 0) this.ui.isBack = false
     this.setTicksPerSecond(speed * TICKS_PER_SECOND_AT_X1)
   }
 
@@ -264,17 +352,10 @@ export class Game {
     return new Promise((resolve) => this.answers.set(id, resolve))
   }
 
-  private async capture(): Promise<SavedGame | undefined> {
-    const status = this.status.value
-    const answer = await this.ask((id) => ({ type: 'save', id }))
-    if (answer.type !== 'saved' || !status) return undefined
-    const { tick, star, money, population, place } = status
-    return { data: answer.data, checksum: answer.checksum, savedAt: Date.now(), summary: { tick, star, money, population, place } }
-  }
-
   private receive(message: FromWorker): void {
     switch (message.type) {
       case 'started':
+        forgetCelebrations()
         this.previous = undefined
         this.current = undefined
         this.ui.selected = undefined
@@ -282,9 +363,13 @@ export class Game {
         this.ui.panel = settings.isRequestBoardOpen ? 'requests' : undefined
         this.setOverlay('none')
         this.holdBackKey()
-        this.onLoaded?.(true)
-        this.onLoaded = undefined
-        this.onStarted?.()
+        this.isStarting = true
+        this.ui.isElsewhere = false
+        this.ui.isSaveDamaged = false
+        this.onStarted?.(message.isLoaded)
+        this.ui.isBack = message.isLoaded
+        this.turn = { at: Date.now(), number: Math.random() }
+        this.otherTabs.postMessage(this.turn)
         break
       case 'loadFailed':
         this.onLoaded?.(false)
@@ -303,6 +388,11 @@ export class Game {
         break
       case 'status':
         this.status.value = message.status
+        if (this.isStarting) {
+          this.isStarting = false
+          this.onLoaded?.(true)
+          this.onLoaded = undefined
+        }
         for (const event of message.status.events) this.react(event)
         break
       case 'dayMeasured':
@@ -316,18 +406,20 @@ export class Game {
 
   private finish(): void {
     settings.finishedTowers++
+    settleGains()
     this.setSpeed(0)
     this.ui.dialog = 'finished'
   }
 
   private react(event: GameEvent): void {
-    this.sound.play(event)
-    if (event.type === 'dayEnd') void this.saveAuto()
-    if (event.type === 'success') {
-      const result = event.money > 0 ? `+${formatMoney(event.money)}` : 'c’est fait !'
-      this.toast(`« ${REQUEST_TEXTS[event.template].title} » : ${result}`)
+    // The room that Odette asked for is built: the same one again, still in hand, would hide what she says next.
+    if (event.type === 'guideStep' && this.ui.tool && (event.step === 'lift' || ROOM_OF_STEP[event.step])) this.openPanel(undefined)
+    if (event.type === 'success' || event.type === 'expired' || event.type === 'guideStep') {
+      celebrate(event)
+      return
     }
-    if (event.type === 'star') this.toast(`${event.star}e étoile obtenue ! De nouvelles pièces s’ouvrent, et les travaux coûtent plus cher.`)
+    this.sound.play(event)
+    if (event.type === 'star') openStarMoment(event.star)
     if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
     if (event.type === 'finished') this.finish()
     if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)

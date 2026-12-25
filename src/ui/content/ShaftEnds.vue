@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { atFloor, cutOffText, floorName, formatMoney } from '../../data/texts.ts'
+import type { ShaftDetail } from '../../worker/protocol.ts'
+import AppIcon from '../parts/AppIcon.vue'
+import { useEndMoves, type EndMove } from '../shafts.ts'
+
+/** The height of a lift, with buttons: the same as pulling its ends in the tower. */
+const { detail } = defineProps<{ detail: ShaftDetail }>()
+const { moves, confirming, apply } = useEndMoves(() => detail)
+
+const isLonger = ({ end, direction }: EndMove) => (end === 'top') === (direction === 'up')
+const ends = computed(() => (['top', 'bottom'] as const).map((end) => {
+  const own = moves.value.filter((move) => move.end === end)
+  return { end, name: end === 'top' ? 'En haut' : 'En bas', floor: detail[end], moves: own, refusal: own.find(isLonger)?.refusal }
+}))
+const priceOf = ({ cost }: EndMove) => (cost < 0 ? `${formatMoney(-cost)} rendus` : formatMoney(cost))
+const labelOf = (move: EndMove) => `${isLonger(move) ? 'Prolonger' : 'Raccourcir'} jusqu’${atFloor(move[move.end])}, ${move.refusal ?? priceOf(move)}`
+/** What one more and one less floor cost, once each. */
+const prices = computed(() => {
+  const [longer, shorter] = [moves.value.find((move) => isLonger(move) && !move.refusal), moves.value.find((move) => !isLonger(move) && !move.refusal)]
+  return [longer && `Prolonger : ${formatMoney(longer.cost)}`, shorter && `Raccourcir : +${formatMoney(-shorter.cost)}`].filter((text) => text !== undefined)
+})
+const doubtful = computed(() => moves.value.find(({ id }) => id === confirming.value))
+</script>
+
+<template>
+  <div class="section">
+    <p class="title">Hauteur</p>
+    <div v-for="{ end, name, floor, moves: own, refusal } in ends" :key="end" class="end" role="group" :aria-label="name">
+      <span><b>{{ name }}</b><span class="second">{{ floorName(floor) }}</span></span>
+      <button v-for="move in own" :key="move.id" class="button outlined" :aria-label="labelOf(move)" :title="labelOf(move)" :data-test="`move-${move.id}`" :disabled="Boolean(move.refusal)" @click="apply(move)"><AppIcon :name="move.direction" /></button>
+      <span v-if="refusal" class="second refusal">{{ refusal }}</span>
+    </div>
+    <p class="second prices"><span v-for="price in prices" :key="price">{{ price }}</span></p>
+    <template v-if="doubtful">
+      <p class="doubt loss" role="alert">{{ cutOffText(doubtful.cutOffRooms) }}</p>
+      <button class="button destructive wide" data-test="move-confirm" @click="apply(doubtful)">Raccourcir quand même</button>
+    </template>
+    <p class="second hint">Tu peux aussi tirer ses deux bouts, directement dans la tour.</p>
+  </div>
+</template>
+
+<style scoped>
+.end { display: grid; grid-template-columns: 1fr 48px 48px; gap: 0 8px; align-items: center; min-height: 54px; padding: 3px 0; }
+.end + .end { border-top: 1px solid var(--paper-line); }
+.end b, .end .second { display: block; line-height: 1.2; }
+.end .refusal { grid-column: 1 / -1; margin: 1px 0 4px; }
+.end .button { padding: 0; }
+.prices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 6px; }
+.doubt { margin-top: 10px; font-weight: 600; line-height: 1.25; }
+.destructive { margin-top: 8px; }
+.hint { margin-top: 7px; line-height: 1.25; }
+</style>

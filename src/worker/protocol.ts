@@ -6,14 +6,17 @@ import type { PlaceId } from '../data/places.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
-import type { BuildCommand, Command, CommandError, Priorities, Target, WorldSize } from '../sim/commands.ts'
+import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
+import type { GuideView } from '../sim/guide.ts'
 import type { MoodFactor } from '../sim/moods.ts'
+import type { Simulation } from '../sim/simulation.ts'
 import type { Condition } from '../sim/progress.ts'
-import type { Request } from '../sim/requestTypes.ts'
+import type { ClosedRequest, Request } from '../sim/requestTypes.ts'
 import type { SaveData } from '../sim/save.ts'
 import { MAX_SHAFTS } from '../sim/shaft.ts'
 import type { Season } from '../sim/weather.ts'
 import type { GameEvent, Ledger, Review } from '../sim/world.ts'
+import type { SaveSlot, SavedView } from '../storage/saves.ts'
 
 export const TICKS_PER_SECOND_AT_X1 = 4
 export const MAX_CARS_PER_SHAFT = 8
@@ -25,14 +28,18 @@ export const OVERLAYS = ['none', 'traffic', 'mood', 'noise', 'dirt'] as const
 export type Overlay = (typeof OVERLAYS)[number]
 
 export type ToWorker =
-  | { type: 'newGame'; seed: number; place: PlaceId; hasTutorial: boolean }
-  | { type: 'loadGame'; data: SaveData; checksum: string }
+  /** `autoSavedAt` is the date of the automatic save that this game will replace. */
+  | { type: 'newGame'; seed: number; place: PlaceId; hasTutorial: boolean; autoSavedAt: number | undefined }
+  | { type: 'loadGame'; data: SaveData; checksum: string; autoSavedAt: number | undefined }
   | { type: 'startStress'; seed: number; stress: StressOptions }
   | { type: 'setTicksPerSecond'; value: number }
   | { type: 'command'; id: number; command: Command }
-  | { type: 'quote'; id: number; command: BuildCommand }
+  | { type: 'quote'; id: number; command: BuildCommand | ResizeCommand }
   | { type: 'advise'; id: number; shaft: number }
+  /** Gives the game back, for a file. */
   | { type: 'save'; id: number }
+  /** Writes the game in the storage of the browser, without a stop for the display. */
+  | { type: 'store'; id: number; slot: SaveSlot; view: SavedView; speed: number }
   | { type: 'select'; target: Target | undefined }
   | { type: 'setOverlay'; overlay: Overlay }
   | { type: 'returnBuffer'; buffer: ArrayBuffer }
@@ -134,11 +141,16 @@ export interface GameStatus {
   policies: PolicyId[]
   availablePolicies: PolicyId[]
   canTakeLoan: boolean
-  canUndo: boolean
+  undoable: Simulation['undoable']
   ledgers: Ledger[]
   reviews: Review[]
   /** Those that still wait for an answer. */
   requests: Request[]
+  /** Answered while the game is paused: they pay once the time runs again. */
+  answeredRequests: Request[]
+  closedRequests: ClosedRequest[]
+  /** Missing when the game was started without Odette. */
+  guide: GuideView | undefined
   demand: DemandView[]
   unlocked: RoomType[]
   establishments: { key: string; room: number; rating: number; reviewCount: number; served: number }[]
@@ -161,6 +173,9 @@ export interface DayMeasure {
   maxMs: number
 }
 
+/** `newer`: another tab has gone further, its automatic save is left as it is. */
+export type StoreResult = 'stored' | 'newer' | 'failed'
+
 export type FromWorker =
   | { type: 'started'; isLoaded: boolean }
   | { type: 'loadFailed' }
@@ -168,9 +183,10 @@ export type FromWorker =
   | { type: 'tick'; tick: number; peopleCount: number; buffer: ArrayBuffer }
   | { type: 'status'; status: GameStatus }
   | { type: 'commandResult'; id: number; error: CommandError | undefined }
-  | { type: 'quoted'; id: number; cost: number; error: CommandError | undefined }
+  | ({ type: 'quoted'; id: number } & Quote)
   | { type: 'advised'; id: number; advice: Advice }
   | { type: 'saved'; id: number; data: SaveData; checksum: string }
+  | { type: 'stored'; id: number; result: StoreResult }
   | { type: 'dayMeasured'; measure: DayMeasure }
 
 const CAR_SLOTS = MAX_SHAFTS * MAX_CARS_PER_SHAFT

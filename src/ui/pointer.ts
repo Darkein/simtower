@@ -8,7 +8,8 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
-import { NEW_SHAFT_CARS } from './building.ts'
+import { NEW_SHAFT_CARS, isAreaFree } from './building.ts'
+import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
 
 const CLICK_TOLERANCE_PX = 5
 const TAP_TOLERANCE_PX = 10
@@ -21,8 +22,10 @@ const SNAP_OFFSETS = [0, -1, 1, -2, 2]
 const SEARCH_REACH = { cells: 14, floors: 8 }
 /** An elevator is of little use away from a hall: it rather goes to the side than up. */
 const SHAFT_FLOOR_WEIGHT = 15
+/** More than any distance searched: a floor that no elevator serves only comes last. */
+const OUT_OF_REACH_WEIGHT = 1000
 const KEY_MOVE_PX_PER_MS = 0.85
-/** A finger that brings the ghost this near the edge of the free area asks for what is beyond. */
+/** Pulling something this near the edge of the free area asks for what is beyond. */
 const EDGE_PX = 40
 const EDGE_MOVE_PX_PER_MS = 0.4
 const WHEEL_STEP = 1.35
@@ -37,8 +40,12 @@ interface Press extends Point {
   button: number
   time: number
   hasMoved: boolean
+  /** Where the pointer is now. */
+  at: Point
   /** The finger moves the ghost: by its middle, or by one end of a shaft. */
   grip?: Grip
+  /** Pulls the end of a lift already built. */
+  grabbed?: GrabbedEnd
 }
 
 /** Mouse, trackpad, fingers and keyboard on the tower: moving around, selecting, building. */
@@ -47,8 +54,10 @@ export class PointerControls {
   ghost: Ghost | undefined
   readonly input = ref<'mouse' | 'touch'>(matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
   readonly placement = shallowRef<Placement>()
+  readonly resizer: ShaftResizer
   private readonly game: Game
   private readonly camera: Camera
+  private readonly canvas: HTMLCanvasElement
   private pressed: Press | undefined
   private readonly fingers = new Map<number, Point>()
   private quoteNumber = 0
@@ -60,6 +69,8 @@ export class PointerControls {
   constructor(game: Game, camera: Camera, canvas: HTMLCanvasElement) {
     this.game = game
     this.camera = camera
+    this.canvas = canvas
+    this.resizer = new ShaftResizer(game, camera, (ghost) => (this.ghost = ghost))
     canvas.style.touchAction = 'none'
     canvas.addEventListener('pointerdown', (event) => {
       canvas.setPointerCapture(event.pointerId)
@@ -71,9 +82,14 @@ export class PointerControls {
     canvas.addEventListener('pointercancel', (event) => {
       this.fingers.delete(event.pointerId)
       this.pressed = undefined
+      this.resizer.clear()
       this.camera.hold(false)
     })
-    canvas.addEventListener('pointerleave', ({ pointerType }) => pointerType !== 'touch' && !this.placement.value && this.clearGhost())
+    canvas.addEventListener('pointerleave', ({ pointerType }) => {
+      if (pointerType === 'touch') return
+      this.resizer.hover(undefined)
+      if (!this.placement.value && !this.resizer.pulled.value) this.clearGhost()
+    })
     canvas.addEventListener('contextmenu', (event) => event.preventDefault())
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
     // Safari zooms the page with two fingers in spite of touch-action.
@@ -93,22 +109,43 @@ export class PointerControls {
     if (x || y) this.camera.moveBy(x * distance, y * distance)
   }
 
-  /** The view goes on while a finger holds the ghost against the edge. */
+  /** The view goes on while something is pulled against the edge. What was grabbed there already waits for a move towards it. */
   private moveAtEdge(elapsed: number): void {
     const { pressed, camera } = this
-    const [finger] = this.fingers.values()
-    if (!finger || !pressed?.grip || !pressed.hasMoved) return
+    if (!pressed?.hasMoved || !(pressed.grip || pressed.grabbed || this.isDrawing(pressed))) return
     const { x: left, y: top, width, height } = camera.freeArea
-    const x = Number(finger.x > left + width - EDGE_PX) - Number(finger.x < left + EDGE_PX)
-    const y = Number(finger.y > top + height - EDGE_PX) - Number(finger.y < top + EDGE_PX)
+    const { at } = pressed
+    // From 0, where the edge begins, to 1: the nearer, the faster.
+    const past = (depth: number, isTowards: boolean) => (isTowards ? Math.max(0, Math.min(1, depth / EDGE_PX)) : 0)
+    const x = pressed.grip !== 'whole' ? 0 : past(at.x - left - width + EDGE_PX, at.x > pressed.x) - past(left + EDGE_PX - at.x, at.x < pressed.x)
+    const y = past(at.y - top - height + EDGE_PX, at.y > pressed.y) - past(top + EDGE_PX - at.y, at.y < pressed.y)
     if (x === 0 && y === 0) return
     const distance = (EDGE_MOVE_PX_PER_MS * elapsed) / camera.zoom
     camera.moveBy(x * distance, y * distance)
-    this.dragGhost(pressed, camera.cellAt(finger.x, finger.y))
+    this.follow(pressed)
+  }
+
+  /** What is pulled goes under the pointer. */
+  private follow(pressed: Press): void {
+    const { x, y } = pressed.at
+    if (pressed.grabbed) this.resizer.pull(pressed.grabbed, y)
+    else if (pressed.grip) this.dragGhost(pressed, this.camera.cellAt(x, y))
+    else void this.preview(this.camera.cellAt(x, y), x, y)
+  }
+
+  private isDrawing({ button }: Press): boolean {
+    return this.input.value === 'mouse' && this.game.ui.tool?.kind === 'shaft' && button === 0
+  }
+
+  /** A press on the end of a lift only pulls it once it goes up or down: sideways, it moves the view. */
+  private startMove(pressed: Press, x: number, y: number): void {
+    pressed.hasMoved = true
+    if (Math.abs(x - pressed.x) > Math.abs(y - pressed.y)) pressed.grabbed = undefined
   }
 
   /** To call when another tool is chosen. On a touch screen the ghost appears at once, near the middle. */
   changeTool(): void {
+    this.resizer.clear()
     this.clearGhost()
     const { tool } = this.game.ui
     if (tool && tool.kind !== 'demolish' && this.input.value === 'touch') this.placeGhost()
@@ -127,8 +164,10 @@ export class PointerControls {
 
   private mouseDown({ offsetX: x, offsetY: y, button, timeStamp }: PointerEvent): void {
     this.input.value = 'mouse'
+    this.resizer.clear()
     if (this.placement.value) this.clearGhost()
-    this.pressed = { x, y, cell: this.camera.cellAt(x, y), button, time: timeStamp, hasMoved: false }
+    const grabbed = button === 0 ? this.resizer.endAt(x, y, 'mouse') : undefined
+    this.pressed = { x, y, at: { x, y }, cell: this.camera.cellAt(x, y), button, time: timeStamp, hasMoved: false, grabbed }
   }
 
   private mouseMove({ offsetX, offsetY, movementX, movementY, buttons }: PointerEvent): void {
@@ -138,19 +177,37 @@ export class PointerControls {
     }
     if (buttons === 0) this.pressed = undefined
     const { pressed } = this
-    if (pressed && Math.hypot(offsetX - pressed.x, offsetY - pressed.y) > CLICK_TOLERANCE_PX) pressed.hasMoved = true
-    const isDrawing = this.game.ui.tool?.kind === 'shaft' && pressed?.button === 0
-    if (pressed?.hasMoved && !isDrawing) {
+    if (pressed) pressed.at = { x: offsetX, y: offsetY }
+    if (pressed && !pressed.hasMoved && Math.hypot(offsetX - pressed.x, offsetY - pressed.y) > CLICK_TOLERANCE_PX) this.startMove(pressed, offsetX, offsetY)
+    if (!pressed) this.hoverShaft(offsetX, offsetY)
+    if (pressed?.hasMoved && pressed.grabbed) {
+      this.follow(pressed)
+      return
+    }
+    if (pressed?.hasMoved && !this.isDrawing(pressed)) {
       this.camera.moveBy(-movementX / this.camera.zoom, -movementY / this.camera.zoom)
       return
     }
     void this.preview(this.camera.cellAt(offsetX, offsetY), offsetX, offsetY)
   }
 
+  /** The cursor and the handles say that a lift can be pulled. */
+  private hoverShaft(x: number, y: number): void {
+    const { tool } = this.game.ui
+    const grabbed = this.resizer.endAt(x, y, 'mouse')
+    const target = tool ? undefined : this.targetAt(this.camera.cellAt(x, y))
+    this.resizer.hover(grabbed?.shaft ?? (target?.kind === 'shaft' ? target.id : undefined), grabbed?.end)
+    this.canvas.style.cursor = grabbed ? 'ns-resize' : ''
+  }
+
   private async mouseUp({ offsetX, offsetY }: PointerEvent): Promise<void> {
     const { pressed, game } = this
     this.pressed = undefined
     if (!pressed) return
+    if (pressed.grabbed && pressed.hasMoved) {
+      await this.resizer.drop()
+      return
+    }
     const { tool } = game.ui
     const cell = this.camera.cellAt(offsetX, offsetY)
     if (pressed.button === 2 && !pressed.hasMoved) {
@@ -160,7 +217,9 @@ export class PointerControls {
     }
     if (pressed.button !== 0 || (pressed.hasMoved && tool?.kind !== 'shaft')) return
     if (!tool) {
-      this.choose(cell)
+      // The machinery above a lift, and the edge of its handles, are out of its floors.
+      if (pressed.grabbed) game.select({ kind: 'shaft', id: pressed.grabbed.shaft })
+      else this.choose(cell)
       return
     }
     if (tool.kind === 'demolish') {
@@ -199,6 +258,9 @@ export class PointerControls {
   private selectNewestShaft(): void {
     const newest = this.game.building.value?.shafts.at(-1)
     this.game.setTool(undefined)
+    // With Odette, the sheet of the very first elevator would hide what she says next.
+    const { shafts = [] } = this.game.building.value ?? {}
+    if (shafts.length === 1 && this.game.status.value?.guide?.isStopped === false) return
     if (newest) this.game.select({ kind: 'shaft', id: newest.id })
   }
 
@@ -218,25 +280,28 @@ export class PointerControls {
     if (key === this.quotedCommand) return
     this.quotedCommand = key
     const number = ++this.quoteNumber
-    const { cost, error } = await game.quote(command)
+    const { cost, error, cutOffRooms } = await game.quote(command)
     if (number !== this.quoteNumber) return
     const isWaitingForDrag = command.type === 'buildShaft' && command.top === command.bottom
     this.ghost = { ...shapeOf(command), isAllowed: !error || isWaitingForDrag, room: command.type === 'buildRoom' ? command.room : undefined }
     const text = isWaitingForDrag ? `${floorName(command.bottom)} : Clique, puis glisse vers le haut.` : sentence(command, cost, error)
-    game.ui.hint = { text, isError: Boolean(error) && !isWaitingForDrag, x: screenX, y: screenY }
+    game.ui.hint = { text, isError: Boolean(error) && !isWaitingForDrag, isOutOfReach: cutOffRooms > 0, x: screenX, y: screenY }
   }
 
   /* ---- Fingers ---- */
 
   private touchDown({ pointerId, offsetX: x, offsetY: y, timeStamp }: PointerEvent): void {
     this.input.value = 'touch'
+    this.resizer.clear()
     this.fingers.set(pointerId, { x, y })
     if (this.fingers.size === 1) {
-      this.pressed = { x, y, cell: this.camera.cellAt(x, y), button: 0, time: timeStamp, hasMoved: false, grip: this.gripAt(x, y) }
+      const press = { x, y, at: { x, y }, cell: this.camera.cellAt(x, y), button: 0, time: timeStamp, hasMoved: false }
+      this.pressed = { ...press, grip: this.gripAt(x, y), grabbed: this.resizer.endAt(x, y, 'touch') }
       return
     }
     // A second finger: this is a pinch, never a tap nor a move of the ghost.
-    if (this.pressed) Object.assign(this.pressed, { hasMoved: true, grip: undefined })
+    if (this.pressed) Object.assign(this.pressed, { hasMoved: true, grip: undefined, grabbed: undefined })
+    this.resizer.clear()
     this.camera.hold(true)
   }
 
@@ -254,11 +319,12 @@ export class PointerControls {
     }
     const { pressed } = this
     if (!pressed) return
+    pressed.at = { x, y }
     if (!pressed.hasMoved) {
       if (Math.hypot(x - pressed.x, y - pressed.y) <= TAP_TOLERANCE_PX) return
-      pressed.hasMoved = true
+      this.startMove(pressed, x, y)
     }
-    if (pressed.grip) this.dragGhost(pressed, this.camera.cellAt(x, y))
+    if (pressed.grip || pressed.grabbed) this.follow(pressed)
     else this.camera.moveBy((before.x - x) / this.camera.zoom, (before.y - y) / this.camera.zoom)
   }
 
@@ -268,6 +334,7 @@ export class PointerControls {
     this.camera.hold(false)
     const { pressed } = this
     this.pressed = undefined
+    if (pressed?.grabbed && pressed.hasMoved) void this.resizer.drop()
     if (!pressed || pressed.hasMoved || timeStamp - pressed.time > LONGEST_TAP_MS) return
     const cell = this.camera.cellAt(offsetX, offsetY)
     const { tool } = this.game.ui
@@ -376,14 +443,14 @@ export class PointerControls {
     if (!isInside) return
     const room = command.type === 'buildRoom' ? command.room : undefined
     const number = ++this.quoteNumber
-    const show = (cost: number, error: CommandError | undefined, isKnown: boolean) => {
+    const show = (cost: number, error: CommandError | undefined, isKnown: boolean, isOutOfReach = false) => {
       this.ghost = { ...shapeOf(command), isAllowed: !error, room }
-      this.placement.value = { command, bottomFloor, topFloor, cost, error, text: sentence(command, cost, error), canConfirm: isKnown && !error }
+      this.placement.value = { command, bottomFloor, topFloor, cost, error, isOutOfReach, text: sentence(command, cost, error), canConfirm: isKnown && !error }
     }
     const before = this.placement.value
     show(before?.cost ?? 0, before?.error, false)
-    const { cost, error } = await this.game.quote(command)
-    if (number === this.quoteNumber) show(cost, error, true)
+    const { cost, error, cutOffRooms } = await this.game.quote(command)
+    if (number === this.quoteNumber) show(cost, error, true, cutOffRooms > 0)
   }
 
   private markForDemolition(target: Target | undefined): void {
@@ -395,10 +462,11 @@ export class PointerControls {
     this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: DEMOLISH_TEXTS.about, canConfirm: true }
   }
 
-  /** The nearest free place that touches what is already built. */
+  /** The nearest free place that touches what is already built, on a floor where people can go if there is one. */
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
-    const { size, slabs } = this.game.building.value!
+    const { size, slabs, shafts } = this.game.building.value!
+    const isServed = (level: number) => level === size.basements || shafts.some(({ served }) => served[level])
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
     for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
@@ -410,8 +478,9 @@ export class PointerControls {
         const level = bottomFloor + size.basements
         const isPossible =
           bottomFloor >= -size.basements && reachesTop < size.floors && followsFloorRule(command) &&
-          this.isFree(left, width, bottomFloor, reachesTop) && (isBuilt(level, left, width) || isBuilt(level - 1, left, width) || isBuilt(level + 1, left, width))
-        const distance = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
+          isAreaFree(this.game.building.value!, left, width, bottomFloor, reachesTop) && (isBuilt(level, left, width) || isBuilt(level - 1, left, width) || isBuilt(level + 1, left, width))
+        const isUseless = tool?.kind === 'room' && !isServed(level)
+        const distance = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2) + (isUseless ? OUT_OF_REACH_WEIGHT : 0)
         if (isPossible && (!best || distance < best.distance)) best = { command, distance }
       }
     }
@@ -438,22 +507,8 @@ export class PointerControls {
 
   /** Slides an item by a few cells when that is enough to find a free place. */
   private snap(x: number, width: number, bottom: number, top: number): number {
-    const offset = SNAP_OFFSETS.find((candidate) => this.isFree(x + candidate, width, bottom, top))
+    const offset = SNAP_OFFSETS.find((candidate) => isAreaFree(this.game.building.value!, x + candidate, width, bottom, top))
     return x + (offset ?? 0)
-  }
-
-  private isFree(x: number, width: number, bottomFloor: number, topFloor: number): boolean {
-    const { rooms, shafts, stairs, size } = this.game.building.value!
-    const [low, high] = [bottomFloor + size.basements, topFloor + size.basements]
-    const isClear = (otherX: number, otherWidth: number, otherLow: number, otherHigh: number) =>
-      otherX >= x + width || otherX + otherWidth <= x || otherLow > high || otherHigh < low
-    return (
-      x >= 0 &&
-      x + width <= size.width &&
-      rooms.every((room) => isClear(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)) &&
-      shafts.every((shaft) => isClear(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) &&
-      stairs.every((flight) => isClear(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))
-    )
   }
 
   private targetAt({ x, floor }: Cell): Target | undefined {
@@ -508,6 +563,11 @@ export class PointerControls {
     const isTyping = target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement
     if (event.defaultPrevented || isTyping || game.ui.dialog === 'title') return
     if (code === 'Escape') {
+      if (this.resizer.pulled.value) {
+        this.pressed = undefined
+        this.resizer.clear()
+        return
+      }
       if (game.ui.dialog) game.ui.dialog = undefined
       else if (game.ui.tool) game.setTool(undefined)
       else game.select(undefined)

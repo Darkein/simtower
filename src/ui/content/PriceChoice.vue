@@ -9,7 +9,7 @@ const { setPrice } = useRoom(() => detail)
 </script>
 
 <template>
-  <div class="price" :class="isShort ? 'short' : 'section'">
+  <div class="price" data-test="price" :class="isShort ? 'short' : 'section'">
     <p class="row"><span>Prix</span><span v-if="!isShort && detail.price === 'normal'" class="second">{{ PRICE_ABOUT.normal }}</span></p>
     <ChoiceRow label="Prix" :options="PRICE_OPTIONS" :chosen="detail.price" @choose="setPrice" />
     <p v-if="!isShort && detail.price !== 'normal'" class="second about">{{ PRICE_ABOUT[detail.price] }}</p>

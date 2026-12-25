@@ -1,11 +1,13 @@
 import { createStressTower } from '../data/scenes.ts'
 import { adviseShaft } from '../sim/advisor.ts'
 import type { Target } from '../sim/commands.ts'
+import { adoptGuide } from '../sim/guide.ts'
 import { loadWorld, saveWorld } from '../sim/save.ts'
 import { Simulation, defaultConfig } from '../sim/simulation.ts'
 import { TICKS_PER_DAY } from '../sim/time.ts'
+import { replaceAutoSave, writeSave, type SaveSlot, type SavedGame } from '../storage/saves.ts'
 import {
-  SNAPSHOT_BUFFERS, Snapshot, type FromWorker, type Overlay, type ToWorker,
+  SNAPSHOT_BUFFERS, Snapshot, type FromWorker, type Overlay, type StoreResult, type ToWorker,
 } from './protocol.ts'
 import { writeSnapshot } from './writeSnapshot.ts'
 import { buildingView, gameStatus } from './writeStatus.ts'
@@ -24,12 +26,16 @@ let selected: Target | undefined
 let overlay: Overlay = 'none'
 let freeSnapshots: Snapshot[] = []
 let playNextHour: (() => void) | undefined
+let autoSavedAt: number | undefined
+/** Saves are written one after the other. */
+let lastStore: Promise<void> = Promise.resolve()
 
 const send = (message: FromWorker, transfer: Transferable[] = []) => postMessage(message, { transfer })
 
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case 'newGame':
+      autoSavedAt = data.autoSavedAt
       start(Simulation.create({ ...defaultConfig(data.seed, data.place), hasTutorial: data.hasTutorial }), false)
       return
     case 'loadGame':
@@ -66,6 +72,9 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
     case 'save':
       send({ type: 'saved', id: data.id, data: saveWorld(simulation.world), checksum: simulation.hash() })
       break
+    case 'store':
+      store(simulation, data)
+      break
     case 'select':
       selected = data.target
       sendStatus(simulation)
@@ -84,13 +93,39 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
 }
 
 /** A save that does not give back the exact same state is refused, and the current game goes on. */
-function loadGame({ data, checksum }: Extract<ToWorker, { type: 'loadGame' }>): void {
+function loadGame({ data, checksum, autoSavedAt: replacedAt }: Extract<ToWorker, { type: 'loadGame' }>): void {
   try {
     const loaded = new Simulation(loadWorld(data))
     if (loaded.hash() !== checksum) throw new Error('damaged save')
+    adoptGuide(loaded.world)
+    autoSavedAt = replacedAt
     start(loaded, true)
   } catch {
     send({ type: 'loadFailed' })
+  }
+}
+
+/** The game is copied at once, so that it is whole; the writing goes on while the game runs. */
+function store(current: Simulation, { id, slot, view, speed }: Extract<ToWorker, { type: 'store' }>): void {
+  const { world } = current
+  const { tick, star, money, population, config } = world
+  const game: SavedGame = {
+    data: saveWorld(world), checksum: current.hash(), savedAt: Date.now(), summary: { tick, star, money, population, place: config.place.id }, view, speed,
+  }
+  lastStore = lastStore.then(async () => send({ type: 'stored', id, result: await write(slot, game) }))
+}
+
+async function write(slot: SaveSlot, game: SavedGame): Promise<StoreResult> {
+  try {
+    if (slot !== 'auto') {
+      await writeSave(slot, game)
+      return 'stored'
+    }
+    if (!(await replaceAutoSave(game, autoSavedAt))) return 'newer'
+    autoSavedAt = game.savedAt
+    return 'stored'
+  } catch {
+    return 'failed'
   }
 }
 
