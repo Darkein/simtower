@@ -24,10 +24,10 @@ const { lines, slotToOverwrite, slotToLoad, load, save, importFile } = useSaves(
 </template>
 
 <style scoped>
-.saves > div { min-height: 72px; }
-.gestures { display: flex; gap: 6px; }
-.files { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.files .button { padding: 0 6px; }
-.phone .gestures { display: grid; gap: 14px; }
+.saves > div { min-height: var(--h-block); }
+.gestures { display: flex; gap: var(--s-s); }
+.files { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-s); margin-top: var(--s-m); }
+.files .button { padding: 0 var(--s-s); }
+.phone .gestures { display: grid; gap: var(--s-l); }
 .phone .gestures .button { min-width: 84px; }
 </style>

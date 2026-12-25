@@ -30,7 +30,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
       <button v-if="game.status.value" class="button major wide resume" data-test="resume" @click="game.ui.dialog = undefined">Revenir à la partie</button>
       <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="row heads"><h2 class="title">Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></div>
-      <div class="places">
+      <div class="places" :class="{ uneven: openPlace }">
         <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-folded="openPlace !== place">
           <template #head><button class="name" :aria-expanded="openPlace === place" :data-test="`about-${place}`" @click="openPlace = openPlace === place ? undefined : place"><b class="title">{{ PLACE_TEXTS[place].name }}</b><AppIcon :name="openPlace === place ? 'up' : 'down'" :size="18" /></button></template>
         </PlaceCard>
@@ -47,26 +47,28 @@ const sentences = TAGLINE.split(/(?<=\.) /)
 
 <style scoped>
 .phone-title { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(#071018d9 120px, #07101800 340px); }
-.welcome { padding: calc(var(--safe-top) + 8px) 12px 0; text-align: center; text-shadow: 0 2px 14px #000c, 0 0 3px #000; }
-h1 { font: 400 clamp(58px, 19vw, 90px)/1 var(--title); letter-spacing: -.01em; }
-.welcome p { margin-top: 4px; font-size: 18px; line-height: 1.3; }
-.drawer { flex: none; max-height: calc(100dvh - 150px - var(--safe-top)); max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 14px calc(12px + var(--safe-bottom)); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: inset 0 1px #d9b26f99, 0 -2px #14060d, 0 -12px 26px #0009; }
-.resume { display: grid; justify-content: stretch; justify-items: center; align-content: center; gap: 4px; min-height: 68px; text-align: center; }
-.damaged { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; line-height: 1.25; }
+.welcome { padding: calc(var(--safe-top) + var(--s-s)) var(--s-m) 0; text-align: center; text-shadow: 0 2px 14px #000c, 0 0 3px #000; }
+h1 { font: 400 var(--t-display)/var(--lh-title) var(--title); letter-spacing: normal; }
+.welcome p { margin-top: var(--s-xs); font-size: var(--t-strong); line-height: var(--lh-text); }
+.drawer { flex: none; max-height: calc(100dvh - 150px - var(--safe-top)); max-width: 720px; width: 100%; margin: 0 auto; padding: var(--s-m) var(--pad-sheet) calc(var(--s-m) + var(--safe-bottom)); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: inset 0 1px #d9b26f99, 0 -2px #14060d, 0 -12px 26px #0009; }
+.button.resume { display: grid; justify-content: center; justify-items: center; align-content: center; gap: var(--s-xs); min-height: var(--h-block); text-align: center; }
+.damaged { display: flex; align-items: center; gap: var(--s-s); margin-bottom: var(--s-s); line-height: var(--lh-label); }
 .damaged .icon { color: var(--lamp); }
-.install { margin-top: 8px; }
-.where { font: 600 15px/1.2 var(--text); white-space: normal; text-align: center; }
-.heads { align-items: center; margin: 8px 2px 6px; }
-.heads h2 { font-size: 26px; white-space: nowrap; }
-.heads .check { font-size: 15px; gap: 8px; }
-.places { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 14px 16px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scrollbar-width: none; }
+.install { margin-top: var(--s-s); }
+.where { font: 600 var(--t-legend)/var(--lh-label) var(--text); white-space: normal; text-align: center; }
+.heads { align-items: center; margin: var(--s-s) 0; }
+.heads h2 { font-size: var(--t-title); white-space: nowrap; }
+.heads .check { font-size: var(--t-legend); gap: var(--s-s); font-stretch: var(--w-narrow); line-height: var(--lh-label); text-wrap: balance; }
+.places { display: flex; gap: var(--s-s); margin: 0 calc(-1 * var(--pad-sheet)); padding: var(--s-hair) var(--pad-sheet) var(--s-m); overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scrollbar-width: none; }
+.uneven { align-items: flex-start; }
 .places > * { scroll-snap-align: center; }
-.name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; border-radius: var(--radius); }
-.saves { display: grid; gap: 8px; }
-.save { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); }
-.save span span { display: block; font-size: 15px; }
+.name { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--target); border-radius: var(--radius); }
+.saves { display: grid; gap: var(--s-s); }
+.save { min-height: var(--h-tall); display: flex; align-items: center; justify-content: space-between; gap: var(--s-s); border-bottom: 1px solid var(--line); }
+.save span span { display: block; font-size: var(--t-legend); }
 .landscape { flex-direction: row; background: linear-gradient(90deg, #071018d9 30%, #07101800 60%); }
-.landscape .welcome { flex: 1; padding-left: calc(12px + var(--safe-left)); padding-top: 60px; }
-.landscape h1 { font-size: 58px; }
+.landscape .welcome { flex: 1; padding-left: calc(var(--s-m) + var(--safe-left)); padding-top: 60px; }
+.landscape .heads { margin: 0 0 var(--s-xs); }
+.landscape .resume + .heads { margin-top: var(--s-s); }
 .landscape .drawer { width: 500px; max-height: 100dvh; margin: 0; border-radius: 0; }
 </style>

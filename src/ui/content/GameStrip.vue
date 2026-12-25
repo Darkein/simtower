@@ -22,7 +22,7 @@ interface Strip {
 const strip = computed((): Strip | undefined => {
   const isPlaying = game.ui.dialog !== 'title'
   if (isPlaying && game.ui.isBack) return { name: 'back', text: `Jour ${day.value}, ${clock.value}.`, action: 'Reprendre', icon: 'play', run: () => game.togglePause(), close: () => (game.ui.isBack = false) }
-  if (isUpdateReady.value && !isUpdatePostponed.value) return { name: 'update', text: 'Nouvelle version prête.', action: 'Mettre à jour', run: applyUpdate, close: () => (isUpdatePostponed.value = true) }
+  if (isUpdateReady.value && !isUpdatePostponed.value) return { name: 'update', text: 'Nouvelle version.', action: 'Mettre à jour', run: applyUpdate, close: () => (isUpdatePostponed.value = true) }
   return undefined
 })
 </script>
@@ -36,9 +36,11 @@ const strip = computed((): Strip | undefined => {
 </template>
 
 <style scoped>
-.game-strip { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 6px 6px 6px 16px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
-p { font-weight: 600; line-height: 1.2; }
+.game-strip { display: flex; align-items: center; gap: var(--s-m); max-width: 100%; padding: var(--s-s) var(--s-s) var(--s-s) var(--s-l); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+p { font-weight: 600; line-height: var(--lh-label); }
 [data-test='strip-back'] p { white-space: nowrap; }
-.major { font-size: 21px; gap: 8px; padding: 0 14px; box-shadow: inset 0 1px #fff3d6, 0 2px #a87a36; }
-.bare { margin-left: -8px; }
+.major { font-size: var(--t-title-s); gap: var(--s-s); padding: 0 var(--s-l); box-shadow: inset 0 1px #fff3d6, 0 2px #a87a36; }
+.major { flex: none; }
+.phone .game-strip { gap: var(--s-s); padding-left: var(--s-m); }
+.bare { margin-left: calc(-1 * var(--s-s)); }
 </style>

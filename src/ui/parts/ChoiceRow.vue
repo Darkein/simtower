@@ -11,7 +11,7 @@ const emit = defineEmits<{ choose: [value: Value] }>()
 </template>
 
 <style scoped>
-.choice-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 5px; }
-.button { padding: 0 6px; }
+.choice-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: var(--s-xs); }
+.button { padding: 0 var(--s-s); }
 [aria-pressed='true'] { background: var(--leather) 0 0 / 256px; color: var(--ivory); }
 </style>

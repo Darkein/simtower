@@ -22,8 +22,8 @@ const percent = computed(() => Math.round(view.loadProgress.value * 100))
 </template>
 
 <style scoped>
-.loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; background: #0b0805; }
-h1 { font: 400 clamp(56px, 14vw, 100px)/1 var(--title); }
+.loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--s-l); padding: var(--s-xl); text-align: center; background: #0b0805; }
+h1 { font: 400 var(--t-display)/var(--lh-title) var(--title); }
 p { font-size: var(--t-strong); color: var(--soft); }
 .bar { width: min(280px, 70vw); height: 6px; background: #2a1a10; border-radius: 3px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--brass); }

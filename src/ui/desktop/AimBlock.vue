@@ -31,35 +31,38 @@ const { reputation, neededReputation, otherGoals, aim } = useSummary()
 </template>
 
 <style scoped>
-.fame { display: flex; align-items: center; gap: 12px; }
-.fame > .digits { --t: 45px; }
-.fame p { line-height: 1.15; margin-top: 4px; }
-.fame p.title { font-size: var(--t-title-s); margin: 0 0 2px; }
-.rank { display: flex; align-items: center; gap: 9px; line-height: 1.2; }
-.aim > .title { font-size: 22px; line-height: 1.2; margin-top: 3px; }
-.aim > p { line-height: 1.3; }
-.ready { display: flex; align-items: center; gap: 5px; margin-left: -2px; }
+.fame { display: flex; align-items: center; gap: var(--s-m); }
+.fame > .digits { --t: var(--n-xl); }
+.fame p { line-height: var(--lh-label); margin-top: var(--s-xs); }
+.fame p.title { font-size: var(--t-title-s); margin: 0 0 var(--s-hair); }
+.rank { display: flex; align-items: center; gap: var(--s-s); line-height: var(--lh-label); }
+.aim > .title { font-size: var(--t-title-s); line-height: var(--lh-label); margin-top: var(--s-hair); }
+.aim > p { line-height: var(--lh-text); }
+.ready { display: flex; align-items: center; gap: var(--s-xs); margin-left: calc(-1 * var(--s-hair)); }
 .icon { color: var(--gain); }
-ul { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 10px; margin-top: 8px; }
-li { display: grid; grid-template-columns: auto 1fr; align-content: start; font-size: var(--t-note); line-height: 1.15; }
-li .digits { --t: 32px; }
-li .icon { align-self: center; margin-left: 5px; }
-.need { grid-column: 1 / -1; color: var(--soft); margin: 5px 0 3px; }
+ul { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: var(--s-m); margin-top: var(--s-s); }
+li { display: grid; grid-template-columns: auto 1fr; align-content: start; font-size: var(--t-text); line-height: var(--lh-label); }
+li .digits { --t: var(--n-l); }
+li .icon { align-self: center; margin-left: var(--s-xs); }
+.need { grid-column: 1 / -1; color: var(--soft); margin: var(--s-xs) 0 var(--s-hair); }
 .what { grid-column: 1 / -1; }
 /* An offer takes room below: the goals become lines. */
-.tight ul { grid-template-columns: 1fr; gap: 0; margin-top: 2px; }
-.tight li { display: flex; align-items: baseline; gap: 4px; min-height: 23px; font-size: var(--t-legend); white-space: nowrap; }
+.tight ul { grid-template-columns: 1fr; gap: 0; margin-top: var(--s-hair); }
+.tight li { display: flex; align-items: baseline; gap: var(--s-xs); font-size: var(--t-legend); white-space: nowrap; padding: var(--s-hair) 0; }
 .tight .what { order: -1; margin-right: auto; }
-.tight li .icon { order: -2; margin-left: -2px; }
-.tight li .digits { --t: 22px; }
+.tight li .icon { order: -2; margin-left: calc(-1 * var(--s-hair)); }
+.tight li .digits { --t: var(--n-s); }
 .tight .need { margin: 0; }
 .tight .done .digits ~ .need { display: none; }
-.compact .fame > .digits { --t: 34px; }
-.compact .fame p { margin-top: 0; font-size: 15px; }
-.compact .fame p.title { font-size: 20px; }
-.compact .aim > .title { font-size: 20px; }
-.compact .rank { font-size: 15px; }
-.compact .tight li { min-height: 19px; gap: 3px; letter-spacing: -.01em; }
-.compact .tight li .digits { --t: 20px; }
-.compact .tight .aim > .title { font-size: 18px; margin: 0; }
+.compact .fame > .digits { --t: var(--n-l); }
+.compact .fame p { margin-top: 0; font-size: var(--t-legend); }
+.compact .fame p.title { font-size: var(--t-title-s); }
+.compact .aim > .title { font-size: var(--t-title-s); }
+.compact .rank { font-size: var(--t-legend); }
+/* « 0 sur 150 » on one line: at the height of 720, « Population » went under the button. */
+.compact li:only-child:not(.done) { column-gap: var(--s-s); align-items: baseline; }
+.compact li:only-child:not(.done) .need { grid-column: auto; margin: 0; }
+.compact .tight li { gap: var(--s-hair); letter-spacing: var(--ls-tight); padding: 0 0 var(--s-hair); }
+.compact .tight li .digits { --t: var(--n-s); }
+.compact .tight .aim > .title { font-size: var(--t-title-xs); margin: 0; }
 </style>

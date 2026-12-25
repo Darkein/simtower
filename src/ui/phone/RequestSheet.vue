@@ -44,7 +44,7 @@ function showRoom({ room, key }: ReviewCard): void {
     <template #head>
       <div class="heads">
         <div class="tabs" role="tablist">
-          <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" :size="25" /></button>
+          <button class="tab" role="tab" data-test="tab-requests" :aria-selected="areRequests" @click="game.openPanel('requests')">Demandes <DigitText :text="cards.length" size="m" /></button>
           <button class="tab" role="tab" data-test="tab-reviews" :aria-selected="!areRequests" @click="game.openPanel('reviews')">Avis</button>
         </div>
         <FoldButton v-if="!layout.isLandscape" v-model="isUnfolded" folded-label="Agrandir" />
@@ -73,15 +73,15 @@ function showRoom({ room, key }: ReviewCard): void {
 </template>
 
 <style scoped>
-.heads { display: flex; align-items: center; justify-content: space-between; height: 50px; padding: 6px 8px 0; }
+.heads { display: flex; align-items: center; justify-content: space-between; height: 50px; padding: var(--s-s) var(--s-s) 0; }
 .tabs { display: flex; }
-.tab { min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font: 400 22px/1 var(--title); border-radius: var(--radius); }
-.tab[aria-selected='true'] { font-size: 25px; color: var(--lamp); }
-.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding: 4px 12px 14px; }
-.offer { display: flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 14px; font-weight: 600; }
+.tab { min-height: var(--target); display: grid; grid-auto-flow: column; align-items: baseline; align-content: center; gap: var(--s-s); padding: 0 var(--s-s); font: 400 var(--t-title-s)/var(--lh-title) var(--title); border-radius: var(--radius); }
+.tab[aria-selected='true'] { font-size: var(--t-title); color: var(--lamp); }
+.content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-s); padding: var(--s-xs) var(--edge) var(--s-m); }
+.offer { display: flex; align-items: center; gap: var(--s-s); min-height: var(--h-tall); padding: 0 var(--pad-card); font-weight: 600; }
 .offer .star { width: 18px; height: 18px; color: #8a5a14; }
 .offer .icon:last-child:not(.star) { margin-left: auto; }
-.empty { padding: 14px 4px; color: var(--soft); font-size: 17px; }
-.help { font-size: 15px; line-height: 1.2; font-stretch: 90%; }
-.lines { padding: 2px 8px; }
+.empty { padding: var(--s-m) var(--s-s); color: var(--soft); font-size: var(--t-text); }
+.help { font-size: var(--t-legend); line-height: var(--lh-label); font-stretch: var(--w-snug); padding: 0 var(--s-s); }
+.lines { padding: var(--s-hair) var(--s-xs); }
 </style>

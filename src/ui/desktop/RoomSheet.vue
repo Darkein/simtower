@@ -29,5 +29,5 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
 </template>
 
 <style scoped>
-.problems { margin-top: 14px; }
+.problems { margin-top: var(--s-l); }
 </style>

@@ -8,7 +8,7 @@ const MIN_TOUCH_DESKTOP = { width: 1180, height: 700 }
 const ROOMY = { width: 1400, height: 960 }
 
 /** Width of the bar and of a short sheet, side by side on a phone in landscape. */
-export const LANDSCAPE = { bar: 72, sheet: 300 }
+export const LANDSCAPE = { bar: 80, sheet: 300 }
 
 const coarsePointer = matchMedia('(pointer: coarse)')
 

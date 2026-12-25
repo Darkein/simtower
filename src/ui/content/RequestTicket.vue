@@ -21,7 +21,7 @@ const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
       <p v-if="card.reward" class="reward"><FineText :text="card.reward" /></p>
       <div v-if="card.repair || card.offer || card.canIgnore || card.isAccepted || card.level !== undefined" class="answers">
         <span v-if="card.isAccepted" class="second">Intervention en cours.</span>
-        <button v-if="card.repair" class="button urgent" :disabled="card.repair.isTooExpensive" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" :size="27" /></button>
+        <button v-if="card.repair" class="button urgent" :disabled="card.repair.isTooExpensive" data-test="accept" @click="emit('answer', true)">{{ card.repair.label }}<DigitText :text="formatMoney(card.repair.cost)" size="m" /></button>
         <span v-if="card.repair?.isTooExpensive" class="lacking loss">Pas assez d’argent.</span>
         <template v-if="card.offer">
           <button class="button strong" data-test="accept" @click="emit('answer', true)">{{ card.offer.accept }}</button>
@@ -36,23 +36,24 @@ const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
 
 <style scoped>
 .ticket { display: grid; grid-template-columns: 44px 1fr; border-radius: 4px; }
-.stub { display: grid; justify-items: center; align-content: start; padding-top: 14px; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 4px 0 0 4px; border-right: 2px dotted #e3d3b0; }
-.ticket > div { padding: 12px 14px; min-width: 0; }
-.kind { display: flex; justify-content: space-between; gap: 8px; font-size: var(--t-note); line-height: 1.2; }
-.time { display: flex; gap: 3px; align-items: center; white-space: nowrap; }
-h3 { font: 400 var(--t-title)/1.05 var(--title); margin: 7px 0 6px; }
-.reward { margin-top: 7px; font-size: var(--t-note); color: var(--plus); font-weight: 600; }
-.answers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
+.stub { display: grid; justify-items: center; align-content: start; padding-top: var(--s-l); color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 4px 0 0 4px; border-right: 2px dotted #e3d3b0; }
+.ticket > div { padding: var(--pad-card); min-width: 0; }
+.kind { display: flex; justify-content: space-between; gap: var(--s-s); font-size: var(--t-legend); line-height: var(--lh-label); }
+.time { display: flex; gap: var(--s-hair); align-items: center; white-space: nowrap; }
+h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0 var(--s-s); }
+.reward { margin-top: var(--s-s); font-size: var(--t-text); color: var(--plus); font-weight: 600; }
+.answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-s); margin-top: var(--s-m); }
 .answers .button { flex: 1 1 auto; }
+.answers .urgent { justify-content: space-between; white-space: normal; line-height: var(--lh-label); }
 .lacking { flex-basis: 100%; font-weight: 600; }
 .desire .stub { color: var(--ink); background: none; border-right: 2px dashed var(--paper-edge); }
 .incident .stub { background: var(--alert-fill); border-right: 3px double var(--rim); }
 .incident { outline: 2px solid var(--alert-fill); outline-offset: 2px; }
 .opportunity .stub { color: var(--lamp); background: #22140c; border-right: 5px double var(--lamp); }
 .story .stub { background: var(--walnut) 0 0 / 300px 1000px; border-right: 2px solid var(--gold); }
-.story .stub .icon { width: 33px !important; height: 33px !important; padding: 5px; border: 1.5px solid var(--lamp); border-radius: 50%; }
+.story .stub .icon { width: 33px !important; height: 33px !important; padding: var(--s-xs); border: 1.5px solid var(--lamp); border-radius: 50%; }
 .chosen { outline: 3.5px solid var(--lamp); outline-offset: 0; box-shadow: 0 0 0 5px #14060d, 0 14px 26px #000b; }
-.phone .ticket > div { padding: 9px 12px 12px; }
-.phone h3 { margin: 4px 0; }
-.phone .answers { margin-top: 9px; }
+.phone .ticket > div { padding: var(--s-s) var(--pad-card) var(--pad-card); }
+.phone h3 { margin: var(--s-xs) 0; }
+.phone .answers { margin-top: var(--s-s); }
 </style>

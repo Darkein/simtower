@@ -18,21 +18,25 @@ const { days, lines, totals, debt } = useReport()
 </template>
 
 <style scoped>
-td, thead th + th { text-align: right; }
+td, thead th + th { padding-left: var(--s-m); text-align: right; }
+tbody th { white-space: nowrap; }
 tbody tr { height: 46px; border-top: 1px solid var(--paper-line); }
-td .digits { --t: 26px; }
+td .digits { --t: var(--n-m); }
 tbody .total { height: 62px; border-top: 4px double var(--gold); }
-.total th { font: 400 28px/1 var(--title); }
-.total .digits { --t: 34px; }
-.debt { margin-top: 12px; }
-.compact .total .digits { --t: 28px; }
-.phone table { table-layout: fixed; }
-.phone th:first-child { width: 82px; }
-.phone tbody tr { height: 34px; }
-.phone tbody th { line-height: 1.1; padding: 4px 0; }
-.phone thead th { font-size: 15px; font-weight: 600; }
-.phone td .digits { --t: 21px; }
-.phone tbody .total { height: 44px; }
-.phone .total th { font: 700 16px/1 var(--text); }
-.phone .total .digits { --t: 22px; letter-spacing: -.02em; }
+.total th { font: 400 var(--t-title)/var(--lh-title) var(--title); }
+.total .digits { --t: var(--n-l); }
+.debt { margin-top: var(--s-m); }
+.compact .total .digits { --t: var(--n-m); }
+/* The name above its amounts: millions do not fit beside it. */
+.phone tr { display: flex; flex-wrap: wrap; }
+.phone td, .phone thead th + th { flex: 1 1 0; padding-left: 0; }
+.phone tbody th { flex: 0 0 100%; }
+.phone thead th:first-child { display: none; }
+.phone tbody tr { height: auto; padding: var(--s-xs) 0 var(--s-s); }
+.phone tbody th { line-height: var(--lh-title); padding: 0 0 var(--s-xs); font-size: var(--t-legend); }
+.phone thead th { font-size: var(--t-legend); font-weight: 600; }
+.phone td .digits { --t: var(--n-s); }
+.phone tbody .total { height: auto; }
+.phone .total th { font: 700 var(--t-text)/var(--lh-title) var(--text); }
+.phone .total .digits { --t: var(--n-s); }
 </style>

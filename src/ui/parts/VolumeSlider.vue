@@ -12,13 +12,13 @@ const percent = () => Math.round(volume.value * 100)
 <template>
   <label class="slider">
     <span>{{ label }}</span>
-    <output><DigitText :text="percent()" :size="26" /> sur 100</output>
+    <output><DigitText :text="percent()" size="m" /> sur 100</output>
     <input type="range" :aria-label="label" min="0" max="100" step="5" :value="percent()" :style="{ '--value': `${percent()}%` }" @pointerdown="before = volume" @pointercancel="volume = before" @input="volume = Number(($event.target as HTMLInputElement).value) / 100" />
   </label>
 </template>
 
 <style scoped>
-.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 12px; margin-top: 10px; }
+.slider { display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: var(--s-m); margin-top: var(--s-s); }
 output { font-weight: 600; }
 input { grid-column: 1 / -1; appearance: none; width: 100%; height: 44px; background: none; touch-action: pan-y; cursor: pointer; border-radius: var(--radius); }
 input:focus-visible { outline: none; box-shadow: none; }

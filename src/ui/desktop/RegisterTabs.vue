@@ -19,10 +19,10 @@ const close = () => (game.ui.panel === 'requests' ? closeRequests() : game.openP
 </template>
 
 <style scoped>
-.heads { position: relative; flex: none; padding: 4px 14px 0; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--gold); }
-.tab { min-height: 48px; padding: 0 12px; font: 400 var(--t-title)/1 var(--title); color: var(--second); border-radius: var(--radius); }
+.heads { position: relative; flex: none; padding: var(--s-xs) var(--pad-card) 0; }
+.tabs { display: flex; gap: var(--s-hair); border-bottom: 1px solid var(--gold); }
+.tab { min-height: var(--target); padding: 0 var(--s-m); font: 400 var(--t-title)/var(--lh-title) var(--title); color: var(--second); border-radius: var(--radius); }
 .tab:hover { background: #5a1f4517; }
-.tab[aria-selected='true'] { font-size: 28px; color: var(--ink); box-shadow: inset 0 -4px #5a1f45; border-radius: 0; }
+.tab[aria-selected='true'] { font-size: var(--t-title); color: var(--ink); box-shadow: inset 0 -4px #5a1f45; border-radius: 0; }
 .close { position: absolute; right: 4px; top: 4px; }
 </style>

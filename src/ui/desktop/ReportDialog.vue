@@ -34,7 +34,7 @@ const { goals, aim } = useSummary()
         <ul class="moods">
           <li v-for="{ public: audience, name, mood, count, people } in moods" :key="audience"><span>{{ name }}</span><template v-if="count > 0"><MoodGauge :value="mood" :limit="MOOD_LIMIT" :is-good="mood >= MOOD_LIMIT" :label="`${mood} sur 100`" /><DigitText :text="mood" :class="{ loss: mood < MOOD_LIMIT }" /></template><span class="second people">{{ people }}</span></li>
         </ul>
-        <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" :size="27" /> min</span></p>
+        <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" size="m" /> min</span></p>
         <table v-if="ratings.length > 0" class="ratings">
           <thead><tr><th scope="col"><h2>Notes</h2></th><th scope="col">Moyenne sur 5</th><th scope="col">La plus basse</th><th scope="col">Passages</th></tr></thead>
           <tbody><tr v-for="{ name, average, lowest, served } in ratings" :key="name"><th scope="row">{{ name }}</th><td><DigitText :text="average" /></td><td><DigitText v-if="lowest" :text="lowest" /></td><td><DigitText :text="formatCount(served)" /></td></tr></tbody>
@@ -45,22 +45,22 @@ const { goals, aim } = useSummary()
 </template>
 
 <style scoped>
-.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 18px; }
-.goals { margin-top: 26px; }
-.goals h2 { margin: 0 0 4px !important; }
-.goals .goal-list { margin-top: 6px; }
-.moods { margin-top: 4px; }
-.moods li { display: grid; grid-template-columns: 84px 1fr 38px 126px; gap: 14px; align-items: center; min-height: 40px; }
-.moods .gauge { margin: 0 0 8px; }
-.moods .digits { --t: 27px; }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2xl); margin-top: var(--s-l); }
+.goals { margin-top: var(--s-xl); }
+.goals h2 { margin: 0 0 var(--s-xs) !important; }
+.goals .goal-list { margin-top: var(--s-s); }
+.moods { margin-top: var(--s-xs); }
+.moods li { display: grid; grid-template-columns: 84px 1fr 38px 126px; gap: var(--s-l); align-items: baseline; align-content: center; min-height: var(--target); }
+.moods .gauge { align-self: center; margin: 0 0 var(--s-s); }
+.moods .digits { --t: var(--n-m); }
 .people { grid-column: 4; white-space: nowrap; }
-.wait { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--gold); }
-.ratings { margin-top: 14px; }
+.wait { margin-top: var(--s-s); padding-top: var(--s-s); border-top: 1px solid var(--gold); }
+.ratings { margin-top: var(--s-l); }
 .ratings h2 { margin: 0 !important; }
-.ratings thead th { vertical-align: bottom; padding-bottom: 6px; }
+.ratings thead th { vertical-align: bottom; padding-bottom: var(--s-s); }
 .ratings th + th, .ratings td { text-align: right; }
 .ratings tbody tr { height: 37px; border-top: 1px solid var(--paper-line); }
-.ratings td .digits { --t: 23px; }
-.compact .halves { gap: 30px; }
-.compact .moods li { gap: 10px; grid-template-columns: 80px 1fr 38px 116px; }
+.ratings td .digits { --t: var(--n-m); }
+.compact .halves { gap: var(--s-2xl); }
+.compact .moods li { gap: var(--s-m); grid-template-columns: 80px 1fr 38px 116px; }
 </style>

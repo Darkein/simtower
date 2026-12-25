@@ -14,7 +14,7 @@ const SPEEDS = [1, 3, 6]
 </template>
 
 <style scoped>
-.speeds { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -2px; }
-.button { padding: 0; font-size: 19px; color: var(--soft); }
+.speeds { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(-1 * var(--s-hair)); }
+.button { padding: 0; font-size: var(--t-strong); color: var(--soft); }
 [aria-pressed='true'], [aria-pressed='true']:hover { color: var(--ink); background: var(--brass); }
 </style>

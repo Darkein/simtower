@@ -17,6 +17,7 @@ Node 26 ou plus récent.
 - `npm install`, puis `npm run dev`
 - `npm test` : tests de la simulation, des dessins et de la musique
 - `npm run e2e` : partie jouée dans Chrome
+- `npm run e2e:texts` : placement et taille des textes sur tous les écrans, de 320 à 1920 px
 - `npm run balance` : bots d'équilibrage
 - `npm run art` : repeint les planches de dessins après un changement dans `tools/art/`
 - `npm run icons` : repeint l'icône du jeu installé (`tools/art/icon.ts`)

@@ -28,12 +28,13 @@ const isSentenceNeeded = computed(() => !(isShort && incident.value?.sign === 'n
 </template>
 
 <style scoped>
-.room-problems { display: grid; gap: 12px; }
+.room-problems { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); }
+.desktop .room-problems .digits { --t: var(--n-m); }
 .room-problems:empty { display: none; }
-p { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; font-weight: 600; line-height: 1.25; }
-p.second { display: block; margin-top: 8px; }
-.lacking { display: block; margin-top: 6px; }
-.motive { display: flex; align-items: center; gap: 10px; }
-p + .button { margin-top: 12px; }
-.phone p + .button { margin-top: 10px; }
+p { display: grid; grid-template-columns: 32px 1fr; gap: var(--s-m); align-items: center; font-weight: 600; line-height: var(--lh-label); }
+p.second { display: block; margin-top: var(--s-s); }
+.lacking { display: block; margin-top: var(--s-s); }
+.motive { display: flex; align-items: center; gap: var(--s-s); }
+p + .button { margin-top: var(--s-m); }
+.phone p + .button { margin-top: var(--s-s); }
 </style>

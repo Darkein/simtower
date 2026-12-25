@@ -35,20 +35,20 @@ const doubtful = computed(() => moves.value.find(({ id }) => id === confirming.v
     <p class="second prices"><span v-for="price in prices" :key="price">{{ price }}</span></p>
     <template v-if="doubtful">
       <p class="doubt loss" role="alert">{{ cutOffText(doubtful.cutOffRooms) }}</p>
-      <button class="button destructive wide" data-test="move-confirm" @click="apply(doubtful)">Raccourcir quand même</button>
+      <button class="button destructive wide centered" data-test="move-confirm" @click="apply(doubtful)">Raccourcir quand même</button>
     </template>
     <p class="second hint">Tu peux aussi tirer ses deux bouts, directement dans la tour.</p>
   </div>
 </template>
 
 <style scoped>
-.end { display: grid; grid-template-columns: 1fr 48px 48px; gap: 0 8px; align-items: center; min-height: 54px; padding: 3px 0; }
+.end { display: grid; grid-template-columns: 1fr 48px 48px; gap: 0 var(--s-s); align-items: center; min-height: var(--h-tall); padding: var(--s-xs) 0; }
 .end + .end { border-top: 1px solid var(--paper-line); }
-.end b, .end .second { display: block; line-height: 1.2; }
-.end .refusal { grid-column: 1 / -1; margin: 1px 0 4px; }
+.end b, .end .second { display: block; line-height: var(--lh-label); }
+.end .refusal { grid-column: 1 / -1; margin: var(--s-hair) 0 var(--s-xs); }
 .end .button { padding: 0; }
-.prices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 6px; }
-.doubt { margin-top: 10px; font-weight: 600; line-height: 1.25; }
-.destructive { margin-top: 8px; }
-.hint { margin-top: 7px; line-height: 1.25; }
+.prices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-m); margin-top: var(--s-s); }
+.doubt { margin-top: var(--s-s); font-weight: 600; line-height: var(--lh-label); }
+.destructive { margin-top: var(--s-s); }
+.hint { margin-top: var(--s-s); line-height: var(--lh-label); }
 </style>

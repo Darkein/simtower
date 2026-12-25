@@ -101,24 +101,29 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
 .phone-layout > :is(.floors, .marks, .low, .high) { pointer-events: none; }
 .phone-layout > .strip:not(.leather), .phone-layout > .handles { pointer-events: none; }
 /* From top to bottom: what has just happened, « Défaire » and the plan, what waits for an answer, Odette. */
-.low { position: absolute; left: 8px; right: 0; bottom: var(--foot); z-index: 2; display: grid; grid-template-columns: 1fr auto; justify-items: center; align-items: end; }
+.low { position: absolute; left: var(--edge); right: 0; bottom: var(--foot); z-index: 2; display: grid; grid-template-columns: 1fr auto; justify-items: center; align-items: end; }
 .low > :is(.undo, .plan, .game-strip), .guide-place { pointer-events: auto; }
-.low > .wide { grid-column: 1 / -1; margin: 0 8px 8px 0; }
+.low > .wide { grid-column: 1 / -1; margin: 0 var(--edge) var(--s-s) 0; }
 .low > .wide:empty { margin: 0; }
-.low > .guide-place { width: calc(100% - 8px); max-width: 460px; }
-.low > .plan { grid-column: 2; margin-bottom: 8px; }
+.low > .guide-place { width: calc(100% - var(--edge)); max-width: 460px; }
+.low > .plan { grid-column: 2; margin-bottom: var(--s-s); }
 .low > .plan:has(~ .guide-place:empty):not(:has(~ .game-strip)) { margin-bottom: 0; }
-.undo { justify-self: start; margin: 0 0 8px var(--ruler); }
+.undo { justify-self: start; margin: 0 0 var(--s-s) var(--ruler); }
 /* Above what waits for a decision, or beside the way back. */
 .low:is(.raised, .whole) { bottom: calc(var(--foot) + 46px); }
-.high { position: absolute; left: 12px; right: 12px; top: calc(var(--head) + 46px); z-index: 4; display: grid; justify-items: center; gap: 8px; }
+.high { position: absolute; left: var(--edge); right: var(--edge); top: calc(var(--head) + 46px); z-index: 4; display: grid; justify-items: center; gap: var(--s-s); }
 .high.calm { top: calc(var(--head) + 8px); }
-.reminder { display: flex; align-items: center; gap: 10px; padding: 8px 14px; line-height: 1.2; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.reminder { display: flex; align-items: center; justify-content: center; gap: var(--s-s); padding: var(--s-s) var(--s-l); line-height: var(--lh-label); font-weight: 600; text-align: center; text-wrap: balance; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
 .reminder b { white-space: nowrap; color: var(--lamp); }
 /* There is room beside the plan. */
 .landscape .low { right: var(--bar); left: calc(var(--ruler) + 8px); justify-items: start; }
 .landscape .low > .wide { grid-column: 1; }
 .landscape .low > .plan { grid-area: 1 / 2 / 6; margin-bottom: 0; }
 .landscape .undo { margin-left: 0; }
+/* The list of the speeds would hide the top of it only. */
+@media (max-height: 320px) { .landscape:has(.choice) .plan { visibility: hidden; } }
+/* Unfolded, the card of Odette takes the whole height: wider, it is lower. */
+.landscape .low:has(.guide-card.full) > .undo { display: none; }
+.landscape .low > .guide-place:has(.full) { max-width: 600px; }
 .landscape .high { right: calc(var(--bar) + var(--side-sheet) + 12px); left: var(--ruler); }
 </style>

@@ -53,10 +53,10 @@ onBeforeUnmount(() => {
 <template>
   <div ref="holder" class="speed" @keydown.esc.stop="isChoosing = false">
     <div v-if="isChoosing" class="leather choice" role="group" aria-label="Vitesse" data-test="speed-choice">
-      <button v-for="speed in SPEEDS" :key="speed" class="button" :aria-label="speed ? `Vitesse ${speed}` : 'Pause'" :aria-pressed="game.ui.speed === speed" :data-test="`speed-${speed}`" @click="choose(speed)"><DigitText v-if="speed" :text="`×${speed}`" :size="29" /><AppIcon v-else name="pause" /></button>
+      <button v-for="speed in SPEEDS" :key="speed" class="button" :aria-label="speed ? `Vitesse ${speed}` : 'Pause'" :aria-pressed="game.ui.speed === speed" :data-test="`speed-${speed}`" @click="choose(speed)"><DigitText v-if="speed" :text="`×${speed}`" size="m" /><AppIcon v-else name="pause" /></button>
     </div>
     <button class="toggle" :class="{ paused: game.ui.speed === 0 && !game.ui.isBack }" :aria-expanded="isChoosing" aria-haspopup="true" data-test="speed" :aria-label="game.ui.speed === 0 ? 'En pause. Reprendre. Appui long pour choisir la vitesse' : `Vitesse ${game.ui.speed}. Un appui met en pause et laisse choisir`" @pointerdown="press" @pointerup="release" @pointercancel="release" @pointerleave="release" @contextmenu.prevent @keydown.up.prevent="openChoice" @click="tap">
-      <template v-if="game.ui.speed === 0"><AppIcon name="play" />Reprendre</template>
+      <template v-if="game.ui.speed === 0"><AppIcon name="play" :size="20" />Reprendre</template>
       <template v-else><DigitText :text="`×${game.ui.speed}`" />Pause</template>
     </button>
   </div>
@@ -64,12 +64,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .speed { position: relative; }
-.toggle { width: 100%; height: 44px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 14px; font-stretch: 84%; line-height: 14px; border-radius: var(--radius); -webkit-touch-callout: none; }
-.toggle .digits { --t: 27px; margin: 2px 0 1px; }
+.toggle { width: 100%; height: 44px; display: grid; justify-items: center; align-content: center; gap: var(--s-hair); font-size: var(--t-legend); font-stretch: var(--w-narrow); line-height: var(--lh-title); border-radius: var(--radius); -webkit-touch-callout: none; }
+.toggle .digits { --t: var(--n-m); }
 .toggle[aria-expanded='true'], .paused { color: var(--ink); background: var(--brass); }
-.paused { font-stretch: 75%; letter-spacing: -.02em; font-weight: 600; }
-.choice { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: 56px; display: grid; gap: 2px; padding: 4px; border-radius: var(--radius-l); box-shadow: 0 0 0 1px #d9b26f99, 0 0 0 2.5px #14060d, var(--shadow-panel); }
-.choice .button { padding: 0; min-height: 52px; }
+.paused { font-stretch: var(--w-tight); font-weight: 600; }
+.choice { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: 56px; display: grid; gap: var(--s-hair); padding: var(--s-xs); border-radius: var(--radius-l); box-shadow: 0 0 0 1px #d9b26f99, 0 0 0 2.5px #14060d, var(--shadow-panel); }
+.choice .button { padding: 0; min-height: var(--h-tall); }
 .choice [aria-pressed='true'] { background: var(--brass); color: var(--ink); }
 .landscape .choice { left: auto; right: calc(100% + 8px); bottom: auto; top: 0; }
 .landscape .toggle { height: 100%; }

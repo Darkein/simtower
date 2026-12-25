@@ -25,14 +25,14 @@ function close(): void {
 </template>
 
 <style scoped>
-.bar { min-height: 64px; display: flex; align-items: center; gap: 18px; padding: 6px 10px 6px 22px; border-radius: 6px; }
+.bar { min-height: var(--h-block); display: flex; align-items: center; gap: var(--s-l); padding: var(--s-s) var(--s-m) var(--s-s) var(--s-xl); border-radius: 6px; }
 .choices { display: flex; }
 .choices [aria-pressed='true'], .choices [aria-pressed='true']:hover { background: var(--brass); color: var(--ink); }
-.legend { margin-left: auto; padding: 0 6px 0 22px; min-height: 40px; border-left: 1px solid var(--line-strong); }
+.legend { margin-left: auto; padding: 0 var(--s-s) 0 var(--s-xl); min-height: var(--target); border-left: 1px solid var(--line-strong); }
 .legend:empty { border: 0; }
-.compact .bar { gap: 10px; padding-left: 14px; }
+.compact .bar { gap: var(--s-m); padding-left: var(--s-l); }
 .compact .bar > .title { display: none; }
-.compact .choices .button { padding: 0 7px; }
-.compact .legend { gap: 4px 10px; font-size: 15px; }
-.compact .legend { padding-left: 10px; margin-left: 0; }
+.compact .choices .button { padding: 0 var(--s-s); }
+.compact .legend { gap: var(--s-xs) var(--s-m); font-size: var(--t-legend); }
+.compact .legend { padding-left: var(--s-m); margin-left: 0; }
 </style>

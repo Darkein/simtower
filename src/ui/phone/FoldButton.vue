@@ -10,5 +10,5 @@ const isUnfolded = defineModel<boolean>({ required: true })
 </template>
 
 <style scoped>
-.fold-button { min-width: 44px; min-height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 15px; border-radius: var(--radius); }
+.fold-button { min-width: 44px; min-height: var(--target); padding: 0 var(--s-s); display: flex; align-items: center; gap: var(--s-xs); font-weight: 600; font-size: var(--t-text); border-radius: var(--radius); }
 </style>

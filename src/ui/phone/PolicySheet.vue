@@ -24,13 +24,13 @@ const takenText = computed(() => taken.value.map(({ name, vocation }) => `${name
 </template>
 
 <style scoped>
-.rule, .taken { font-size: 15px; line-height: 1.25; }
-.taken { margin-top: 8px; }
-.cards { display: grid; gap: 8px; margin-top: 12px; }
-.cards button { display: grid; gap: 3px; padding: 8px 12px 9px; line-height: 1.2; border-radius: var(--radius); box-shadow: inset 0 0 0 1.5px var(--paper-edge); }
-.cards .title { font-size: 24px; }
+.rule, .taken { font-size: var(--t-text); line-height: var(--lh-label); }
+.taken { margin-top: var(--s-s); }
+.cards { display: grid; gap: var(--s-s); margin-top: var(--s-m); }
+.cards button { display: grid; gap: var(--s-hair); padding: var(--s-s) var(--pad-card); line-height: var(--lh-label); border-radius: var(--radius); box-shadow: inset 0 0 0 1.5px var(--paper-edge); }
+.cards .title { font-size: var(--t-title); }
 .row { font-weight: 600; }
-.effect { font-size: 15px; color: var(--second); }
+.effect { font-size: var(--t-legend); color: var(--second); }
 .cards [aria-pressed='true'] { color: var(--ivory); background: var(--leather) 0 0 / 256px; box-shadow: 0 0 0 3px var(--gold); }
 .cards [aria-pressed='true'] .effect { color: var(--soft); }
 </style>

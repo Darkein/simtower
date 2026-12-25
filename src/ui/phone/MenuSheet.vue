@@ -22,7 +22,7 @@ const GESTURES = [
       <button data-test="open-report" @click="game.ui.dialog = 'report'"><AppIcon name="report" /><span><b>Bilan</b><span class="second">Comptes, humeur, notes, objectifs</span></span><AppIcon name="right" :size="18" /></button>
       <button data-test="show-title" @click="game.showTitle()"><AppIcon name="tower" /><b>Écran d’accueil</b><AppIcon name="right" :size="18" /></button>
     </div>
-    <InstallButton />
+    <InstallButton class="install" />
     <div class="section"><p class="title">Sauvegardes</p><SaveList /></div>
     <div class="section"><p class="title">Réglages</p><SettingsForm /><GuideMenuItem class="wide centered guide" /></div>
     <div class="section"><p class="title">Gestes</p><ul><li v-for="[gesture, effect] in GESTURES" :key="gesture"><b>{{ gesture }}</b><span class="second">{{ effect }}</span></li></ul></div>
@@ -30,7 +30,7 @@ const GESTURES = [
 </template>
 
 <style scoped>
-.access > * { grid-template-columns: 28px 1fr auto; gap: 10px; }
-li { display: grid; padding: 6px 0; }
-.guide { margin-top: 10px; }
+.access > * { grid-template-columns: 28px 1fr auto; gap: var(--s-s); }
+li { display: grid; padding: var(--s-s) 0; }
+:is(.install, .guide) { margin-top: var(--s-s); }
 </style>

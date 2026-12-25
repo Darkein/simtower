@@ -13,7 +13,7 @@ const { goals } = useSummary()
   <div v-if="status.project" class="section">
     <p v-if="status.isFinished" class="title">Inauguré</p>
     <template v-else>
-      <p class="row"><span class="title">Travaux</span><span><DigitText :text="status.project.days" :size="32" /> {{ status.project.days < 2 ? 'jour' : 'jours' }} sur {{ PROJECT_DAYS }}</span></p>
+      <p class="row"><span class="title">Travaux</span><span><DigitText :text="status.project.days" size="l" /> {{ status.project.days < 2 ? 'jour' : 'jours' }} sur {{ PROJECT_DAYS }}</span></p>
       <p class="rule">Le chantier avance chaque nuit où toutes les conditions sont remplies.</p>
       <GoalList :goals="goals" />
     </template>
@@ -21,5 +21,5 @@ const { goals } = useSummary()
 </template>
 
 <style scoped>
-.rule { margin: 8px 0 4px; }
+.rule { margin: var(--s-s) 0 var(--s-xs); }
 </style>

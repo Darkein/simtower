@@ -62,7 +62,7 @@ onBeforeUnmount(() => guideCardCount.value--)
         <button v-if="note" class="button outlined" data-test="guide-close-note" @click="act('closeNote')">{{ GUIDE_WORDS.close }}</button>
         <template v-else>
           <button v-if="step !== 'lift'" class="button outlined" data-test="guide-skip" @click="act('skip')">{{ GUIDE_WORDS.skip }}</button>
-          <button class="button quiet" data-test="guide-stop" @click="stop">{{ isCompact ? GUIDE_WORDS.stopShort : GUIDE_WORDS.stop }}</button>
+          <button class="button quiet" data-test="guide-stop" @click="stop">{{ GUIDE_WORDS.stopShort }}</button>
         </template>
       </div>
     </div>
@@ -75,35 +75,48 @@ onBeforeUnmount(() => guideCardCount.value--)
 .guide-card { position: relative; display: grid; width: 100%; border-radius: 4px; }
 .portrait { display: grid; overflow: hidden; background: var(--walnut) 0 0 / 300px 1000px; border-radius: 4px 0 0 4px; border-right: 2px solid var(--gold); }
 .full { grid-template-columns: 96px 1fr; }
-.full.passed .reward { font-size: 21px; margin: 12px 0 4px; }
+.full.passed .reward { font-size: var(--t-title-s); margin: var(--s-m) 0 var(--s-xs); }
 .full .portrait { align-content: end; justify-content: center; }
-.full .words { padding: 11px 14px 13px; }
-.kind { font-size: var(--t-note); line-height: 1.2; font-weight: 600; padding-right: 36px; }
-h3 { font: 400 var(--t-title)/1.05 var(--title); margin: 6px 0; }
-.todo { font-size: var(--t-strong); font-weight: 600; line-height: 1.25; }
-.why { margin-top: 6px; line-height: 1.25; }
-.reward { margin-top: 6px; font-size: var(--t-note); font-weight: 600; color: var(--plus); }
-.full .progress { margin-top: 6px; }
-.progress { justify-self: start; display: inline-block; padding: 2px 9px 3px; font-size: var(--t-note); font-weight: 700; line-height: 1.2; white-space: nowrap; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 9px; }
-.answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
-.quiet { padding: 0 6px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.full .words { padding: var(--pad-card); }
+.kind { font-size: var(--t-legend); line-height: var(--lh-label); font-weight: 600; padding-right: 40px; }
+h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0; }
+.todo { font-size: var(--t-strong); font-weight: 600; line-height: var(--lh-label); }
+.why { margin-top: var(--s-s); line-height: var(--lh-label); }
+.reward { margin-top: var(--s-s); font-size: var(--t-text); font-weight: 600; color: var(--plus); }
+.full .progress { margin-top: var(--s-s); }
+.progress { justify-self: start; display: inline-block; padding: var(--s-hair) var(--s-s); font-size: var(--t-legend); font-weight: 700; line-height: var(--lh-label); white-space: nowrap; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 9px; }
+.answers { display: flex; flex-wrap: wrap; gap: var(--s-s); margin-top: var(--s-m); }
+.quiet { padding: 0 var(--s-xs); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .fold { position: absolute; right: 0; top: 0; }
 .full .stamped { position: absolute; right: 16px; bottom: 13px; }
 .passed { box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a66; }
 
-.short { grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; min-height: 54px; padding-right: 9px; }
-.short .portrait { height: 54px; align-content: start; justify-content: center; padding-top: 5px; }
-.short .words { padding: 5px 8px 6px 10px; }
-.short .title { font: 400 21px/1.05 var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.line { display: block; margin-top: 2px; font-size: var(--t-note); line-height: 1.2; font-stretch: 90%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.short { grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; min-height: var(--h-tall); padding-right: var(--s-s); }
+.short .portrait { height: var(--h-tall); align-content: start; justify-content: center; padding-top: var(--s-xs); }
+.short .words { padding: var(--s-xs) var(--s-s) var(--s-xs) var(--s-s); }
+.short .title { font: 400 var(--t-title-s)/var(--lh-title) var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line { display: block; margin-top: var(--s-hair); font-size: var(--t-legend); line-height: var(--lh-label); font-stretch: var(--w-narrow); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
 .passed .line { -webkit-line-clamp: 2; }
 /* Beside a wide sheet the card is narrow, but it may be taller. */
-.desktop .short .top { flex-wrap: wrap; gap: 3px 9px; }
+.desktop .short .top { flex-wrap: wrap; gap: var(--s-hair) var(--s-s); }
 .desktop .short .line { -webkit-line-clamp: 3; }
-.top { display: flex; align-items: center; gap: 9px; }
-.short .progress { padding: 1px 7px 2px; font-size: var(--t-legend); }
+.top { display: flex; align-items: center; gap: var(--s-s); }
+.short .progress { padding: var(--s-hair) var(--s-s); font-size: var(--t-legend); }
 .small { grid-template-columns: 68px 1fr; }
-.small .words { padding: 9px 12px 11px; }
-.small h3 { margin: 3px 0 4px; }
-.small .why { font-size: var(--t-note); }
+.small .words { padding: var(--s-s) var(--pad-card) var(--pad-card); }
+.small h3 { margin: var(--s-hair) 0 var(--s-xs); }
+.small .todo { font-size: var(--t-text); }
+.phone .short .title { font-size: var(--t-title-xs); }
+.small .why { font-size: var(--t-legend); }
+/* Wide and low: what is done goes to the right of the first line. */
+@media (min-width: 500px) { .small .progress { position: absolute; top: var(--s-s); right: 48px; margin: 0; } }
+@media (max-width: 339px) {
+  .short .top { flex-wrap: wrap; gap: var(--s-hair) var(--s-s); }
+  .line { -webkit-line-clamp: 2; }
+  .small { grid-template-columns: 56px 1fr; }
+  .small .kind { font-stretch: var(--w-narrow); }
+  .small .answers { gap: var(--s-xs); }
+  .small .answers .button { padding: 0 var(--s-s); }
+  .small .answers .quiet { padding: 0; }
+}
 </style>

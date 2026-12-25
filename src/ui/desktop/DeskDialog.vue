@@ -24,9 +24,9 @@ const close = () => (game.ui.dialog = undefined)
 
 <style scoped>
 .veil { position: absolute; inset: 0 0 0 var(--column); z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
-.dialog { position: relative; width: min(var(--width), calc(100% - 32px)); max-height: calc(100% - 32px); padding: 22px 26px 24px; }
-h1 { font: 400 38px/1 var(--title); padding-bottom: 14px; border-bottom: 4px double var(--gold); }
+.dialog { position: relative; width: min(var(--width), calc(100% - 32px)); max-height: calc(100% - 32px); padding: var(--pad-sheet); }
+h1 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); padding-bottom: var(--s-l); border-bottom: 4px double var(--gold); }
 .close { position: absolute; right: 10px; top: 12px; }
-.dialog :deep(h2) { font: 400 27px/1 var(--title); margin: 20px 0 4px; }
+.dialog :deep(h2) { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-xl) 0 var(--s-xs); }
 .dialog :deep(h2:first-child) { margin-top: 0; }
 </style>

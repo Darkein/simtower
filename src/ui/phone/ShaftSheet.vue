@@ -31,13 +31,13 @@ const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
 
 <template>
   <BottomSheet v-model:unfolded="isUnfolded" :label="name" @close="game.select(undefined)">
-    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="`${span} ${isUnfolded || detail.waiting === 0 ? waiting : `${detail.waiting} en attente.`}`" icon="move" can-fold /></template>
+    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="isUnfolded ? `${span}\n${waiting}` : `${span} ${detail.waiting === 0 ? waiting : `${detail.waiting}\u00a0en attente.`}`" icon="move" can-fold /></template>
     <div class="stack">
       <ShaftIncident :detail="detail" />
       <div v-if="!isOnlyBroken" class="waits">
         <p class="row"><b>Attente d’hier</b><span class="second">Trop longue au-delà de {{ WAIT_LIMIT }} min</span></p>
         <p v-if="detail.boardings === 0" class="second">Pas encore de trajet mesuré.</p>
-        <ul v-else><li v-for="{ index, name: slot, minutes, isLong } in slots" :key="index" :class="{ loss: isLong }"><span><DigitText :text="minutes" :size="30" /> <span class="unit">min</span></span><span class="slot"><ProblemSign v-if="isLong" kind="wait" :size="18" />{{ slot }}</span></li></ul>
+        <ul v-else><li v-for="{ index, name: slot, minutes, isLong } in slots" :key="index" :class="{ loss: isLong }"><span><DigitText :text="minutes" size="m" /> <span class="unit">min</span></span><span class="slot"><ProblemSign v-if="isLong" kind="wait" :size="18" />{{ slot }}</span></li></ul>
       </div>
       <p v-if="isUnfolded && busiest" class="busiest">{{ busiest }}</p>
       <ShaftAdvice v-if="isUnfolded" :detail="detail" />
@@ -53,30 +53,35 @@ const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
       </template>
     </div>
     <template v-if="isConfirming" #foot>
-      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" /><span>Démolir et récupérer {{ formatMoney(demolitionRefund) }}</span></button></DecisionFoot>
+      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(demolitionRefund)}`" /></button></DecisionFoot>
     </template>
   </BottomSheet>
 </template>
 
 <style scoped>
-.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.waits ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 5px; }
-.waits li { display: grid; gap: 2px; padding-left: 8px; line-height: 1; border-left: 1px solid var(--paper-line); white-space: nowrap; }
-.waits .row { white-space: nowrap; font-size: 14px; line-height: 1.1; }
-.narrow .waits .row { font-size: 14px; gap: 6px; }
-.narrow .waits li { padding-left: 5px; font-size: 14px; }
-.narrow .waits .digits { --t: 27px !important; }
-.unit { font-size: 14px; font-stretch: 80%; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-xs); }
+.unfolded .stack { gap: var(--s-s); }
+.waits ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-xs); margin-top: var(--s-s); }
+.waits li { display: grid; gap: var(--s-hair); padding-left: calc(var(--s-xs) + var(--s-hair)); line-height: var(--lh-title); border-left: 1px solid var(--paper-line); white-space: nowrap; }
+.waits .row { white-space: nowrap; font-size: var(--t-legend); line-height: var(--lh-title); }
+.landscape .waits .digits { --t: var(--n-s) !important; }
+.landscape .waits li, .narrow .waits li { font-size: var(--t-legend); }
+.unit { font-size: var(--t-legend); font-stretch: var(--w-narrow); }
 .waits li.loss { font-weight: 600; }
-.slot { display: flex; align-items: center; gap: 4px; }
+.slot { display: flex; align-items: center; gap: var(--s-xs); }
 li:not(.loss) .slot { color: var(--second); }
-.busiest { font-size: 15px; }
-.short .waits .digits { --t: 24px !important; }
+.busiest { font-size: var(--t-legend); }
 .short .cars-line :deep(.button) { height: 44px; }
-.short .cars-line :deep(.digits) { --t: 36px !important; }
-.short .cars-line :deep(p) { font-size: 14px; line-height: 15px; }
-.short .stack :deep(.urgent) { min-height: 44px; }
-.cars-line { padding-top: 4px; border-top: 1px solid var(--gold); }
-.priorities { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-.priorities label { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 4px; }
+.short .cars-line :deep(.digits) { --t: var(--n-l) !important; }
+.short .cars-line :deep(p) { font-size: var(--t-legend); line-height: var(--lh-title); font-stretch: var(--w-narrow); white-space: nowrap; }
+.short .stack :deep(.urgent) { min-height: var(--target); }
+.cars-line { padding-top: var(--s-xs); border-top: 1px solid var(--gold); }
+.unfolded .cars-line { margin-top: var(--s-m); padding-top: var(--s-m); }
+.unfolded .waits { margin-top: var(--s-xs); }
+.priorities { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-s) var(--s-m); }
+.priorities label { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: var(--s-xs); }
+@media (max-width: 339px) {
+  .unit { font-stretch: var(--w-tight); }
+  .priorities label { grid-template-columns: 1fr; }
+}
 </style>

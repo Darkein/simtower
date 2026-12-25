@@ -64,8 +64,11 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
   <svg class="symbols" width="0" height="0" aria-hidden="true" v-html="ICON_SYMBOLS"></svg>
   <LoadingScreen v-if="!isReady" />
   <template v-else-if="isTitle">
-    <div class="title-layer" :class="{ compact: layout.isCompact }"><PhoneTitle v-if="isPhone" /><TitleScreen v-else /></div>
-    <div class="title-notices"><GameStrip /><NoticeList :notices="game.ui.toasts" /></div>
+    <div class="title-page">
+      <GameStrip class="title-strip" />
+      <div class="title-layer" :class="{ compact: layout.isCompact }"><PhoneTitle v-if="isPhone" /><TitleScreen v-else /></div>
+      <NoticeList class="title-notices" :notices="game.ui.toasts" />
+    </div>
   </template>
   <template v-else-if="game.status.value"><ShaftHandles /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
     <GuideReports />
@@ -82,6 +85,11 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
 #ui { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 #ui > :is(.desktop, .phone-layout, .shaft-handles) { pointer-events: none; }
-.title-layer { position: absolute; inset: 0; }
-.title-notices { position: absolute; left: 50%; bottom: 24px; translate: -50%; z-index: 5; display: grid; justify-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px); }
+.title-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.title-layer { position: relative; flex: 1; min-height: 0; container-type: size; }
+/* A band above the page, which makes room for it: it never covers a button. */
+.title-page > .title-strip { justify-content: center; padding-top: calc(var(--s-s) + var(--safe-top)); border-radius: 0; }
+.title-strip ~ .title-layer .drawer { flex-shrink: 1; }
+.title-strip ~ .title-layer .welcome { flex-shrink: 0; padding-bottom: var(--s-m); }
+.title-notices { position: absolute; left: 50%; bottom: 24px; translate: -50%; z-index: 5; justify-items: center; width: max-content; max-width: calc(100% - 24px); }
 </style>

@@ -87,7 +87,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
     </template>
     <template v-if="game.ui.tool" #foot>
       <DecisionFoot :cancel-label="isDemolishing ? 'Fermer' : 'Annuler'" @cancel="giveUp">
-        <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" /><span>{{ condemned ? `Démolir et récupérer ${formatMoney(condemned.refund)}` : 'Démolir' }}</span></button>
+        <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />Démolir<DigitText v-if="condemned" :text="`+${formatMoney(condemned.refund)}`" /></button>
         <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>
     </template>
@@ -95,20 +95,23 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 </template>
 
 <style scoped>
-.families { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; padding: 8px 6px 0; }
-.families button { min-width: 44px; height: 46px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 14px; font-stretch: 84%; line-height: 14px; letter-spacing: -.02em; }
+.families { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; padding: var(--s-s) var(--edge) 0; }
+.families button { min-width: 44px; height: 46px; display: grid; justify-items: center; align-content: center; gap: var(--s-hair); font-size: var(--t-legend); font-stretch: var(--w-narrow); line-height: var(--lh-title); letter-spacing: var(--ls-tight); }
 .families .icon { width: 22px; height: 22px; }
 .families [aria-selected='true'] { color: var(--lamp); font-weight: 700; box-shadow: inset 0 -2px var(--lamp); }
 /* The cards fade out on the side where there are more of them. */
 .shelf { --before: 0px; --after: 0px; mask-image: linear-gradient(90deg, #0000, #000 var(--before), #000 calc(100% - var(--after)), #0000); }
 .more-before { --before: 26px; }
 .more-after { --after: 26px; }
-.rail { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: 7px; padding: 8px 10px; overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scroll-padding: 28px; scrollbar-width: none; }
+.rail { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-s); padding: var(--s-s) var(--edge); overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scroll-padding: 28px; scrollbar-width: none; }
 .rail > * { min-width: 146px; scroll-snap-align: start; }
-.about { margin: 0 12px 7px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 17px; color: var(--soft); }
+.about { margin: 0 var(--pad-sheet) var(--s-s); text-align: center; text-wrap: balance; font-size: var(--t-legend); line-height: var(--lh-label); color: var(--soft); }
 .about b { font-weight: 600; color: var(--ivory); }
-.condemned { margin: 8px 10px 10px; padding: 9px 12px; }
-.condemned .title { font-size: 21px; }
-.condemned .second { margin-top: 4px; font-size: 15px; }
-.landscape .families { grid-template-columns: repeat(3, 1fr); }
+.condemned { margin: var(--s-s) var(--edge); padding: var(--s-s) var(--pad-card); }
+.condemned .title { font-size: var(--t-title-s); }
+.condemned .second { margin-top: var(--s-xs); font-size: var(--t-legend); }
+.landscape .families { grid-template-columns: repeat(3, 1fr); padding-top: var(--s-xs); }
+.landscape .families button { height: 44px; }
+.landscape .rail { padding-block: var(--s-xs); }
+.narrow .families button { font-stretch: var(--w-tight); }
 </style>

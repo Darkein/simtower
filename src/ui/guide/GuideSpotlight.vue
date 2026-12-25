@@ -14,7 +14,7 @@ const { game, view } = useUi()
 const { guide, step, note, advisedRoom, starAdvice, floorToReach } = useGuide()
 
 const LOOK_EVERY_MS = 150
-const MARGIN = 5
+const MARGIN = 2
 const FASTEST = 6
 /** On a phone, what hides the buttons of the bar has to be left first. */
 const LEAVE = ['close-sheet', 'ghost-cancel']
@@ -80,6 +80,16 @@ function isVisible(element: Element): boolean {
   return isOnScreen && element.checkVisibility()
 }
 
+/** The end of a lift can pass under the unfolded card: the ring would circle the words of Odette. */
+function isUnderCard(element: Element): boolean {
+  const card = document.querySelector('[data-test="odette"]')?.getBoundingClientRect()
+  const { x, y, width, height } = element.getBoundingClientRect()
+  const [middleX, middleY] = [x + width / 2, y + height / 2]
+  return card !== undefined && middleX > card.left && middleX < card.right && middleY > card.top && middleY < card.bottom
+}
+
+/** Brought in sight only once: the player stays free to scroll. */
+let lastFound: Element | undefined
 /** Panels open, scroll and fold at any moment: their buttons are looked for a few times per second. */
 function look(): void {
   let found: Element | undefined
@@ -87,11 +97,12 @@ function look(): void {
     const candidates = [...document.querySelectorAll(`[data-test="${name}"]`)]
     const candidate = candidates.find(isVisible) ?? candidates[0]
     if (!candidate) continue
-    if (!isVisible(candidate)) candidate.scrollIntoView({ block: 'nearest', inline: 'center' })
+    if (candidate !== lastFound && !isVisible(candidate)) candidate.scrollIntoView({ block: 'nearest', inline: 'center' })
     found = candidate
     break
   }
-  if (!found) {
+  lastFound = found
+  if (!found || isUnderCard(found)) {
     ring.value = undefined
     return
   }
@@ -110,9 +121,9 @@ watch(targets, look, { flush: 'post' })
 </template>
 
 <style scoped>
-.guide-ring { position: absolute; z-index: 6; pointer-events: none !important; border: 3px solid var(--lamp-light); border-radius: 9px; box-shadow: 0 0 0 1.5px var(--outline), inset 0 0 0 1.5px var(--outline), 0 0 18px 4px #ffc77a99; }
+.guide-ring { position: absolute; z-index: 6; pointer-events: none !important; border: 3px solid var(--lamp-light); border-radius: 9px; box-shadow: 0 0 0 1.5px var(--outline), inset 0 0 0 1.5px var(--outline), 0 0 10px 2px #ffc77a99; }
 .guide-ring::after { content: ''; position: absolute; inset: -3px; border: 3px solid var(--lamp-light); border-radius: inherit; animation: spread 1.5s ease-out infinite; }
-@keyframes spread { from { scale: 1; opacity: .9; } to { scale: 1.16 1.35; opacity: 0; } }
+@keyframes spread { from { scale: 1; opacity: .9; } to { scale: 1.05 1.2; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .guide-ring::after { display: none; } }
 :global(.calm-motion .guide-ring::after) { display: none; }
 </style>

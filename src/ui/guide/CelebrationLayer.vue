@@ -71,11 +71,12 @@ onBeforeUnmount(() => clearTimeout(timer))
     <article v-if="celebration && hasTicket" :key="celebration.id" class="paper ticket" :class="{ late: isLate }" role="status" data-test="celebration" :style="{ top: `${top}px` }">
       <span class="stub"><AppIcon :name="celebration.icon" :size="28" /></span>
       <div>
+        <StampMark :word="isLate ? OUTCOME_WORDS.expired : OUTCOME_WORDS.done" :is-late="isLate" class="stamped" />
         <p class="kind">{{ celebration.from }}</p>
         <p class="title"><FineText :text="celebration.title" /></p>
-        <p v-if="celebration.gain > 0 || celebration.note" class="outcome"><b v-if="celebration.gain > 0">+{{ formatMoney(celebration.gain) }}{{ celebration.note && celebration.event.type === 'success' ? ',' : '' }}</b><FineText v-if="celebration.note" :text="celebration.note" /></p>
+        <p v-if="celebration.gain > 0" class="outcome gained">+{{ formatMoney(celebration.gain) }}</p>
+        <p v-if="celebration.note" class="outcome"><FineText :text="celebration.note" /></p>
       </div>
-      <StampMark :word="isLate ? OUTCOME_WORDS.expired : OUTCOME_WORDS.done" :is-late="isLate" class="stamped" />
     </article>
     <span v-if="flight" :key="flight.id" class="flight" aria-hidden="true" data-test="gain" :style="{ left: `${flight.x}px`, top: `${flight.y}px`, '--dx': `${flight.dx}px`, '--dy': `${flight.dy}px`, animationDelay: `${FLIGHT.startMs}ms`, animationDuration: `${FLIGHT.durationMs}ms` }"><DigitText :text="`+${formatMoney(flight.gain)}`" /></span>
   </div>
@@ -83,22 +84,24 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .celebrations { position: absolute; inset: 0; z-index: 7; overflow: hidden; pointer-events: none !important; }
-.ticket { position: absolute; left: 270px; width: min(430px, calc(100% - 24px)); display: grid; grid-template-columns: 44px 1fr auto; align-items: center; border-radius: 4px; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a66; animation: drop .32s ease-out both; }
+.ticket { position: absolute; left: 270px; width: min(430px, calc(100% - 24px)); display: grid; grid-template-columns: 44px 1fr; border-radius: 4px; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a66; animation: drop .32s ease-out both; }
 .phone .ticket { left: 50%; translate: -50%; }
 .ticket.late { box-shadow: 0 0 0 1px var(--outline), 0 14px 26px #000b; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
 .stub { align-self: stretch; display: grid; place-items: center; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 4px 0 0 4px; border-right: 2px dotted #e3d3b0; }
 .late .stub { filter: grayscale(.6); }
-.ticket > div { min-width: 0; padding: 9px 8px 11px 13px; }
-.kind { font-size: var(--t-note); line-height: 1.2; font-weight: 600; }
-.title { margin: 4px 0; font-size: 23px; line-height: 1.05; }
-.outcome { font-size: var(--t-note); line-height: 1.25; font-weight: 600; color: var(--plus); }
-.outcome b { margin-right: 7px; }
+/* The stamp beside the title, and the gain below both. */
+.ticket > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-m); min-width: 0; padding: var(--s-s) var(--s-m) var(--s-m); }
+.kind { font-size: var(--t-legend); line-height: var(--lh-label); font-weight: 600; }
+.title { margin: var(--s-xs) 0; font-size: var(--t-title-s); line-height: var(--lh-title); }
+.outcome { grid-column: 1 / -1; font-size: var(--t-text); line-height: var(--lh-label); font-weight: 600; color: var(--plus); }
+.phone .outcome { font-size: var(--t-legend); }
+.outcome.gained { font-size: var(--t-strong); font-weight: 700; }
 .late .outcome { color: var(--second); }
-.stamped { margin-right: 14px; }
-.phone .stamped { font-size: 17px; padding: 4px 8px 5px; margin-right: 11px; }
-.flight { position: absolute; --t: 40px; padding: 7px 14px 9px; color: var(--ink); background: var(--brass); border-radius: 22px; box-shadow: 0 0 0 1.5px #14060d, 0 0 24px #ffc77a; translate: -50% -50%; opacity: 0; animation: fly cubic-bezier(.5, 0, .7, 1) both; }
-.flight :deep(.digits) { --t: 32px; }
+.stamped { grid-area: 1 / 2 / 3; }
+.phone .stamped { font-size: var(--t-text); padding: var(--s-xs) var(--s-s) var(--s-xs); }
+.flight { position: absolute; --t: var(--n-xl); padding: var(--s-s) var(--s-l) var(--s-s); color: var(--ink); background: var(--brass); border-radius: 22px; box-shadow: 0 0 0 1.5px #14060d, 0 0 24px #ffc77a; translate: -50% -50%; opacity: 0; animation: fly cubic-bezier(.5, 0, .7, 1) both; }
+.flight :deep(.digits) { --t: var(--n-l); }
 @keyframes fly {
   0% { transform: none; opacity: 0; }
   15% { transform: translateY(-14px) scale(1.12); opacity: 1; }

@@ -119,7 +119,7 @@ const note = computed(() => {
   <div v-if="rect" class="shaft-handles" :class="{ touch: isTouch }">
     <i v-for="{ end, style } in ends" :key="end" class="end" :class="{ active: end === activeEnd }" :data-test="`shaft-${end}`" :style="style"><AppIcon v-if="isTouch" name="handle" /><AppIcon v-else name="handle" :size="14" /></i>
     <div v-if="note" class="paper note" :class="{ stacked: note.isStacked }" :style="note.style" role="status" data-test="resize-quote">
-      <p class="row"><b class="title">{{ note.place }}</b><DigitText v-if="note.price" :class="{ plus: note.isRefund }" :text="note.price" :size="27" /></p>
+      <p class="row"><b class="title">{{ note.place }}</b><DigitText v-if="note.price" :class="{ plus: note.isRefund }" :text="note.price" size="m" /></p>
       <p v-if="!note.isStacked" class="row second"><span>{{ note.span }}</span><span v-if="note.price">{{ note.isRefund ? 'rendus' : 'à payer' }}</span></p>
       <p v-if="note.refusal" class="line loss"><AppIcon name="close" :size="18" />{{ note.refusal }}</p>
       <p v-if="note.warning" class="line loss" data-test="resize-warning"><AppIcon v-if="!note.isStacked" name="warning" :size="20" />{{ note.warning }}</p>
@@ -139,11 +139,12 @@ const note = computed(() => {
 .end.active { scale: 1.2; background: linear-gradient(#ffeac0, #f8cd84); }
 .touch .end { height: 44px; border-radius: 50%; color: var(--lamp-light); background: var(--leather) 0 0 / 256px; box-shadow: 0 0 0 2px var(--lamp), 0 0 0 4px var(--outline); }
 .touch .end.active { scale: 1; color: var(--ink); background: var(--brass); }
-.note { position: absolute; padding: 9px 13px 10px; line-height: 1.25; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
-.stacked { padding: 8px 10px; }
-.stacked .row { display: grid; gap: 4px; }
+.note { position: absolute; padding: var(--s-s) var(--pad-card); line-height: var(--lh-label); box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
+.stacked { padding: var(--s-m) var(--s-s) var(--s-s); }
+.stacked .digits { --t: var(--n-s) !important; }
+.stacked .row { display: grid; gap: var(--s-xs); }
 .title { font-weight: 400; font-size: var(--t-title-s); white-space: nowrap; }
-.line { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-weight: 600; font-size: var(--t-note); line-height: 1.2; }
-.answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; pointer-events: auto; }
-.answers .button { flex: 1; padding: 0 10px; }
+.line { display: flex; align-items: center; gap: var(--s-s); margin-top: var(--s-xs); font-weight: 600; font-size: var(--t-legend); line-height: var(--lh-label); }
+.answers { display: flex; flex-wrap: wrap; gap: var(--s-s); margin-top: var(--s-s); pointer-events: auto; }
+.answers .button { flex: 1; padding: 0 var(--s-s); }
 </style>

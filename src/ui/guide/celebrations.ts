@@ -66,7 +66,7 @@ function describe(event: CelebratedEvent): Omit<Celebration, 'id' | 'event' | 'i
   const rest = hasOnlyMoney ? undefined : rewardOf({ ...request, reward: { ...request.reward, money: 0 } })?.replace('Gain : ', '')
   return {
     icon: KIND_ICONS[request.kind], from: senderOf(request), title,
-    note: isDone ? (request.reward.money > 0 ? rest : rest && rest.charAt(0).toUpperCase() + rest.slice(1)) : OUTCOME_WORDS.expiredGain,
+    note: isDone ? rest && rest.charAt(0).toUpperCase() + rest.slice(1) : OUTCOME_WORDS.expiredGain,
     gain: isDone ? request.reward.money : 0, target: isDone ? event.target : undefined,
   }
 }

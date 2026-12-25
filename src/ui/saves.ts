@@ -15,7 +15,7 @@ export interface SaveLine {
 }
 
 function describe({ summary: { place, tick, star, money }, savedAt }: SavedGame): Pick<SaveLine, 'summary' | 'date'> {
-  const day = `jour ${dayOf(tick) + 1}`
+  const day = `jour\u00a0${dayOf(tick) + 1}`
   return {
     summary: [place && PLACE_TEXTS[place].name, day, plural(star, 'étoile'), formatMoney(money)].filter(Boolean).join(', '),
     date: new Date(savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),

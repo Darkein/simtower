@@ -19,6 +19,6 @@ const { advice, study, applyAdvice } = useShaft(() => detail)
 </template>
 
 <style scoped>
-.advice { margin-bottom: 12px; line-height: 1.3; }
+.advice { margin-bottom: var(--s-m); line-height: var(--lh-text); }
 .button { min-width: 150px; }
 </style>

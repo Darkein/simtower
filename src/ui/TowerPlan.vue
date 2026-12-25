@@ -63,22 +63,22 @@ const goTo = ({ offsetX, offsetY }: MouseEvent) => view.goToPlanPoint(offsetX, o
 </template>
 
 <style scoped>
-.plan { padding: 16px 0 4px; border-radius: 0 0 0 5px; }
-.miniature { position: relative; margin-left: 30px; }
+.plan { padding: var(--s-l) 0 var(--s-xs); border-radius: 0 0 0 5px; }
+.miniature { position: relative; margin-left: 32px; }
 canvas { display: block; width: 100%; height: 100%; cursor: pointer; image-rendering: pixelated; }
 .notch { position: absolute; right: calc(100% + 6px); transform: translateY(-50%); display: flex; color: var(--soft); }
-.notch .digits { --t: 18px; }
+.notch .digits { --t: var(--n-s); }
 .notch.here { color: var(--ivory); }
-.notch.here .digits { --t: 24px; }
+.notch.here .digits { --t: var(--n-s); }
 .visible { position: absolute; left: -4px; right: -4px; min-height: 6px; border: 2px solid var(--ivory); border-radius: 2px; box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1px var(--outline); pointer-events: none; }
 .sign { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
-.zoom { display: grid; justify-items: center; margin-top: 10px; }
+.zoom { display: grid; justify-items: center; margin-top: var(--s-s); }
 .zoom .button { padding: 0; }
-.whole { display: grid; justify-items: center; align-content: center; gap: 4px; width: 100%; min-height: 66px; text-align: center; font-size: var(--t-note); line-height: 1.05; border-radius: var(--radius); }
+.whole { display: grid; justify-items: center; align-content: center; gap: var(--s-xs); width: 100%; min-height: var(--h-block); text-align: center; font-size: var(--t-legend); line-height: var(--lh-title); border-radius: var(--radius); }
 @media (hover: hover) { .whole:hover { background: #ffe9c414; } }
 .whole[aria-pressed='true'] { color: var(--ink); background: var(--brass); }
-.compact .plan { padding-top: 12px; }
-.bare { padding-top: 9px; border-radius: 5px 0 0 0; }
+.compact .plan { padding-top: var(--s-m); }
+.bare { padding-top: var(--s-s); border-radius: 5px 0 0 0; }
 .bare .miniature { margin: 0 auto; }
 .bare .whole { font-size: var(--t-legend); }
 </style>

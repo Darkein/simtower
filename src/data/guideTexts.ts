@@ -94,7 +94,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
     already: 'Ton ascenseur monte déjà bien haut.',
   },
   car: {
-    title: 'Personne n’aime attendre',
+    title: 'Trop d’attente',
     todo: 'Clique sur l’ascenseur et ajoute une cabine : il en faut 3.',
     touchTodo: 'Touche l’ascenseur et ajoute une cabine : il en faut 3.',
     why: 'Après 5 minutes d’attente, les gens râlent. Plus de cabines, moins de file, surtout le matin.',

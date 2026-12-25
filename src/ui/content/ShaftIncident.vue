@@ -26,8 +26,8 @@ const incident = computed(() => {
 </template>
 
 <style scoped>
-p { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: center; font-weight: 600; }
-.plain { display: block; margin-top: 8px; }
-.lacking { display: block; margin-top: 6px; }
-.button { margin-top: 10px; }
+p { display: grid; grid-template-columns: 32px 1fr; gap: var(--s-m); align-items: center; font-weight: 600; }
+.plain { display: block; margin-top: var(--s-s); }
+.lacking { display: block; margin-top: var(--s-s); }
+.button { margin-top: var(--s-s); }
 </style>

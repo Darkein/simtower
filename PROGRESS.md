@@ -151,3 +151,22 @@ Contrôlée sur la version publiée, critères de [SPEC-REFONTE.md](SPEC-REFONTE
 | Galaxy S23 | « Très fluide », essai du propriétaire |
 
 Non vérifié : la musique n'a pas été écoutée par le développeur, seulement mesurée ; aucune partie complète jouée au doigt par un humain.
+
+## Retours du propriétaire : téléphone, installation, Odette, ascenseurs, textes (25 décembre 2026)
+
+Critères de [RETOURS-1.md](RETOURS-1.md). Trois joueurs d'essai ont relevé 39 défauts et cinq relecteurs ont repris le placement des textes ; les défauts bloquants et importants sont corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 133 réussis |
+| Parties dans Chrome | 1★ à 3★, partie complète jusqu'à 5★, les trois lieux, gestes au doigt, bouton Retour, guide d'Odette sur ordinateur et téléphone, installation, mise à jour et départ hors ligne : réussis |
+| Textes | 9 tailles d'écran, valeurs les plus longues : aucun coupé, recouvert, trop près d'un bord ou sous 14 px |
+| Place de la tour, 360 × 645 | 85 % au repos, 77 % avec la carte repliée d'Odette (objectif 78 %) |
+| 10 000 personnes et tour 5★ | 60 images/s, sous la limite de 8 ms par image |
+
+Non vérifié :
+
+- Aucun essai sur un vrai téléphone, ni installation réelle sur Android ou iPhone.
+- Les nouveaux sons n'ont pas été écoutés.
+- Deux fenêtres visibles côte à côte sur la même partie peuvent perdre jusqu'à 30 s de jeu.
+- En paysage à 740 × 330, le rez-de-chaussée sort de l'écran pendant la pose du premier ascenseur.

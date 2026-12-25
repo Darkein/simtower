@@ -17,7 +17,7 @@ const { setPrice } = useRoom(() => detail)
 </template>
 
 <style scoped>
-.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
+.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-l); }
 .short :deep(.choice-row) { margin: 0; }
-.about { margin-top: 8px; line-height: 1.25; }
+.about { margin-top: var(--s-s); line-height: var(--lh-label); }
 </style>

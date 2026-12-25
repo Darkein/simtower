@@ -14,6 +14,6 @@ const canUndo = computed(() => status.value.undoable === 'any-time' || (status.v
 </template>
 
 <style scoped>
-.undo { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; font-weight: 600; font-size: 15px; border-radius: 22px; box-shadow: inset 0 0 0 1px #d9b26f99, 0 0 0 1px #14060d, 0 2px 6px #0008; }
+.undo { height: 44px; display: flex; align-items: center; gap: var(--s-s); padding: 0 var(--pad-button); font-weight: 600; font-size: var(--t-text); border-radius: 22px; box-shadow: inset 0 0 0 1px #d9b26f99, 0 0 0 1px #14060d, 0 2px 6px #0008; }
 .icon { color: var(--lamp); }
 </style>

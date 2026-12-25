@@ -16,7 +16,7 @@ const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
     <p>
       <DigitText :text="detail.mood" class="value" :class="{ loss: !isGood }" />
       <span><b class="title">Humeur</b><span class="second">Mécontents sous {{ MOOD_LIMIT }}</span></span>
-      <span v-if="isShort && detail.factors.length > 0" class="cause" :class="detail.factors[0].points < 0 ? 'loss' : 'plus'"><DigitText :text="formatSigned(detail.factors[0].points)" :size="34" /><span>{{ CAUSE_NAMES[detail.factors[0].cause] }}</span></span>
+      <span v-if="isShort && detail.factors.length > 0" class="cause" :class="detail.factors[0].points < 0 ? 'loss' : 'plus'"><DigitText :text="formatSigned(detail.factors[0].points)" size="l" /><span>{{ CAUSE_NAMES[detail.factors[0].cause] }}</span></span>
     </p>
     <MoodGauge :value="detail.mood" :limit="MOOD_LIMIT" :is-good="isGood" :label="`${detail.mood} sur 100, mécontents sous ${MOOD_LIMIT}`" />
     <ul v-if="!isShort">
@@ -27,30 +27,30 @@ const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
 </template>
 
 <style scoped>
-.mood { margin-top: 20px; }
-p { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
-.value { --t: 80px; margin-left: -2px; }
-.title { display: block; font-size: 29px; margin-bottom: 6px; }
-ul { margin-top: 14px; }
-li { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: center; min-height: 29px; }
-li .digits { --t: 27px; justify-self: end; }
-li:first-child { min-height: 40px; font-size: 18px; font-weight: 600; }
-li:first-child .digits { --t: 44px; }
-li.nothing { display: block; padding-top: 8px; }
-.cause { display: grid; justify-items: end; gap: 4px; }
-.cause > span:last-child { color: var(--ink); font-weight: 600; line-height: 1.1; }
-.phone .mood { margin-top: 4px; }
-.phone .value { --t: 58px; }
-.phone .title { font-size: 26px; margin-bottom: 4px; }
-.phone ul { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
-.phone li, .phone li:first-child { min-height: 30px; grid-template-columns: 42px 1fr; gap: 8px; font-size: 16px; font-weight: 500; }
-.phone li:first-child .digits { --t: 27px; }
+.mood { margin-top: var(--s-xl); }
+p { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-l); align-items: center; }
+.value { --t: var(--n-3xl); margin-left: calc(-1 * var(--s-hair)); }
+.title { display: block; font-size: var(--t-title-l); margin-bottom: var(--s-s); }
+ul { margin-top: var(--s-l); }
+li { display: grid; grid-template-columns: 58px 1fr; gap: var(--s-m); align-items: baseline; min-height: var(--h-line); align-content: center; }
+li .digits { --t: var(--n-m); justify-self: end; }
+li:first-child { min-height: var(--target); font-size: var(--t-strong); font-weight: 600; }
+li:first-child .digits { --t: var(--n-l); }
+li.nothing { display: block; padding-top: var(--s-s); }
+.cause { display: grid; justify-items: end; gap: var(--s-xs); }
+.cause > span:last-child { color: var(--ink); font-weight: 600; line-height: var(--lh-title); }
+.phone .mood { margin-top: var(--s-xs); }
+.phone .value { --t: var(--n-2xl); }
+.phone .title { font-size: var(--t-title); margin-bottom: var(--s-xs); }
+.phone ul { display: grid; grid-template-columns: 1fr; column-gap: var(--s-m); }
+.phone li, .phone li:first-child { min-height: var(--h-line); grid-template-columns: 42px 1fr; gap: var(--s-s); font-size: var(--t-text); font-weight: 500; }
+.phone li:first-child .digits { --t: var(--n-m); }
 .phone .short { margin-top: 0; }
-.short p { gap: 10px; }
-.phone .short .value { --t: 36px; }
-.phone .short .title { font-size: 21px; margin: 0; }
+.short p { gap: var(--s-s); align-items: baseline; }
+.phone .short .value { --t: var(--n-l); }
+.phone .short .title { font-size: var(--t-title-s); margin: 0; }
 .short .title + .second { display: none; }
-.short .cause { grid-auto-flow: column; align-items: center; gap: 7px; font-size: 15px; }
-.short .cause .digits { --t: 26px !important; }
-.short :deep(.gauge) { height: 14px; margin: 5px 1px 4px; }
+.short .cause { grid-auto-flow: column; align-items: baseline; gap: var(--s-s); font-size: var(--t-legend); }
+.short .cause .digits { --t: var(--n-m) !important; }
+.short :deep(.gauge) { height: 14px; margin: var(--s-xs) var(--s-hair) var(--s-xs); }
 </style>

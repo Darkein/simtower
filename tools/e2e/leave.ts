@@ -76,7 +76,7 @@ await page.evaluate(() => window.testApi.game.command({ type: 'buildShaft', kind
 await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
 await press('open-menu')
 await page.locator('[data-test="load-previous"]').waitFor()
-assert.match(await page.locator('.saves').innerText(), new RegExp(`Partie précédente[^]*jour ${old.day + 1},`))
+assert.match(await page.locator('.saves').innerText(), new RegExp(`Partie précédente[^]*jour\\s${old.day + 1},`))
 await press('close-sheet')
 
 // Two tabs: the last one opened plays, the other can do nothing until it takes the game back.

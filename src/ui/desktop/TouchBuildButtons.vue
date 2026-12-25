@@ -28,5 +28,5 @@ function move(cells: number, floors: number): void {
 </template>
 
 <style scoped>
-.buttons { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.buttons { display: flex; align-items: center; gap: var(--s-s); padding: var(--s-s) var(--s-s); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
 </style>

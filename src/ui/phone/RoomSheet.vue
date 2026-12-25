@@ -11,6 +11,7 @@ import RoomProblems from '../content/RoomProblems.vue'
 import { useUi } from '../context.ts'
 import { useDemolition } from '../demolition.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import DigitText from '../parts/DigitText.vue'
 import FineText from '../parts/FineText.vue'
 import { useRoom } from '../rooms.ts'
 import BottomSheet from './BottomSheet.vue'
@@ -55,14 +56,18 @@ function showNoise(): void {
       </template>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>
-      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" /><span>Démolir et récupérer {{ formatMoney(refund) }}</span></button></DecisionFoot>
+      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(refund)}`" /></button></DecisionFoot>
     </template>
   </BottomSheet>
 </template>
 
 <style scoped>
-.stack { display: grid; gap: 7px; }
-.short .stack :deep(.urgent) { min-height: 44px; }
-.short .stack :deep(.urgent .digits) { --t: 28px; }
+.stack { display: grid; gap: var(--s-s); }
+.short .stack :deep(.urgent) { min-height: var(--target); }
+.short .stack :deep(.urgent .digits) { --t: var(--n-m); }
+/* One thing to do at a time: the other problems wait in the unfolded sheet. */
+.short .stack :deep(.incident ~ p) { display: none; }
+.short .stack :deep(.incident) { font-size: var(--t-legend); }
+@media (max-width: 339px) { .short .stack :deep(.lacking) { display: none; } }
 .link { justify-self: start; }
 </style>

@@ -36,30 +36,30 @@ const picture = new URL(`../materials/place-${place}.png`, import.meta.url).href
 </template>
 
 <style scoped>
-.place { padding: 8px; display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.place { padding: var(--s-s); display: grid; grid-template-rows: auto 1fr; min-width: 0; }
 img { display: block; width: 100%; height: var(--picture, 370px); object-fit: cover; object-position: 50% 100%; image-rendering: pixelated; }
-.place > div { padding: 16px 10px 8px; display: flex; flex-direction: column; }
-h3 { font-size: 31px; }
-.about { margin: 9px 0 10px; line-height: 1.3; }
-li { padding: 5px 0; line-height: 1.25; border-top: 1px solid var(--paper-line); }
+.place > div { padding: var(--s-l) var(--s-s) var(--s-s); display: flex; flex-direction: column; }
+h3 { font-size: var(--t-title-l); }
+.about { margin: var(--s-s) 0 var(--s-s); line-height: var(--lh-text); }
+li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid var(--paper-line); }
 .place > div > :last-child { margin-top: auto; }
-.button { min-height: 52px; font-size: var(--t-strong); }
+.button { min-height: var(--h-tall); font-size: var(--t-strong); }
 .locked img { filter: brightness(.62) saturate(.7); }
-.lock { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 14px; font-weight: 600; font-size: 15px; line-height: 1.2; border: 1px dashed var(--second); border-radius: var(--radius); }
-.compact h3 { font-size: 26px; }
-.compact .place > div { padding: 10px 8px 6px; font-size: 15px; }
-.compact .about { margin: 6px 0; }
-.compact li { padding: 3px 0; }
-.compact .button, .compact .lock { min-height: 46px; margin-top: 8px; }
-.phone .place { flex: none; width: 218px; padding: 6px 6px 10px; }
+.lock { min-height: var(--h-tall); display: flex; align-items: center; justify-content: center; gap: var(--s-s); padding: var(--s-s) var(--s-l); font-weight: 600; font-size: var(--t-legend); line-height: var(--lh-label); text-wrap-style: balance; border: 1px dashed var(--second); border-radius: var(--radius); }
+.compact h3 { font-size: var(--t-title); }
+.compact .place > div { padding: var(--s-s) var(--s-s) var(--s-s); font-size: var(--t-legend); }
+.compact .about { margin: var(--s-s) 0; }
+.compact li { padding: var(--s-hair) 0; }
+.compact .button, .compact .lock { margin-top: var(--s-s); }
+.phone .place { flex: none; width: 218px; padding: var(--s-s); }
 .phone img { height: 120px; object-position: 50% var(--focus, 60%); }
 .phone .landscape img { height: 64px; }
 .phone img[data-place='city'] { --focus: 33%; }
 .phone img[data-place='sea'] { --focus: 96%; }
 .phone img[data-place='mountain'] { --focus: 72%; }
-.phone .place > div { padding: 5px 6px 0; }
-.phone li { padding: 4px 0; font-size: 15px; line-height: 1.2; }
-.phone .about { margin: 0 0 4px; line-height: 1.25; }
-.phone .place > div > :last-child { min-height: 48px; margin-top: auto; }
-.phone ul { margin-bottom: 10px; }
+.phone .place > div { padding: var(--s-xs) var(--s-s) 0; }
+.phone li { padding: var(--s-xs) 0; font-size: var(--t-legend); line-height: var(--lh-label); }
+.phone .about { margin: 0 0 var(--s-xs); line-height: var(--lh-label); }
+.phone .place > div > :last-child { min-height: var(--target); margin-top: auto; }
+.phone ul { margin-bottom: var(--s-s); }
 </style>

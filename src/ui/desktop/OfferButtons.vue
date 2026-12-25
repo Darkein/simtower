@@ -19,11 +19,11 @@ const isShort = computed(() => isCompact || (canChoosePolicy.value && canTakeLoa
 </template>
 
 <style scoped>
-.offers { flex: none; display: grid; gap: 6px; }
+.offers { flex: none; display: grid; gap: var(--s-s); }
 .compact .offers { margin-bottom: clamp(0px, (100vh - 760px) / 4, 24px); }
-.button { padding: 0 8px; gap: 7px; font-size: var(--t-note); line-height: 1.15; white-space: normal; }
+.button { padding: 0 var(--s-s); gap: var(--s-s); font-size: var(--t-legend); line-height: var(--lh-label); white-space: normal; }
 .star { width: 18px; height: 18px; color: var(--lamp); }
 [aria-pressed='true'] { color: var(--lamp); }
 .short { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
-.short .button { font-size: 14px; padding: 0 4px; gap: 4px; text-align: center; }
+.short .button { font-size: var(--t-legend); padding: 0 var(--s-xs); gap: var(--s-xs); text-align: center; }
 </style>

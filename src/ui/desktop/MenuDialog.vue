@@ -30,15 +30,16 @@ const SHORTCUTS = [
 </template>
 
 <style scoped>
-.parts { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 40px; margin-top: 18px; }
-dl { margin-top: 6px; }
-dl div { padding: 5px 0; line-height: 1.25; }
+.parts { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: var(--s-2xl); margin-top: var(--s-l); }
+dl { margin-top: var(--s-s); }
+dl div { padding: var(--s-xs) 0; line-height: var(--lh-label); }
 dl div + div { border-top: 1px solid var(--paper-line); }
 dt { font-weight: 700; }
 dd { color: var(--second); }
-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--gold); }
+footer { display: flex; justify-content: flex-end; gap: var(--s-m); margin-top: var(--s-l); padding-top: var(--s-l); border-top: 1px solid var(--gold); }
 .install { margin-right: auto; width: 220px; }
 footer .button { flex: 0 0 220px; }
-.guide { margin-top: 14px; }
-.compact .parts { gap: 28px; }
+.install :deep(.button) { min-height: var(--h-tall); }
+.guide { margin-top: var(--s-l); }
+.compact .parts { gap: var(--s-xl); }
 </style>

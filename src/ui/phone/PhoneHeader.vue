@@ -38,14 +38,17 @@ const label = computed(() => [
 <style scoped>
 header { position: absolute; inset: 0 0 auto; z-index: 2; height: var(--head); padding-top: var(--safe-top); background: var(--header-glow), var(--walnut-flat) 0 0 / 1300px 300px; box-shadow: 0 1px #160c07, 0 2px 6px #0006; }
 /* Taller than what it shows, for the finger. */
-button { width: 100%; height: 44px; padding: 0 calc(8px + var(--safe-right)) 4px calc(8px + var(--safe-left)); display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
-.digits { --t: 27px; padding-top: 2px; }
-.hour, .fame { display: flex; align-items: center; gap: 6px; }
+button { width: 100%; height: 44px; padding: 0 calc(var(--edge) + var(--safe-right)) 0 calc(var(--edge) + var(--safe-left)); display: grid; align-items: baseline; justify-content: space-between; gap: var(--s-s); white-space: nowrap; grid-auto-flow: column; align-content: center; }
+.digits { --t: var(--n-m); padding-top: var(--s-hair); }
+.hour, .fame { display: flex; align-items: baseline; gap: var(--s-xs); }
 .clock-face { width: 28px; height: 28px; }
-.fame, .left { font-size: 14px; font-stretch: 90%; }
+:is(.clock-face, .fame .icon) { align-self: center; }
+.fame, .left { font-size: var(--t-legend); font-stretch: var(--w-snug); }
 .fame .icon { color: var(--lamp); }
 .landscape header { right: auto; border-radius: 0 0 var(--radius-l) 0; }
-.landscape button { gap: 20px; }
-.narrow button { gap: 5px; }
-.narrow .digits { --t: 25px; }
+.landscape button { gap: var(--s-xl); }
+/* An unfolded sheet needs this place. */
+.landscape:has(.sheet.unfolded) .fame { display: none; }
+.narrow button { gap: var(--s-xs); }
+@media (max-width: 339px) { .clock-face { display: none; } }
 </style>

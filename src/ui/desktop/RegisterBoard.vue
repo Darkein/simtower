@@ -49,10 +49,10 @@ function showRoom({ room, key }: ReviewCard): void {
 </template>
 
 <style scoped>
-.register { position: absolute; right: 84px; top: 12px; z-index: 2; width: 652px; max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: 12px; }
-.columns { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; padding: 5px 5px 10px; margin: 0 -5px; }
-.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.empty { grid-column: 1 / -1; padding: 16px 20px 18px; font-size: var(--t-strong); }
-.reviews { min-height: 0; padding: 12px 16px 8px; }
-.halves { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 6px; }
+.register { position: absolute; right: 84px; top: 12px; z-index: 2; width: 652px; max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: var(--s-m); }
+.columns { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-m); align-items: start; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
+.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-l); }
+.empty { grid-column: 1 / -1; padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }
+.reviews { min-height: 0; padding: var(--s-m) var(--s-l) var(--s-s); }
+.halves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-xl); margin-top: var(--s-s); }
 </style>

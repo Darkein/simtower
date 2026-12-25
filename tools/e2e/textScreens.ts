@@ -1,0 +1,383 @@
+/** How to reach each screen of the game, chapter by chapter. Each `show` measures one. */
+import { GUIDE_STEPS, NOVELTIES } from '../../src/data/guide.ts'
+import type { GameEvent } from '../../src/sim/world.ts'
+import type { Stage } from './textStage.ts'
+import {
+  FIRST_ROOM, guideFake, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, RICH, ROOM, ROOMS_TO_OPEN, starFake, troubledFake, WISHES, type Fake,
+} from './textValues.ts'
+
+/** The same tower, with everything wrong, then without money either. */
+interface Trouble { troubled: Fake; poor: Fake }
+
+export async function visitEveryScreen(stage: Stage, save: string): Promise<void> {
+  await visitTitle(stage)
+  await visitGuide(stage)
+  const trouble = await openRichTower(stage, save)
+  await visitTower(stage, trouble)
+  await visitGoals(stage, trouble)
+  await visitBuilding(stage, trouble)
+  await visitSheets(stage, trouble)
+  await visitPulledLift(stage)
+  await visitPanels(stage, trouble)
+  await visitWholeTower(stage, trouble)
+  await visitDialogs(stage, trouble)
+  await visitNotices(stage)
+  await visitCelebrations(stage, trouble)
+  await visitTitleWithSaves(stage)
+}
+
+async function visitTitle({ page, isTouch, isPhone, show, press }: Stage): Promise<void> {
+  let letPicturesGo = () => {}
+  const pictures = new Promise<void>((resolve) => (letPicturesGo = resolve))
+  await page.route(/\/art\//, async (route) => {
+    await pictures
+    await route.continue()
+  })
+  await page.reload()
+  await page.waitForFunction(() => window.testApi !== undefined)
+  await show('loading')
+  await page.evaluate(() => (window.testApi.view.loadError.value = true))
+  await show('loading-failed')
+  await page.evaluate(() => (window.testApi.view.loadError.value = false))
+  letPicturesGo()
+  await page.waitForFunction(() => window.testApi.view.loadProgress.value === 1)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+  if (!isTouch) await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+  await show('title-first')
+  if (isTouch) {
+    await press('install')
+    await show('title-install')
+  }
+  for (const place of isPhone ? ['sea', 'mountain'] : []) {
+    await press(`about-${place}`)
+    await show(`title-${place}`)
+  }
+  await page.evaluate(() => (window.testApi.game.ui.isSaveDamaged = true))
+  await show('title-damaged')
+}
+
+/** Odette, from the empty ground. */
+async function visitGuide({ page, isPhone, show, press, fake, clear, openPanel, select, installFakes }: Stage): Promise<void> {
+  async function showGuide(name: string, status: Fake): Promise<void> {
+    await fake(status)
+    await show(name)
+    if (!isPhone) return
+    await press('odette')
+    await show(`${name}-unfolded`)
+    await press('fold-odette')
+  }
+  await installFakes()
+  await press('new-city')
+  await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
+  await showGuide('guide-1-lift', guideFake('lift'))
+  await openPanel('build')
+  await show('guide-1-lift-drawer')
+  await press('build-standard')
+  await show('guide-1-lift-placed', true)
+  await clear()
+
+  await page.evaluate(async () => {
+    const { game } = window.testApi
+    const { x } = game.building.value!.rooms[0]
+    await game.command({ type: 'buildShaft', kind: 'standard', x: x - 2, bottom: 0, top: 4, cars: 2 })
+    await game.command({ type: 'buildRoom', room: 'office', x: x - 6, floor: 1 })
+    await game.command({ type: 'buildRoom', room: 'cafe', x: x - 6, floor: 0 })
+    for (let column = 0; column < 56 && game.building.value!.stairs.length === 0; column++) {
+      const stairs = { type: 'buildStairs', x: column, floor: 0 } as const
+      if (!(await game.quote(stairs)).error) await game.command(stairs)
+    }
+  })
+  for (const [index, { name }] of GUIDE_STEPS.entries()) if (name !== 'lift') await showGuide(`guide-${index + 1}-${name}`, guideFake(name))
+  await showGuide('guide-stranded', guideFake('tenants', { strandedFloor: 12 }))
+  for (const note of NOVELTIES) await showGuide(`guide-note-${note}`, noteFake(note))
+  await fake(guideFake('star'))
+  await select('room', FIRST_ROOM.id)
+  await show('guide-beside-sheet')
+  await clear()
+
+  await fake({ guide: undefined })
+  await select('stairs', 0)
+  await show('stairs')
+  await press('demolish-selected')
+  await show('stairs-demolish')
+  await clear()
+}
+
+async function openRichTower({ page, show }: Stage, save: string): Promise<Trouble> {
+  await page.evaluate((text) => window.testApi.game.importText(text), save)
+  await page.waitForFunction((money) => window.testApi.game.status.value?.money === money, MONEY)
+  await show('tower-opened-again')
+  await page.evaluate(() => (window.testApi.game.ui.isBack = false))
+  const troubled = troubledFake(await page.evaluate(() => [...window.testApi.game.status.value!.roomLooks]))
+  return { troubled, poor: poorFake(troubled) }
+}
+
+async function visitTower({ page, show, fake }: Stage, { troubled, poor }: Trouble): Promise<void> {
+  const NIGHT_TICKS = 15 * 60
+  const showSpeed = (speed: number) => page.evaluate((value) => (window.testApi.game.ui.speed = value), speed)
+  const { tick } = await page.evaluate(() => window.testApi.state())
+  await fake(RICH)
+  await show('tower')
+  await fake({ ...RICH, tick: tick + NIGHT_TICKS })
+  await show('tower-night')
+  await showSpeed(6)
+  await fake(troubled)
+  await show('tower-problems')
+  await fake(poor)
+  await show('tower-in-debt')
+  await showSpeed(0)
+  await fake({ ...RICH, canTakeLoan: true, season: 'high' })
+  await show('tower-loan')
+}
+
+/** On a computer, all this is always on screen. */
+async function visitGoals({ page, isPhone, show, press, fake, clear, openPanel }: Stage, { poor }: Trouble): Promise<void> {
+  if (!isPhone) return
+  await fake(poor)
+  await openPanel('goals')
+  await show('goals')
+  await press('fold')
+  await show('goals-unfolded')
+  await fake({ ...RICH, ...starFake(4) })
+  await show('goals-star')
+  await clear()
+  await press('open-plan')
+  await show('plan')
+  await press('open-plan')
+  await page.evaluate(() => window.testApi.game.setSpeed(1))
+  await press('speed')
+  await show('speeds')
+  await press('speed-0')
+}
+
+async function visitBuilding(stage: Stage, { poor }: Trouble): Promise<void> {
+  const { page, isPhone, settle, show, press, fake, clear, openPanel, touch, findRoom } = stage
+  await fake(RICH)
+  await openPanel('build')
+  for (const family of ['move', 'rental', 'client', 'service', 'project']) {
+    await press(`tab-${family}`)
+    await show(`build-${family}`)
+  }
+  await fake({ ...poor, ...starFake(1), unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'shop'] })
+  for (const family of ['move', 'client', 'project']) {
+    await press(`tab-${family}`)
+    await show(`build-${family}-locked`)
+  }
+  await fake(RICH)
+
+  /** A finger moves a ghost with the arrows; a mouse shows it where it is. */
+  async function place(tab: string, tool: string, name: string): Promise<void> {
+    await press(`tab-${tab}`)
+    await press(`build-${tool}`)
+    await page.evaluate(() => window.testApi.view.placeGhost())
+    await settle()
+    const free = await page.evaluate(() => window.testApi.view.placement.value)
+    if (!isPhone && free) {
+      await page.evaluate(() => window.testApi.view.cancelGhost())
+      const { x } = free.command as { x: number }
+      const point = await page.evaluate(([column, floor]) => window.testApi.screenOf(column, floor), [x + 1, free.bottomFloor] as const)
+      await page.mouse.move(point.x, point.y)
+    }
+    await show(name, true)
+  }
+  await place('client', 'restaurant', 'place-price')
+  if (isPhone) await page.evaluate(() => window.testApi.view.placeGhost(window.testApi.game.building.value!.rooms[0].x + 2, 0))
+  else {
+    const hall = await findRoom(0)
+    await page.mouse.move(hall.x, hall.y)
+  }
+  await show('place-refused', true)
+  await press('build-restaurant')
+  await place('move', 'standard', 'place-lift')
+  await press('build-standard')
+  await press('demolish')
+  await show('demolish')
+  await touch(await findRoom(ROOM.id))
+  await show('demolish-chosen')
+  await clear()
+}
+
+/** What is selected in the tower. */
+async function visitSheets({ page, isPhone, settle, show, press, fake, clear, select }: Stage, { troubled, poor }: Trouble): Promise<void> {
+  async function showSheet(name: string, kind: 'room' | 'shaft', id: number, status: Fake): Promise<void> {
+    await clear()
+    await fake(status)
+    await select(kind, id)
+    await show(name)
+    if (!isPhone) return
+    await press('fold')
+    await show(`${name}-unfolded`)
+  }
+  for (const [type, details] of ROOMS_TO_OPEN) await showSheet(`room-${type}`, 'room', ROOM.id, { ...RICH, detail: { ...ROOM, type, ...details } })
+  await showSheet('room-incident', 'room', ROOM.id, { ...poor, detail: { ...ROOM, isReachable: false, closedMinutes: 700 } })
+  await press('demolish-selected')
+  await show('room-demolish')
+
+  const [LIFT, EXPRESS, LIFT_TO_SHORTEN] = [0, 1, 8]
+  await showSheet('lift', 'shaft', LIFT, { ...RICH, detail: LONG_SHAFT })
+  await page.evaluate((shaft) => {
+    window.testApi.game.ui.advice = { shaft, kind: 'eveningDown', cost: 0, currentMinutes: 12.3, expectedMinutes: 10.1, command: { type: 'configureShaft', shaft, cars: 8 } }
+  }, LIFT)
+  await show('lift-advice', true)
+  await press('demolish-selected')
+  await show('lift-demolish')
+  await showSheet('lift-broken', 'shaft', LIFT, { ...troubled, detail: { ...LONG_SHAFT, brokenCars: 1 } })
+  await showSheet('lift-express', 'shaft', EXPRESS, { ...RICH, detail: LONG_SHAFT })
+  await clear()
+  await fake(RICH)
+  await select('shaft', LIFT_TO_SHORTEN)
+  await settle()
+  if (isPhone) await press('fold')
+  await press('move-top-down')
+  await show('lift-shortened')
+  await clear()
+}
+
+/** The label beside an end of a lift that is pulled. */
+async function visitPulledLift({ page, show, clear, select, waitForView }: Stage): Promise<void> {
+  const pull = (details: object) => page.evaluate((change) => {
+    const { view, game } = window.testApi
+    const { shafts, size: { basements } } = game.building.value!
+    const [{ id, bottom, top }] = shafts
+    view.ghostRect = () => view.rectOf({ kind: 'shaft', id })
+    view.pulledShaft.value = { shaft: id, end: 'top', bottom: bottom - basements, top: top - basements, isChanged: true, isWithoutHall: false, cost: -123_000, cutOffRooms: 0, ...change }
+  }, details)
+  await select('shaft', 0)
+  await waitForView()
+  await page.evaluate(() => {
+    const [{ x, top }] = window.testApi.game.building.value!.shafts
+    window.testApi.view.centerOn(x, top)
+  })
+  await pull({})
+  await show('pull-refund')
+  await pull({ cost: 1_234_000, error: 'not-enough-money', isWithoutHall: true, limit: 'Un ascenseur a 30 étages au plus.' })
+  await show('pull-refused')
+  await pull({ cutOffRooms: 123, isConfirming: true })
+  await show('pull-question')
+  await page.evaluate(() => (window.testApi.view.pulledShaft.value = undefined))
+  await clear()
+}
+
+async function visitPanels({ page, isPhone, show, has, press, reveal, fake, clear, openPanel }: Stage, { poor }: Trouble): Promise<void> {
+  await fake(poor)
+  await openPanel('requests')
+  const canFold = await has('fold')
+  await show('requests', canFold)
+  if (canFold) {
+    await press('fold')
+    await show('requests-unfolded')
+  }
+  for (const { id, template } of isPhone ? [...INCIDENTS, ...WISHES] : []) {
+    await press(`request-${id}`)
+    await reveal(`request-${id}`)
+    await show(`request-${template}`, true)
+  }
+  await fake({ ...RICH, answeredRequests: [], requests: INCIDENTS.map((incident) => ({ ...incident, isAccepted: true })) })
+  await show('requests-accepted', true)
+  await fake(RICH)
+  await show('requests-none')
+  await openPanel('reviews')
+  await show('reviews')
+  await fake({ ...RICH, reviews: [] })
+  await show('reviews-none')
+  await fake(RICH)
+  await openPanel('views')
+  for (const overlay of ['none', 'traffic', 'mood', 'noise', 'dirt'] as const) {
+    await page.evaluate((name) => window.testApi.game.setOverlay(name), overlay)
+    await show(`view-${overlay}`)
+  }
+  await clear()
+}
+
+async function visitWholeTower({ page, isPhone, show, press, fake }: Stage, { troubled }: Trouble): Promise<void> {
+  await fake(troubled)
+  await page.evaluate(() => window.testApi.view.fitTower())
+  await show('whole-tower')
+  if (!isPhone) {
+    await press('open-requests')
+    await show('whole-tower-requests')
+    await press('open-requests')
+  }
+  const conditions = await page.evaluate(() => window.testApi.game.status.value!.conditions)
+  await fake({ ...RICH, project: { room: 'palace', isStarted: false, days: 0 }, conditions: conditions.map((condition) => ({ ...condition, isDone: true })) })
+  await show('whole-tower-calm')
+  await page.evaluate(() => window.testApi.view.leaveWholeTower())
+}
+
+async function visitDialogs({ page, isTouch, show, press, reveal, fake, clear, openDialog }: Stage, { poor }: Trouble): Promise<void> {
+  await fake(poor)
+  await openDialog('policy')
+  await show('policy')
+  await press('policy-businessDistrict')
+  await show('policy-picked', true)
+  await fake(RICH)
+  await openDialog('report')
+  await show('report')
+  await fake({ ...RICH, ledgers: [], establishments: [], debt: 0 })
+  await show('report-first-day')
+  await page.evaluate(() => Promise.all([window.testApi.game.save('slot1'), window.testApi.game.save('slot2')]))
+  await clear()
+  await fake(RICH)
+  await openDialog('menu')
+  await show('menu')
+  await press('save-slot1')
+  await reveal('save-slot1')
+  await show('menu-overwrite', true)
+  await press('load-slot1')
+  await show('menu-load')
+  if (isTouch) {
+    await press('install')
+    await show('menu-install')
+  }
+  await clear()
+}
+
+async function visitNotices({ page, show, press, clear }: Stage): Promise<void> {
+  await page.evaluate(() => {
+    window.testApi.game.toast('Tempête annoncée. Demain, moitié moins de visiteurs, mais ceux qui vivent ici dépensent double.', false)
+    window.testApi.game.toast('Ce fichier n’est pas une sauvegarde valide. La partie en cours n’a pas changé.', true)
+  })
+  await show('notices')
+  await clear()
+  await page.evaluate(() => (window.testApi.game.ui.isElsewhere = true))
+  await show('elsewhere')
+  await page.evaluate(() => (window.testApi.game.ui.isElsewhere = false))
+  await page.evaluate(() => window.announceUpdate())
+  await page.locator('[data-test="strip-update"]').waitFor()
+  await show('update')
+  await press('strip-close')
+}
+
+async function visitCelebrations({ page, show, fake, clear }: Stage, { poor }: Trouble): Promise<void> {
+  /** A new start forgets the celebration before. */
+  async function celebrate(name: string, event: GameEvent, status: Fake = RICH): Promise<void> {
+    await page.evaluate(() => (window.testApi.game as unknown as { receive(message: object): void }).receive({ type: 'started', isLoaded: false }))
+    await fake(status, [event])
+    await page.waitForTimeout(60)
+    await show(name)
+  }
+  const stepPassed: GameEvent = { type: 'guideStep', step: 'reviews', money: 15_000, isAlready: false, target: undefined }
+  await celebrate('success', { type: 'success', request: WISHES[1], target: undefined })
+  await celebrate('expired', { type: 'expired', request: WISHES[1] })
+  await celebrate('step-passed', stepPassed, { ...RICH, ...guideFake('stretch') })
+  await celebrate('step-passed-alone', stepPassed)
+  await celebrate('star', { type: 'star', star: 2 }, { ...poor, ...starFake(2) })
+  await celebrate('star-express', { type: 'star', star: 3 }, { ...RICH, ...starFake(3) })
+  await celebrate('finished', { type: 'finished' }, { ...RICH, bonuses: ['odette', 'malik', 'ines', 'bruno', 'tanaka', 'salome', 'lopes', 'viktor', 'colette', 'nour'], isFinished: true })
+  await clear()
+}
+
+/** The title again, with games to open. */
+async function visitTitleWithSaves({ page, isPhone, show, has, press, openDialog }: Stage): Promise<void> {
+  await openDialog('title')
+  await show('title-update', true)
+  await press('strip-close')
+  await show('title-game-open')
+  await press('new-city')
+  if (isPhone && (await has('open-saves'))) await press('open-saves')
+  await press('load-slot1')
+  await show('title-leave')
+  await page.evaluate(() => (window.testApi.game.status.value = undefined))
+  await show('title-saves')
+}

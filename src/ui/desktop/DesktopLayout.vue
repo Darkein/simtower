@@ -95,23 +95,23 @@ watch(() => game.ui.panel, () => (chosenRequest.value = undefined))
 </template>
 
 <style scoped>
-.desktop { --column: 216px; --ruler: 38px; position: absolute; inset: 0; pointer-events: none; }
-.desktop.compact { --column: 200px; }
+.desktop { --column: 216px; --ruler: 42px; position: absolute; inset: 0; pointer-events: none; }
+.desktop.compact { --column: 200px; --ruler: 38px; }
 .desktop > :deep(*) { pointer-events: auto; }
 .desktop > .floors { left: var(--column); z-index: 4; pointer-events: none; }
 .tower-plan { position: absolute; right: 0; top: 0; z-index: 2; width: 72px; }
 .odette-place { position: absolute; right: 86px; top: 12px; z-index: 2; width: 384px; }
 /* A sheet takes the right side: two lines are left beside it. */
 .odette-place.aside { left: calc(var(--column) + var(--ruler) + 14px); width: auto; max-width: 384px; }
-.desktop > .foot { position: absolute; left: calc(var(--column) + var(--ruler) + 14px); bottom: 12px; z-index: 2; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
+.desktop > .foot { position: absolute; left: calc(var(--column) + var(--ruler) + 14px); bottom: 12px; z-index: 2; display: flex; flex-direction: column; gap: var(--s-m); pointer-events: none; }
 .foot > :deep(section) { pointer-events: auto; }
 .desktop > .marks, .desktop > .guide-marks { pointer-events: none; }
-.notices-place { display: grid; justify-items: center; gap: 10px; }
+.notices-place { display: grid; justify-items: center; gap: var(--s-m); }
 .notices-place.aside { justify-items: end; }
 .notices-place > :deep(*) { pointer-events: auto; }
 /* Above the veil. */
 .desktop > .dialog-notices { position: absolute; left: var(--column); right: 0; bottom: 20px; z-index: 5; justify-items: center; pointer-events: none; }
-.pause { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 20px 9px 14px; font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
+.pause { display: inline-flex; align-items: center; gap: var(--s-m); min-height: var(--target); padding: var(--s-s) var(--s-xl) var(--s-s) var(--s-l); font-weight: 600; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, 0 0 0 1px #d9b26f99, var(--shadow-panel); }
 .pause:hover { filter: brightness(1.15); }
 .pause .icon { color: var(--lamp); }
 </style>

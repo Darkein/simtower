@@ -6,7 +6,7 @@ const withFineSpaces = (text: string) =>
     .replace(/(\d) (?=\d{3}(\D|$))/g, `$1${NO_BREAK_SPACE}`)
     .replace(/ ([:%€»!?;])/g, `${NO_BREAK_SPACE}$1`)
     .replace(/« /g, `«${NO_BREAK_SPACE}`)
-    .replace(/(étages?|jour) (\d)/gi, `$1${NO_BREAK_SPACE}$2`)
+    .replace(/(étages?|sous-sol|jour) (\d)/gi, `$1${NO_BREAK_SPACE}$2`)
     .replace(/(\d) (h|min|jours?|étages?)(?![\p{L}])/gu, `$1${NO_BREAK_SPACE}$2`)
 
 /** Cuts « 5e étoile » into ['5', 'e', ' étoile']: every second piece is raised. */

@@ -35,7 +35,7 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: det
 </template>
 
 <style scoped>
-.incident { margin-top: 14px; }
-.halves { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: 26px; }
-.first { border-top: 0; margin-top: 4px; }
+.incident { margin-top: var(--s-l); }
+.halves { display: grid; grid-template-columns: minmax(0, 1fr) 256px; gap: var(--s-xl); }
+.first { border-top: 0; margin-top: var(--s-xs); }
 </style>

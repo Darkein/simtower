@@ -30,7 +30,7 @@ const FLAG_GAP = 14
 /** Room kept for the aim above the labels, and for the buttons below. */
 const PHONE_MARGINS = { top: 190, bottom: 190 }
 const LANDSCAPE_MARGINS = { top: 70, bottom: 34 }
-const DESKTOP_MARGINS = { top: 40, bottom: 40 }
+const DESKTOP_MARGINS = { top: 40, bottom: 100 }
 const flagHeight = computed(() => (isPhone.value ? 50 : 70))
 
 const edges = ref({ left: 0, right: 0, ground: 0, floorHeight: 1, bottom: 0, top: 0 })
@@ -106,16 +106,16 @@ const project = computed(() => {
 .marks { position: absolute; inset: 0; pointer-events: none; }
 button { pointer-events: auto; }
 .floor { position: absolute; width: 44px; display: flex; justify-content: flex-end; transform: translateY(-50%); color: var(--ivory); }
-.floor .digits { --t: 23px; padding: 5px 7px 4px; background: #150c07; border-radius: 3px; }
+.floor .digits { --t: var(--n-m); padding: var(--s-xs) var(--s-s) var(--s-xs); background: #150c07; border-radius: 3px; }
 .room { position: absolute; top: 0; height: 1px; }
 /* Beside the board there is little room: the tower leaves a place for the labels on both sides. */
 .at-start { left: 0; width: calc(var(--column) + 262px); }
 .at-start.slim { width: calc(var(--column) + 62px); }
 .at-end { right: 0; width: 816px; }
-.flag { position: absolute; transform: translateY(-50%); min-height: 62px; display: flex; align-items: center; gap: 11px; padding: 6px 16px 6px 12px; white-space: nowrap; overflow: visible; }
-.flag .digits { --t: 38px; }
-.flag b { display: block; font: 400 24px/1.05 var(--title); }
-.flag > span > span { display: block; line-height: 1.25; }
+.flag { position: absolute; transform: translateY(-50%); min-height: var(--h-block); display: flex; align-items: center; gap: var(--s-m); padding: var(--s-s) var(--s-l) var(--s-s) var(--s-m); white-space: nowrap; overflow: visible; }
+.flag .digits { --t: var(--n-l); }
+.flag b { display: block; font: 400 var(--t-title)/var(--lh-title) var(--title); }
+.flag > span > span { display: block; line-height: var(--lh-label); }
 .flag::before { content: ''; position: absolute; top: calc(50% - 7px + clamp(-20px, var(--shift), 20px)); width: 14px; height: 14px; background: inherit; rotate: 45deg; }
 /* Beside the tower, or over its edge rather than out of the screen. */
 .at-right { left: var(--left); transform: translate(min(0px, 100vw - 8px - var(--left) - 100%), -50%); }
@@ -123,13 +123,13 @@ button { pointer-events: auto; }
 .at-left::before { right: -6px; }
 .urgent { background: var(--alert-fill); color: var(--alert-ink); box-shadow: 0 0 0 1.5px var(--rim), 0 0 0 3px var(--outline), var(--shadow-raised); }
 .site .icon { color: var(--lamp); }
-.ticket { position: absolute; transform: translateY(-50%); width: 66px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 3px; }
-.ticket .digits { --t: 25px; }
+.ticket { position: absolute; transform: translateY(-50%); width: 66px; height: 44px; display: flex; align-items: center; justify-content: center; gap: var(--s-xs); border-radius: 3px; }
+.ticket .digits { --t: var(--n-m); }
 .ticket .icon { color: var(--lamp); }
 .phone .floor { width: 34px; }
-.phone .floor .digits { padding: 0 4px; background: #150c07b8; }
-.phone .flag { min-height: 46px; gap: 7px; padding: 0 8px; }
-.phone .flag .digits { --t: 33px; }
-.phone .flag b { font-size: 21px; line-height: 1; }
-.phone .flag > span > span { font-stretch: 88%; font-size: 15px; line-height: 15px; }
+.phone .floor .digits { padding: 0 var(--s-s); background: #150c07b8; --t: var(--n-s); }
+.phone .flag { min-height: var(--target); gap: var(--s-s); padding: 0 var(--s-s); }
+.phone .flag .digits { --t: var(--n-l); }
+.phone .flag b { font-size: var(--t-strong); line-height: var(--lh-title); }
+.phone .flag > span > span { font-stretch: var(--w-narrow); font-size: var(--t-legend); line-height: var(--lh-label); }
 </style>

@@ -6,6 +6,7 @@ import DemolishRow from '../content/DemolishRow.vue'
 import { useUi } from '../context.ts'
 import { useDemolition } from '../demolition.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import DigitText from '../parts/DigitText.vue'
 import BottomSheet from './BottomSheet.vue'
 import DecisionFoot from './DecisionFoot.vue'
 import SheetHead from './SheetHead.vue'
@@ -22,7 +23,7 @@ const refund = refundFor(STAIRS.cost)
     <p>{{ STAIRS_TEXTS.about }}</p>
     <DemolishRow v-if="!isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />
     <template v-if="isConfirming" #foot>
-      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" /><span>Démolir et récupérer {{ formatMoney(refund) }}</span></button></DecisionFoot>
+      <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(refund)}`" /></button></DecisionFoot>
     </template>
   </BottomSheet>
 </template>

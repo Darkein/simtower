@@ -35,12 +35,12 @@ const isCalm = computed(() => hooks.value.every(({ group }) => !group))
 <style scoped>
 .board { position: relative; display: grid; grid-template-columns: 50px 48px 48px 48px; justify-content: space-between; margin: 0 -7px; padding: 9px 3px 7px; border-radius: var(--radius); box-shadow: inset 0 2px 5px #0008, 0 0 0 1px #d9b26f66; }
 .hook { position: relative; height: 164px; display: grid; justify-items: center; align-content: start; border-radius: var(--radius); }
-.name { font-size: var(--t-legend); line-height: 16px; font-weight: 600; font-stretch: 94%; margin-top: 3px; white-space: nowrap; }
+.name { font-size: var(--t-legend); line-height: var(--lh-label); font-weight: 600; font-stretch: var(--w-snug); margin-top: 3px; white-space: nowrap; }
 .key { width: 46px; height: 96px; margin-top: 1px; filter: var(--shadow-object); }
-.digits { --t: 34px; position: absolute; top: 95px; color: var(--ink); }
+.digits { --t: var(--n-l); position: absolute; top: 95px; color: var(--ink); }
 .pile { position: absolute; top: 46px; width: 46px; height: 96px; filter: var(--shadow-object); }
-.count { position: absolute; z-index: 1; top: 62px; right: 0; padding: 0 5px; font: 700 var(--t-legend)/20px var(--text); color: var(--ivory); background: #2a0f1f; border-radius: 10px; box-shadow: 0 0 0 1.5px var(--rim); }
-.path { margin-top: 4px; display: inline-flex; align-items: center; gap: 3px; font: 700 var(--t-text)/1 var(--text); font-variant-numeric: lining-nums tabular-nums; }
+.count { position: absolute; z-index: 1; top: 62px; right: 0; padding: 0 var(--s-s); font: 700 var(--t-legend)/var(--lh-label) var(--text); color: var(--ivory); background: #2a0f1f; border-radius: 10px; box-shadow: 0 0 0 1.5px var(--rim); }
+.path { margin-top: 4px; display: inline-flex; align-items: center; gap: var(--s-hair); font: 700 var(--t-text)/var(--lh-title) var(--text); font-variant-numeric: lining-nums tabular-nums; }
 [data-toward='down'] { rotate: 180deg; }
 [data-toward='right'] { rotate: 90deg; }
 [data-toward='left'] { rotate: -90deg; }
@@ -52,13 +52,13 @@ button.hook:active .key, button.hook:active .digits { translate: 0 2px; }
 .hook:focus-visible { outline-offset: 0; box-shadow: none; }
 .empty .sign { filter: grayscale(1) brightness(.8); opacity: .6; }
 .empty .name { color: var(--faded); font-weight: 500; }
-.calm { position: absolute; left: 0; right: 0; top: 82px; text-align: center; font: 400 var(--t-title-s)/1.15 var(--title); }
+.calm { position: absolute; left: 0; right: 0; top: 82px; text-align: center; font: 400 var(--t-title-s)/var(--lh-label) var(--title); }
 .compact .board { grid-template-columns: repeat(4, 45px); padding: 5px 2px 2px; margin: 0 -5px; }
 .compact .hook { height: 141px; }
-.compact .name { margin-top: 0; font-stretch: 85%; letter-spacing: -.02em; }
+.compact .name { margin-top: 0; font-stretch: var(--w-narrow); letter-spacing: var(--ls-tight); }
 .compact .key, .compact .pile { width: 40px; height: 83px; }
 .compact .pile { top: 42px; }
-.compact .digits { --t: 29px; top: 83px; }
+.compact .digits { --t: var(--n-m); top: 83px; }
 .compact .count { top: 54px; }
 .compact .path { margin-top: 0; }
 </style>

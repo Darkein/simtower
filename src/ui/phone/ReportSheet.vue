@@ -21,7 +21,7 @@ const { goals, aim, place, weekPart } = useSummary()
 
 <template>
   <BottomSheet label="Bilan" :can-fold="false" @close="game.ui.dialog = undefined">
-    <template #head><SheetHead title="Bilan" :subtitle="`${place}, ${weekPart}`"><div class="rank"><StarRow :star="status.star" /><p class="second">Population <DigitText :text="formatCount(status.population)" :size="22" /></p></div></SheetHead></template>
+    <template #head><SheetHead title="Bilan" :subtitle="`${place}, ${weekPart}`"><div class="rank"><StarRow :star="status.star" /><p class="second">Population <DigitText :text="formatCount(status.population)" size="s" /></p></div></SheetHead></template>
     <h3 class="title">Les 3 derniers jours</h3>
     <LedgerTable />
     <div v-if="goals.length > 0" class="section">
@@ -32,22 +32,27 @@ const { goals, aim, place, weekPart } = useSummary()
     <div class="section">
       <p class="title">Humeur</p><p class="second under">Sur 100. Mécontents sous {{ MOOD_LIMIT }}.</p>
       <ul class="moods"><li v-for="{ public: audience, name, mood, count, people } in moods" :key="audience"><DigitText :text="count > 0 ? mood : '–'" :class="{ loss: count > 0 && mood < MOOD_LIMIT }" /><span><b>{{ name }}</b><span class="second">{{ people }}</span></span></li></ul>
-      <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" :size="26" /> min</span></p>
+      <p class="row wait"><span>Attente moyenne d’hier</span><span><DigitText :text="averageWait" size="m" /> min</span></p>
     </div>
     <div v-if="ratings.length > 0" class="section">
       <p class="title">Notes</p><p class="second under">Sur 5</p>
-      <ul class="lines"><li v-for="{ name, average, lowest, served } in ratings" :key="name"><span><b>{{ name }}</b><span class="second">{{ plural(served, 'passage') }}<template v-if="lowest">, la plus basse {{ lowest }}</template></span></span><DigitText :text="average" :size="32" /></li></ul>
+      <ul class="lines"><li v-for="{ name, average, lowest, served } in ratings" :key="name"><span><b>{{ name }}</b><span class="second">{{ plural(served, 'passage') }}<template v-if="lowest">, la plus basse {{ lowest }}</template></span></span><DigitText :text="average" size="l" /></li></ul>
     </div>
   </BottomSheet>
 </template>
 
 <style scoped>
-h3 { margin-bottom: 8px; }
-.rank { display: grid; justify-items: end; gap: 5px; }
-.under { margin-top: -6px; }
-.moods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; margin-top: 12px; }
+h3 { margin-bottom: var(--s-s); }
+.rank { display: grid; justify-items: end; gap: var(--s-hair); }
+.rank .second { display: flex; align-items: baseline; gap: var(--s-xs); font-size: var(--t-legend); line-height: var(--lh-label); }
+.under { margin-top: calc(-1 * var(--s-xs)); }
+.moods { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m) var(--s-s); margin-top: var(--s-m); }
 .moods li { display: grid; grid-template-columns: 48px 1fr; align-items: center; }
-.moods .digits { --t: 38px; }
-.moods .second { display: block; font-size: 15px; }
-.wait { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--paper-line); }
+.moods .digits { --t: var(--n-l); }
+.moods .second { display: block; font-size: var(--t-legend); }
+@media (max-width: 339px) {
+  .moods li { grid-template-columns: 40px 1fr; }
+  .moods .second { font-stretch: var(--w-narrow); }
+}
+.wait { margin-top: var(--s-l); padding-top: var(--s-s); border-top: 1px solid var(--paper-line); }
 </style>

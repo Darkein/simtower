@@ -28,11 +28,11 @@ const lines = computed(() => [
 </template>
 
 <style scoped>
-.past { grid-column: 1 / -1; padding: 13px 16px 8px; }
-ul { margin-top: 6px; }
-li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 8px 4px 9px 0; line-height: 1.25; }
+.past { grid-column: 1 / -1; padding: var(--pad-card); }
+ul { margin-top: var(--s-s); }
+li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-m); padding: var(--s-s) var(--s-xs) var(--s-s) 0; line-height: var(--lh-label); }
 li + li { border-top: 1px solid var(--paper-line); }
-.second, .outcome { display: block; font-size: var(--t-note); }
+.second, .outcome { display: block; font-size: var(--t-legend); }
 .outcome { font-weight: 600; color: var(--plus); }
 .late .outcome { color: var(--second); font-weight: 500; }
 </style>

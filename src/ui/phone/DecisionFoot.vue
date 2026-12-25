@@ -15,24 +15,30 @@ const emit = defineEmits<{ cancel: [] }>()
 </template>
 
 <style scoped>
-.decision { grid-template-columns: 58px 76px 1fr; }
-.decision > :deep(.button) { height: 44px; min-height: 0; padding: 0 10px; font-size: 16px; }
-.decision > :deep(.major) { justify-content: space-between; gap: 6px; font-size: 23px; }
-.decision > :deep(.major .digits) { --t: 29px; }
-.decision > :deep(.major.long-price) { font-size: 20px; padding: 0 8px; }
-.decision > :deep(.long-price .digits) { --t: 26px; }
-.decision > :deep(.major.medium) { justify-content: center; font-size: 19px; line-height: 1; text-align: center; white-space: normal; }
-.decision > :deep(.destructive) { gap: 8px; font-weight: 700; text-align: left; }
-.landscape .decision > :deep(.button) { height: auto; white-space: normal; text-align: center; font-size: 15px; }
-.landscape .decision > :deep(.major) { flex-direction: column; justify-content: center; }
-.landscape .decision > :deep(.major .digits) { --t: 19px; }
-.landscape .decision > :deep(.long-price .digits) { --t: 15px; }
-.landscape .decision > :deep(.major), .landscape .decision > :deep(.major.long-price) { padding: 0 2px; font-size: 16px; }
-.landscape .decision > :deep(.major.medium) { padding: 0 1px; font-size: 14px; }
-.landscape .decision > :deep(.destructive) { padding: 0 8px; font-size: 14px; flex-direction: column; }
+.decision { grid-template-columns: 68px 76px 1fr; }
+.narrow .decision { grid-template-columns: 68px 72px 1fr; gap: var(--s-xs); }
+.decision > :deep(.button) { height: 44px; min-height: 0; padding: 0 var(--s-s); font-size: var(--t-text); }
+/* A name and an amount, on one baseline. */
+.decision > :deep(.major) { display: grid; grid-auto-flow: column; align-items: baseline; align-content: center; justify-content: space-between; gap: var(--s-s); padding-top: var(--s-xs); font-size: var(--t-title-s); }
+.decision > :deep(.major:not(:has(.digits))) { justify-content: center; padding-top: 0; }
+.decision > :deep(.major .digits) { --t: var(--n-m); }
+.decision > :deep(.major.long-price) { font-size: var(--t-title-xs); }
+.decision > :deep(.major.medium) { font-size: var(--t-text); text-align: center; white-space: normal; }
+.decision > :deep(.destructive) { padding: 0 var(--s-m); font-weight: 700; }
+.decision > :deep(.destructive .icon) { width: 20px; height: 20px; }
+.decision > :deep(.destructive .digits) { --t: var(--n-s); margin-left: auto; }
+@media (max-width: 339px) {
+  .decision > :deep(.major:not(.medium)) { grid-auto-flow: row; justify-content: center; justify-items: center; gap: 0; padding: 0 0 var(--s-hair); font-size: var(--t-title-xs); }
+  .decision > :deep(.major .digits) { --t: var(--n-s); }
+  .decision > :deep(.destructive) { font-size: var(--t-legend); }
+  .decision > :deep(.destructive .icon) { display: none; }
+}
 .landscape .decision { grid-template-columns: minmax(0, 1fr); }
-.narrow .decision { grid-template-columns: 58px 72px 1fr; gap: 5px; }
-.narrow .decision > :deep(.major) { font-size: 20px; padding: 0 8px; }
-.narrow .decision > :deep(.major .digits) { --t: 25px; }
-.narrow .decision > :deep(.long-price .digits) { --t: 25px; }
+.landscape .decision > :deep(.button) { height: auto; white-space: normal; text-align: center; font-size: var(--t-legend); }
+.landscape .decision > :deep(.major) { grid-auto-flow: row; justify-content: center; justify-items: center; padding: 0 var(--s-hair); font-size: var(--t-legend); }
+.landscape .decision > :deep(.major .digits) { --t: var(--t-text); }
+.landscape .decision > :deep(.destructive) { flex-direction: column; padding: 0 var(--s-s); font-stretch: var(--w-narrow); }
+.landscape .decision > :deep(.destructive .icon) { display: none; }
+.landscape .decision > :deep(.destructive .digits) { margin-left: 0; }
+.landscape .decision > :deep(:is(.long-price, .destructive) .digits) { --t: var(--t-legend); }
 </style>

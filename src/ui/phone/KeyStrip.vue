@@ -30,20 +30,21 @@ const areNamed = computed(() => groups.value.length <= NAMED_KEYS)
 </template>
 
 <style scoped>
-.strip { position: absolute; left: calc(var(--ruler) + 6px); top: calc(var(--head) - 5px); z-index: 2; display: flex; gap: 6px; pointer-events: none; }
+.strip { position: absolute; left: calc(var(--ruler) + 6px); top: calc(var(--head) - 5px); z-index: 2; display: flex; gap: var(--s-s); pointer-events: none; }
 .key { position: relative; min-width: 44px; height: 44px; padding-top: 9px; display: flex; pointer-events: auto; }
-.plate { height: 30px; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 1px 7px 0; color: var(--ink); background: var(--tag); border-radius: 9px 9px 4px 4px; box-shadow: 0 0 0 1px var(--outline), 0 2px 4px #0008; }
-.plate b { font-size: 14px; font-weight: 600; font-stretch: 92%; }
-.plate .digits { --t: 23px; padding-top: 1px; }
+.plate { height: 30px; display: grid; grid-auto-flow: column; align-items: baseline; place-content: center; gap: var(--s-xs); width: 100%; padding: var(--s-hair) var(--s-s) 0; color: var(--ink); background: var(--tag); border-radius: 9px 9px 4px 4px; box-shadow: 0 0 0 1px var(--outline), 0 2px 4px #0008; }
+.plate b { margin-right: var(--s-hair); font-size: var(--t-legend); font-weight: 600; font-stretch: var(--w-snug); }
+.plate .digits { --t: var(--n-m); padding-top: var(--s-hair); }
+.plate :deep(svg) { align-self: center; }
 [data-toward='down'] { rotate: 180deg; }
 [data-toward='right'] { rotate: 90deg; }
 [data-toward='left'] { rotate: -90deg; }
-.count { position: absolute; z-index: 1; right: -6px; top: -2px; padding: 0 3px; font: 700 14px/16px var(--text); font-stretch: 85%; color: var(--ivory); background: #2a0f1f; border-radius: 8px; box-shadow: 0 0 0 1px var(--rim); }
+.count { position: absolute; z-index: 1; right: -8px; top: -2px; padding: 0 calc(var(--s-xs) + var(--s-hair)); font: 700 var(--t-legend)/var(--lh-label) var(--text); font-stretch: var(--w-narrow); color: var(--ivory); background: #2a0f1f; border-radius: 8px; box-shadow: 0 0 0 1px var(--rim); }
 .urgent .plate { color: var(--alert-ink); background: var(--alert-fill); box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1.3px var(--rim), 0 2px 4px #0008; }
 .key[aria-pressed='true'] .plate { box-shadow: 0 0 0 2.5px var(--lamp), 0 0 0 4px var(--outline); }
 .key:active .plate { translate: 0 2px; }
 .string { position: absolute; left: 50%; top: 0; width: 14px; height: 16px; margin-left: -7px; fill: none; stroke: var(--cord); stroke-width: 2; stroke-linecap: round; }
 .string circle { fill: var(--hook); stroke: #14060d; stroke-width: .8; }
-.narrow .strip { gap: 5px; }
-.narrow .plate { gap: 3px; padding: 1px 5px 0; }
+.narrow .strip { gap: var(--s-xs); }
+.narrow .plate { gap: var(--s-hair); padding: var(--s-hair) var(--s-s) 0; }
 </style>

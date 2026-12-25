@@ -22,13 +22,13 @@ const badRooms = computed(() => status.value.overlayLevels.reduce((count, level)
 </template>
 
 <style scoped>
-.view-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
-span { display: inline-flex; align-items: center; gap: 7px; }
-i { width: 22px; height: 22px; display: grid; place-items: center; font: 700 17px/1 var(--text); color: var(--ink); }
+.view-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-s) var(--s-l); }
+span { display: inline-flex; align-items: center; gap: var(--s-s); }
+i { width: 22px; height: 22px; display: grid; place-items: center; font: 700 var(--t-text)/var(--lh-title) var(--text); color: var(--ink); }
 .good { background: #1a120c; box-shadow: inset 0 0 0 1.5px var(--soft); border-radius: 2px; }
 .average { background: #dba24c; border-radius: 4px; }
 .bad { width: 19px; height: 19px; margin: 0 2px; color: var(--alert-ink); background: var(--alert-fill); rotate: 45deg; }
 .bad b { rotate: -45deg; }
-.phone .view-legend { justify-content: center; gap: 6px 14px; font-size: 15px; }
+.phone .view-legend { justify-content: center; gap: var(--s-xs) var(--s-l); font-size: var(--t-legend); }
 .phone .worst { order: -1; flex-basis: 100%; justify-content: center; font-weight: 600; }
 </style>

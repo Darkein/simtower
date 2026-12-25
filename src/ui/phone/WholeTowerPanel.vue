@@ -30,12 +30,12 @@ const { aim } = useSummary()
 .at-start { left: 0; width: 38px; }
 .at-end { right: 0; width: 162px; }
 .landscape .at-end { width: calc(var(--bar) + 162px); }
-.aim { position: absolute; right: 0; top: var(--head); width: 152px; padding: 11px 8px 12px 12px; font-size: 15px; line-height: 1.2; font-stretch: 90%; }
-.aim .title { font-size: 22px; margin-bottom: 6px; }
-.ready { display: flex; align-items: center; gap: 5px; margin: 5px 0 0 -3px; font-weight: 600; font-stretch: 92%; }
+.aim { position: absolute; right: 0; top: var(--head); width: 152px; padding: var(--s-m); font-size: var(--t-legend); line-height: var(--lh-label); font-stretch: var(--w-snug); }
+.aim .title { font-size: var(--t-title-s); margin-bottom: var(--s-s); }
+.ready { display: flex; align-items: center; gap: var(--s-xs); margin: var(--s-xs) 0 0 -3px; font-weight: 600; font-stretch: var(--w-snug); }
 .ready .icon { color: var(--gain); }
-.help { position: absolute; right: 12px; bottom: calc(var(--foot) + 56px); padding: 6px 10px; font-weight: 600; font-size: 15px; line-height: 1.25; background: #150c07d9; border-radius: 3px; pointer-events: none !important; }
-.back { position: absolute; right: 0; bottom: var(--foot); z-index: 2; height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 600; line-height: 1.15; border-radius: var(--radius-l) 0 0 0; }
+.help { position: absolute; right: 12px; bottom: calc(var(--foot) + 56px); padding: var(--s-s) var(--s-s); font-weight: 600; font-size: var(--t-legend); line-height: var(--lh-label); background: #150c07d9; border-radius: 3px; pointer-events: none !important; }
+.back { position: absolute; right: 0; bottom: var(--foot); z-index: 2; height: 46px; display: flex; align-items: center; gap: var(--s-s); padding: 0 var(--pad-button); font-weight: 600; line-height: var(--lh-label); border-radius: var(--radius-l) 0 0 0; }
 .back .icon { color: var(--lamp); }
 .landscape .aim, .landscape .back { right: var(--bar); }
 </style>

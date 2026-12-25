@@ -15,10 +15,10 @@ defineProps<{ review: ReviewCard; isChosen: boolean }>()
 </template>
 
 <style scoped>
-.review { display: grid; grid-template-columns: 44px 1fr auto; gap: 0 12px; align-items: start; min-height: 100px; padding: 9px 4px; text-align: left; }
-.digits { --t: 31px; margin-top: 4px; }
-b, .quote { display: block; line-height: 1.25; }
-.sign { margin-top: 2px; }
-.review[aria-pressed='true'] { background: #5a1f4512; box-shadow: inset 4px 0 0 #5a1f45; padding-left: 12px; }
-.phone .review { grid-template-columns: 40px 1fr auto; min-height: 0; }
+.review { display: grid; grid-template-columns: 44px 1fr auto; gap: 0 var(--s-m); align-items: start; padding: var(--s-s); text-align: left; }
+.digits { --t: var(--n-l); margin-top: var(--s-xs); }
+b, .quote { display: block; line-height: var(--lh-label); }
+.sign { margin-top: var(--s-hair); }
+.review[aria-pressed='true'] { background: #5a1f4512; box-shadow: inset 4px 0 0 #5a1f45; padding-left: var(--s-m); }
+.phone .review { grid-template-columns: 40px 1fr auto; }
 </style>

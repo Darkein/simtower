@@ -12,7 +12,7 @@ const emit = defineEmits<{ demolish: [] }>()
 </template>
 
 <style scoped>
-.demolish { width: 100%; justify-content: flex-start; padding: 0 4px; font-weight: 500; margin-top: 4px; }
+.demolish { width: 100%; justify-content: flex-start; padding: 0; font-weight: 500; margin-top: var(--s-xs); }
 .second { margin-left: auto; }
-.destructive { margin-top: 8px; }
+.destructive { margin-top: var(--s-s); }
 </style>

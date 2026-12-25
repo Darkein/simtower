@@ -5,6 +5,7 @@ import { useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
 import { LANDSCAPE, layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
+import FineText from '../parts/FineText.vue'
 import { requestAnsweredBy } from '../requests.ts'
 import type { BuildCommand } from '../../sim/commands.ts'
 
@@ -14,8 +15,16 @@ const { rect, floors } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
 const NOTE_WIDTH = 210
+/** Beyond the numbers of the floors. */
+const FIRST_ARROW_X = 46
+/** The round handles stick out of a narrow shaft. */
+const KNOB_RADIUS = 26
+const NOTE_GAP = 8
 /** Three lines of it. */
 const NOTE_HEIGHT = 68
+const TWO_LINES = 46
+/** Beside a shaft, from its top. */
+const NOTE_TOP = 14
 
 const placement = computed(() => view.placement.value)
 const isShaft = computed(() => placement.value?.command?.type === 'buildShaft')
@@ -29,7 +38,10 @@ const note = computed(() => {
   const [, ...reason] = current.text.split(' : ')
   const basements = game.building.value?.size.basements ?? 0
   const answered = game.ui.tool && game.status.value && requestAnsweredBy(game.ui.tool, floors.value, game.status.value.requests, basements)
-  return { place: current.text.split(' : ')[0], reason: current.canConfirm ? (current.isOutOfReach ? OUT_OF_REACH : undefined) : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
+  const floorNames = current.text.split(' : ')[0]
+  // « Rez-de-chaussée à étage 3 » is too long for one line.
+  const place = floorNames.includes('chaussée') ? floorNames.replace(' à ', '\nà ') : floorNames
+  return { place, reason: current.canConfirm ? (current.isOutOfReach ? OUT_OF_REACH : undefined) : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
 })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
@@ -46,9 +58,15 @@ const notePlace = computed(() => {
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
     return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${y - ARROW}px`, translate: '-50% -100%' }
   }
-  const top = `${y + 14}px`
-  const maxWidth = `${Math.min(NOTE_WIDTH, Math.max(room.left, room.right) - 58)}px`
-  return isRight ? { left: `${x + width + 50}px`, top, maxWidth } : { right: `${window.innerWidth - x + 50}px`, top, maxWidth }
+  // On a short shaft, the label is beside the arrow; on the others, above it.
+  const hasThreeLines = note.value?.answered || (note.value?.reason && note.value.place.includes('\n'))
+  const isAboveArrow = height / 2 >= NOTE_TOP + (hasThreeLines ? NOTE_HEIGHT : TWO_LINES) + HALF
+  const reach = (isAboveArrow ? Math.max(width / 2, KNOB_RADIUS) : width / 2 + ARROW) + NOTE_GAP
+  const start = middle.value.x + reach
+  const end = middle.value.x - reach
+  const top = `${Math.max(y + NOTE_TOP, freeHeight().top + NOTE_GAP)}px`
+  const maxWidth = `${Math.min(NOTE_WIDTH, isRight ? right - NOTE_GAP - start : end - 38)}px`
+  return isRight ? { left: `${start}px`, top, maxWidth } : { right: `${window.innerWidth - end}px`, top, maxWidth }
 })
 
 function nudge(cells: number, up: number): void {
@@ -113,7 +131,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
 
 <template>
   <div v-if="rect && placement?.command" class="handles" role="group" aria-label="Placer">
-    <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="at(rect.x - 26, middle.y)" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
+    <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="at(Math.max(rect.x - 26, FIRST_ARROW_X), middle.y)" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
     <button class="arrow" aria-label="Vers la droite" data-test="ghost-right" :style="at(rect.x + rect.width + 26, middle.y)" @click="nudge(1, 0)"><AppIcon name="right" :size="28" /></button>
     <template v-if="isShaft">
       <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startPull($event, end, y)" @pointermove="pull" @pointerup="stopPull" @pointercancel="stopPull" @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
@@ -122,7 +140,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
       <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="at(middle.x, rect.y - 26)" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
       <button class="arrow" aria-label="Un étage plus bas" data-test="ghost-down" :style="at(middle.x, rect.y + rect.height + 26)" @click="nudge(0, -1)"><AppIcon name="down" :size="28" /></button>
     </template>
-    <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><AppIcon v-if="note.reason" name="close" :size="18" /><span>{{ note.place }}<template v-if="note.reason"><br />{{ note.reason }}</template><span v-else-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></span></p>
+    <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br />{{ note.reason }}</template><span v-else-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></span></p>
   </div>
   <p v-else-if="rect && placement?.target" class="paper note condemned" :style="{ left: `${rect.x}px`, top: `${rect.y - 40}px` }"><AppIcon name="demolish" :size="18" />À démolir</p>
 </template>
@@ -133,6 +151,7 @@ button { position: absolute; width: 44px; height: 44px; display: grid; place-ite
 .arrow { color: var(--lamp-light); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
 .arrow:active { scale: .88; }
 .knob { border-radius: 50%; color: var(--lamp-light); touch-action: none; cursor: ns-resize; box-shadow: 0 0 0 2px var(--lamp), 0 0 0 4px var(--outline); }
-.note { position: absolute; display: flex; align-items: center; gap: 6px; width: max-content; max-width: v-bind('`${NOTE_WIDTH}px`'); padding: 4px 9px; font-weight: 600; font-size: var(--t-note); line-height: 1.3; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
+.note { position: absolute; display: flex; align-items: center; gap: var(--s-s); width: max-content; max-width: v-bind('`${NOTE_WIDTH}px`'); padding: var(--s-xs) var(--s-s); font-weight: 600; font-size: var(--t-text); line-height: var(--lh-label); font-stretch: var(--w-narrow); text-wrap: balance; white-space: pre-line; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
+@media (max-width: 339px) { .note { font-size: var(--t-legend); font-stretch: var(--w-tight); } }
 .condemned { font-weight: 700; }
 </style>

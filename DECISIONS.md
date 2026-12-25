@@ -99,3 +99,15 @@
 | Étages retirés | Les planchers qui ne portaient que l'ascenseur partent avec lui | Il restait un mât vide, impossible à enlever |
 | Prise du haut | La machinerie dessinée au-dessus de l'ascenseur se saisit aussi, à la souris | C'est elle que l'œil prend pour le haut |
 | Touche de vitesse | Un appui met en pause et montre ×1, ×3, ×6 ; l'appui long les montre sans arrêter | Rien ne disait qu'on pouvait accélérer |
+
+## Placement des textes (voir RETOURS-1.md, partie 6)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Tailles et espacements | Une seule échelle dans `src/ui/styles/tokens.css` : textes de 14, 16 et 18 px, titres de 18 à 40 px, chiffres de 20 à 84 px, espacements de 2 à 40 px. Aucune taille écrite à la main dans un composant | Chaque écran avait les siennes, et les marges ne se répondaient pas |
+| Téléphone | Mêmes noms, marges plus petites : 8 px au bord de l'écran, 16 px dans une fiche (12 px sous 340 px de large) | La tour garde sa place |
+| Manque de place | D'abord une lettre plus étroite, puis une taille en dessous, puis un texte plus court ; jamais sous 14 px | Un texte coupé se lit moins bien qu'un texte étroit |
+| Fiche courte | Un titre de 21 px, 18 px à 320 px de large, et rien qui défile | Le prix choisi était coupé en bas |
+| Touche ouverte | Soulignée comme un onglet ; le laiton plein reste aux actions | « Reprendre », « Vues » et « Construire » formaient une seule barre |
+| Anneau d'Odette | À 2 px de son bouton, avec un halo court | Il touchait les mots voisins |
+| Essai des textes | `npm run e2e:texts` ouvre tous les écrans à 9 tailles avec les valeurs les plus longues : rien de coupé, de recouvert, de trop près du bord ou sous 14 px | L'œil ne revoit pas tous les écrans à chaque changement |

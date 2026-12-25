@@ -17,7 +17,7 @@ const { room, title, ending, facts, policies, storyCount, stories, newPlace, kee
     <div v-if="room" class="picture"><PaintedCanvas :subject="room" :paint="(canvas) => view.drawRoomPicture(canvas, room!)" :scale="layout.isCompact ? 1 : 2" /></div>
     <h1><FineText :text="title ?? ''" /></h1>
     <p class="ending">{{ ending }}</p>
-    <ul><li v-for="{ value, label } in facts" :key="label"><DigitText :text="value" :size="34" /><span class="second">{{ label }}</span></li></ul>
+    <ul><li v-for="{ value, label } in facts" :key="label"><DigitText :text="value" size="l" /><span class="second">{{ label }}</span></li></ul>
     <dl>
       <div><dt>Politiques</dt><dd>{{ policies }}</dd></div>
       <div><dt>Histoires menées à terme</dt><dd>{{ storyCount }}<template v-if="stories"> : {{ stories }}.</template></dd></div>
@@ -28,16 +28,16 @@ const { room, title, ending, facts, policies, storyCount, stories, newPlace, kee
 </template>
 
 <style scoped>
-.picture { display: flex; justify-content: center; margin: -8px -6px 18px; padding: 6px; background: #150c07; overflow: hidden; }
-h1 { font: 400 38px/1 var(--title); }
-.ending { margin-top: 10px; font-size: 18px; line-height: 1.35; }
-ul { display: grid; grid-template-columns: 90px 110px 170px 1fr; gap: 12px; margin-top: 13px; padding-top: 14px; border-top: 1px solid var(--gold); }
-li .second { display: block; margin-top: 3px; }
-dl { margin-top: 14px; }
-dl div { display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--paper-line); line-height: 1.3; }
+.picture { display: flex; justify-content: center; margin: calc(-1 * var(--s-s)) calc(-1 * var(--s-s)) var(--s-l); padding: var(--s-s); background: #150c07; overflow: hidden; }
+h1 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); }
+.ending { margin-top: var(--s-m); font-size: var(--t-strong); line-height: var(--lh-text); }
+ul { display: grid; grid-template-columns: 90px 110px 170px 1fr; gap: var(--s-m); margin-top: var(--s-m); padding-top: var(--s-l); border-top: 1px solid var(--gold); }
+li .second { display: block; margin-top: var(--s-hair); }
+dl { margin-top: var(--s-l); }
+dl div { display: grid; grid-template-columns: 200px 1fr; gap: var(--s-m); padding: var(--s-s) 0; border-top: 1px solid var(--paper-line); line-height: var(--lh-text); }
 dt { color: var(--second); }
-.new { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 4px double var(--gold); font: 400 25px/1.1 var(--title); }
+.new { display: flex; align-items: center; gap: var(--s-s); padding-top: var(--s-m); border-top: 4px double var(--gold); font: 400 var(--t-title)/var(--lh-title) var(--title); }
 .new .icon { color: var(--paper-edge); }
-footer { display: flex; gap: 10px; margin-top: 18px; }
+footer { display: flex; gap: var(--s-m); margin-top: var(--s-l); }
 footer .button { flex: 1; }
 </style>

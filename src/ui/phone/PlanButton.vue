@@ -35,7 +35,7 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', closeOutside, { 
 
 <style scoped>
 .plan-place { position: relative; }
-.tab { width: 46px; height: 46px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 14px; line-height: 14px; border-radius: var(--radius-l) 0 0 0; box-shadow: 0 0 0 1px #160c07, 0 0 6px #0006; }
+.tab { width: 46px; height: 46px; display: grid; justify-items: center; align-content: center; gap: var(--s-hair); font-size: var(--t-legend); line-height: var(--lh-title); border-radius: var(--radius-l) 0 0 0; box-shadow: 0 0 0 1px #160c07, 0 0 6px #0006; }
 .tab .icon { color: var(--lamp); }
 .opened { position: absolute; right: 0; bottom: 100%; width: 64px; border-radius: var(--radius-l) 0 0; }
 .landscape .opened { right: 100%; bottom: 0; }

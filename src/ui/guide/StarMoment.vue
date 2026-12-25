@@ -59,28 +59,30 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pressKey, { capture:
 
 <style scoped>
 .moment { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; overflow: hidden; pointer-events: none !important; }
-.sheet { position: relative; width: min(440px, calc(100% - 28px)); margin-left: 200px; padding: 0 24px 20px; text-align: center; pointer-events: auto; animation: rise .45s cubic-bezier(.2, 1.3, .4, 1) both; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 5px #14060d, 0 18px 44px #000c, 0 0 70px #ffc77a73; }
-.small .sheet { margin-left: 0; padding: 0 16px 14px; }
+.sheet { position: relative; width: min(440px, calc(100% - 28px)); margin-left: 200px; padding: 0 var(--s-xl) var(--s-xl); text-align: center; text-wrap-style: balance; pointer-events: auto; animation: rise .45s cubic-bezier(.2, 1.3, .4, 1) both; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 5px #14060d, 0 18px 44px #000c, 0 0 70px #ffc77a73; }
+.small .sheet { margin-left: 0; padding: 0 var(--s-l) var(--s-l); }
 @keyframes rise { from { transform: translateY(40px) scale(.92); opacity: 0; } }
-.head { margin: 0 -24px 14px; padding: 18px; display: grid; place-items: center; border-radius: 3px 3px 0 0; border-bottom: 4px double var(--gold); }
-.small .head { margin: 0 -16px 10px; padding: 12px; }
+.head { margin: 0 calc(-1 * var(--s-xl)) var(--s-l); padding: var(--s-l); display: grid; place-items: center; border-radius: 3px 3px 0 0; border-bottom: 4px double var(--gold); }
+.small .head { margin: 0 calc(-1 * var(--s-l)) var(--s-s); padding: var(--s-m); }
 .head :deep(svg) { width: 40px; height: 40px; }
-.sheet .head :deep(.star-row) { gap: 8px; color: var(--lamp); }
+.sheet .head :deep(.star-row) { gap: var(--s-s); color: var(--lamp); }
 .sheet .head :deep(.missing) { color: var(--soft); }
-h2 { font: 400 46px/1 var(--title); }
-.small h2 { font-size: 36px; }
-.lead { margin: 8px 0 13px; font-size: 18px; line-height: 1.3; }
-.small .lead { margin: 5px 0 9px; font-size: 16px; }
-ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin: 5px 0 13px; font-weight: 600; font-size: var(--t-strong); }
-li { display: flex; align-items: center; gap: 5px; }
+h2 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); }
+.small h2 { font-size: var(--t-title-xl); }
+.lead { margin: var(--s-s) 0 var(--s-m); font-size: var(--t-strong); line-height: var(--lh-text); }
+.small .lead { margin: var(--s-xs) 0 var(--s-s); font-size: var(--t-text); }
+ul { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-s) var(--s-l); margin: var(--s-xs) 0 var(--s-m); font-weight: 600; font-size: var(--t-strong); }
+li { display: flex; align-items: center; gap: var(--s-xs); }
 li .icon { color: var(--paper-edge); }
-footer { display: flex; gap: 10px; margin-top: 15px; }
+footer { display: flex; gap: var(--s-s); margin-top: var(--s-l); }
 footer .button { flex: 1; }
-.small:not(.low) footer { flex-direction: column-reverse; gap: 8px; }
+.small:not(.low) footer { flex-direction: column-reverse; gap: var(--s-s); }
 .small:not(.low) footer .button { flex: none; }
-.low .head { padding: 5px; margin-bottom: 5px; }
+/* The four rooms of a star on one line. */
+.low .sheet { width: min(560px, calc(100% - 28px)); }
+.low .head { padding: var(--s-xs); margin-bottom: var(--s-xs); }
 .low .head :deep(svg) { width: 26px; height: 26px; }
-.low h2 { font-size: 28px; }
-.low .lead, .low ul { margin: 3px 0 5px; }
-.low footer { margin-top: 8px; }
+.low h2 { font-size: var(--t-title); }
+.low .lead, .low ul { margin: var(--s-xs) 0; }
+.low footer { margin-top: var(--s-s); }
 </style>

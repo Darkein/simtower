@@ -44,12 +44,12 @@ const position = computed(() => {
 <template>
   <div v-if="game.ui.tool && position && (game.ui.hint || view.placement.value)" class="paper quote" :style="position" data-test="quote" role="status">
     <template v-if="condemned">
-      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" :size="30" /></p>
+      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="l" /></p>
       <p>{{ floorName(condemned.floor) }}</p>
       <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.isConfirming ? 'Clique encore pour démolir.' : game.ui.hint?.text }}</p>
     </template>
     <template v-else>
-      <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" :size="30" /></p>
+      <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="l" /></p>
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
       <p v-if="game.ui.hint?.isOutOfReach || view.placement.value?.isOutOfReach" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ OUT_OF_REACH }}</p>
@@ -59,8 +59,8 @@ const position = computed(() => {
 </template>
 
 <style scoped>
-.quote { position: absolute; z-index: 3; padding: 9px 14px 11px; line-height: 1.3; pointer-events: none !important; }
-.row { gap: 22px; }
-.refusal, .answer { display: flex; align-items: center; gap: 5px; margin: 4px 0 0 -2px; font-weight: 600; line-height: 1.2; }
+.quote { position: absolute; z-index: 3; padding: var(--s-s) var(--s-l) var(--s-m); line-height: var(--lh-text); pointer-events: none !important; }
+.row { gap: var(--s-xl); }
+.refusal, .answer { display: flex; align-items: center; gap: var(--s-xs); margin: var(--s-xs) 0 0 calc(-1 * var(--s-hair)); font-weight: 600; line-height: var(--lh-label); }
 .answer { color: var(--plus); }
 </style>

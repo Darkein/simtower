@@ -9,7 +9,7 @@ defineProps<{ star: number }>()
 </template>
 
 <style scoped>
-.star-row { display: flex; gap: 3px; color: var(--lamp); }
+.star-row { display: flex; gap: var(--s-hair); color: var(--lamp); }
 svg { width: 17px; height: 17px; }
 .missing { --star-fill: none; --star-line: 1.8; color: var(--soft); }
 .paper .star-row { color: #8a5a14; }

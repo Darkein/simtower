@@ -38,22 +38,22 @@ useDialogFocus(dialog)
 
 <style scoped>
 .veil { position: absolute; inset: 0 0 0 var(--column); z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
-.frame { width: min(1120px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 8px; border-radius: 7px; }
-.leather { padding: 26px 34px 30px; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, inset 0 3px 7px #0008; }
-h1 { font: 400 42px/1.05 var(--title); }
-.rule { margin: 10px 0 22px; max-width: 860px; font-size: var(--t-strong); }
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.card { display: grid; grid-template-rows: auto auto auto auto auto minmax(44px, auto) 1fr; padding: 8px 8px 16px; line-height: 1.35; }
-.card > :not(.window) { margin-left: 10px; margin-right: 10px; }
-.window { height: 116px; margin-bottom: 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #1a120c; }
-.name { font: 400 31px/1.1 var(--title); margin-top: 2px; }
-.card > .about { margin: 8px 10px 12px; min-height: 46px; font-size: var(--t-strong); }
-.card > .already { align-self: end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--paper-line); }
+.frame { width: min(1120px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: var(--s-s); border-radius: 7px; }
+.leather { padding: var(--s-xl) var(--s-2xl); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, inset 0 3px 7px #0008; }
+h1 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); }
+.rule { margin: var(--s-m) 0 var(--s-xl); max-width: 860px; font-size: var(--t-strong); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-xl); }
+.card { display: grid; grid-template-rows: auto auto auto auto auto minmax(44px, auto) 1fr; padding: var(--s-s) var(--s-s) var(--s-l); line-height: var(--lh-text); }
+.card > :not(.window) { margin-left: var(--s-m); margin-right: var(--s-m); }
+.window { height: 116px; margin-bottom: var(--s-l); overflow: hidden; display: flex; align-items: center; justify-content: center; background: #1a120c; }
+.name { font: 400 var(--t-title-l)/var(--lh-title) var(--title); margin-top: var(--s-hair); }
+.card > .about { margin: var(--s-s) var(--s-m) var(--s-m); min-height: var(--target); font-size: var(--t-strong); }
+.card > .already { align-self: end; min-height: calc(2lh + var(--s-m) + 1px); margin-top: var(--s-m); padding-top: var(--s-m); border-top: 1px solid var(--paper-line); }
 .card:hover { translate: 0 -3px; }
 .card[aria-pressed='true'] { box-shadow: 0 0 0 3.5px var(--lamp), 0 0 0 5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a4d; }
-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-footer .button { padding: 0 24px; }
-.compact .leather { padding: 18px 24px 22px; }
-.compact h1 { font-size: 34px; }
-.compact .rule { margin: 8px 0 16px; font-size: 16px; }
+footer { display: flex; justify-content: flex-end; gap: var(--s-m); margin-top: var(--s-xl); }
+footer .button { padding: 0 var(--s-xl); }
+.compact .leather { padding: var(--s-l) var(--s-xl); }
+.compact h1 { font-size: var(--t-title-l); }
+.compact .rule { margin: var(--s-s) 0 var(--s-l); font-size: var(--t-text); }
 </style>
