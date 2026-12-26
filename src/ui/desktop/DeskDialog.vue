@@ -4,7 +4,7 @@ import { useUi } from '../context.ts'
 import { useDialogFocus } from '../dialogFocus.ts'
 import AppIcon from '../parts/AppIcon.vue'
 
-/** The veil covers the tower, never the column nor its keys. */
+/** The veil covers the tower, never the bar. */
 defineProps<{ label: string; width: number; title?: string }>()
 const { game } = useUi()
 const dialog = useTemplateRef('dialog')
@@ -23,7 +23,7 @@ const close = () => (game.ui.dialog = undefined)
 </template>
 
 <style scoped>
-.veil { position: absolute; inset: 0 0 0 var(--column); z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
+.veil { position: absolute; inset: var(--top-bar) 0 0; z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
 .dialog { position: relative; width: min(var(--width), calc(100% - 32px)); max-height: calc(100% - 32px); padding: var(--pad-sheet); }
 h1 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); padding-bottom: var(--s-l); border-bottom: 4px double var(--gold); }
 .close { position: absolute; right: 10px; top: 12px; }

@@ -30,9 +30,10 @@ watch(celebration, async (shown) => {
   game.sound.play(event.type === 'answered' ? { type: 'success', request: event.request, target: undefined } : event)
   if (shown.target) view.glow(shown.target)
   const till = boxOf('[data-test="money"]')
-  // Under the header of a phone; beside the column of a desktop, under Odette when a sheet has pushed her there.
+  // Under the header, or under Odette when a sheet has pushed her to the left.
   const pushed = boxOf('.guide-card.short')
-  top.value = layout.kind === 'phone' ? (boxOf('header')?.bottom ?? 0) + 8 : pushed ? pushed.bottom + 14 : 14
+  const header = boxOf('header')?.bottom ?? 0
+  top.value = layout.kind === 'phone' ? header + 8 : (pushed?.bottom ?? header) + 12
   await nextTick()
   const card = boxOf('[data-test="celebration"]') ?? boxOf('[data-test="odette"]')
   if (!till || !card || !shown.isFlying) return
@@ -84,7 +85,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .celebrations { position: absolute; inset: 0; z-index: 7; overflow: hidden; pointer-events: none !important; }
-.ticket { position: absolute; left: 270px; width: min(430px, calc(100% - 24px)); display: grid; grid-template-columns: 44px 1fr; border-radius: 4px; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a66; animation: drop .32s ease-out both; }
+.ticket { position: absolute; left: 12px; width: min(430px, calc(100% - 24px)); display: grid; grid-template-columns: 44px 1fr; border-radius: 4px; box-shadow: 0 0 0 3px var(--lamp), 0 0 0 4.5px #14060d, 0 14px 26px #000b, 0 0 34px #ffc77a66; animation: drop .32s ease-out both; }
 .phone .ticket { left: 50%; translate: -50%; }
 .ticket.late { box-shadow: 0 0 0 1px var(--outline), 0 14px 26px #000b; }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }

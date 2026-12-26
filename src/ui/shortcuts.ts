@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted } from 'vue'
+import { settings } from '../storage/settings.ts'
 import { useUi } from './context.ts'
 import { useProblems } from './problems.ts'
 import { useWholeTower } from './wholeTower.ts'
@@ -17,7 +18,11 @@ export function useShortcuts(): void {
       game.ui.dialog = undefined
       return
     }
-    if (tool || selected || !panel) return
+    if (tool || selected) return
+    if (!panel) {
+      if (game.ui.overlay !== 'none') game.setOverlay('none')
+      return
+    }
     if (panel === 'requests') {
       closeRequests()
       return
@@ -25,15 +30,16 @@ export function useShortcuts(): void {
     if (panel === 'views') game.setOverlay('none')
     game.openPanel(undefined)
   }
-  function showNext(event: KeyboardEvent): void {
+  function pressLetter(event: KeyboardEvent, act: () => void): void {
     const isTyping = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
     if (isTyping || game.ui.dialog || event.ctrlKey || event.metaKey || event.altKey) return
     event.preventDefault()
-    if (next.value) show(next.value)
+    act()
   }
   function pressKey(event: KeyboardEvent): void {
     if (event.code === 'Escape') closePanel(event)
-    else if (event.code === 'KeyN') showNext(event)
+    else if (event.code === 'KeyN') pressLetter(event, () => next.value && show(next.value))
+    else if (event.code === 'KeyP') pressLetter(event, () => (settings.isPlanOpen = !settings.isPlanOpen))
   }
   onMounted(() => window.addEventListener('keydown', pressKey, { capture: true }))
   onBeforeUnmount(() => window.removeEventListener('keydown', pressKey, { capture: true }))

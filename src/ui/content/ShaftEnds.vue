@@ -42,11 +42,12 @@ const doubtful = computed(() => moves.value.find(({ id }) => id === confirming.v
 </template>
 
 <style scoped>
-.end { display: grid; grid-template-columns: 1fr 48px 48px; gap: 0 var(--s-s); align-items: center; min-height: var(--h-tall); padding: var(--s-xs) 0; }
+.end { display: grid; grid-template-columns: 1fr auto auto; gap: 0 var(--s-s); align-items: center; min-height: var(--h-tall); padding: var(--s-xs) 0; }
 .end + .end { border-top: 1px solid var(--paper-line); }
 .end b, .end .second { display: block; line-height: var(--lh-label); }
 .end .refusal { grid-column: 1 / -1; margin: var(--s-hair) 0 var(--s-xs); }
 .end .button { padding: 0; }
+.phone .end .button { width: 48px; }
 .prices { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-m); margin-top: var(--s-s); }
 .doubt { margin-top: var(--s-s); font-weight: 600; line-height: var(--lh-label); }
 .destructive { margin-top: var(--s-s); }

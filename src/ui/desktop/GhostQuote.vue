@@ -5,16 +5,19 @@ import { formatMoney, floorName } from '../../data/texts.ts'
 import { designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
+import { TOP_BAR } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
 import FineText from '../parts/FineText.vue'
 
 /** The estimate beside the ghost: what, where, how much, or why it is refused. */
-const { game, view } = useUi()
+const { game, view, freeWidth } = useUi()
 const status = useStatus()
 const { rect, floors, reachWarning } = useGhostPlace()
-const WIDTH = 284
+const WIDTH = 264
 const GAP = 14
+/** Width of the numbers at the left edge of the screen. */
+const FLOOR_PLATES = 56
 
 const answered = computed(() => {
   const { tool, hint } = game.ui
@@ -33,23 +36,26 @@ const condemned = computed(() => {
   return target && game.building.value ? designate(target, game.building.value) : undefined
 })
 const position = computed(() => {
-  const { hint } = game.ui
+  const { hint, tool } = game.ui
   const area = rect.value ?? (hint && { x: hint.x, y: hint.y, width: 18, height: 0 })
   if (!area) return undefined
-  const isRoomAtLeft = area.x - WIDTH - GAP > 270
-  return { left: `${isRoomAtLeft ? area.x - WIDTH - GAP : area.x + area.width + GAP}px`, top: `${Math.max(12, Math.min(area.y - 4, window.innerHeight - 110))}px`, width: `${WIDTH}px` }
+  const isRoomAtLeft = area.x - WIDTH - GAP > FLOOR_PLATES
+  const isRoomAtRight = area.x + area.width + GAP + WIDTH < freeWidth().right
+  /** The floors are written at the left of the tower, the price of a lift at its right. */
+  const isAtLeft = isRoomAtLeft && (tool?.kind === 'shaft' || !isRoomAtRight)
+  return { left: `${isAtLeft ? area.x - WIDTH - GAP : area.x + area.width + GAP}px`, top: `${Math.max(TOP_BAR + 12, Math.min(area.y - 4, window.innerHeight - 110))}px`, width: `${WIDTH}px` }
 })
 </script>
 
 <template>
   <div v-if="game.ui.tool && position && (game.ui.hint || view.placement.value)" class="paper quote" :style="position" data-test="quote" role="status">
     <template v-if="condemned">
-      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="l" /></p>
+      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="s" /></p>
       <p>{{ floorName(condemned.floor) }}</p>
       <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.isConfirming ? 'Clique encore pour démolir.' : game.ui.hint?.text }}</p>
     </template>
     <template v-else>
-      <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="l" /></p>
+      <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="s" /></p>
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
       <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ reachWarning }}</p>

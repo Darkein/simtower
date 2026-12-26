@@ -23,10 +23,10 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
     <RoomProblems :detail="detail" class="problems" />
     <MoodBlock :detail="detail" />
     <ProjectProgress v-if="project" />
-    <RoomFacts :detail="detail" />
     <PriceChoice v-if="spec.income > 0" :detail="detail" />
+    <RoomFacts :detail="detail" />
     <RoomReviews :room="detail.id" />
-    <DemolishRow v-if="refund !== undefined" :refund="refund" :is-confirming="isConfirming" @demolish="demolish" />
+    <template v-if="refund !== undefined" #foot><DemolishRow :refund="refund" :is-confirming="isConfirming" @demolish="demolish" /></template>
   </SideSheet>
 </template>
 

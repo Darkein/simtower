@@ -34,12 +34,12 @@ const scale = () => Math.max(WAIT_LIMIT * 2, ...detail.slotWait)
 <style scoped>
 .section { border-top: 0; margin-top: var(--s-xs); }
 .legend { display: grid; grid-template-columns: 1fr 108px; gap: var(--s-m); margin: calc(-1 * var(--s-xs)) 0 var(--s-s); line-height: var(--lh-label); }
-li { display: grid; grid-template-columns: 78px 1fr 88px 108px; gap: var(--s-m); align-items: center; min-height: var(--h-tall); border-top: 1px solid var(--paper-line); }
+li { display: grid; grid-template-columns: 76px 1fr 72px 108px; gap: var(--s-m); align-items: center; min-height: var(--h-tall); border-top: 1px solid var(--paper-line); }
 li b, li .second { display: block; line-height: var(--lh-label); }
 .choice { grid-column: 4; }
 .gauge { margin: 0 0 var(--s-s); }
 .minutes { display: flex; align-items: baseline; justify-content: flex-end; gap: var(--s-xs); white-space: nowrap; }
-.minutes .digits { --t: var(--n-m); }
+.minutes .digits { --t: var(--n-s); }
 .minutes.loss { font-weight: 700; }
 .minutes .sign { align-self: center; }
 .busiest { border-top: 1px solid var(--paper-line); padding-top: var(--s-m); }

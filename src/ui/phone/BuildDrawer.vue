@@ -138,7 +138,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 .rail { display: flex; padding: var(--s-xs) 0 var(--s-m); overflow-x: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; scrollbar-width: none; }
 .rail section { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; gap: var(--s-s); padding: 0 var(--edge); }
 .rail section + section { border-left: 1px solid var(--line-strong); }
-.rail section > * { min-width: 146px; }
+.rail section > * { min-width: 146px; scroll-margin-inline: 30px; }
 .advice { display: flex; align-items: center; gap: var(--s-s); margin-left: var(--pad-sheet); }
 .advice p { flex: 1; font-size: var(--t-legend); line-height: var(--lh-label); color: var(--soft); }
 .advice b { font-weight: 600; color: var(--ivory); }

@@ -191,3 +191,22 @@ Limites connues :
 - L'annonce d'une demande peut cacher 8 s la pièce dont la fiche est ouverte.
 - Sur une tour basse, la vue se réduit encore quand les doigts quittent l'écran en arrivant à la tour entière.
 - Un café complet conseille d'en construire un autre même quand beaucoup de clients sont encore en route.
+
+## Troisièmes retours : interface d'ordinateur et micro-lags (26 décembre 2026)
+
+Demandes et choix du joueur dans [RETOURS-3.md](RETOURS-3.md), décisions dans [DECISIONS.md](DECISIONS.md). Deux versions comparées en images, puis deux relectures en jeu ; les défauts importants sont corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 196 réussis |
+| Parties dans Chrome | Les 12 essais, dont le nouveau `guideTabs.ts` (onglets de Construire sur téléphone) : réussis |
+| Textes, 11 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Place de la tour au repos, 1600 × 960 | 92 % (calculé), contre 80 % avant |
+| Cabines à ×6 sur ordinateur, images où le pas s'écarte de plus de 25 % | 0 %, contre 9 à 11 % avant |
+| 10 000 personnes | 60 images/s, 4,3 à 5,1 ms au 95e centile (limite 8) |
+
+Limites connues :
+
+- Aucun essai sur un vrai téléphone ni sur un vrai écran à 120 Hz. Si un appareil n'arrive pas à calculer 24 pas par seconde à ×6, les mouvements restent irréguliers.
+- À la sortie d'une pause en ×1, un quart de seconde passe avant le premier mouvement.
+- Sur une tablette en 1366 × 1024, quatre sortes de problèmes à la fois ne montrent plus que leur signe, dans des touches de moins de 44 px de large.

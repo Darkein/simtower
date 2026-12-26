@@ -2,7 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { SHAFTS } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { PROBLEM_NAMES, floorName, plural } from '../data/texts.ts'
-import { PROBLEM_KINDS, type Problem, type ProblemGroup, type ProblemKind } from '../render/viewApi.ts'
+import type { Problem, ProblemGroup, ProblemKind } from '../render/viewApi.ts'
 import type { Target } from '../sim/commands.ts'
 import type { ShaftView } from '../worker/protocol.ts'
 import { useUi } from './context.ts'
@@ -82,9 +82,8 @@ export function useProblems() {
   })
 
   const groups = view.problems
-  const hooks = computed(() => PROBLEM_KINDS.map((kind) => ({ kind, group: groups.value.find((group) => group.kind === kind) })))
   const shownKind = computed(() => groups.value.find(({ problems }) => problems.some(({ key }) => key === shownKey.value))?.kind)
-  /** Urgent ones first, then in the order of the hooks. */
+  /** Urgent ones first, then in the order of PROBLEM_KINDS. */
   const next = computed(() => {
     const sorted = groups.value.toSorted((one, two) => Number(two.isUrgent) - Number(one.isUrgent)).flatMap(({ problems }) => problems.toSorted(byFloor))
     const index = sorted.findIndex(({ key }) => key === shownKey.value)
@@ -101,7 +100,7 @@ export function useProblems() {
     goTo(index === -1 ? group.problems[0] : sorted[(index + 1) % sorted.length], ui)
   }
 
-  return { hooks, groups, shownKind, next, showKind, show: (problem: Problem) => goTo(problem, ui) }
+  return { groups, shownKind, next, showKind, show: (problem: Problem) => goTo(problem, ui) }
 }
 
 /** The problem shown on a key: the one the player was taken to, otherwise the nearest. */

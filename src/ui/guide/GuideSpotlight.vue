@@ -16,8 +16,8 @@ const { guide, step, note, advisedRoom, starAdvice, floorToReach } = useGuide()
 const LOOK_EVERY_MS = 150
 const MARGIN = 2
 const FASTEST = 6
-/** On a phone, what hides the buttons of the bar has to be left first. */
-const LEAVE = ['close-sheet', 'ghost-cancel']
+/** What hides the next button has to be left first. */
+const LEAVE = ['close-sheet', 'close-register', 'ghost-cancel']
 
 /** The key of a phone resumes, or opens the choice of the speeds. */
 const toRun = (speed: number) => (layout.kind === 'phone' ? ['speed-6', 'speed'] : [`speed-${speed}`])
@@ -83,6 +83,12 @@ function isVisible(element: Element): boolean {
   return isOnScreen && element.checkVisibility()
 }
 
+function isCutByRow(element: Element): boolean {
+  const row = element.closest('.rail, .scrolls')?.getBoundingClientRect()
+  const { left, right, top, bottom } = element.getBoundingClientRect()
+  return row !== undefined && (left < row.left || right > row.right || top < row.top || bottom > row.bottom)
+}
+
 /** The end of a lift can pass under the unfolded card: the ring would circle the words of Odette. */
 function isUnderCard(element: Element): boolean {
   const card = document.querySelector('[data-test="odette"]')?.getBoundingClientRect()
@@ -91,9 +97,21 @@ function isUnderCard(element: Element): boolean {
   return card !== undefined && middleX > card.left && middleX < card.right && middleY > card.top && middleY < card.bottom
 }
 
-/** Brought in sight only once: the player stays free to scroll. */
-let broughtInSight = new WeakSet<Element>()
-const bringAgain = () => (broughtInSight = new WeakSet())
+/** Brought in sight only once: the player stays free to scroll, and to open another family. The cards count as one, even drawn again or for another advice. */
+const broughtInSight = new Set<Element | 'card'>()
+const isCard = (name: string) => name.startsWith('build-')
+let ringed: Element | undefined
+/** The button in the ring leads back to what the step needs, once the panel it opens has found its own place. Not once a card is taken: it has been found. */
+function bringAgain({ target }: MouseEvent): void {
+  const name = ringed?.contains(target as Node) && ringed.getAttribute('data-test')
+  if (name && !isCard(name) && name !== 'ghost-confirm') setTimeout(() => broughtInSight.clear())
+}
+/** How far the row of a button was scrolled, the last time it had to be brought in sight. */
+let lastPlace: string | undefined
+function placeOfRow(element: Element): string {
+  const row = element.closest('.rail, .scrolls')
+  return `${row?.scrollLeft} ${row?.scrollTop}`
+}
 /** Panels open, scroll and fold at any moment: their buttons are looked for a few times per second. */
 function look(): void {
   let found: Element | undefined
@@ -101,19 +119,28 @@ function look(): void {
     const candidates = [...document.querySelectorAll(`[data-test="${name}"]`)]
     const candidate = candidates.find(isVisible) ?? candidates[0]
     if (!candidate) continue
-    if (!isVisible(candidate)) {
-      // Scrolled away since: what follows leads back to it, once it has been pressed.
-      if (broughtInSight.has(candidate)) continue
-      candidate.scrollIntoView({ block: 'nearest', inline: 'center' })
+    const memory = isCard(name) ? 'card' : candidate
+    const hasBeenSeen = broughtInSight.has(memory)
+    // Scrolled away since: what follows leads back to it, once it has been pressed.
+    if (hasBeenSeen && !isVisible(candidate)) continue
+    if (!hasBeenSeen && isCutByRow(candidate)) {
+      // The tab just pressed may still be moving the row: both moves would add up.
+      const place = placeOfRow(candidate)
+      const isStill = place === lastPlace
+      lastPlace = isStill ? undefined : place
+      if (!isStill) break
+      // At the start of the long row of a phone, for the tab of its own family to light up.
+      candidate.scrollIntoView({ block: 'nearest', inline: layout.kind === 'phone' && isCard(name) ? 'start' : 'nearest' })
     }
-    broughtInSight.add(candidate)
+    broughtInSight.add(memory)
     found = candidate
     break
   }
   if (!found || isUnderCard(found)) {
-    ring.value = undefined
+    ring.value = ringed = undefined
     return
   }
+  ringed = found
   const { x, y, width, height } = found.getBoundingClientRect()
   const next = { left: x - MARGIN, top: y - MARGIN, width: width + MARGIN * 2, height: height + MARGIN * 2 }
   if (JSON.stringify(next) !== JSON.stringify(ring.value)) ring.value = next
@@ -121,11 +148,11 @@ function look(): void {
 let timer = 0
 onMounted(() => {
   timer = window.setInterval(look, LOOK_EVERY_MS)
-  window.addEventListener('click', bringAgain)
+  window.addEventListener('click', bringAgain, { capture: true })
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
-  window.removeEventListener('click', bringAgain)
+  window.removeEventListener('click', bringAgain, { capture: true })
 })
 watch(targets, look, { flush: 'post' })
 </script>

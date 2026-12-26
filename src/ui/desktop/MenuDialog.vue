@@ -9,7 +9,7 @@ import DeskDialog from './DeskDialog.vue'
 const { game } = useUi()
 const SHORTCUTS = [
   ['Espace', 'Pause'], ['1, 2, 3', 'Vitesse'], ['Échap', "Fermer, ou lâcher l’outil"], ['Ctrl ou Cmd + Z', 'Défaire la dernière construction, en pause'],
-  ['Flèches ou ZQSD', 'Se déplacer'], ['Molette, + ou −', 'Zoomer ; 0 pour la tour entière'], ['N', 'Problème suivant'],
+  ['Flèches ou ZQSD', 'Se déplacer'], ['Molette, + ou −', 'Zoomer ; 0 pour la tour entière'], ['N', 'Problème suivant'], ['P', 'Ouvrir ou fermer le plan'],
   ['Entrée, puis flèches', 'Placer et construire au clavier'], ['Clic droit', "Lâcher l’outil"],
 ]
 </script>

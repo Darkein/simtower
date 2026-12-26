@@ -76,9 +76,10 @@ function scrollFurther(): boolean {
   const moved = [...document.querySelectorAll('#ui *')].filter((part) => {
     if (!/auto|scroll/.test(getComputedStyle(part).overflow)) return false
     const { scrollTop, scrollLeft } = part
-    const step = part.matches('.scrolls') ? { top: part.clientHeight * 0.8 } : { left: part.clientWidth * 0.8 }
+    const forward = getComputedStyle(part).flexDirection === 'row-reverse' ? -1 : 1
+    const step = part.matches('.scrolls') ? { top: part.clientHeight * 0.8 } : { left: forward * part.clientWidth * 0.8 }
     part.scrollBy({ ...step, behavior: 'instant' })
-    return part.scrollTop > scrollTop + 1 || part.scrollLeft > scrollLeft + 1
+    return part.scrollTop > scrollTop + 1 || forward * (part.scrollLeft - scrollLeft) > 1
   })
   return moved.length > 0
 }

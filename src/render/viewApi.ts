@@ -12,7 +12,7 @@ import type { FigureName } from '../data/figures.ts'
 import type { IncidentTemplate } from '../data/requests.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
 
-/** The four hooks of the key board, always in this order. */
+/** The signs of the problems, always in this order. */
 export const PROBLEM_KINDS = ['breakdown', 'wait', 'noise', 'dirt'] as const
 export type ProblemKind = (typeof PROBLEM_KINDS)[number]
 
@@ -126,7 +126,7 @@ export interface PlanLayout {
   /** The part of the tower on screen. */
   visible: ScreenRect
   marks: { kind: ProblemKind; x: number; y: number }[]
-  floors: { floor: number; y: number }[]
+  floors: { floor: number; y: number; isHall: boolean }[]
 }
 
 export interface ViewApi {
@@ -176,6 +176,8 @@ export interface ViewApi {
   glow(target: Target): void
   /** Set it when the interface writes its own labels beside the tower in the far view: the numbers in the tower go away. */
   hasOwnFarLabels: boolean
+  /** Set it when the interface has no ruler: the tower writes its floors at the back of the shafts. */
+  hasFloorNumbers: boolean
 
   /* ---- Plan ---- */
   /** Paints the whole tower in a canvas; the interface chooses its size (`width` and `height` attributes). Cheap: call it once a second. */

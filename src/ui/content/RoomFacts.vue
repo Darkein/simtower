@@ -14,12 +14,18 @@ const { facts } = useRoom(() => detail)
 </template>
 
 <style scoped>
-.facts { margin-top: var(--s-m); padding-top: var(--s-l); border-top: 1px solid var(--gold); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m) var(--s-m); }
-.digits { --t: var(--n-m); }
-.title { display: block; height: 22px; line-height: var(--lh-digits); }
-.second { display: block; margin-top: var(--s-hair); line-height: var(--lh-label); }
-.line { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; margin-top: calc(-1 * var(--s-hair)); }
-.line .title { height: auto; line-height: var(--lh-title); }
-.line .second { margin: 0; }
-.phone .facts { gap: var(--s-m) var(--s-s); padding-top: var(--s-m); }
+.facts { margin-top: var(--s-s); border-top: 1px solid var(--gold); }
+li { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; }
+.title { font-size: var(--t-title-xs); line-height: var(--lh-title); }
+.second { line-height: var(--lh-label); }
+.desktop li { align-items: center; min-height: var(--h-line); }
+.desktop li + li { border-top: 1px solid var(--paper-line); }
+.phone .facts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m) var(--s-s); margin-top: var(--s-m); padding-top: var(--s-m); }
+.phone li:not(.line) { display: block; }
+.phone .digits { --t: var(--n-m); }
+.phone .title { display: block; font-size: var(--t-title); }
+.phone li:not(.line) .title { height: 22px; line-height: var(--lh-digits); }
+.phone .second { display: block; }
+.phone li:not(.line) .second { margin-top: var(--s-hair); }
+.phone .line { grid-column: 1 / -1; margin-top: calc(-1 * var(--s-hair)); }
 </style>

@@ -1,6 +1,6 @@
 # Retours 3 : interface desktop et micro-lags
 
-À commencer une fois RETOURS-2 publié.
+Terminé. Mesures et limites dans [PROGRESS.md](PROGRESS.md), choix dans [DECISIONS.md](DECISIONS.md).
 
 ## Demandes du joueur
 - L'interface desktop prend trop de place.
@@ -9,7 +9,7 @@
 - L'échelle des étages pourrait ne faire qu'un avec la carte, sur toute la hauteur et refermable. Ou bien les numéros d'étage au fond des ascenseurs, comme dans le jeu d'origine.
 - Micro-lags sur les animations, alors que le déplacement de la carte est fluide.
 
-## État actuel, en 1600 × 960
+## Avant, en 1600 × 960
 - Bandes fixes : colonne 216 px, échelle 42 px, carte 72 px, soit 330 px (21 % de la largeur). En compact : 200 + 38 + 72 = 310 px, soit 24 % en 1280.
 - Tiroir Construire : environ 370 px, soit 39 % de la hauteur.
 - Les étages sont écrits deux fois : échelle à gauche, repères de la carte à droite.
@@ -22,11 +22,13 @@
 4. **Tiroir Construire plus bas** : image à côté du nom, prix à la taille du texte courant, demande et places sur une ligne.
 5. Même règle dans les fiches : un seul grand chiffre par panneau.
 
-Objectif : moins de 8 % de la largeur en bandes fixes carte ouverte, 0 % carte fermée ; tiroir sous 20 % de la hauteur. Montrer une image au joueur avant de développer.
+Objectif : moins de 8 % de la largeur en bandes fixes carte ouverte, 0 % carte fermée ; tiroir sous 20 % de la hauteur.
 
-## Micro-lags : piste à mesurer
-Lu dans le code, pas encore mesuré. `src/main.ts` calcule l'avancement des mouvements depuis l'heure de **réception** du dernier calcul (`tickReceivedAt`), borné à 1. Un calcul en retard fige les personnages et les cabines, un calcul en avance les fait sauter. La caméra ne dépend pas de ces calculs, donc elle reste fluide.
+## Choix du joueur, sur images
+- La barre du haut, avec la carte étroite de l'autre version à droite.
+- Numéros d'étage moins visibles au fond des ascenseurs ; une cabine peut les cacher.
+- Bouton « Construire » flottant en bas à droite, pour éviter les allers-retours de la souris.
+- Mobile : quand Odette demande un café, toucher « Circulation » renvoyait au café.
 
-- Les mesures actuelles ne regardent que la durée des images : elles ne peuvent pas voir ce défaut. Mesurer d'abord la régularité du déplacement d'une cabine, image par image, à ×1, ×3 et ×6.
-- Correction envisagée : une horloge d'affichage régulière, un peu en retard sur le calcul.
-- Autres suspects : la carte redessinée chaque seconde, l'état envoyé toutes les 250 ms.
+## Micro-lags : cause
+L'avancement des mouvements partait de l'heure de réception du dernier calcul. À ×6, un calcul attendu toutes les 41,7 ms arrive après 28 à 55 ms : cabines et personnages ralentissaient, puis sautaient. L'écran suit maintenant une horloge régulière, un peu en retard (`src/render/playback.ts`), mesurée par `npm run bench:motion`.

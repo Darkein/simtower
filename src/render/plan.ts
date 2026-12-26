@@ -14,6 +14,8 @@ const COLORS = {
 const LIT_FROM = 0.5
 /** A floor on the plan is separated from the next one by this share of its height. */
 const GAP_SHARE = 0.15
+/** Floors between two numbers. */
+const NUMBER_STEP = 5
 
 export interface PlanContent {
   view: BuildingView
@@ -68,7 +70,8 @@ export function layoutPlan(width: number, height: number, { view, problems }: Pi
     if (!marks.some((other) => other.kind === kind && Math.abs(other.y - y) < MARK_SPACING_PX)) marks.push({ kind, x, y })
   }
   const floors: PlanLayout['floors'] = []
-  for (let floor = 0; floor < size.floors; floor += HALL_LEVEL_STEP) floors.push({ floor, y: (size.floors - floor - 0.5) * LEVEL_PX * scaleY })
+  const lowest = -Math.floor(size.basements / NUMBER_STEP) * NUMBER_STEP
+  for (let floor = lowest; floor < size.floors; floor += NUMBER_STEP) floors.push({ floor, y: (size.floors - floor - 0.5) * LEVEL_PX * scaleY, isHall: floor >= 0 && floor % HALL_LEVEL_STEP === 0 })
   return { visible, marks, floors }
 }
 

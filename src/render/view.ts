@@ -8,6 +8,7 @@ import type { PointerControls } from '../ui/pointer.ts'
 import { PlaceSheets, loadIndex, loadTowerAtlas, type Picture, type TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, type LightState } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
+import { floorStep } from './floorNumbers.ts'
 import { drawPlan, layoutPlan } from './plan.ts'
 import type { TowerProblem } from './problems.ts'
 import type { TowerView } from './towerView.ts'
@@ -15,9 +16,6 @@ import {
   PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type PlanLayout, type Problem, type ProblemGroup, type ScreenRect, type ViewApi,
 } from './viewApi.ts'
 
-/** Numbers of the ruler are written every floor, every 5 or every 15, depending on this room in CSS pixels. */
-const EVERY_FLOOR_FROM_PX = 30
-const EVERY_FIFTH_FROM_PX = 6
 /** Directions and distances of the problems follow the view at this pace. */
 const GROUPS_INTERVAL_MS = 120
 const FIGURE_GESTURE = 'idle'
@@ -34,6 +32,7 @@ export class View implements ViewApi {
   readonly canZoomOut = ref(true)
   readonly problems = shallowRef<ProblemGroup[]>([])
   readonly repairs = shallowRef<Problem[]>([])
+  hasFloorNumbers = false
   readonly input: PointerControls['input']
   readonly placement: PointerControls['placement']
   readonly hoveredShaft: PointerControls['resizer']['hovered']
@@ -171,7 +170,7 @@ export class View implements ViewApi {
     if (!view) return []
     const { camera } = this
     const height = LEVEL_PX * camera.zoom
-    const step = height >= EVERY_FLOOR_FROM_PX ? 1 : height >= EVERY_FIFTH_FROM_PX ? 5 : HALL_LEVEL_STEP
+    const step = floorStep(camera.zoom)
     const { floors, basements } = view.size
     const highest = Math.min(floors - 1, camera.cellAt(0, 0).floor)
     const lowest = Math.max(-basements, camera.cellAt(0, camera.viewHeight * camera.zoom).floor)

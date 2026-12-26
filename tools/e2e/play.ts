@@ -157,8 +157,12 @@ await press('close-moment')
 for (const [width, height] of [[1280, 720], [1366, 768], [1440, 800], [1536, 864], [1440, 900], [1600, 960], [1920, 1080]]) {
   await page.setViewportSize({ width, height })
   await page.locator('[data-test="open-policy"]').click({ trial: true, timeout: 2000 })
-  const hiddenPx = await page.locator('.goals').evaluate((goals) => goals.scrollHeight - goals.clientHeight)
-  assert.equal(hiddenPx, 0, `the goals fit in the column at ${width} × ${height}`)
+  await press('open-goals')
+  const aims = (await page.locator('[data-test="aims"]').boundingBox())!
+  assert.ok(aims.x + aims.width <= width && aims.y + aims.height <= height, `the aims fit on the screen at ${width} × ${height}`)
+  const hiddenPx = await page.locator('[data-test="top-bar"] > div').evaluate((line) => line.scrollWidth - line.clientWidth)
+  assert.ok(hiddenPx <= 0, `the bar fits at ${width} × ${height}`)
+  await press('open-goals')
 }
 await page.setViewportSize({ width: 1600, height: 960 })
 

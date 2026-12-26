@@ -37,7 +37,7 @@ useDialogFocus(dialog)
 </template>
 
 <style scoped>
-.veil { position: absolute; inset: 0 0 0 var(--column); z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
+.veil { position: absolute; inset: var(--top-bar) 0 0; z-index: 4; display: grid; place-items: center; background: #0c0603a6; }
 .frame { width: min(1120px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: var(--s-s); border-radius: 7px; }
 .leather { padding: var(--s-xl) var(--s-2xl); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, inset 0 3px 7px #0008; }
 h1 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); }

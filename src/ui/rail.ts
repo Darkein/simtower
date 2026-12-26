@@ -1,4 +1,4 @@
-import { nextTick, onMounted, ref, watch, type ShallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type ShallowRef } from 'vue'
 
 /** Less than this is only the margin of a card. */
 const CUT_PX = 4
@@ -15,7 +15,10 @@ export function useRail(rail: Readonly<ShallowRef<HTMLElement | null>>, content:
       after: boxes.filter((box) => box.right - CUT_PX > right).length,
     }
   }
-  onMounted(countHidden)
+  /** The counters take room from the row when they appear. */
+  const observer = new ResizeObserver(countHidden)
+  onMounted(() => rail.value && observer.observe(rail.value))
+  onBeforeUnmount(() => observer.disconnect())
   watch(content, () => {
     rail.value?.scrollTo({ left: 0 })
     void nextTick(countHidden)
@@ -23,6 +26,6 @@ export function useRail(rail: Readonly<ShallowRef<HTMLElement | null>>, content:
   return {
     hidden,
     countHidden,
-    scroll: (direction: 1 | -1) => rail.value?.scrollBy({ left: direction * rail.value.clientWidth * 0.8, behavior: 'smooth' }),
+    scroll: (direction: 1 | -1) => rail.value?.scrollBy({ left: direction * rail.value.clientWidth, behavior: 'smooth' }),
   }
 }

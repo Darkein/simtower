@@ -27,26 +27,27 @@ const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
 </template>
 
 <style scoped>
-.mood { margin-top: var(--s-xl); }
-p { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-l); align-items: center; }
-.value { --t: var(--n-3xl); margin-left: calc(-1 * var(--s-hair)); }
-.title { display: block; font-size: var(--t-title-l); margin-bottom: var(--s-s); }
-ul { margin-top: var(--s-l); }
-li { display: grid; grid-template-columns: 58px 1fr; gap: var(--s-m); align-items: baseline; min-height: var(--h-line); align-content: center; }
-li .digits { --t: var(--n-m); justify-self: end; }
-li:first-child { min-height: var(--target); font-size: var(--t-strong); font-weight: 600; }
-li:first-child .digits { --t: var(--n-l); }
-li.nothing { display: block; padding-top: var(--s-s); }
+.mood { margin-top: var(--s-m); }
+p { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s-m); align-items: center; }
+.value { --t: var(--n-xl); }
+.title { display: block; font-size: var(--t-title-s); }
+ul { margin-top: var(--s-s); }
+/* The cause on the left, its points on the right, like every other line of the sheet. */
+li { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: var(--h-line); }
+li + li { border-top: 1px solid var(--paper-line); }
 .cause { display: grid; justify-items: end; gap: var(--s-xs); }
 .cause > span:last-child { color: var(--ink); font-weight: 600; line-height: var(--lh-title); }
 .phone .mood { margin-top: var(--s-xs); }
-.phone .value { --t: var(--n-2xl); }
+.phone p { gap: var(--s-l); }
+.phone ul { margin-top: var(--s-l); }
+.phone .value { --t: var(--n-2xl); margin-left: calc(-1 * var(--s-hair)); }
 .phone .title { font-size: var(--t-title); margin-bottom: var(--s-xs); }
 .phone ul { display: grid; grid-template-columns: 1fr; column-gap: var(--s-m); }
-.phone li, .phone li:first-child { min-height: var(--h-line); grid-template-columns: 42px 1fr; gap: var(--s-s); font-size: var(--t-text); font-weight: 500; }
-.phone li:first-child .digits { --t: var(--n-m); }
+.phone li { display: grid; grid-template-columns: 42px 1fr; gap: var(--s-s); align-items: baseline; align-content: center; border: 0; }
+.phone li .digits { --t: var(--n-m); justify-self: end; }
+.phone li.nothing { display: block; padding-top: var(--s-s); }
 .phone .short { margin-top: 0; }
-.short p { gap: var(--s-s); align-items: baseline; }
+.phone .short p { gap: var(--s-s); align-items: baseline; }
 .phone .short .value { --t: var(--n-l); }
 .phone .short .title { font-size: var(--t-title-s); margin: 0; }
 .short .title + .second { display: none; }

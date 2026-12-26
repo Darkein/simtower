@@ -14,7 +14,7 @@ export interface GoalLine {
   isDone: boolean
 }
 
-/** The line of the column, and its shorter form for the header of the phone. */
+/** The title of the aims, and its shorter form for the header of the phone. */
 interface Aim {
   title: string
   short: string
@@ -72,8 +72,6 @@ export function useSummary() {
       return condition && formatRating(condition.goal)
     }),
     goals,
-    /** The reputation has its own block. */
-    otherGoals: computed(() => goals.value.filter((_, index) => status.value.conditions[index].name !== 'reputation')),
     aim: computed(() => aimOf(status.value, goals.value)),
   }
 }

@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { useUi } from '../context.ts'
 import ViewLegend from '../content/ViewLegend.vue'
+import { passFocus } from '../keyboardFocus.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import { OVERLAY_TEXTS } from '../../data/texts.ts'
 import { OVERLAYS } from '../../worker/protocol.ts'
 
 /** One bar chooses the view and explains its marks. */
 const { game, vCover } = useUi()
-function close(): void {
+function close(event: MouseEvent): void {
   game.setOverlay('none')
   game.openPanel(undefined)
+  passFocus(event, '[data-test="open-views"]')
 }
 </script>
 
@@ -25,14 +27,14 @@ function close(): void {
 </template>
 
 <style scoped>
-.bar { min-height: var(--h-block); display: flex; align-items: center; gap: var(--s-l); padding: var(--s-s) var(--s-m) var(--s-s) var(--s-xl); border-radius: 6px; }
+.bar { align-self: center; min-height: 52px; display: flex; align-items: center; gap: var(--s-l); padding: var(--s-xs) var(--s-s) var(--s-xs) var(--s-l); border-radius: 6px; }
 .choices { display: flex; }
 .choices [aria-pressed='true'], .choices [aria-pressed='true']:hover { background: var(--brass); color: var(--ink); }
-.legend { margin-left: auto; padding: 0 var(--s-s) 0 var(--s-xl); min-height: var(--target); border-left: 1px solid var(--line-strong); }
+.legend { padding: 0 var(--s-s) 0 var(--s-xl); min-height: var(--target); border-left: 1px solid var(--line-strong); }
 .legend:empty { border: 0; }
 .compact .bar { gap: var(--s-m); padding-left: var(--s-l); }
 .compact .bar > .title { display: none; }
 .compact .choices .button { padding: 0 var(--s-s); }
 .compact .legend { gap: var(--s-xs) var(--s-m); font-size: var(--t-legend); }
-.compact .legend { padding-left: var(--s-m); margin-left: 0; }
+.compact .legend { padding-left: var(--s-m); }
 </style>

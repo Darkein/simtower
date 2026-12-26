@@ -47,6 +47,8 @@ h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0
 .answers { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-s); margin-top: var(--s-m); }
 .answers .button { flex: 1 1 auto; }
 .answers .button:has(.digits) { justify-content: space-between; white-space: normal; line-height: var(--lh-label); }
+.desktop .answers .button:has(.digits) { padding-block: var(--s-xs); }
+.desktop .answers .digits { font: inherit; white-space: nowrap; }
 .lacking { flex-basis: 100%; font-weight: 600; }
 .desire .stub { color: var(--ink); background: none; border-right: 2px dashed var(--paper-edge); }
 .incident .stub { background: var(--alert-fill); border-right: 3px double var(--rim); }

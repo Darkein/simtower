@@ -13,6 +13,7 @@ const DEFAULTS = {
   isStaffNewsRead: false,
   /** Kept from one game to the next. */
   isRequestBoardOpen: false,
+  isPlanOpen: true,
   /** Opens the other places. */
   finishedTowers: 0,
 }

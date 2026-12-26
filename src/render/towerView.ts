@@ -7,6 +7,7 @@ import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
 import { FarView } from './farView.ts'
+import { FloorNumbers } from './floorNumbers.ts'
 import { Layer, colorOf } from './layer.ts'
 import { MarksView, hasCornerSigns, type GhostMark } from './marks/marksView.ts'
 import { Crowd } from './people/crowd.ts'
@@ -68,6 +69,7 @@ export class TowerView {
   private readonly cars = new Layer()
   private readonly planes = [new Layer(), new Layer(), new Layer()]
   private readonly numbers = new Layer()
+  private readonly floorNumbers = new FloorNumbers()
   private readonly ghostRoom = new Sprite()
   private view: BuildingView | undefined
   private status: GameStatus | undefined
@@ -85,12 +87,12 @@ export class TowerView {
     this.crowd = new Crowd(atlas)
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
-      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.cars.container,
+      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.floorNumbers.inShafts.container, this.cars.container,
       ...containers(this.roomsView.back), this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
       this.planes[1].container, this.structure.railDay.container, this.structure.railNight.container, this.planes[2].container,
     )
     this.world.addChild(this.near, this.far.container)
-    this.marksWorld.addChild(this.numbers.container, this.ghostRoom, this.marks.container)
+    this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, this.ghostRoom, this.marks.container)
   }
 
   get visiblePeople(): number {
@@ -222,6 +224,20 @@ export class TowerView {
       this.ghostRoom.position.set(area.x + offsetX, area.y + offsetY)
     }
     this.marks.showChoice(selected && this.areaOf(selected), mark, zoom)
+  }
+
+  /** The floors of what is chosen or about to be built stand out. */
+  showFloorNumbers(camera: Camera, selected: Target | undefined, ghost: Ghost | undefined, isBuilding: boolean): void {
+    if (!this.view) return
+    const { size } = this.view
+    const area = selected && this.areaOf(selected)
+    const floorAt = (y: number) => size.floors - 1 - y / LEVEL_PX
+    const chosenFloors = ghost ? [ghost.bottomFloor, ghost.topFloor] : area ? [floorAt(area.y), floorAt(area.y + area.height) + 1] : []
+    this.floorNumbers.draw({ view: this.view, camera, chosenFloors, ghost, selectedArea: area, isBuilding, isUnderView: Boolean(this.status?.overlayLevels.length) })
+  }
+
+  hideFloorNumbers(): void {
+    this.floorNumbers.clear()
   }
 
   areaOfGhost({ x, width, bottomFloor, topFloor }: Ghost): ScreenRect | undefined {

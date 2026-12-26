@@ -7,6 +7,9 @@ const MIN_DESKTOP = { width: 1100, height: 600 }
 const MIN_TOUCH_DESKTOP = { width: 1180, height: 700 }
 const ROOMY = { width: 1400, height: 960 }
 
+/** Height of the bar at the top of a desktop. */
+export const TOP_BAR = 44
+
 /** Width of the bar and of a short sheet, side by side on a phone in landscape. */
 export const LANDSCAPE = { bar: 80, sheet: 300 }
 
@@ -25,6 +28,8 @@ function measure() {
     kind,
     /** Tighter panels, from 1280 × 720. */
     isCompact: width < ROOMY.width || height < ROOMY.height,
+    /** Height of a button on a desktop: a finger needs more room than a mouse. */
+    buttonHeight: coarsePointer.matches ? 44 : 36,
     isLandscape: kind === 'phone' && width > height && height < MIN_DESKTOP.height,
   }
 }

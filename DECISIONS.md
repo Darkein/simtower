@@ -104,7 +104,7 @@
 
 | Sujet | Décision | Raison |
 |---|---|---|
-| Tailles et espacements | Une seule échelle dans `src/ui/styles/tokens.css` : textes de 14, 16 et 18 px, titres de 18 à 40 px, chiffres de 20 à 84 px, espacements de 2 à 40 px. Aucune taille écrite à la main dans un composant | Chaque écran avait les siennes, et les marges ne se répondaient pas |
+| Tailles et espacements | Une seule échelle dans `src/ui/styles/tokens.css` : textes de 14, 16 et 18 px, titres de 18 à 40 px, chiffres de 20 à 62 px, espacements de 2 à 40 px. Aucune taille écrite à la main dans un composant | Chaque écran avait les siennes, et les marges ne se répondaient pas |
 | Téléphone | Mêmes noms, marges plus petites : 8 px au bord de l'écran, 16 px dans une fiche (12 px sous 340 px de large) | La tour garde sa place |
 | Manque de place | D'abord une lettre plus étroite, puis une taille en dessous, puis un texte plus court ; jamais sous 14 px | Un texte coupé se lit moins bien qu'un texte étroit |
 | Fiche courte | Un titre de 21 px, 18 px à 320 px de large, et rien qui défile | Le prix choisi était coupé en bas |
@@ -174,3 +174,22 @@
 | Sujet | Décision | Raison |
 |---|---|---|
 | Massif | Relief calculé (`tools/art/places/terrain.ts`), puis éclairé et peint avant la livraison ; neige et roche selon la pente | Les triangles posés un à un ne formaient pas un massif |
+
+## Retours 3, interface d’ordinateur
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Barre du haut | 44 px, toute la largeur. Seule la largeur de la fenêtre décide des mots écrits ; partent d’abord ceux qu’une infobulle répète | Heure, jour, vitesse, argent, réputation et étoiles restent toujours écrits |
+| Problèmes | Dans une place de largeur fixe entre les étoiles et « Demandes » : nom, nombre, étage du plus proche, selon la part de chacun | Un problème qui arrive ne déplace plus aucun bouton |
+| Numéros d’étage | Chiffres de l’interface redessinés au grain de la tour, au fond de chaque gaine qui dessert l’étage, derrière les cabines ; sinon sur une plaque au bord de la tour ou de l’écran. L’étage choisi ou visé est écrit sur laiton aux deux endroits | Un ascenseur express n’a de numéro qu’aux halls. Choix du joueur : numéros discrets, qu’une cabine peut cacher, puisque la carte dit aussi les étages |
+| Vue éloignée | Un numéro tous les 5 ou 15 étages, toujours au bord de la tour | Une cabine cachait trop souvent le seul numéro des environs |
+| Plan | 50 px, toute la hauteur sous la barre, numéros à gauche de la miniature, zoom et tour entière en bas. Refermable d’un clic ou avec P, comme « plan ». Refermé, ses quatre boutons (ouvrir, tour entière, zoom) restent au bord de l’écran, ou au bord du panneau ouvert à droite ; même touche sur AZERTY et QWERTY | M change de place d’un clavier à l’autre |
+| Bouton Construire | Flottant, toujours au même endroit, en bas à droite contre la carte : fiches et tableaux s’arrêtent au-dessus. Le tiroir s’ouvre à sa place, onglets et premières cartes du côté de la souris | L’action la plus fréquente, sans aller-retour de la souris |
+| Tiroir Construire | Cartes entières, de 3 à 7 selon la largeur, prix en texte courant. Le conseil de la pièce choisie s’ajoute au-dessus des onglets | Les cartes ne bougent pas sous la souris |
+| Vue colorée | « Vue » reste allumé tant qu’une vue est active, Échap la quitte ; les numéros d’étage y sont plus visibles | Construire depuis une vue laissait la tour sombre sans le dire |
+| Pause | Le message part au bout de 6 s | Le bouton allumé de la barre le dit déjà |
+| Offres (politique, prêt) | Sous les étoiles, cachées pendant qu’une fiche, un tableau ou un dialogue est ouvert | Les panneaux de droite viennent jusque-là |
+| Demandes et avis | Une colonne, deux seulement si elle serait coupée | La tour garde 320 px de plus |
+| Mouvements | L’écran suit la simulation avec un tick et 30 ms de retard, à allure régulière ; en pause, tout glisse jusqu’au dernier tick (`src/render/playback.ts`) | Les ticks arrivent avec 5 à 15 ms d’avance ou de retard, ce qui se voyait |
+| Étape d’Odette | Sa carte n’est ramenée à l’écran qu’une fois, puis après un appui sur le bouton cerclé qui y mène. Replier, déplier ou annuler ne la ramène pas | Un onglet ouvert par le joueur était aussitôt quitté |
+| Cibles à la souris | 36 px en général, 32 px au moins ; 44 px de haut au doigt | |

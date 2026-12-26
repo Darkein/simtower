@@ -121,7 +121,10 @@ export function measureTexts({ isTouch, components }: { isTouch: boolean; compon
     if (element.matches('.scrolls') !== isVertical) return false
     if (!/auto|scroll/.test(isVertical ? styleOf(element).overflowY : styleOf(element).overflowX)) return false
     const { scrollTop, scrollLeft, scrollHeight, scrollWidth, clientHeight, clientWidth } = element
-    return { left: scrollLeft, right: scrollWidth - clientWidth - scrollLeft, top: scrollTop, bottom: scrollHeight - clientHeight - scrollTop }[side] > 1
+    const away = scrollWidth - clientWidth
+    // A row that starts from the right counts down from 0.
+    const isReversed = styleOf(element).flexDirection === 'row-reverse'
+    return { left: scrollLeft + (isReversed ? away : 0), right: (isReversed ? 0 : away) - scrollLeft, top: scrollTop, bottom: scrollHeight - clientHeight - scrollTop }[side] > 1
   }
 
   const pen = document.createElement('canvas').getContext('2d')!

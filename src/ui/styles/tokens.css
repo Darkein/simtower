@@ -11,8 +11,8 @@
   /* Written once here, never by hand in a component. Text: a label, what is read, what counts. */
   --t-legend: 14px; --t-text: 16px; --t-strong: 18px;
   --t-title-xs: 18px; --t-title-s: 21px; --t-title: 25px; --t-title-l: 32px; --t-title-xl: 40px; --t-display: clamp(72px, 5.4vw, 100px);
-  /* Numbers: in a line, of a row, of a fact, of a key figure, on a plate, the hour. */
-  --n-s: 20px; --n-m: 25px; --n-l: 32px; --n-xl: 44px; --n-2xl: 62px; --n-3xl: 84px;
+  /* Numbers: in a line, of a row, of a fact, of a key figure, on a plate. */
+  --n-s: 20px; --n-m: 25px; --n-l: 32px; --n-xl: 44px; --n-2xl: 62px;
   --lh-digits: .8; --lh-title: 1.05; --lh-label: 1.2; --lh-text: 1.3; --ls-tight: -.02em; --ls-stamp: .09em;
   --w-snug: 92%; --w-narrow: 84%; --w-tight: 75%;
 
@@ -22,7 +22,7 @@
   --h-line: 32px; --h-tall: 52px; --h-block: 72px;
 
   --target: 44px; --radius: 4px; --radius-l: 8px;
-  --shadow-low: 0 2px 4px #0006; --shadow-raised: 0 5px 14px #0009; --shadow-panel: 0 8px 26px #0009; --shadow-object: drop-shadow(0 3px 3px #0008);
+  --shadow-low: 0 2px 4px #0006; --shadow-raised: 0 5px 14px #0009; --shadow-panel: 0 8px 26px #0009;
 
   --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 }
@@ -36,11 +36,10 @@
 .night {
   --second: #57432e; --loss: #97220f; --plus: #29552f; --tag: #e9d9b6; --card-off: #f6f0e5;
   --walnut: #362115 url('../materials/walnut-night.webp'); --walnut-flat: #362115 url('../materials/walnut-flat-night.webp'); --leather: #3e1b2d url('../materials/leather-night.webp'); --paper: #dfcfaf url('../materials/paper-night.webp');
-  --column-glow: radial-gradient(190px 250px at 42% 84px, #ffc77a47, #ffc77a00), linear-gradient(#0c060300 45%, #0c060352);
   --header-glow: radial-gradient(240px 90px at 30% 100%, #ffc77a33, #ffc77a00), linear-gradient(#0c0603 20px, #0c060300 60px);
 }
 .day {
   --second: #65503a; --loss: #b02a12; --plus: #2c6137; --tag: #f6ecd5; --card-off: #f8f3ea;
   --walnut: #4d301e url('../materials/walnut-day.webp'); --walnut-flat: #4d301e url('../materials/walnut-flat-day.webp'); --leather: #4e2439 url('../materials/leather-day.webp'); --paper: #f2ead9 url('../materials/paper-day.webp');
-  --column-glow: linear-gradient(#0000, #0000); --header-glow: linear-gradient(#0000, #0000);
+  --header-glow: linear-gradient(#0000, #0000);
 }

@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { useUi } from '../context.ts'
+import { passFocus } from '../keyboardFocus.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import { useWholeTower } from '../wholeTower.ts'
 
 const { game } = useUi()
 const { closeRequests } = useWholeTower()
-const close = () => (game.ui.panel === 'requests' ? closeRequests() : game.openPanel(undefined))
+function close(event: MouseEvent): void {
+  passFocus(event, `[data-test="open-${game.ui.panel}"]`)
+  if (game.ui.panel === 'requests') closeRequests()
+  else game.openPanel(undefined)
+}
 </script>
 
 <template>

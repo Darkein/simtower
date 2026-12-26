@@ -13,7 +13,7 @@ import type { RequestView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
 
-/** The hook of each incident. A lost item has no floor, so no hook: it marks the counter of the requests. */
+/** The sign of each incident. A lost item has no floor, so no sign: it marks the counter of the requests. */
 const INCIDENT_KINDS: Partial<Record<Request['template'], ProblemKind>> = {
   brokenCar: 'breakdown', waterLeak: 'breakdown', powerCut: 'breakdown', lateDelivery: 'breakdown', noiseComplaint: 'noise', inspection: 'dirt', crowd: 'wait',
 }

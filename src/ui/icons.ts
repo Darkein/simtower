@@ -58,22 +58,12 @@ const SIGN_DRAWINGS = {
 }
 type SignName = keyof typeof SIGN_OUTLINES
 
-const KEY_SHAPE = 'M22 1C36 1 42.5 14.5 42.5 23.8V60q0 5-5 5H6.5q-5 0-5-5V23.8C1.5 14.5 8 1 22 1z'
-const KEY_HOLE = 'M19 9a3 3 0 1 0 6 0a3 3 0 1 0-6 0z'
 const DIAL_MARKS = Array.from({ length: 12 }, (_, hour) => {
   const isQuarter = hour % 3 === 0
   return `<path d="M32 6.5V${isQuarter ? 13 : 9.5}" transform="rotate(${hour * 30} 32 32)" stroke="#2b2118" stroke-width="${isQuarter ? 2.2 : 1.2}" stroke-linecap="round"/>`
 }).join('')
-/** The keys behind the first one: only their edges show. */
-const KEY_PILE = [{ y: 6, width: 38, shade: 38 }, { y: 3, width: 41, shade: 20 }].map(({ y, width, shade }) =>
-  `<path transform="translate(${1 + (44 - width) / 2} ${19 + y})" d="M0 30H${width}V60q0 5-5 5H5q-5 0-5-5z" style="fill:color-mix(in srgb, var(--tag), #2b120c ${shade}%);stroke:#2b120c" stroke-width=".8"/>`).join('')
-const HOOK = '<circle cx="23" cy="7" r="4" style="fill:var(--hook)"/>'
 
-/** Colours come from the page: --tag, --key-rim for urgent keys and --key-ring for the chosen one. */
 const OBJECTS = {
-  'object-key': ['0 0 46 96', `<g transform="translate(1 19)"><path d="${KEY_SHAPE}${KEY_HOLE}" fill-rule="evenodd" paint-order="stroke" style="fill:var(--tag);stroke:var(--key-ring, none)" stroke-width="3.5"/><path d="M22 4.5C33 4.5 39 15.5 39 24V59q0 2.5-2.5 2.5h-29Q5 61.5 5 59V24C5 15.5 11 4.5 22 4.5z" fill="none" style="stroke:var(--key-rim, none)" stroke-width="1.3"/></g><path d="M20 6Q17 18 23 28Q29 18 26 6" fill="none" style="stroke:var(--cord)" stroke-width="2.4" stroke-linecap="round"/>${HOOK}`],
-  'object-key-pile': ['0 0 46 96', KEY_PILE],
-  'object-hook': ['0 0 46 96', HOOK],
   'object-dial': ['0 0 64 64', `<circle cx="32" cy="32" r="31" fill="#efe2c4"/><circle cx="32" cy="32" r="28.5" fill="none" stroke="#a67c38" stroke-width=".9"/>${DIAL_MARKS}`],
   'object-star': ['0 0 24 24', '<path style="fill:var(--star-fill, currentColor);stroke:currentColor;stroke-width:var(--star-line, 0)" stroke-linejoin="round" d="M12 1.5 14.7 9l7.9.3-6.2 4.9 2.1 7.6L12 17.4l-6.5 4.4 2.1-7.6L1.4 9.3 9.3 9z"/>'],
 } as const

@@ -8,13 +8,13 @@ import PastRequests from '../guide/PastRequests.vue'
 import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
 import RegisterTabs from './RegisterTabs.vue'
 
-/** Requests and reviews, in two columns of tickets. */
-const { chosen } = defineProps<{ chosen: number | undefined }>()
+/** Requests and reviews, in one or two columns of tickets. */
+const { chosen, isWide } = defineProps<{ chosen: number | undefined; isWide: boolean }>()
 const emit = defineEmits<{ showRequest: [card: RequestCard] }>()
 const { game, view, lookAt, vCover } = useUi()
 const { cards, reviews, answer } = useRequests()
 const areRequests = computed(() => game.ui.panel === 'requests')
-const inColumns = <Item>(items: Item[]) => [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)].filter((column) => column.length > 0)
+const inColumns = <Item>(items: Item[]) => !isWide ? [items] : [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)].filter((column) => column.length > 0)
 
 const chosenReview = ref<string>()
 /** The board stays open: the player often reads several reviews in a row. */
@@ -29,7 +29,7 @@ function showRoom({ room, key }: ReviewCard): void {
 </script>
 
 <template>
-  <aside v-cover="'right'" class="register" aria-label="Demandes et avis" data-test="register">
+  <aside v-cover="'right'" class="register" :class="{ wide: isWide }" aria-label="Demandes et avis" data-test="register">
     <RegisterTabs />
     <div v-if="areRequests" class="columns scrolls" role="tabpanel">
       <div v-for="(column, index) in inColumns(cards)" :key="index">
@@ -49,10 +49,12 @@ function showRoom({ room, key }: ReviewCard): void {
 </template>
 
 <style scoped>
-.register { position: absolute; right: 84px; top: 12px; z-index: 2; width: 652px; max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: var(--s-m); }
-.columns { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-m); align-items: start; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
-.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-l); }
+.register { position: absolute; right: var(--plan-area); top: var(--below-bar); z-index: 2; width: var(--panel); max-height: var(--panel-height); display: flex; flex-direction: column; gap: var(--s-s); }
+.columns { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); align-items: start; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
+.wide .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); }
 .empty { grid-column: 1 / -1; padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }
 .reviews { min-height: 0; padding: var(--s-m) var(--s-l) var(--s-s); }
-.halves { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-xl); margin-top: var(--s-s); }
+.halves { display: grid; margin-top: var(--s-s); }
+.wide .halves { grid-template-columns: 1fr 1fr; gap: var(--s-xl); }
 </style>

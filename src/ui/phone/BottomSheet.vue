@@ -39,7 +39,7 @@ onBeforeUnmount(() => (isSheetLarge.value = false))
 <template>
   <i ref="limit" class="limit" aria-hidden="true"></i>
   <section ref="sheet" v-cover="layout.isLandscape ? 'right' : 'bottom'" class="sheet" :class="[material ?? 'paper', isLarge ? 'unfolded' : 'short']" :style="pulledStyle" :aria-label="label" data-test="sheet" @pointerdown.capture="forgetPull" @pointermove="move" @pointerup="release" @pointercancel="release">
-    <UndoButton class="undo" />
+    <UndoButton v-if="!isLarge" class="undo" />
     <div class="grip" data-test="sheet-head" @pointerdown="pressDown($event, false)" @click.capture="stopClick"><i v-if="size === 'both'" class="handle" aria-hidden="true" data-test="handle"></i><slot name="head" /></div>
     <div ref="body" class="body scrolls" :class="{ 'folds-from-top': canFoldFromBody }" @scroll.passive="noteScroll" @pointerdown="canFoldFromBody && pressDown($event, true)" @click.capture="stopClick"><slot /></div>
   </section>

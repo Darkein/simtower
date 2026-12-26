@@ -28,13 +28,13 @@ Une tour qui reste lisible à 80 étages, un ton adulte, une interface qui a du 
 
 ## 4. Interface
 
-- **Ordinateur :** colonne à gauche, plan à droite, plateau de construction en bas. La tour garde au moins 80 % de l'écran au repos. Écran minimal : 1280 × 720.
+- **Ordinateur :** barre de 44 px en haut, carte refermable à droite, bouton « Construire » flottant en bas à droite, qui ouvre le plateau de construction. La tour garde au moins 88 % de l'écran au repos. Écran minimal : 1280 × 720.
 - **Téléphone :** portrait d'abord, paysage utilisable. Construire au centre, sous le pouce. Toucher la vitesse met en pause, l'appui long propose ×1, ×3, ×6. La tour garde au moins 62 % de l'écran au repos.
 - **Gestes au doigt :** glisser pour se déplacer, pincer pour zoomer, toucher pour choisir. Pour construire : poser le fantôme, l'ajuster avec les flèches, confirmer. Rien ne se construit par accident en se déplaçant.
 - **Demandes :** repliées avec un compteur ; un incident reste visible en permanence.
-- **Tableau de clés :** panne (aussi fuite d'eau, coupure, livraison en retard), attente (aussi affluence), bruit, saleté (aussi inspection). L'objet perdu, sans étage, marque le compteur des demandes.
+- **Problèmes**, dans la barre et seulement quand il y en a : panne (aussi fuite d'eau, coupure, livraison en retard), attente (aussi affluence), bruit, saleté (aussi inspection). L'objet perdu, sans étage, marque le compteur des demandes.
 - **Choix de politique :** on choisit une carte, puis on confirme, car il est définitif. Aujourd'hui, le premier clic suffit.
-- Texte d'au moins 14 px, cibles d'au moins 44 px, contraste 4,5:1, clavier complet, animations réductibles.
+- Texte d'au moins 14 px, cibles d'au moins 44 px au doigt et 32 px à la souris, contraste 4,5:1, clavier complet, animations réductibles.
 
 ## 5. Ce qui reste à dessiner sans maquette
 

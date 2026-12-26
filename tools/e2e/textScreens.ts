@@ -134,12 +134,19 @@ async function visitTower({ page, show, fake }: Stage, { troubled, poor }: Troub
   await show('tower-loan')
 }
 
-/** On a computer, all this is always on screen. */
 async function visitGoals({ page, isPhone, show, press, fake, clear, openPanel }: Stage, { poor }: Trouble): Promise<void> {
-  if (!isPhone) return
   await fake(poor)
   await openPanel('goals')
   await show('goals')
+  if (!isPhone) {
+    await fake({ ...RICH, ...starFake(4) })
+    await show('goals-star')
+    await clear()
+    await press('toggle-plan')
+    await show('plan-closed')
+    await press('toggle-plan')
+    return
+  }
   await press('fold')
   await show('goals-unfolded')
   await fake({ ...RICH, ...starFake(4) })

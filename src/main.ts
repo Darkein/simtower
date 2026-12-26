@@ -148,7 +148,7 @@ let shownState: unknown[] = []
 /** While a game is paused and nothing else changes, every frame would show the same picture again. */
 function isAtRest(now: number): boolean {
   const state = [
-    camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, controls.ghost, settings.reduceMotion, tower?.marks.isGlowing(now),
+    camera.version, tower, game.status.value, game.building.value, game.current, game.ticksPerSecond, game.ui.dialog, game.ui.selected, game.ui.tool, controls.ghost, settings.reduceMotion, tower?.marks.isGlowing(now),
   ]
   if (state.some((value, index) => value !== shownState[index])) changedAt = now
   shownState = state
@@ -189,6 +189,8 @@ function drawFrame(startedAt: number): void {
     }
     tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond: playback.pace, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
+    if (view.hasFloorNumbers) tower.showFloorNumbers(camera, game.ui.selected, controls.ghost, game.ui.tool !== undefined)
+    else tower.hideFloorNumbers()
   }
   app.render()
   if (isRecording) frames.push({ startedAt, workMs: performance.now() - now, visible: tower?.visiblePeople ?? 0 })
