@@ -70,7 +70,7 @@ export class Game {
     announcedRequests: [] as number[],
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
-    /** A game that has just been opened waits for the player. */
+    /** A game that has just been opened, or was out of sight, waits for the player. */
     isBack: false,
     /** Another tab plays: this one no longer saves. */
     isElsewhere: false,
@@ -108,7 +108,7 @@ export class Game {
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data)
     // The last tab that starts to play goes on alone.
     this.otherTabs.onmessage = ({ data }: MessageEvent<Turn>) => this.turn && isLater(data, this.turn) && this.leaveToOtherTab()
-    document.addEventListener('visibilitychange', () => document.hidden && void this.saveAuto())
+    document.addEventListener('visibilitychange', () => document.hidden && this.waitForPlayer())
     window.addEventListener('pagehide', ({ persisted }) => {
       void this.saveAuto()
       if (!persisted && this.status.value) holdPage()
@@ -285,6 +285,16 @@ export class Game {
 
   togglePause(): void {
     this.setSpeed(this.ui.speed === 0 ? this.speedBeforePause : 0)
+  }
+
+  /** Out of sight, neither time nor music goes on. The player starts them again. */
+  private waitForPlayer(): void {
+    if (this.ui.speed > 0) {
+      this.setSpeed(0)
+      this.ui.isBack = true
+    }
+    this.sound.rest()
+    void this.saveAuto()
   }
 
   showTitle(): void {

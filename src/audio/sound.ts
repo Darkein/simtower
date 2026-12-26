@@ -51,6 +51,12 @@ export class Sound {
     setInterval(() => this.updateMusic(), MUSIC_UPDATE_MS)
   }
 
+  /** Nothing is drawn while the page is hidden: `setAmbience` would not say that the game is paused. */
+  rest(): void {
+    this.isPaused = true
+    void this.context?.suspend()
+  }
+
   setVolumes(music: number, effects: number): void {
     this.volumes = { music, effects }
     if (!this.context) return
