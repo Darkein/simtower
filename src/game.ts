@@ -59,8 +59,7 @@ export class Game {
     tool: undefined as Tool | undefined,
     selected: undefined as Target | undefined,
     overlay: 'none' as Overlay,
-    /** Missing at first, while the last game is looked for. */
-    dialog: undefined as Dialog | undefined,
+    dialog: 'title' as Dialog | undefined,
     panel: undefined as Panel | undefined,
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
@@ -118,7 +117,7 @@ export class Game {
     window.addEventListener('popstate', () => this.goBack())
   }
 
-  /** Straight back to the last game, or to the title when there is none. */
+  /** Back to the last game, or to the title when it cannot be opened. */
   async resume(): Promise<void> {
     try {
       const saved = await readSave('auto')

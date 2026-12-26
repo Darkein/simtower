@@ -16,6 +16,7 @@ import { useSaves } from '../saves.ts'
 const { game } = useUi()
 const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
+const isGameUnderWay = computed(() => game.status.value !== undefined || automatic.value !== undefined)
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
 const openPlace = ref<PlaceId>()
 const areSavesOpen = ref(false)
@@ -28,10 +29,10 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     <main class="leather drawer scrolls" aria-label="Accueil">
       <p v-if="game.ui.isSaveDamaged" class="damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
       <button v-if="game.status.value" class="button major wide resume" data-test="resume" @click="game.ui.dialog = undefined">Revenir à la partie</button>
-      <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
+      <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="game.resume()"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="row heads"><h2 class="title">Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></div>
       <div class="places" :class="{ uneven: openPlace }">
-        <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-folded="openPlace !== place">
+        <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" :is-folded="openPlace !== place">
           <template #head><button class="name" :aria-expanded="openPlace === place" :data-test="`about-${place}`" @click="openPlace = openPlace === place ? undefined : place"><b class="title">{{ PLACE_TEXTS[place].name }}</b><AppIcon :name="openPlace === place ? 'up' : 'down'" :size="18" /></button></template>
         </PlaceCard>
       </div>

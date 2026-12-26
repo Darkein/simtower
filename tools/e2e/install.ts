@@ -53,10 +53,14 @@ assert.deepEqual((await devtools.send('Page.getInstallabilityErrors')).installab
 const first = await versionOf(page)
 
 await page.evaluate((text) => window.testApi.game.importText(text), readFileSync('sauvegardes/avant-2-etoiles.json', 'utf8'))
+const openLastGame = async () => {
+  await isLoaded(page)
+  await page.locator('[data-test="continue"]').click()
+  await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
+}
 const reopen = async () => {
   await page.reload()
-  await isLoaded(page)
-  await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
+  await openLastGame()
 }
 await context.setOffline(true)
 await reopen()
@@ -72,8 +76,7 @@ assert.equal((await cacheNames(page)).length, 2, 'the old version stays whole un
 const playedUntil = await tickOf(page)
 await button.click()
 await page.waitForFunction((old) => document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content !== old, first)
-await isLoaded(page)
-await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
+await openLastGame()
 assert.ok((await tickOf(page)) >= playedUntil, 'the game under way goes on in the new version')
 assert.equal((await cacheNames(page)).length, 1, 'the old version is gone')
 

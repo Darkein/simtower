@@ -200,7 +200,7 @@ requestAnimationFrame(drawFrame)
 const parameters = new URLSearchParams(location.search)
 if (IS_TEST_MODE && parameters.get('scene') === 'stress') {
   game.startStress({ blocks: Number(parameters.get('blocks') ?? 1), floors: Number(parameters.get('floors') ?? 60) })
-} else void game.resume()
+}
 
 if (IS_TEST_MODE) {
   Object.assign(window, {

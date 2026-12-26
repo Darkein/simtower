@@ -5,6 +5,9 @@ const CHECK_INTERVAL_MS = 60 * 60 * 1000
 const VERSION_MARK = '__VERSION__'
 const pageVersion = document.querySelector<HTMLMetaElement>('meta[name="version"]')!.content
 
+/** The number shown to the player. */
+export const gameVersion = __GAME_VERSION__
+
 /** A newer version is here, complete, and waits for the player. */
 export const isUpdateReady = ref(false)
 

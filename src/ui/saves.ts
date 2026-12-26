@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { PLACE_TEXTS, formatMoney, plural } from '../data/texts.ts'
 import { dayOf } from '../sim/time.ts'
 import { SAVE_SLOTS, listSaves, type SaveSlot, type SavedGame } from '../storage/saves.ts'
@@ -32,6 +32,7 @@ export function useSaves() {
     saves.list = await listSaves().catch(() => ({}))
   }
   onMounted(refresh)
+  watch(() => game.ui.isSaveDamaged, refresh)
 
   return {
     lines: computed<SaveLine[]>(() => SAVE_SLOTS.filter((slot) => slot !== 'unopened' || saves.list[slot]).map((slot) => {
@@ -40,10 +41,11 @@ export function useSaves() {
     })),
     slotToOverwrite,
     slotToLoad,
-    /** Asks twice before leaving the current game. */
+    /** Asks twice before leaving the current game, even when it is not open yet. */
     async load(slot: SaveSlot) {
       slotToOverwrite.value = undefined
-      if (game.status.value && slotToLoad.value !== slot) {
+      const isLeaving = game.status.value || (saves.list.auto && slot !== 'auto')
+      if (isLeaving && slotToLoad.value !== slot) {
         slotToLoad.value = slot
         return
       }

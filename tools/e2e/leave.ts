@@ -1,4 +1,4 @@
-/** Leaving a game on a phone: it opens again where it was, the previous tower is kept, and Back closes what is open. */
+/** Leaving a game on a phone: it waits on the title and opens again where it was, the previous tower is kept, and Back closes what is open. */
 import assert from 'node:assert/strict'
 import { loadSave, openGame } from '../bench/openGame.ts'
 
@@ -24,7 +24,10 @@ await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
 
 const reopen = async () => {
   await page.reload()
-  await page.waitForFunction(() => window.testApi?.view.loadProgress.value === 1 && window.testApi.game.status.value !== undefined)
+  await page.waitForFunction(() => window.testApi?.view.loadProgress.value === 1)
+  assert.equal(await page.evaluate(() => window.testApi.game.ui.dialog), 'title', 'the title comes first')
+  await press('continue')
+  await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
   await page.waitForTimeout(ARRIVAL_MS)
 }
 const place = () => page.evaluate(() => {
@@ -33,7 +36,7 @@ const place = () => page.evaluate(() => {
 })
 await reopen()
 assert.equal((await game()).shafts, 1, 'the first day is saved without waiting for midnight')
-assert.equal((await game()).dialog, undefined, 'the game opens again without the title')
+assert.equal((await game()).dialog, undefined, 'one touch opens the game again')
 
 await page.evaluate(() => {
   window.testApi.camera.centerOn(20, 14)
@@ -83,6 +86,7 @@ await press('close-sheet')
 const isReady = () => window.testApi?.view.loadProgress.value === 1 && window.testApi.game.status.value !== undefined
 const second = await page.context().newPage()
 await second.goto(page.url())
+await second.locator('[data-test="continue"]').click()
 await second.waitForFunction(isReady)
 await page.locator('[data-test="elsewhere"]').waitFor()
 await second.close()
@@ -100,16 +104,42 @@ await page.waitForTimeout(LONGER_THAN_SAVE_DELAY_MS)
 await reopen()
 assert.equal((await game()).rooms, 2, 'taken back, the game is saved again')
 
-// Tabs that start together, as when the browser restores them: one of them plays.
+// Tabs that start together: one of them plays.
 for (let round = 0; round < 6; round++) {
   const twins = await Promise.all([page.context().newPage(), page.context().newPage()])
   await Promise.all(twins.map((twin) => twin.goto(page.url())))
+  await Promise.all(twins.map((twin) => twin.locator('[data-test="continue"]').click()))
   await Promise.all(twins.map((twin) => twin.waitForFunction(isReady)))
   await twins[0].waitForTimeout(400)
   const areElsewhere = await Promise.all([page, ...twins].map((tab) => tab.evaluate(() => window.testApi.game.ui.isElsewhere)))
   assert.equal(areElsewhere.filter((isElsewhere) => !isElsewhere).length, 1, 'exactly one tab plays')
   await Promise.all(twins.map((twin) => twin.close()))
 }
+
+// From the title, a game that is not open yet is not left without asking.
+await page.reload()
+await press('new-city')
+await page.locator('[data-test="new-city"]', { hasText: 'Quitter la partie' }).waitFor()
+assert.equal(await page.evaluate(() => window.testApi.game.status.value), undefined, 'nothing has started')
+
+// A game that no longer opens is put aside, and the title says so.
+await page.evaluate(() => new Promise<void>((resolve) => {
+  const request = indexedDB.open('tower-game', 1)
+  request.onsuccess = () => {
+    const store = request.result.transaction('saves', 'readwrite').objectStore('saves')
+    const saved = store.get('auto')
+    saved.onsuccess = () => (store.put({ ...saved.result, checksum: 'x' }, 'auto').onsuccess = () => {
+      request.result.close()
+      resolve()
+    })
+  }
+}))
+await page.reload()
+await press('continue')
+await page.locator('[data-test="damaged"]').waitFor()
+await page.locator('[data-test="continue"]').waitFor({ state: 'detached' })
+await press('open-saves')
+await page.locator('[data-test="load-unopened"]').waitFor()
 
 await close()
 assert.deepEqual(errors, [])

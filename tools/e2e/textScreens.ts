@@ -472,9 +472,11 @@ async function visitTitleWithSaves({ page, isPhone, show, has, press, openDialog
 }
 
 /** An older game opened again: the settings of the test browser start anew with the page. */
-async function visitNews({ page, show }: Stage): Promise<void> {
+async function visitNews({ page, show, press }: Stage): Promise<void> {
   await page.reload()
-  await page.waitForFunction(() => window.testApi?.game.status.value !== undefined)
+  await page.waitForFunction(() => window.testApi?.view.loadProgress.value === 1)
+  await press('continue')
+  await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
   await page.evaluate(() => (window.testApi.game.ui.isBack = false))
   await show('news')
 }

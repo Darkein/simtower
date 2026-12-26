@@ -4,6 +4,7 @@ import SaveList from '../content/SaveList.vue'
 import SettingsForm from '../content/SettingsForm.vue'
 import { useUi } from '../context.ts'
 import GuideMenuItem from '../guide/GuideMenuItem.vue'
+import { gameVersion } from '../updates.ts'
 import DeskDialog from './DeskDialog.vue'
 
 const { game } = useUi()
@@ -26,6 +27,7 @@ const SHORTCUTS = [
       <button class="button outlined" data-test="show-title" @click="game.showTitle()">Écran d’accueil</button>
       <button class="button major medium" data-test="close-menu" @click="game.ui.dialog = undefined">Fermer</button>
     </footer>
+    <p class="second version" data-test="version">Version {{ gameVersion }}</p>
   </DeskDialog>
 </template>
 
@@ -41,5 +43,6 @@ footer { display: flex; justify-content: flex-end; gap: var(--s-m); margin-top: 
 footer .button { flex: 0 0 220px; }
 .install :deep(.button) { min-height: var(--h-tall); }
 .guide { margin-top: var(--s-l); }
+.version { margin-top: var(--s-m); text-align: right; }
 .compact .parts { gap: var(--s-xl); }
 </style>

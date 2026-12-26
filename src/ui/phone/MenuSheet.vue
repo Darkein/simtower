@@ -6,6 +6,7 @@ import { useUi } from '../context.ts'
 import GuideMenuItem from '../guide/GuideMenuItem.vue'
 import AppIcon from '../parts/AppIcon.vue'
 import { useSummary } from '../summary.ts'
+import { gameVersion } from '../updates.ts'
 import BottomSheet from './BottomSheet.vue'
 import SheetHead from './SheetHead.vue'
 
@@ -29,11 +30,13 @@ const GESTURES = [
     <div class="section"><p class="title">Sauvegardes</p><SaveList /></div>
     <div class="section"><p class="title">Réglages</p><SettingsForm /><GuideMenuItem class="wide centered guide" /></div>
     <div class="section"><p class="title">Gestes</p><ul><li v-for="[gesture, effect] in GESTURES" :key="gesture"><b>{{ gesture }}</b><span class="second">{{ effect }}</span></li></ul></div>
+    <p class="second version" data-test="version">Version {{ gameVersion }}</p>
   </BottomSheet>
 </template>
 
 <style scoped>
 .access > * { grid-template-columns: 28px 1fr auto; gap: var(--s-s); }
 li { display: grid; padding: var(--s-s) 0; }
+.version { margin-top: var(--s-m); text-align: center; }
 :is(.install, .guide) { margin-top: var(--s-s); }
 </style>

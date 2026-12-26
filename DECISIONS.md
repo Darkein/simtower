@@ -71,6 +71,8 @@
 | Mise en cache | Tous les fichiers portent leur empreinte ou sont vérifiés par SHA-256 avant usage ; un cache par version et par dossier (`tools/pwa/`) | Une mise à jour ne mélange jamais deux versions |
 | Aperçu | Ses parties, ses réglages et son cache sont à part, et il s'appelle « Aperçu » une fois installé | Même origine que le jeu : ils partageaient jusque-là les sauvegardes |
 | Enregistrement automatique | Copié et écrit par le worker, 1 s après une action, toutes les 30 s de jeu et en quittant la page (qui attend alors 0,15 s) | Aucune image perdue sur la tour 5 étoiles |
+| Ouverture | L'accueil d'abord, puis « Continuer » : même vue, même vitesse, en pause. Bâtir ou charger une autre tour y demande confirmation si une partie est en cours | Demandé par le propriétaire ; remplace l'ouverture directe dans la partie (RETOURS-1.md, §5) |
+| Numéro de version | Le nombre de commits, tout en bas du menu | Augmente seul et désigne un commit précis |
 | Plusieurs onglets | Le dernier ouvert joue ; les autres sont couverts d'un message et rien ne s'y joue avant « Reprendre ici ». À égalité, un nombre tiré au sort tranche | Un onglet qui n'enregistre plus ne doit pas laisser jouer |
 | « Partie précédente » | Une partie de moins d'un jour n'y remplace pas une tour plus avancée | Deux essais à la suite effaçaient la vraie tour |
 | Partie qui ne s'ouvre plus | Rangée dans « Partie abîmée », jamais effacée | Une version corrigée pourra peut-être l'ouvrir |

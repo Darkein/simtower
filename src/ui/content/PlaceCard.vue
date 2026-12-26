@@ -7,8 +7,8 @@ import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import FineText from '../parts/FineText.vue'
 
-/** `isFolded` keeps the first strengths only, on the phone. */
-const { place, isFolded = false } = defineProps<{ place: PlaceId; isFolded?: boolean }>()
+/** `isLeaving` when a game is under way; `isFolded` keeps the first strengths only, on the phone. */
+const { place, isLeaving, isFolded = false } = defineProps<{ place: PlaceId; isLeaving: boolean; isFolded?: boolean }>()
 const { game } = useUi()
 const isOpen = computed(() => settings.finishedTowers >= PLACE_IDS.indexOf(place))
 const FOLDED_PERKS = 2
@@ -16,7 +16,7 @@ const perks = computed(() => (isFolded ? PLACE_TEXTS[place].perks.slice(0, FOLDE
 /** Asks twice before leaving the current game. */
 const isConfirming = ref(false)
 function start(): void {
-  if (game.status.value && !isConfirming.value) isConfirming.value = true
+  if (isLeaving && !isConfirming.value) isConfirming.value = true
   else {
     settings.isStaffNewsRead = true
     void game.newGame(place)

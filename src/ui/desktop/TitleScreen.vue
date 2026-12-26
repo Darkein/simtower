@@ -14,6 +14,7 @@ import { useSaves } from '../saves.ts'
 const { game } = useUi()
 const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
+const isGameUnderWay = computed(() => game.status.value !== undefined || automatic.value !== undefined)
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
 const sentences = TAGLINE.split(/(?<=\.) /)
 </script>
@@ -25,7 +26,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
       <p class="tagline">{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p>
       <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
       <button v-if="game.status.value" class="button major resume" data-test="resume" @click="game.ui.dialog = undefined"><span>Revenir à la partie</span></button>
-      <button v-else-if="automatic" class="button major resume" data-test="continue" @click="load('auto')"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
+      <button v-else-if="automatic" class="button major resume" data-test="continue" @click="game.resume()"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="walnut flat saves">
         <h2 v-if="others.length > 0" class="title">Sauvegardes</h2>
         <button v-for="{ slot, name, summary } in others" :key="slot" class="save" :data-test="`load-${slot}`" @click="load(slot)"><span><b>{{ name }}</b><span class="soft">{{ slotToLoad === slot ? 'Quitter la partie en cours et charger celle-ci ?' : summary }}</span></span><AppIcon name="right" :size="20" /></button>
@@ -36,7 +37,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     <section class="walnut flat new" aria-label="Nouvelle partie">
       <div class="leather">
         <header><h2>Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></header>
-        <div class="places"><PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" /></div>
+        <div class="places"><PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" /></div>
       </div>
     </section>
   </main>
