@@ -36,9 +36,10 @@ const project = { use: 'project', floors: 'above', noise: 'low', capacity: 0, in
 
 export const ROOMS = {
   hall: { ...service, use: 'hall', floors: 'hall', width: 10, cost: 60_000, upkeep: 400, star: 1 },
-  janitor: { ...service, floors: 'any', width: 4, cost: 30_000, upkeep: 800, star: 1 },
-  technical: { ...service, floors: 'any', width: 4, cost: 40_000, upkeep: 900, star: 2 },
-  security: { ...service, floors: 'any', width: 4, cost: 50_000, upkeep: 1_000, star: 2 },
+  janitor: { ...service, floors: 'any', width: 4, cost: 30_000, upkeep: 300, star: 1 },
+  technical: { ...service, floors: 'any', width: 4, cost: 40_000, upkeep: 300, star: 2 },
+  security: { ...service, floors: 'any', width: 4, cost: 50_000, upkeep: 300, star: 2 },
+  breakRoom: { ...service, floors: 'any', width: 4, cost: 30_000, upkeep: 400, star: 2 },
   garden: { ...service, floors: 'above', width: 6, cost: 30_000, upkeep: 300, star: 1 },
   parking: { ...service, floors: 'basement', width: 4, cost: 20_000, upkeep: 100, star: 2 },
   office: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 24_000, upkeep: 300, star: 1, capacity: 6, income: 1_900 },

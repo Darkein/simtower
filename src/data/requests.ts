@@ -101,17 +101,20 @@ export const STORIES = pick({
   nour3: { public: 'executive', goal: { kind: 'wait', minutes: 4 }, money: 45_000 },
 }) satisfies Record<`${Exclude<FigureName, 'odette'>}${1 | 2 | 3}`, GoalSpec>
 
-/** Trouble in the tower. Paying ends it within the hour, otherwise it lasts the given days. */
+/** Trouble in the tower. Without days, it lasts until somebody repairs or cleans. `cost`: what a contractor asks at the first star. */
 export const INCIDENTS = {
-  brokenCar: { days: 0.5, cost: 6_000 },
-  waterLeak: { days: 1, cost: 4_000 },
-  powerCut: { days: 0.5, cost: 7_000 },
-  noiseComplaint: { days: 1, cost: 5_000 },
-  lateDelivery: { days: 1, cost: 3_000 },
-  inspection: { days: 1, cost: 5_000 },
-  crowd: { days: 0.5, cost: 4_000 },
-  lostItem: { days: 1, cost: 2_000 },
-} as const
+  brokenCar: { cost: 6_000 },
+  waterLeak: { cost: 4_000 },
+  powerCut: { cost: 7_000 },
+  inspection: {},
+  noiseComplaint: { days: 1 },
+  crowd: { days: 0.5 },
+  // Only in the older games.
+  lateDelivery: {},
+  lostItem: {},
+} as const satisfies Record<string, { days?: number; cost?: number }>
+/** Those that may come at any time, as soon as they have a cause. The others come from the wear. */
+export const DRAWN_INCIDENTS = ['inspection', 'noiseComplaint', 'crowd'] as const satisfies readonly IncidentTemplate[]
 export const CROWD_VISITORS = 60
 export const TROUBLE_MOOD = -5
 
@@ -143,9 +146,13 @@ export type DemandTemplate = keyof typeof DEMANDS
 export type DesireTemplate = keyof typeof DESIRES
 export type StoryTemplate = keyof typeof STORIES
 export type IncidentTemplate = keyof typeof INCIDENTS
+/** Told on the board, ended by the morale of the trade: there is nothing to answer. */
+export const CONFLICTS = ['strikeNotice', 'strike'] as const
+export type ConflictTemplate = (typeof CONFLICTS)[number]
 export type OpportunityTemplate = keyof typeof OPPORTUNITIES
 export const GOALS: Record<DemandTemplate | DesireTemplate | StoryTemplate, GoalSpec> = { ...DEMANDS, ...DESIRES, ...STORIES }
 
+/** Demands and opportunities. */
 export const MAX_ACTIVE_REQUESTS = 3
 export const DEMAND_DAYS = 2
 export const STORY_DAYS = 4
@@ -158,8 +165,6 @@ export const REQUEST_INTERVAL = { min: 240, max: 540 }
 export const REQUEST_COOLDOWN_DAYS = 10
 export const STORY_DELAY_DAYS = 2
 export const STORY_RETRY_DAYS = 9
-/** Shorter than a repair for free, or paying would buy nothing. */
-export const URGENT_FIX_MINUTES = 20
 export const REWARD_DAYS = 3
 export const DESIRE_REWARD_DAYS = 9
 export const MOOD_REWARD = 5

@@ -44,6 +44,12 @@ export class Casting {
     return this.bodyOf[person]
   }
 
+  /** Dresses somebody for a precise place. They keep it. */
+  wear(person: number, kind: number, body: Body): void {
+    this.bodyOf[person] = this.lookOf(body)
+    this.kindOf[person] = kind
+  }
+
   lookOf(body: Body): number {
     return this.bodies.indexOf(body)
   }

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ROOM_TYPES, roomSpec } from '../src/data/catalog.ts'
+import { ROOM_TYPES, roomSpec, type RoomType } from '../src/data/catalog.ts'
+import { JOBS, TEAMS } from '../src/data/staff.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
 import { POSTURES } from '../tools/art/people/postures.ts'
 
@@ -63,6 +64,24 @@ describe('atlas', () => {
         const adults = room.spots.filter(({ name }) => !name.startsWith('child'))
         expect(adults.length, `${type} ${room.plan}`).toBeGreaterThanOrEqual(roomSpec(type).capacity)
       }
+    }
+  })
+
+  it('dresses every job in at least two ways, for work, breaks and strikes', () => {
+    for (const job of JOBS) {
+      const bodies = atlas.people.filter(({ group }) => group === job)
+      expect(bodies.length, job).toBeGreaterThanOrEqual(2)
+      for (const { id, activities: known } of bodies) expect(Object.keys(known), id).toEqual(expect.arrayContaining(['walk', 'sit', 'picket']))
+    }
+  })
+
+  it('has a place for everybody in the usual team of a room', () => {
+    // In their own rooms, cleaners and technicians take the ordinary places.
+    const isForStaff = (type: RoomType, name: string) => type === 'janitor' || type === 'technical' || name.startsWith('staff')
+    const isUpperHall = ({ type, plan }: { type: RoomType; plan: number }) => type === 'hall' && plan === 0
+    for (const room of atlas.rooms.filter((each) => TEAMS[each.type] && !isUpperHall(each))) {
+      const places = room.spots.filter(({ name }) => isForStaff(room.type, name))
+      expect(places.length, `${room.type} ${room.plan}`).toBeGreaterThanOrEqual(TEAMS[room.type]!.usual)
     }
   })
 

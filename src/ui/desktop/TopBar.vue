@@ -11,12 +11,14 @@ import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
 import StarRow from '../parts/StarRow.vue'
 import { useRequests } from '../requests.ts'
+import { useStaff } from '../staff.ts'
 import { useSummary } from '../summary.ts'
 import { useWholeTower } from '../wholeTower.ts'
 import AimPanel from './AimPanel.vue'
 import OfferButtons from './OfferButtons.vue'
 import ProblemKeys from './ProblemKeys.vue'
 import SpeedButtons from './SpeedButtons.vue'
+import { isRegisterOpen } from './register.ts'
 
 /** One line: the state of the tower on the left, what opens on the right. */
 const { game, vCover } = useUi()
@@ -24,18 +26,19 @@ const status = useStatus()
 const { clock, day, place, weekPart, weather, dailyResult, reputation, neededReputation, aim } = useSummary()
 const { canChoosePolicy, canTakeLoan } = useOffers()
 const { cards, countLabel, newMark, placelessIncident } = useRequests()
+const { summary: staffSummary } = useStaff()
 const { toggleRequests, closeRequests } = useWholeTower()
 const money = useShownMoney()
 const areAimsOpen = computed(() => game.ui.panel === 'goals' && !game.ui.dialog)
 /** Sheets, boards and dialogs may come as far as the stars: the offers wait behind them. */
-const hasOffer = computed(() => (canChoosePolicy.value || canTakeLoan.value) && !game.ui.dialog && !game.ui.selected && game.ui.panel !== 'requests' && game.ui.panel !== 'reviews')
+const hasOffer = computed(() => (canChoosePolicy.value || canTakeLoan.value) && !game.ui.dialog && !game.ui.selected && !isRegisterOpen(game.ui.panel))
 const moneyNote = computed(() => `Argent disponible${dailyResult.value === undefined ? '' : `. Résultat du dernier jour complet, hors travaux : ${formatSigned(dailyResult.value)} €`}`)
-const reputationNote = computed(() => `Note moyenne de la tour sur 3 jours, selon le nombre de passages${neededReputation.value ? `. Il faut ${neededReputation.value}` : ''}`)
-const requestsNote = computed(() => `${countLabel.value}${placelessIncident.value ? `, dont un incident : ${placelessIncident.value}` : ''}`)
+const reputationNote = computed(() => `Avis des visiteurs. Note moyenne de la tour sur 3 jours, selon le nombre de passages${neededReputation.value ? `. Il faut ${neededReputation.value}` : ''}`)
+const requestsNote = computed(() => `${countLabel.value}${placelessIncident.value ? `. Urgent : ${placelessIncident.value}` : ''}`)
 
 function toggle(panel: Panel): void {
   const next = game.ui.panel === panel ? undefined : panel
-  if (game.ui.panel === 'requests') closeRequests()
+  if (isRegisterOpen(game.ui.panel)) closeRequests()
   game.openPanel(next)
 }
 function closeAims(event: MouseEvent): void {
@@ -46,7 +49,7 @@ const toggleDialog = (dialog: 'report' | 'menu') => (game.ui.dialog = game.ui.di
 
 /** The narrowest bars only keep the drawings, then the tooltip has the name. */
 const doors = computed((): { name: string; icon: IconName; label: string; title: string; isOpen: boolean; toggle: () => void }[] => [
-  { name: 'open-reviews', icon: 'reviews', label: 'Avis', title: 'Avis des visiteurs', isOpen: game.ui.panel === 'reviews', toggle: () => toggle('reviews') },
+  { name: 'open-staff', icon: 'staff', label: 'Personnel', title: `Personnel : ${staffSummary.value}`, isOpen: game.ui.panel === 'staff', toggle: () => toggle('staff') },
   { name: 'open-views', icon: 'views', label: 'Vue', title: `Vue ${OVERLAY_TEXTS[game.ui.overlay].name.toLowerCase()}`, isOpen: game.ui.panel === 'views' || game.ui.overlay !== 'none', toggle: () => toggle('views') },
   { name: 'open-report', icon: 'report', label: 'Bilan', title: 'Bilan', isOpen: game.ui.dialog === 'report', toggle: () => toggleDialog('report') },
   { name: 'open-menu', icon: 'menu', label: 'Menu', title: 'Menu', isOpen: game.ui.dialog === 'menu', toggle: () => toggleDialog('menu') },
@@ -65,11 +68,12 @@ const doors = computed((): { name: string; icon: IconName; label: string; title:
         <span data-test="money"><DigitText :text="formatMoney(money)" /></span>
         <span v-if="dailyResult !== undefined" class="result" :class="dailyResult < 0 ? 'loss-on-wood' : 'gain'">{{ formatSigned(dailyResult) }}&nbsp;€/j<span class="long">our</span></span>
       </p>
-      <p class="group fame" data-test="reputation" :title="reputationNote">
-        <span class="soft label">Réputation</span><span class="soft short-label">Note</span>
+      <button class="group fame door" data-test="open-reviews" :aria-pressed="game.ui.panel === 'reviews'" :aria-label="reputation ? `Avis. Réputation ${reputation} sur 5` : 'Avis. Aucun pour le moment'" :title="reputationNote" @click="toggle('reviews')">
+        <AppIcon name="reviews" :size="22" />
+        <span class="soft label">Réputation</span>
         <template v-if="reputation"><DigitText :text="reputation" /><span class="soft">/5</span></template>
         <span v-else>pas d’avis</span>
-      </p>
+      </button>
       <div class="group rank">
         <button class="door" data-test="open-goals" :aria-pressed="areAimsOpen" :aria-expanded="areAimsOpen" :title="`Objectifs. ${aim.title}`" @click="toggle('goals')"><StarRow :star="status.star" /><AppIcon :name="areAimsOpen ? 'up' : 'down'" :size="16" /><span class="hidden-text">, objectifs</span></button>
         <div class="hanging">
@@ -96,19 +100,19 @@ const doors = computed((): { name: string; icon: IconName; label: string; title:
 .moment { padding-left: 0; }
 .group + .group { box-shadow: inset 1px 0 var(--line); }
 /* All on one baseline, itself in the middle of the bar: only a flex box that may wrap does both. */
-.moment, .money, .fame, .weather, .doors .door { flex-wrap: wrap; align-items: baseline; align-content: center; line-height: 1; }
+.moment, .money, .door.fame, .weather, .doors .door { flex-wrap: wrap; align-items: baseline; align-content: center; line-height: 1; }
 .group > .digits, .money .digits { --t: var(--n-m); }
 .moment > .digits { --t: var(--n-l); }
 .day { font: 400 var(--t-title-xs)/1 var(--title); }
 .week { font: 500 var(--t-text)/1 var(--text); }
 .weather { font-weight: 600; }
 /* Without any large digit, a hidden one gives the same baseline as the money. */
-.weather::before, .doors .door::before, .bar :deep(.face)::before { content: '0'; width: 0; margin-right: calc(-1 * var(--s-s)); visibility: hidden; font: 600 var(--n-m)/var(--lh-digits) var(--digits); }
-.weather .icon, .bell, .drawing { align-self: center; }
+.fame::before, .weather::before, .doors .door::before, .bar :deep(.face)::before { content: '0'; width: 0; margin-right: calc(-1 * var(--s-s)); visibility: hidden; font: 600 var(--n-m)/var(--lh-digits) var(--digits); }
+.weather .icon, .fame .icon, .bell, .drawing { align-self: center; }
 .weather .icon { color: var(--lamp); }
 .fame { gap: var(--s-xs); }
-.fame > :is(.label, .short-label) { margin-right: var(--s-hair); }
-.short-label { display: none; }
+.fame::before { margin-right: calc(-1 * var(--s-xs)); }
+.fame > .label { margin-right: var(--s-hair); }
 .rank { position: relative; padding: 0; }
 .rank .door { height: 100%; }
 .hanging { position: absolute; left: 0; top: calc(100% + var(--s-s)); display: grid; justify-items: start; gap: var(--s-s); }
@@ -134,15 +138,14 @@ const doors = computed((): { name: string; icon: IconName; label: string; title:
 }
 @container (max-width: 1579px) {
   .label, .long { display: none; }
-  .short-label { display: inline; }
   .line { padding-left: var(--s-m); }
   .group { padding: 0 var(--s-s); }
   .group.rank { padding: 0; }
+  .doors .door { padding: 0 6px; }
 }
 @container (max-width: 1365px) {
   .doors .drawing { display: block; }
-  .word, .short-label { display: none; }
-  .doors .door { padding: 0 6px; }
+  .word { display: none; }
 }
 @container (max-width: 1199px) {
   .result { display: none; }

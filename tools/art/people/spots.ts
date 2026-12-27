@@ -3,7 +3,8 @@ import type { Plane, Spot } from '../../../src/render/atlas/types.ts'
 
 /*
  * Where people stand, sit and sleep, for every plan painted by tools/art/rooms. Names of activities: see README.md.
- * An activity written twice is chosen twice as often. Names that start with "staff" are for the staff.
+ * An activity written twice is chosen twice as often. Names that start with "staff" are for the team of the
+ * room: they fill in the order of the list, the most telling one first. Those that start with "picket" are for a strike.
  */
 
 const LEFT = -1
@@ -31,6 +32,8 @@ const SHELF = ['browse', 'readStanding']
 const ART = ['lookAtArt', 'back', 'calm']
 const NEAR_ART = ['listen', 'calm', 'idlePocket', 'talk']
 const GUARD = ['idleFront', 'calm', 'tired']
+const ON_THE_FLOOR = ['talk', 'idleFront', 'calm']
+const RECEPTION = ['till', 'talk', 'idleFront']
 const TILL = ['till', 'serve']
 const PLAY = ['play', 'wait']
 const BAR = ['drink', 'chat', 'sitHappy']
@@ -68,10 +71,25 @@ function operaBoxes(side: 'left' | 'right', left: number, facing: Spot['facing']
   ))).flat(2)
 }
 
+/** The two plans only differ by their scenery. */
+const THEATER = [
+  ...theaterRows(),
+  spot('staff, light desk', 549, 52, LEFT, ['till'], 0),
+  spot('staff, usher', 226, 56, RIGHT, GUARD),
+  spot('staff, bar', 624, 53, LEFT, ['serve'], 0),
+  spot('staff, in the wings', 193, 49, LEFT, GUARD, 0),
+  spot('staff, second usher', 530, 56, LEFT, GUARD),
+  spot('staff, second light desk', 564, 52, LEFT, ['till'], 0),
+  spot('actor 1', 58, 49, RIGHT, STAGE, 0),
+  spot('actor 2', 86, 49, RIGHT, STAGE, 0),
+  spot('actor 3', 120, 49, LEFT, STAGE, 0),
+  spot('actor 4', 156, 49, LEFT, STAGE, 0),
+  spot('foyer 1', 584, 55, RIGHT, STAND),
+  spot('foyer 2', 600, 57, RIGHT, ['order'], 2),
+]
+
 const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   'hall.0': [
-    spot('staff, reception', 311, 54, LEFT, GUARD, 0),
-    spot('at the desk', 262, 56, RIGHT, ['talk', 'idleFront']),
     spot('bench, left', 210, 55, RIGHT, ['read', 'drink', 'readPaper']),
     spot('bench, right', 233, 55, LEFT, ['chat', 'doze', 'sulk']),
     spot('by the plant', 182, 56, LEFT, ['checkWatch', 'phone']),
@@ -88,19 +106,10 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('queue 11', 159, 55, LEFT, CROSS_QUEUE, 2),
   ],
   'hall.1': [
-    spot('staff, reception', 311, 54, LEFT, GUARD, 0),
-    spot('at the desk', 262, 56, RIGHT, TALK),
-    spot('revolving door, left', 188, 55, LEFT, PASS),
-    spot('revolving door, right', 236, 55, RIGHT, STAND),
+    ...[275, 311, 299, 287].map((x, i) => spot(`staff, reception ${i + 1}`, x, 54, LEFT, RECEPTION, 0)),
     spot('letter boxes', 140, 54, LEFT, SHELF),
-    spot('queue 1', 9, 55, LEFT, CALM_QUEUE, 2),
-    spot('queue 2', 24, 57, LEFT, CROSS_QUEUE, 2),
-    spot('queue 3', 39, 52, LEFT, CHATTY_QUEUE, 0),
-    spot('queue 4', 54, 57, LEFT, CALM_QUEUE, 2),
-    spot('queue 5', 69, 55, LEFT, CROSS_QUEUE, 2),
-    spot('queue 6', 84, 54, LEFT, CHATTY_QUEUE, 0),
-    spot('queue 7', 99, 55, LEFT, CALM_QUEUE, 2),
-    spot('queue 8', 114, 57, LEFT, CROSS_QUEUE, 2),
+    spot('by the plant', 156, 56, LEFT, PASS),
+    ...times(5, (i) => spot(`picket ${i + 1}`, 18 + i * 21, 55, LEFT, ['picket'])),
   ],
   'janitor.0': [
     spot('linen shelves', 72, 55, LEFT, ['browse']),
@@ -129,6 +138,14 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   'security.1': [
     spot('staff, desk', 74, 54, RIGHT, DESK),
     spot('staff, standing guard', 34, 56, RIGHT, GUARD),
+  ],
+  'breakRoom.0': [
+    spot('sofa, left', 38, 53, RIGHT, ['sit', 'drink', 'sitTired']),
+    spot('sofa, right', 60, 53, LEFT, ['sitTired', 'drink', 'sit']),
+    spot('table, left', 77, 54, RIGHT, ['drink', 'sit']),
+    spot('table, right', 102, 54, LEFT, ['drink', 'sit']),
+    spot('coffee machine', 115, 57, RIGHT, ['talk', 'idle', 'calm'], 2),
+    spot('lockers', 13, 56, LEFT, ['calm', 'idleFront', 'tired']),
   ],
   'garden.0': [
     spot('bench, left', 58, 53, RIGHT, ['read', 'readPaper', 'chat']),
@@ -400,6 +417,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   ],
   'cafe.0': [
     spot('staff, behind the counter', 21, 53, RIGHT, ['serve'], 0),
+    spot('staff, at the till', 37, 53, LEFT, TILL, 0),
     spot('first table, left', 64, 54, RIGHT, EAT),
     spot('first table, right', 90, 54, LEFT, EAT),
     spot('second table', 119, 54, LEFT, READER_TABLE),
@@ -407,10 +425,11 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('by the window, right', 105, 50, LEFT, ['idle', 'talk', 'phone'], 0),
     spot('bar stool', 51, 51, LEFT, ['drink', 'chat'], 2),
     spot('at the counter, from behind', 13, 57, LEFT, ['order'], 2),
-    spot('at the counter, side', 32, 57, LEFT, ['talk', 'listen', 'drinkStanding'], 2),
+    spot('at the counter, side', 29, 57, LEFT, ['talk', 'listen', 'drinkStanding'], 2),
   ],
   'cafe.1': [
     spot('staff, behind the counter', 107, 53, LEFT, ['serve'], 0),
+    spot('staff, at the till', 91, 53, RIGHT, TILL, 0),
     spot('first table, left', 10, 54, RIGHT, EAT),
     spot('first table, right', 38, 54, LEFT, EAT),
     spot('second table', 66, 54, LEFT, READER_TABLE),
@@ -418,7 +437,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('by the window, right', 52, 50, RIGHT, ['idle', 'talk', 'phone'], 0),
     spot('bar stool', 77, 51, RIGHT, ['drink', 'chat'], 2),
     spot('at the counter, from behind', 116, 57, LEFT, ['order'], 2),
-    spot('at the counter, side', 96, 57, RIGHT, ['talk', 'listen', 'drinkStanding'], 2),
+    spot('at the counter, side', 99, 57, RIGHT, ['talk', 'listen', 'drinkStanding'], 2),
   ],
   'restaurant.0': [
     spot('table 1, left', 72, 54, RIGHT, EAT),
@@ -430,8 +449,9 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('table 4, left', 217, 54, RIGHT, EAT),
     spot('table 4, right', 246, 54, LEFT, EAT),
     spot('staff, left cook', 20, 53, RIGHT, ['cook'], 0),
-    spot('staff, right cook', 46, 53, LEFT, ['cook'], 0),
     spot('staff, waiter', 201, 56, LEFT, ['presentTray'], 2),
+    spot('staff, right cook', 46, 53, LEFT, ['cook'], 0),
+    spot('staff, waiter at the hatch', 52, 57, RIGHT, ['presentTray'], 2),
   ],
   'restaurant.1': [
     spot('table 1, left', 11, 54, RIGHT, EAT),
@@ -443,11 +463,13 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('table 4, left', 146, 54, RIGHT, EAT),
     spot('table 4, right', 175, 54, LEFT, EAT),
     spot('staff, left cook', 216, 53, RIGHT, ['cook'], 0),
-    spot('staff, right cook', 242, 53, LEFT, ['cook'], 0),
     spot('staff, waiter', 50, 56, RIGHT, ['presentTray'], 2),
+    spot('staff, right cook', 242, 53, LEFT, ['cook'], 0),
+    spot('staff, waiter at the hatch', 204, 57, LEFT, ['presentTray'], 2),
   ],
   'shop.0': [
     spot('staff, behind the desk', 166, 54, LEFT, TILL, 0),
+    spot('staff, end of the desk', 181, 54, LEFT, ON_THE_FLOOR, 0),
     spot('shop window', 35, 56, RIGHT, STAND),
     spot('mannequin', 65, 56, LEFT, ['listen', 'calm']),
     spot('rail, left', 82, 55, LEFT, ['browse']),
@@ -458,6 +480,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   ],
   'shop.1': [
     spot('staff, behind the desk', 164, 54, LEFT, TILL, 0),
+    spot('staff, end of the desk', 179, 54, LEFT, ON_THE_FLOOR, 0),
     spot('left shelves', 15, 55, LEFT, ['browse']),
     spot('right shelves', 33, 55, LEFT, ['readStanding', 'browse']),
     spot('reader', 51, 56, LEFT, ['readStanding', 'calm']),
@@ -468,6 +491,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   ],
   'coworking.0': [
     spot('staff, coffee bar', 26, 53, RIGHT, ['serve'], 0),
+    spot('staff, at the till', 39, 53, RIGHT, TILL, 0),
     spot('at the bar', 48, 57, LEFT, ['order'], 2),
     spot('big table 1', 56, 54, RIGHT, DESK),
     spot('big table 2', 80, 54, LEFT, DESK),
@@ -485,6 +509,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('left phone booth', 20, 54, LEFT, ['phone'], 0),
     spot('right phone booth', 50, 54, RIGHT, ['phone'], 0),
     spot('staff, coffee bar', 232, 53, RIGHT, ['serve'], 0),
+    spot('staff, at the till', 246, 53, LEFT, TILL, 0),
     spot('at the bar', 207, 57, RIGHT, ['order'], 2),
     spot('first table, left', 80, 54, RIGHT, DESK),
     spot('first table, right', 124, 54, LEFT, DESK),
@@ -497,17 +522,20 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   ],
   'spa.0': [
     spot('staff, massage table', 24, 56, RIGHT, ['serve']),
+    spot('staff, by the deck chair', 157, 55, LEFT, ON_THE_FLOOR),
+    spot('staff, end of the massage table', 48, 56, LEFT, ON_THE_FLOOR),
     spot('sauna, left', 210, 50, RIGHT, ['sauna'], 0),
     spot('sauna, right', 235, 50, LEFT, ['sauna'], 0),
     spot('deck chair', 172, 54, RIGHT, ARMCHAIR),
     spot('poolside', 187, 56, LEFT, ['drinkStanding', 'idle']),
-    spot('by the plant', 144, 57, LEFT, TALK, 2),
+    spot('by the plant', 139, 57, LEFT, TALK, 2),
     spot('by the pool', 62, 57, RIGHT, STAND, 2),
     spot('in the pool, left', 86, 39, LEFT, ['swim']),
     spot('in the pool, right', 116, 39, RIGHT, ['swim']),
   ],
   'gallery.0': [
     spot('staff, welcome desk', 246, 54, LEFT, TILL, 0),
+    spot('staff, guide', 113, 56, RIGHT, ON_THE_FLOOR),
     spot('by the statue, left', 20, 55, RIGHT, NEAR_ART),
     spot('by the statue, right', 58, 55, LEFT, NEAR_ART),
     spot('first picture', 76, 53, LEFT, ART, 0),
@@ -533,16 +561,18 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('visitor, near', 124, 57, LEFT, STAND, 2),
     spot('child, on the floor', 70, 57, RIGHT, PLAY, 2),
     spot('staff, guard', 194, 55, LEFT, GUARD),
+    spot('staff, guide', 60, 56, LEFT, ON_THE_FLOOR),
   ],
   'conference.0': [
     ...conferenceRows(9),
+    spot('staff, coffee', 486, 53, LEFT, ['serve'], 0),
     spot('staff, interpreter', 396, 52, RIGHT, ['talk'], 0),
+    spot('staff, usher', 375, 57, LEFT, GUARD, 2),
     spot('staff, second interpreter', 415, 52, LEFT, ['talk'], 0),
     spot('speaker', 38, 49, RIGHT, ['present', 'talk'], 0),
     spot('second speaker', 72, 49, RIGHT, ['present', 'talk'], 0),
     spot('moderator', 118, 49, LEFT, TALK, 0),
     spot('side aisle', 158, 56, LEFT, WAIT),
-    spot('staff, coffee', 486, 53, LEFT, ['serve'], 0),
     spot('foyer 1', 440, 55, RIGHT, STAND),
     spot('foyer 2', 458, 56, LEFT, PASS),
     spot('foyer 3', 504, 57, LEFT, WAIT, 2),
@@ -560,6 +590,9 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('panel 2', 100, 49, LEFT, ['chat', 'drink'], 0),
     spot('side aisle', 158, 56, LEFT, WAIT),
     spot('staff, coffee', 374, 53, LEFT, ['serve'], 0),
+    spot('staff, usher', 330, 57, LEFT, GUARD, 2),
+    spot('staff, by the stage', 134, 49, LEFT, GUARD, 0),
+    spot('staff, coffee machine', 362, 53, RIGHT, TILL, 0),
     spot('foyer 1', 345, 56, RIGHT, STAND),
     spot('foyer 2', 391, 57, LEFT, PASS, 2),
   ],
@@ -577,6 +610,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('right shelves', 190, 51, LEFT, SHELF, 0),
     spot('by the globe', 240, 55, LEFT, TALK),
     spot('staff, lending desk', 290, 53, LEFT, TILL, 0),
+    spot('staff, shelving', 58, 56, LEFT, ['browse']),
     spot('at the lending desk', 262, 57, RIGHT, ['order'], 2),
     spot('aisle', 76, 57, RIGHT, STAND, 2),
     spot('child, on the rug', 46, 57, LEFT, PLAY, 2),
@@ -593,6 +627,7 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('right listening post', 245, 55, LEFT, ARMCHAIR),
     spot('record sleeves', 216, 54, LEFT, SHELF),
     spot('staff, shelving', 164, 57, RIGHT, ['browse'], 2),
+    spot('staff, picture books', 263, 56, RIGHT, ON_THE_FLOOR),
     spot('parent', 312, 55, LEFT, STAND),
     spot('child 1', 278, 57, RIGHT, PLAY, 2),
     spot('child 2', 298, 57, LEFT, PLAY, 2),
@@ -601,6 +636,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   'skyBar.0': [
     spot('staff, left of the bar', 36, 53, RIGHT, ['serve'], 0),
     spot('staff, right of the bar', 78, 53, LEFT, ['serve'], 0),
+    spot('staff, with a tray', 136, 57, RIGHT, ['presentTray'], 2),
+    spot('staff, middle of the bar', 57, 53, RIGHT, TILL, 0),
     spot('sofa, left', 150, 53, RIGHT, ['chat', 'drink', 'watchShow']),
     spot('sofa, right', 174, 53, LEFT, ['sitHappy', 'watchShow']),
     spot('left armchair', 205, 55, LEFT, ['chat', 'watchShow']),
@@ -614,30 +651,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('bar stool 2', 62, 51, LEFT, BAR, 2),
     spot('bar stool 3', 92, 51, LEFT, ['drink', 'chat'], 2),
   ],
-  'theater.0': [
-    ...theaterRows(),
-    spot('staff, light desk', 556, 52, LEFT, ['serve'], 0),
-    spot('actor 1', 58, 49, RIGHT, STAGE, 0),
-    spot('actor 2', 86, 49, RIGHT, STAGE, 0),
-    spot('actor 3', 120, 49, LEFT, STAGE, 0),
-    spot('actor 4', 156, 49, LEFT, STAGE, 0),
-    spot('staff, usher', 226, 56, RIGHT, GUARD),
-    spot('staff, bar', 624, 53, LEFT, ['serve'], 0),
-    spot('foyer 1', 584, 55, RIGHT, STAND),
-    spot('foyer 2', 600, 57, RIGHT, ['order'], 2),
-  ],
-  'theater.1': [
-    ...theaterRows(),
-    spot('staff, light desk', 556, 52, LEFT, ['serve'], 0),
-    spot('actor 1', 58, 49, RIGHT, STAGE, 0),
-    spot('actor 2', 86, 49, RIGHT, STAGE, 0),
-    spot('actor 3', 120, 49, LEFT, STAGE, 0),
-    spot('actor 4', 156, 49, LEFT, STAGE, 0),
-    spot('staff, usher', 226, 56, RIGHT, GUARD),
-    spot('staff, bar', 624, 53, LEFT, ['serve'], 0),
-    spot('foyer 1', 584, 55, RIGHT, STAND),
-    spot('foyer 2', 600, 57, RIGHT, ['order'], 2),
-  ],
+  'theater.0': THEATER,
+  'theater.1': THEATER,
   'worldSeat.0': [
     spot('top floor, left desk', 12, 65, RIGHT, DESK, 0),
     spot('top floor, right desk', 80, 65, LEFT, DESK, 0),

@@ -50,7 +50,7 @@ export class RoomsView {
   visible: PlacedRoom[] = []
   private readonly atlas: TowerAtlas
   private rooms: readonly PlacedRoom[] = []
-  private flags: Uint8Array = new Uint8Array(0)
+  private flags: Uint16Array = new Uint16Array(0)
   private readonly litUntil = new Map<number, number>()
   private site: { type: RoomType; stage: number } | undefined
 
@@ -60,7 +60,7 @@ export class RoomsView {
 
   reset(): void {
     this.litUntil.clear()
-    this.flags = new Uint8Array(0)
+    this.flags = new Uint16Array(0)
   }
 
   show(rooms: readonly PlacedRoom[]): void {

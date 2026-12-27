@@ -1,5 +1,5 @@
 import { IMPATIENT_AFTER_TICKS, SHAFTS, roomSpec } from '../data/catalog.ts'
-import type { IncidentTemplate } from '../data/requests.ts'
+import type { ConflictTemplate, IncidentTemplate } from '../data/requests.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { MAX_CARS_PER_SHAFT, RoomFlag, UNHAPPY_UNDER, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
@@ -11,9 +11,13 @@ import type { Problem, ProblemKind, ScreenRect } from './viewApi.ts'
 const IMPATIENT_PEOPLE = 3
 const QUEUE_CALM_AFTER_TICKS = 3
 
-const KIND_OF_INCIDENT: Partial<Record<IncidentTemplate, ProblemKind>> = {
+/** The number of the line and the people drawn in front of the desk, from the left of an entrance hall. */
+const LINE_AREA = { x: 128, width: 144 }
+
+/** A strike notice changes nothing in the tower yet: it has no sign. */
+const KIND_OF_TROUBLE: Partial<Record<IncidentTemplate | ConflictTemplate, ProblemKind>> = {
   brokenCar: 'breakdown', waterLeak: 'breakdown', powerCut: 'breakdown', lateDelivery: 'breakdown',
-  crowd: 'wait', noiseComplaint: 'noise', inspection: 'dirt',
+  crowd: 'wait', noiseComplaint: 'noise', inspection: 'dirt', strike: 'staff',
 }
 
 /** A problem and the part of the tower to frame, in art pixels. */
@@ -31,7 +35,7 @@ export interface Situation {
   before: readonly TowerProblem[]
 }
 
-/** Everything the key board, the tower and the plan show in red, and what a technician takes care of. A room counts once, under its first problem. */
+/** Everything the key board, the tower and the plan show in red, and what somebody takes care of. A room counts once, under its first problem. */
 export function findProblems(situation: Situation): TowerProblem[] {
   const { status, view, rooms, queues, before } = situation
   const topLevel = view.size.floors + view.size.basements - 1
@@ -47,11 +51,11 @@ export function findProblems(situation: Situation): TowerProblem[] {
     })
   }
 
-  const incidents = status.requests.filter(({ kind }) => kind === 'incident')
-  for (const request of incidents) {
-    const template = request.template as IncidentTemplate
-    const kind = KIND_OF_INCIDENT[template]
-    const isInHand = request.repair !== undefined && request.repair !== 'nobody'
+  const troubles = status.requests.filter(({ kind }) => kind === 'incident' || kind === 'conflict')
+  for (const request of troubles) {
+    const template = request.template as IncidentTemplate | ConflictTemplate
+    const kind = KIND_OF_TROUBLE[template]
+    const isInHand = (request.repair !== undefined && request.repair !== 'nobody') || request.contractor?.arrivesAt !== undefined
     const details = { incident: { template, request: request.id }, isInHand }
     if (template === 'brokenCar') {
       const problem = brokenCar(situation, request, topLevel)
@@ -63,15 +67,24 @@ export function findProblems(situation: Situation): TowerProblem[] {
     }
   }
   for (const room of rooms) {
+    if (status.roomLooks[room.id] & RoomFlag.Understaffed) addRoom('staff', room)
     if (status.roomLooks[room.id] & RoomFlag.Dirty) addRoom('dirt', room)
     if (status.roomLooks[room.id] & RoomFlag.Neglected) addRoom('breakdown', room)
   }
 
   const waitsBefore = new Set(before.filter(({ kind }) => kind === 'wait').map(({ key }) => key))
+  const isTooLong = (key: string, minutes: number, impatient: number) =>
+    (minutes > IMPATIENT_AFTER_TICKS && impatient >= IMPATIENT_PEOPLE) || (waitsBefore.has(key) && minutes > QUEUE_CALM_AFTER_TICKS)
+  for (const { room: id, waiting, waitMinutes } of status.receptions) {
+    const key = `reception/${id}`
+    const hall = rooms.find((room) => room.id === id)
+    if (!hall || !isTooLong(key, waitMinutes, waiting)) continue
+    const area = { x: hall.x + LINE_AREA.x, y: hall.y, width: LINE_AREA.width, height: hall.height }
+    add({ key, kind: 'wait', x: (area.x + area.width / 2) / CELL_PX, level: hall.level, floor: hall.floor, target: { kind: 'room', id }, minutes: waitMinutes, people: waiting, area })
+  }
   for (const { key: place, level, left, right, people, impatient, longestWait } of queues) {
     const key = `queue/${place}`
-    const isLong = longestWait > IMPATIENT_AFTER_TICKS && impatient >= IMPATIENT_PEOPLE
-    if (!isLong && !(waitsBefore.has(key) && longestWait > QUEUE_CALM_AFTER_TICKS)) continue
+    if (!isTooLong(key, longestWait, impatient)) continue
     add({
       key, kind: 'wait', x: (left + right) / 2 / CELL_PX, level, floor: level - view.size.basements, minutes: longestWait, people,
       area: { x: left - 6, y: (topLevel - level) * LEVEL_PX, width: right - left + 12, height: LEVEL_PX },
@@ -83,7 +96,7 @@ export function findProblems(situation: Situation): TowerProblem[] {
 /** A power cut closes a floor, a noisy neighbour makes the quiet rooms of a floor unhappy, the others hit one room. */
 function roomsHit({ template, room, level }: Request, rooms: readonly PlacedRoom[], { roomLooks, roomMoods }: GameStatus): PlacedRoom[] {
   const first = rooms.filter(({ id }) => id === room)
-  if (template === 'powerCut') return [...first, ...rooms.filter((other) => other.level === level && other.id !== room && roomLooks[other.id] & RoomFlag.Closed)]
+  if (template === 'powerCut') return [...first, ...rooms.filter((other) => other.level === level && other.id !== room && (roomLooks[other.id] & (RoomFlag.Closed | RoomFlag.Understaffed)) === RoomFlag.Closed)]
   if (template !== 'noiseComplaint') return first
   const isDisturbed = ({ id, type }: PlacedRoom) => {
     const { use, noise } = roomSpec(type)

@@ -80,7 +80,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
       <ReportSheet v-else-if="dialog === 'report'" />
       <PolicySheet v-else-if="dialog === 'policy'" />
       <template v-else-if="panel === 'build'"><GhostHandles /><BuildDrawer /></template>
-      <RequestSheet v-else-if="panel === 'requests' || panel === 'reviews'" />
+      <RequestSheet v-else-if="panel === 'requests' || panel === 'reviews' || panel === 'staff'" />
       <GoalsSheet v-else-if="panel === 'goals'" />
       <template v-else-if="detail">
         <RoomSheet v-if="detail.kind === 'room'" :detail="detail" />

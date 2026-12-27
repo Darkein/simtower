@@ -18,8 +18,6 @@ export interface GestureFrame {
   areEyesClosed?: boolean
   /** The torso goes down by this many rows, when a foot lands. */
   torsoY?: number
-  /** How far the shoulders go back. */
-  lean?: number
   rowsAboveWater?: number
   hasTowel?: boolean
   /** Which spokes of the wheelchair are upright. */
@@ -55,10 +53,7 @@ function walk({ near, far, object, ms = 130 }: WalkOptions = {}): GestureFrame[]
 
 export const GESTURES: Readonly<Record<string, readonly GestureFrame[]>> = {
   walk: walk(),
-  run: walk({ ms: 80 }),
-  walkPhone: walk({ near: 'phone' }),
   carryTray: walk({ near: 'tray', far: null, object: 'tray', ms: 120 }),
-  pushCart: walk({ near: 'push2', far: 'push2', object: 'cart' }),
 
   idle: [
     { view: 'quarter', near: 'hang', far: 'hang', legs: 'stand', ms: 1500 },
@@ -134,11 +129,6 @@ export const GESTURES: Readonly<Record<string, readonly GestureFrame[]>> = {
     { view: 'quarter', near: 'phone', far: 'support', legs: 'stand', head: { view: 'quarter', x: -1 }, ms: 300 },
     { view: 'quarter', near: 'phone', far: 'support', legs: 'tap', ms: 300 },
     { view: 'quarter', near: 'phone', far: 'support', legs: 'stand', head: { view: 'front' }, ms: 600 },
-  ],
-  lean: [
-    { view: 'side', near: 'pocket', legs: 'lean', lean: 5, ms: 1500 },
-    { view: 'side', near: 'pocket', legs: 'lean', head: { view: 'side', y: 1 }, lean: 5, ms: 900 },
-    { view: 'side', near: 'pocket', legs: 'lean', head: { view: 'quarter' }, lean: 5, ms: 900 },
   ],
   readStanding: [
     { view: 'quarter', near: 'book', far: 'book', legs: 'stand', head: { view: 'quarter', x: -1, y: 1 }, objects: [{ shape: 'book', at: 'near' }], ms: 1400 },
@@ -233,12 +223,6 @@ export const GESTURES: Readonly<Record<string, readonly GestureFrame[]>> = {
     { view: 'back', right: 'spread', left: 'hang', legs: 'back', head: { view: 'side' }, ms: 600 },
     { view: 'back', right: 'spread2', left: 'hang', legs: 'back', head: { view: 'side' }, ms: 400 },
     { view: 'back', right: 'hang', left: 'hang', legs: 'back', ms: 500 },
-  ],
-  enterLift: [
-    { view: 'back', right: 'hang', left: 'hang', legs: 'backStepLeft', ms: 170 },
-    { view: 'back', right: 'hang', left: 'hang', legs: 'back', torsoY: 1, ms: 170 },
-    { view: 'back', right: 'hang', left: 'hang', legs: 'backStepRight', ms: 170 },
-    { view: 'back', right: 'hang', left: 'hang', legs: 'back', torsoY: 1, ms: 170 },
   ],
   sit: [
     { view: 'quarter', near: 'folded', far: 'pocket', legs: 'sit', ms: 1500 },
@@ -361,6 +345,10 @@ export const GESTURES: Readonly<Record<string, readonly GestureFrame[]>> = {
     { view: 'side', near: 'backward', legs: 'sit', wheel: 1, ms: 150 },
     { view: 'side', near: 'hang', legs: 'sit', wheel: 0, ms: 150 },
     { view: 'side', near: 'hold', legs: 'sit', wheel: 1, ms: 150 },
+  ],
+  picket: [
+    { view: 'front', right: 'wave', left: 'pocket', legs: 'front', objects: [{ shape: 'placard', at: 'right' }], ms: 420 },
+    { view: 'front', right: 'spread2', left: 'pocket', legs: 'front', objects: [{ shape: 'placard', at: 'right' }], ms: 420 },
   ],
   playBall: [
     { view: 'quarter', near: 'reach', far: 'hang', legs: 'stand', objects: [{ shape: 'ball', at: { x: -2, y: 13 } }], ms: 170 },

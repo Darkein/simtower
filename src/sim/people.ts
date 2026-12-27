@@ -1,3 +1,5 @@
+import { JOBS, type Job } from '../data/staff.ts'
+
 export const DEFAULT_MAX_PEOPLE = 12_000
 export const MAX_LEGS = 3
 export const UNITS_PER_CELL = 4
@@ -21,9 +23,17 @@ export const PersonState = {
 
 export const Parking = { None: 0, Parked: 1, UsedToday: 2 } as const
 
-export const Role = { Employee: 0, Resident: 1, Guest: 2, Visitor: 3, Leaving: 4, Figure: 5, Cleaner: 6, Technician: 7 } as const
-/** They work in the whole tower, and count neither as inhabitants nor as clients. */
-export const isStaff = (role: number) => role === Role.Cleaner || role === Role.Technician
+/** The staff comes last, in the order of JOBS. */
+export const Role = {
+  Employee: 0, Resident: 1, Guest: 2, Visitor: 3, Leaving: 4, Figure: 5, Cleaner: 6, Technician: 7, Guard: 8, Receptionist: 9, Server: 10, Clerk: 11,
+} as const
+/** They work for the tower, and count neither as inhabitants nor as clients. */
+export const isStaff = (role: number) => role >= Role.Cleaner
+export const jobOf = (role: number): Job => JOBS[role - Role.Cleaner]
+export const roleOf = (job: Job): number => Role.Cleaner + JOBS.indexOf(job)
+
+/** Where the public is in its day. The staff has its own phases. Visitors and guests are Away until they are received in the hall. */
+export const Phase = { Away: 0, Home: 1, Out: 2, Afternoon: 3, Leaving: 4 } as const
 
 /** Structure of arrays: one slot per person, reused once the person is gone. */
 export class People {
@@ -33,6 +43,7 @@ export class People {
   readonly capacity: number
   readonly state: Uint8Array
   readonly role: Uint8Array
+  /** For the staff, the shift: its rank in shiftsOf(). */
   readonly public: Uint8Array
   /** 0 for the crowd, otherwise 1 + index of the named figure. */
   readonly figure: Uint8Array
@@ -55,13 +66,16 @@ export class People {
   /** Minutes waited beyond what people accept for each elevator. */
   readonly tripOverwait: Int16Array
   readonly tripWalk: Int16Array
+  /** Of the day, or of the present service for the staff. */
   readonly waitPenalty: Int16Array
   readonly longestWait: Int16Array
   readonly longestTrip: Int16Array
   readonly longestWalk: Int16Array
-  /** See Parking: kept after leaving, for the mood of the evening. */
+  /** See Parking: kept after leaving, for the mood of the evening. For the staff, 1 once the break of the day is taken. */
   readonly parking: Uint8Array
+  /** For the staff, the morale. */
   readonly mood: Uint8Array
+  /** For the staff, the wait penalty of the last whole service. For visitors and guests, the minutes waited in the hall. */
   readonly moodSum: Int16Array
   /** Days in the sum. For a cleaner, rooms done since the cart was filled. */
   readonly moodDays: Uint8Array

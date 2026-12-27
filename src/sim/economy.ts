@@ -7,6 +7,7 @@ import { LOCAL_INCOME_PERCENT } from '../data/places.ts'
 import { POLICIES } from '../data/policies.ts'
 import type { Room } from './building.ts'
 import { TICKS_PER_DAY } from './time.ts'
+import { dailyWages } from './trades.ts'
 import type { LedgerLine, World } from './world.ts'
 
 export function earn(world: World, line: LedgerLine, amount: number, room?: Room): void {
@@ -50,17 +51,24 @@ export function dailyUpkeep(world: World): number {
   return Math.round((total * world.config.place.upkeepPercent) / 100)
 }
 
-/** Collects rents and pays the upkeep. The part that would exceed the overdraft is cancelled. */
+/** The part that would exceed the overdraft is cancelled. Returns false when there is one. */
+function payDaily(world: World, line: 'wages' | 'upkeep', amount: number): boolean {
+  const affordable = Math.max(0, Math.min(amount, world.money - OVERDRAFT_LIMIT))
+  spend(world, line, affordable)
+  return affordable === amount
+}
+
+/** Collects the rents of the open rooms, then pays the staff, then the upkeep. */
 export function settleDay(world: World): void {
   for (const room of world.building.rooms) {
-    if (!room.isDemolished && roomSpec(room.type).use === 'rental' && room.occupants > 0) {
+    if (!room.isDemolished && room.closedUntil <= world.tick && roomSpec(room.type).use === 'rental' && room.occupants > 0) {
       earn(world, 'rents', dailyRent(world, room), room)
     }
   }
-  const upkeep = dailyUpkeep(world)
-  const affordable = Math.max(0, Math.min(upkeep, world.money - OVERDRAFT_LIMIT))
-  spend(world, 'upkeep', affordable)
-  world.isCleaningUnpaid = affordable < upkeep
+  const staffing = world.staffing!
+  staffing.areWagesUnpaid = !payDaily(world, 'wages', dailyWages(world))
+  if (staffing.areWagesUnpaid) world.events.push({ type: 'wagesUnpaid' })
+  payDaily(world, 'upkeep', dailyUpkeep(world))
 }
 
 export function canTakeLoan(world: World): boolean {

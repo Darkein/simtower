@@ -3,10 +3,12 @@ import {
 } from '../data/balance.ts'
 import { PUBLICS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_BONUS } from '../data/figures.ts'
+import { RECEPTION, STRIKE, TRADES } from '../data/staff.ts'
 import { TASTES, type Rejected, type Sought } from '../data/tastes.ts'
 import type { Room } from './building.ts'
-import { Parking } from './people.ts'
+import { Parking, Role } from './people.ts'
 import { currentNoise } from './survey.ts'
+import { isOnStrike } from './trades.ts'
 import type { Breakdown, MoodCause, World } from './world.ts'
 
 const MAX_REVIEWS = 40
@@ -35,7 +37,9 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     penalty('noise', MOOD.noise[currentNoise(world, room)]),
     room.price === 'high' ? penalty('highPrice', -PRICES.high.mood) : { cause: 'lowPrice', points: PRICES[room.price].mood },
     ...placeFactors(world, room),
-    { cause: 'trouble', points: breakdownOf(world, room.id) ? BREAKDOWN_MOOD : 0 },
+    { cause: 'trouble', points: breakdownOf(world, room.id) || room.closedUntil > world.tick ? BREAKDOWN_MOOD : 0 },
+    { cause: 'reception', points: -receptionPenalty(world, person) },
+    { cause: 'strike', points: TRADES.some((trade) => isOnStrike(world, trade)) ? STRIKE.mood : 0 },
   ]
   let sought = 0
   for (const cause of seeks) {
@@ -82,6 +86,12 @@ export function moodFrom(factors: MoodFactor[]): number {
 }
 
 export const waitPenalty = (overwait: number) => Math.min(MOOD.waitMaxPerTrip, overwait * MOOD.waitPerMinute)
+
+function receptionPenalty({ people, staffing, tick }: World, person: number): number {
+  if (tick < (staffing?.calmUntil ?? 0)) return 0
+  if (people.role[person] !== Role.Visitor && people.role[person] !== Role.Guest) return 0
+  return Math.min(RECEPTION.moodMax, Math.max(0, people.moodSum[person] - RECEPTION.freeMinutes) * RECEPTION.moodPerMinute)
+}
 
 export const ratingFrom = (mood: number) => 1 + mood / 25
 

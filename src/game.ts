@@ -1,9 +1,10 @@
 import { reactive, shallowRef } from 'vue'
-import { ERROR_TEXTS, STORM_TEXTS } from './data/texts.ts'
+import { ERROR_TEXTS, STORM_TEXTS, UNPAID_TEXT, peaceText, resignedText } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
 import type { Vocation } from './data/policies.ts'
+import type { Trade } from './data/staff.ts'
 import type { StressOptions } from './data/scenes.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './sim/commands.ts'
 import { fromSaveFile, toSaveFile } from './sim/save.ts'
@@ -24,7 +25,7 @@ import {
 export type Tool = { kind: 'room'; room: RoomType } | { kind: 'shaft'; shaft: ShaftKind } | { kind: 'stairs' } | { kind: 'demolish' }
 export type Dialog = 'title' | 'menu' | 'report' | 'policy' | 'finished'
 /** What stands beside the tower without stopping the game. One at a time. */
-export type Panel = 'build' | 'requests' | 'reviews' | 'views' | 'goals'
+export type Panel = 'build' | 'requests' | 'reviews' | 'staff' | 'views' | 'goals'
 export interface Notice {
   id: number
   text: string
@@ -61,6 +62,8 @@ export class Game {
     overlay: 'none' as Overlay,
     dialog: 'title' as Dialog | undefined,
     panel: undefined as Panel | undefined,
+    /** The trade that the staff panel shows first when it opens. */
+    staffTrade: undefined as Trade | undefined,
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
     toasts: [] as Notice[],
@@ -415,6 +418,7 @@ export class Game {
           this.onLoaded?.(true)
           this.onLoaded = undefined
         }
+        this.tellResignations(message.status.events)
         for (const event of message.status.events) this.react(event)
         break
       case 'dayMeasured':
@@ -447,6 +451,12 @@ export class Game {
     this.ui.dialog = 'finished'
   }
 
+  /** One notice for all the trades: the tower stays in sight. */
+  private tellResignations(events: GameEvent[]): void {
+    const resigned = events.filter((event) => event.type === 'resigned')
+    if (resigned.length > 0) this.toast(resignedText(resigned), true)
+  }
+
   private react(event: GameEvent): void {
     // The room that Odette asked for is built: the same one again, still in hand, would hide what she says next.
     if (event.type === 'guideStep' && this.ui.tool && (event.step === 'lift' || ROOM_OF_STEP[event.step])) this.openPanel(undefined)
@@ -456,8 +466,10 @@ export class Game {
       return
     }
     this.sound.play(event)
-    if (event.type === 'star') openStarMoment(event.star)
+    if (event.type === 'star') openStarMoment(event)
     if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
+    if (event.type === 'wagesUnpaid') this.toast(UNPAID_TEXT, true)
+    if (event.type === 'peace') this.toast(peaceText(event))
     if (event.type === 'finished') this.finish()
     if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)
     this.onEvent?.(event)

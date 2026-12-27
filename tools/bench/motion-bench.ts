@@ -15,7 +15,7 @@ const JUMP_OVER = 2
 const UNEVEN_SHARE = 0.25
 /** In frames. */
 const LONG_FRAME = 1.5
-/** Share of uneven frames. People who leave a room or a queue walk faster until they are where the simulation has them. */
+/** Share of uneven frames. Not counted: people who leave a room or a queue walk faster until they are where the simulation has them. */
 const LIMIT_PERCENT = { cars: 1, people: 3 }
 
 /** Positions in art pixels, by car, then by person: their numbers start after the ones of the cars. */
@@ -91,7 +91,9 @@ async function record(durationMs: number): Promise<Recording> {
     const drawn: Positions = cars.map((car) => [car, (previous.carLevel[car] + (current.carLevel[car] - previous.carLevel[car]) * progress) * LEVEL_PX])
     const { shownX } = tower.crowd
     for (let person = 0; person < shownX.length; person++) {
-      if (!Number.isNaN(shownX[person]) && isWalking(previous.look[person]) && isWalking(current.look[person])) drawn.push([firstPerson + person, shownX[person]])
+      const x = (previous.x[person] + (current.x[person] - previous.x[person]) * progress) * UNIT_PX
+      const isWhereExpected = Math.abs(shownX[person] - x) < 1
+      if (isWhereExpected && isWalking(previous.look[person]) && isWalking(current.look[person])) drawn.push([firstPerson + person, shownX[person]])
     }
     frames.push({ shownAt: 0, drawnAt: now, from: tickOf.get(previous.buffer)!, to: tickOf.get(current.buffer)!, progress, drawn })
   }

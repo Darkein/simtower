@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest'
 import { REQUEST_TEXTS, requestBody } from '../src/data/requestTexts.ts'
+import { CONTRACTOR_TEXTS, HALL_ABOUT, conditionText, formatHour, newPayText, peaceText, resignedText } from '../src/data/texts.ts'
 import type { RequestTemplate } from '../src/sim/requestTypes.ts'
 
-const details = { floor: 12, amount: '1', rating: '4,2', room: 'café', public: 'touristes' }
+const details = { floor: 12, amount: '1', rating: '4,2', room: 'café', public: 'touristes', people: 'serveurs', when: 'après-demain à 6 h', stopped: 'Cafés, restaurants et bars fermés.' }
 
 test('a quantity of one is followed by a singular', () => {
   expect(requestBody('moreShops', details)).toContain('Il faudrait 1 boutique en tout.')
@@ -24,4 +25,36 @@ test('every request text is complete once filled', () => {
     expect(body).not.toMatch(/[{}]/)
     expect(body).not.toMatch(/(^|\s)1 \p{L}+s(?!\p{L})/u)
   }
+})
+
+test('the hours of the shifts are written in French', () => {
+  expect([5.5, 14, 19.5, 17 + 5 / 60].map((hour) => formatHour(hour).replace(/\u00a0/g, ' '))).toEqual(['5 h 30', '14 h', '19 h 30', '17 h 05'])
+})
+
+test('the staff is counted in words, in one notice for all the trades', () => {
+  const plain = (text: string) => text.replace(/\u00a0/g, ' ')
+  expect(plain(resignedText([{ trade: 'service', count: 3 }, { trade: 'technical', count: 1 }]))).toBe('Démissions : 3 serveurs, 1 technicien.')
+  const oneByOne = [{ trade: 'cleaning', count: 1 }, { trade: 'cleaning', count: 1 }, { trade: 'service', count: 1 }] as const
+  expect(plain(resignedText([...oneByOne]))).toBe('Démissions : 2 agents d’entretien, 1 serveur.')
+  expect(plain(peaceText({ trade: 'service', wasStrike: true, left: 4 }))).toBe('Fin de la grève des serveurs, 4 démissions.')
+  expect(peaceText({ trade: 'cleaning', wasStrike: false, left: 0 })).toBe('Préavis levé : les agents d’entretien restent au travail.')
+})
+
+test('the price of the contractor never announces more than its limit', () => {
+  expect(CONTRACTOR_TEXTS.dearer(1)).toContain('prix +50 %')
+  expect(CONTRACTOR_TEXTS.dearer(20)).toContain('prix +900 %')
+})
+
+test('the hall says what it is for, and what a queue costs', () => {
+  expect(HALL_ABOUT.ground).toMatch(/^Visiteurs et clients d’hôtel sont reçus ici avant de monter\./)
+  expect(HALL_ABOUT.ground).toContain('ils se fâchent après 5 min et repartent après 30 min.')
+})
+
+test('a new pay says when it starts', () => {
+  expect(newPayText(true)).toBe('Dès demain à 6\u00a0h')
+  expect(newPayText(false)).toBe('Dès 6\u00a0h')
+})
+
+test('the staff of the tower is not promised in the population', () => {
+  expect(conditionText({ name: 'population', value: 0, goal: 150, isDone: false }).about).not.toContain('employés')
 })

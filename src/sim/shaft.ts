@@ -19,6 +19,8 @@ export class Shaft {
   isDemolished = false
   /** Cars out of order, always the last ones of the shaft. */
   brokenCars = 0
+  /** From 0 to WEAR.max. Missing until the first day of wear: the checksum of an older game must not change. */
+  wear: number | undefined
   skippedLevels: number[] = []
   readonly levels: number
   readonly speed: number
@@ -83,11 +85,17 @@ export class Shaft {
     return this.carCount - this.brokenCars
   }
 
-  /** Where the last car, the one that breaks down, is repaired: the served floor closest to it. */
+  /** Of all the cars. */
+  get boardingsToday(): number {
+    return this.slotBoardings.subarray(0, SLOTS.length).reduce((sum, value) => sum + value, 0)
+  }
+
+  /** Where the last car, the one that breaks down, is repaired: the served floor closest to it. The maintenance is done at the lowest one. */
   get repairLevel(): number {
     const carLevel = this.carLevel[this.carCount - 1]
     let nearest = this.served.indexOf(1)
     if (nearest === -1) return this.bottom
+    if (this.brokenCars === 0) return nearest
     for (let level = nearest; level <= this.top; level++) {
       if (this.served[level] && Math.abs(level - carLevel) < Math.abs(nearest - carLevel)) nearest = level
     }

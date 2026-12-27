@@ -1,4 +1,5 @@
-import { CREW_SIZE, type Price, type StaffRoomType } from '../data/balance.ts'
+import type { Price } from '../data/balance.ts'
+import { STAFF_ROOMS } from '../data/staff.ts'
 import type { Amenity } from '../data/tastes.ts'
 import {
   HALL_LEVEL_STEP, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
@@ -13,6 +14,8 @@ export interface Crew {
   jobs: [number, number]
   workMinutes: [number, number]
   travelMinutes: [number, number]
+  /** What weighs on the morale: the jobs of yesterday, with what was left to do. Missing before the first night. */
+  load?: number
 }
 
 export interface Room {
@@ -40,8 +43,20 @@ export interface Room {
   /** Clients who found no free place. Missing in a game saved before the seats were limited. */
   refusedToday?: number
   refusedYesterday?: number
-  /** Only in the rooms of the staff, once hired. */
+  /** Only in the rooms that have a team, once hired. */
   crew?: Crew
+  /** Size chosen by the player. Missing: the usual one. */
+  teamSize?: number
+  /** When the empty posts of the team are filled. Missing when there are none. */
+  hireAt?: number
+  /** From 0 to WEAR.max. Missing until the first day of wear. */
+  wear?: number
+  /** In a hall on the ground floor: when the last person of the queue will have been received, in minutes with decimals. */
+  deskFreeAt?: number
+  /** In a hall on the ground floor: those who found the queue too long. */
+  leftToday?: number
+  /** In a hall on the ground floor: the longest wait at the desk today, then yesterday, in minutes. */
+  deskWaits?: [number, number]
   /** Computed by the survey after each change of the building. */
   isReachable: boolean
   noise: Noise
@@ -311,7 +326,8 @@ export class Building {
   }
 }
 
-export const isStaffRoom = (type: RoomType): type is StaffRoomType => type in CREW_SIZE
+/** Only the staff goes there. Cafés and shops have a team too, but are for everybody. */
+export const isStaffRoom = (type: RoomType): boolean => STAFF_ROOMS.includes(type)
 
 export const heightOf = (type: RoomType) => roomSpec(type).height ?? 1
 

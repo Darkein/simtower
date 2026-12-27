@@ -386,7 +386,7 @@ OO.....OO
 ..7788788
 `)
 
-/** What hands hold or push. Numbers: from the hand to the top left corner. onFloor: stands on the floor, wherever the hand is. */
+/** What hands hold. Numbers: from the hand to the top left corner. */
 export const OBJECTS = parseMaps(`
 @briefcase -4 0
 ..AAAA
@@ -397,6 +397,23 @@ export const OBJECTS = parseMaps(`
 77A77778
 77777778
 88888888
+@placard -5 -14
+AAAAAAAAAAA
+ABBBBBBBBBA
+ABBBBABBBBA
+ABBBBABBBBA
+ABBBBABBBBA
+ABBBBBBBBBA
+ABBBBABBBBA
+ABBBBBBBBBA
+AAAAAAAAAAA
+.....7
+.....7
+.....7
+.....7
+.....7
+.....7
+.....7
 @handbag -2 0
 .777
 .7.7
@@ -535,38 +552,6 @@ AAAa
 MMMMMKKK
 MMMMM
 .MMM
-@cart -20 -4 onFloor
-BBBBBB..CCCC......
-BbBBbB..CCCC......
-BBBBBB.CCCCCC.R...
-bbbbbb.cccccc.R...MM
-MMMMMMMMMMMMMMMMMMM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MxxxxxxxxxxxxxxxxM
-MMMMMMMMMMMMMMMMMM
-MBBBBBBBBBBBBBBBBM
-MbbbbbbbbbbbbbbbbM
-MBBBBBBBBBBBBBBBBM
-MbbbbbbbbbbbbbbbbM
-MBBBBBBBBBBBBBBBBM
-MbbbbbbbbbbbbbbbbM
-MBBBBBBBBBBBBBBBBM
-MbbbbbbbbbbbbbbbbM
-MMMMMMMMMMMMMMMMMM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MXXXXXXXXXXXXXXXXM
-MxxxxxxxxxxxxxxxxM
-MMMMMMMMMMMMMMMMMM
-..KK..........KK
-..KK..........KK
 `)
 
 /** The parts of the wheelchair. */

@@ -19,7 +19,7 @@ const SEATED_TORSO_ROWS = 11
 function inWheelchair(frame: GestureFrame): GestureFrame {
   const isTurned = frame.view === 'front' || frame.view === 'back'
   return {
-    ...frame, legs: 'sit', torsoY: 0, lean: 0,
+    ...frame, legs: 'sit', torsoY: 0,
     ...(isTurned && { view: 'quarter' as const, near: 'folded', far: 'pocket', left: undefined, right: undefined, head: { view: 'quarter' as const } }),
   }
 }
@@ -53,10 +53,9 @@ const isSeatedFrame = ({ legs = '' }: GestureFrame): boolean => /^(sit|slouch)/.
 export function paintAdult(look: Look, activity: string, plainFrame: GestureFrame): Pixels {
   const picture = new Pixels(PICTURE_PX, PICTURE_PX)
   const frame = adaptFrame(look, activity, plainFrame)
-  const { view, legs, lean = 0, rowsAboveWater = 0 } = frame
+  const { view, legs, rowsAboveWater = 0 } = frame
   const extraWidth = look.extraWidth ?? 0
   const isSeated = isSeatedFrame(frame)
-  const isLeaning = legs === 'lean'
   const isKneeling = legs === 'kneel'
   const isBare = rowsAboveWater > 0 || frame.hasTowel === true
 
@@ -70,14 +69,12 @@ export function paintAdult(look: Look, activity: string, plainFrame: GestureFram
   const top = legs ? ANCHOR_Y - legRows - torsoRows + 1 + (frame.torsoY ?? 0) : ANCHOR_Y - rowsAboveWater + 1
   const lastRow = legs ? 99 : rowsAboveWater
 
-  /** Shoulders go back, hips stay. */
-  const leanAt = (row: number) => Math.round(((14 - Math.min(14, row)) * lean) / 14)
   /** On the grid of the torso, row by row, between two rows. */
   const paintOnTorso = (map: Pick<PixelMap, 'rows' | 'numbers'>, colors: Palette, { from = -99, to = lastRow, shiftX = 0 } = {}) => {
     const [column = 0, firstRow = 0] = map.numbers
     map.rows.forEach((text, i) => {
       const row = firstRow + i
-      if (row >= from && row < to) paintRows(picture, [text], TORSO_X + column + shiftX + leanAt(row), top + row, colors)
+      if (row >= from && row < to) paintRows(picture, [text], TORSO_X + column + shiftX, top + row, colors)
     })
   }
   const paintCloth = (map: Pick<PixelMap, 'rows' | 'numbers'>, colors: Palette, { from = -99, to = lastRow, shiftX = 0 } = {}) => {
@@ -89,7 +86,7 @@ export function paintAdult(look: Look, activity: string, plainFrame: GestureFram
     paintOnTorso(map, colors, { from: Math.max(rows, from), to, shiftX })
   }
 
-  const worn = isBare ? [] : wornItems(look, view, isSeated, isLeaning)
+  const worn = isBare ? [] : wornItems(look, view, isSeated)
   for (const { map, item } of worn) if (map.flag === 'behind') paintOnTorso(map, wornColors(item, palette), { shiftX: extraWidth })
 
   const hasWheelchair = look.usesWheelchair === true && legs !== undefined
@@ -120,13 +117,11 @@ export function paintAdult(look: Look, activity: string, plainFrame: GestureFram
   const headShift = view === 'side' ? 0 : extraWidth >> 1
   const bareHead = isBare && look.hat && look.hat.shape !== 'headscarf' ? { ...look, hat: undefined } : look
   const headPalette = frame.areEyesClosed ? { ...ownPalette, e: ownPalette.s } : ownPalette
-  paintHead(picture, bareHead, headView, TORSO_X + NECK_COLUMN + headX + headShift + leanAt(0), top + headY, headPalette)
+  paintHead(picture, bareHead, headView, TORSO_X + NECK_COLUMN + headX + headShift, top + headY, headPalette)
 
   if (nearArm && (nearArm.numbers[1] ?? 0) < 0) paintOnTorso(nearArm, armPalette, { to: 0, shiftX: extraWidth })
   if (farArm && !isFarArmInFront && (farArm.numbers[1] ?? 0) < 0 && view !== 'back') paintOnTorso(farArm, armPalette, { to: 0 })
 
-  const backpack = look.worn?.find(({ shape }) => shape === 'backpack')
-  if (isLeaning && backpack) paintBackpackOnFloor(picture, backpack)
   const handAt = (arm: PixelMap | undefined, shiftX: number): [number, number] => {
     if (!arm) throw new Error(`No hand to hold something in ${activity}`)
     return [TORSO_X + arm.numbers[2] + shiftX, top + arm.numbers[3]]
@@ -139,9 +134,10 @@ export function paintAdult(look: Look, activity: string, plainFrame: GestureFram
   }
 
   const isUsingIt = frame.objects?.some(({ shape }) => shape === look.holds?.shape)
-  if (look.holds && !isBare && legs && !isUsingIt) {
+  // Tools are put down for a strike.
+  if (look.holds && !isBare && legs && !isUsingIt && activity !== 'picket') {
     const canHold = !isSeated && !isKneeling
-    paintHeldObject(picture, look.holds, { frame, canHold, isSeated, isLeaning, nearHand, farHand })
+    paintHeldObject(picture, look.holds, { frame, canHold, isSeated, nearHand, farHand })
   }
   return picture
 }
@@ -167,11 +163,11 @@ function paintTorso(
   }
 }
 
-/** A child on the back or a backpack is put down when the back rests on something. */
-function wornItems({ worn = [] }: Look, view: View, isSeated: boolean, isLeaning: boolean): { map: PixelMap; item: Item }[] {
+/** A child on the back is put down when the parent sits. */
+function wornItems({ worn = [] }: Look, view: View, isSeated: boolean): { map: PixelMap; item: Item }[] {
   return worn.flatMap((item) => {
     const map = WORN[`${item.shape}.${view}`]
-    const isPutDown = (item.shape === 'piggyback' && isSeated) || (item.shape === 'backpack' && isLeaning)
+    const isPutDown = item.shape === 'piggyback' && isSeated
     return map && !isPutDown ? [{ map, item }] : []
   })
 }
@@ -180,10 +176,4 @@ function wornColors({ shape, colors }: Item, palette: Palette): Palette {
   if (shape === 'belly') return palette
   const isChild = shape === 'baby' || shape === 'piggyback'
   return { ...palette, ...objectColors(colors), ...(isChild && colors) }
-}
-
-function paintBackpackOnFloor(picture: Pixels, { colors }: Item): void {
-  const [, base, shadow] = cloth(objectColors(colors)[7])
-  const rows = ['..77..', '.7..7.', '.77777.', '7777778', '7777778', '7888888', '7777778', '7777778', '.888888']
-  paintRows(picture, rows, TORSO_X - 5, ANCHOR_Y - 8, { 7: base, 8: shadow })
 }

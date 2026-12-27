@@ -437,19 +437,6 @@ ijjjk
 ......uww
 .......SSs
 .......SS
-@side.near.phone 9 -5 10 -5
-.M
-.MSS
-.MSS
-..SS
-..ww
-..uuu
-.juuu
-ijjuuU
-ijjkuuU
-.ijjjuU
-..kjjjk
-...kkk
 @side.near.keys 1 1 1 7
 .........jj
 ........ijjk
@@ -503,17 +490,6 @@ wuuu.....ijjk
 .uuuuuuuujjk
 ...uuuuuuuk
 ......kkkk
-@side.near.pocket 9 1 9 10
-.jj
-jjjk
-ijjk
-ijjk
-ijjk
-ijjk
-iuuU
-iuuU
-iuU
-wwU
 @side.near.raised 1 -2 1 -2
 SS
 SSw
@@ -553,9 +529,6 @@ kk
 @side.far.keys 0 7 0 8
 ...SS
 SSS
-@side.far.push2 -1 8 -1 8
-SS
-SS
 @side.far.push -1 6 -1 6
 SS
 SS
@@ -788,28 +761,6 @@ NNNN...........NNNN
 .....OOO...OOO
 .....OOO...OOO
 .....NNN...NNN
-@backStep
-.....455555556
-.....455555556
-.....455565556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.5556
-.....4556.OOO
-.....4556.OOO
-.....4556.NNN
-.....4556
-.....OOO
-.....OOO
-.....NNN
 @side
 ......45555555
 ......45555556
@@ -1008,29 +959,6 @@ NNNNN.....OOOOOO
 ...4556....45555555
 ..OOOO.....4555555555O
 .OOOOO......455555555OO
-@lean
-.....455555555
-....45555555556
-...455555555556
-..4555555555566
-.45555555555ff
-.455555566ffff
-.45555556..fff
-..4555555.ffff
-...45555555fff
-....45555555556
-.....ff4555555566
-.....fff.4555555OO
-.....fff...45555OOO
-.....fff......55OOO
-....ffff........OOO
-....fff..........OO
-....fff
-....fff
-...ffff
-...fff
-..oooo
-.ooooo
 `)
 
 /** What hides the legs: skirt, dress, gown and coat, then the apron over everything (9 7 8). A coat takes the colours of the jacket. */

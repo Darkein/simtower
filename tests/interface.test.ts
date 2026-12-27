@@ -1,0 +1,188 @@
+import { createSSRApp, h, type Component } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { describe, expect, it } from 'vitest'
+import { ROOMS } from '../src/data/catalog.ts'
+import { MORALE, PAYS, PAY_LEVELS, TRADES, wageOf } from '../src/data/staff.ts'
+import { formatMoney } from '../src/data/texts.ts'
+import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
+import type { Game } from '../src/game.ts'
+import type { ViewApi } from '../src/render/viewApi.ts'
+import CrewBlock from '../src/ui/content/CrewBlock.vue'
+import RoomProblems from '../src/ui/content/RoomProblems.vue'
+import ShaftCars from '../src/ui/content/ShaftCars.vue'
+import StaffPanel from '../src/ui/content/StaffPanel.vue'
+import { provideUi } from '../src/ui/context.ts'
+import { spotForNew } from '../src/ui/guide/spots.ts'
+import { useRoom } from '../src/ui/rooms.ts'
+import { describeConflict } from '../src/ui/staff.ts'
+import type { BuildingView, CrewView, GameStatus, RequestView, RoomDetail, ShaftDetail, TradeView } from '../src/worker/protocol.ts'
+import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
+import { ANGRY_STAFF, CONFLICTS, LONG_SHAFT, ROOM, STAFF } from '../tools/e2e/textValues.ts'
+
+const HALL_ID = 0
+const simulation = Simulation.create({ ...defaultConfig(1, 'city'), hasTutorial: false })
+const building = buildingView(simulation)
+const STATUS: GameStatus = { ...gameStatus(simulation, undefined, 'none'), unlocked: ['breakRoom'], staff: STAFF }
+
+/** What a component shows with this status, as HTML. */
+function render(component: Component, props: object, status: Partial<GameStatus> = {}): Promise<string> {
+  const game = { status: { value: { ...STATUS, ...status } }, building: { value: building }, ui: { newRequests: [] } } as unknown as Game
+  const view = { problems: { value: [] }, repairs: { value: [] } } as unknown as ViewApi
+  return renderToString(createSSRApp({
+    setup() {
+      provideUi({ game, view } as Parameters<typeof provideUi>[0])
+      return () => h(component, props)
+    },
+  }))
+}
+const isDisabled = (html: string, name: string) => new RegExp(`data-test="${name}"[^>]*\\sdisabled`).test(html)
+
+const RECEPTIONISTS: CrewView = {
+  job: 'receptionist', size: 4, posts: 4, limits: { min: 0, max: 4 }, shifts: [{ from: 7, to: 15, hired: 2, present: 2 }], isAwaited: false, isOnStrike: false, jobsToday: 0, jobsYesterday: 0,
+}
+const HALL: RoomDetail = {
+  ...ROOM, id: HALL_ID, type: 'hall', floor: 0, crew: RECEPTIONISTS,
+  reception: { room: HALL_ID, waiting: 200, waitMinutes: 41, perMinute: 12, perDay: 2800, receivedToday: 4000, receivedYesterday: 4000, leftToday: 0 },
+}
+const strikeOf = (id: number, trade: TradeView['trade']): RequestView => ({ ...CONFLICTS[1], id, trade, room: HALL_ID })
+
+describe('the hall sheet', () => {
+  it('tells a full team to make room for a second hall', async () => {
+    expect(await render(RoomProblems, { detail: HALL })).toContain('Trop de monde à l’accueil\u00a0: l’équipe est au complet, il faut un autre hall en bas, quitte à y démolir une pièce.')
+    expect(await render(RoomProblems, { detail: { ...HALL, crew: { ...RECEPTIONISTS, posts: 3 } } })).toContain('ajoute un réceptionniste.')
+  })
+
+  it('forgets the queue of yesterday once there is room for everybody', async () => {
+    const calm = { ...HALL.reception!, waitMinutes: 0, receivedToday: 0 }
+    expect(await render(RoomProblems, { detail: { ...HALL, reception: calm } })).not.toContain('note-queue')
+    expect(await render(RoomProblems, { detail: { ...HALL, reception: { ...calm, receivedToday: 2700, leftToday: 101 } } })).toContain('note-queue')
+    expect(await render(RoomProblems, { detail: { ...HALL, reception: { ...calm, waitMinutes: 6 } } })).toContain('note-queue')
+  })
+
+  it('says that a queue sends people away', async () => {
+    expect(await render(RoomProblems, { detail: { ...HALL, reception: { ...HALL.reception!, leftToday: 12 } } })).toContain('12\u00a0visiteurs repartis sans entrer\u00a0: ')
+  })
+
+  it('gives no such advice during a strike of the reception', async () => {
+    expect(await render(RoomProblems, { detail: { ...HALL, crew: { ...RECEPTIONISTS, isOnStrike: true } } })).not.toContain('note-queue')
+  })
+
+  it('names every trade on strike', async () => {
+    const html = await render(RoomProblems, { detail: HALL }, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'service'), strikeOf(2, 'sales')] })
+    expect(html).toContain('Les serveurs ont cessé le travail.')
+    expect(html).toContain('Les vendeurs et hôtes sont en grève.')
+  })
+})
+
+describe('a new team on its way', () => {
+  const awaited: CrewView = { ...RECEPTIONISTS, size: 0, shifts: [{ from: 7, to: 15, hired: 0, present: 0 }], isAwaited: true }
+  const calmHall: RoomDetail = { ...HALL, crew: awaited, reception: { ...HALL.reception!, waitMinutes: 0, receivedToday: 0 } }
+  const cafe: RoomDetail = { ...ROOM, type: 'cafe', seats: 18, usualSeats: 18, crew: { ...awaited, job: 'server', limits: undefined } }
+
+  it('promises no delay: at night, nobody comes before the morning', async () => {
+    expect(await render(RoomProblems, { detail: calmHall })).toContain('L’équipe arrive à ses heures de service.')
+    expect(await render(RoomProblems, { detail: cafe })).toContain('L’équipe arrive à ses heures de service, et la pièce ouvrira.')
+  })
+
+  it('is not promised during a strike, nor where nobody can go', async () => {
+    const onStrike = { ...cafe, crew: { ...cafe.crew!, isOnStrike: true } }
+    expect(await render(RoomProblems, { detail: onStrike })).toContain('Fermé\u00a0: les serveurs sont en grève.')
+    expect(await render(RoomProblems, { detail: { ...cafe, isReachable: false } })).not.toContain('L’équipe arrive')
+  })
+
+  it('leaves the player nothing to do, unlike a queue', async () => {
+    const hasNothingToDo = (detail: RoomDetail) => render({
+      setup() {
+        const room = useRoom(() => detail)
+        return () => String(room.hasNothingToDo.value)
+      },
+    }, {})
+    expect(await hasNothingToDo(calmHall)).toBe('true')
+    expect(await hasNothingToDo({ ...calmHall, crew: RECEPTIONISTS })).toBe('true')
+    expect(await hasNothingToDo(HALL)).toBe('false')
+    expect(await hasNothingToDo({ ...HALL, crew: awaited })).toBe('false')
+  })
+
+  it('serves no place yet', async () => {
+    expect(await render(CrewBlock, { detail: cafe })).not.toContain('servies')
+    expect(await render(CrewBlock, { detail: { ...cafe, crew: { ...cafe.crew!, isAwaited: false } } })).toContain('18\u00a0places servies sur 18.')
+  })
+})
+
+it('a short sheet only offers a contractor beside the breakdown', async () => {
+  const contractor = { price: 1100, recentCalls: 0 }
+  const cafe: RoomDetail = { ...ROOM, type: 'cafe', breakdown: { kind: 'tap', repair: 'nobody', contractor } }
+  const awaited: CrewView = { ...RECEPTIONISTS, job: 'server', limits: undefined, isAwaited: true }
+  expect(await render(RoomProblems, { detail: cafe, isShort: true })).toContain('Prestataire')
+  expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited }, isShort: true })).not.toContain('Prestataire')
+  expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited } })).toContain('Prestataire')
+})
+
+it('a team cannot get smaller while the pay of its trade is locked', async () => {
+  const free = await render(CrewBlock, { detail: HALL })
+  expect(isDisabled(free, 'team-less')).toBe(false)
+  expect(free).not.toContain('team-lock')
+  const locked = await render(CrewBlock, { detail: HALL }, { staff: { ...STAFF, trades: STAFF.trades.map((trade) => ({ ...trade, payLockDays: 11 })) } })
+  expect(isDisabled(locked, 'team-less')).toBe(true)
+  expect(locked).toContain(`Moral passé sous ${MORALE.angry}\u00a0: aucun retrait avant 11\u00a0jours.`)
+})
+
+it('the last working car cannot be sold', async () => {
+  const shaft = { kind: 'shaft', id: 0, shaftKind: 'standard', cars: 2, brokenCars: 0, ...LONG_SHAFT } as ShaftDetail
+  expect(isDisabled(await render(ShaftCars, { detail: shaft }), 'remove-car')).toBe(false)
+  expect(isDisabled(await render(ShaftCars, { detail: { ...shaft, brokenCars: 1 } }), 'remove-car')).toBe(true)
+  expect(isDisabled(await render(ShaftCars, { detail: { ...shaft, cars: 3, brokenCars: 1 } }), 'remove-car')).toBe(false)
+})
+
+it('before anybody is hired, each pay shows what the posts will cost', async () => {
+  const trades = STAFF.trades.map((trade) => ({ ...trade, hired: 0, posts: 3, wages: { low: 0, normal: 0, high: 0 } }))
+  const html = await render(StaffPanel, {}, { staff: { ...STAFF, trades } })
+  for (const job of ['receptionist', 'cleaner', 'technician', 'server', 'clerk'] as const) for (const pay of PAYS) expect(html).toContain(formatMoney(3 * wageOf(job, 1, pay)))
+  building.rooms.push({ id: 1, type: 'security', x: 0, level: building.size.basements + 1 })
+  expect(await render(StaffPanel, {}, { staff: { ...STAFF, trades } })).toContain(formatMoney(2 * wageOf('guard', 1, 'normal') + wageOf('receptionist', 1, 'normal')))
+  building.rooms.pop()
+})
+
+describe('a conflict', () => {
+  const [front, , , , sales] = ANGRY_STAFF.trades
+  const normal: TradeView = { ...front, pay: 'normal', factors: [] }
+
+  it('says what is won: a notice is called off, a strike ends in the morning', () => {
+    expect(describeConflict({ ...normal, expectedMorale: 50 }, STATUS)).toMatchObject({ outcome: 'C’est gagné : ils renoncent à la grève.', levers: undefined })
+    expect(describeConflict({ ...sales, expectedMorale: 50 }, STATUS).outcome).toBe('C’est gagné : ils reprennent le travail à 6\u00a0h.')
+  })
+
+  it('asks for more people in words that stay true when the room is full', () => {
+    const remedyOf = (trade: TradeView['trade']) => describeConflict({ ...normal, trade, factors: [{ cause: 'load', points: -20 }] }, STATUS).causes[0].remedy
+    expect(TRADES.map(remedyOf)).toEqual([
+      'Ajoute des réceptionnistes, au besoin dans un autre hall en bas.', 'Ajoute des agents, au besoin dans un autre local.', 'Ajoute des techniciens, au besoin dans un autre local.', undefined, undefined,
+    ])
+  })
+
+  it('only suggests a break room once it can be built', () => {
+    const [pay, breakRoom] = [`une paie haute (+${PAY_LEVELS.high.morale})`, `une salle de repos (+${MORALE.breakRoom})`]
+    expect(describeConflict(normal, STATUS).levers).toBe(`Aideraient aussi : ${pay}, ${breakRoom}.`)
+    expect(describeConflict(normal, { ...STATUS, unlocked: [] }).levers).toBe(`Aideraient aussi : ${pay}.`)
+  })
+})
+
+it('« Personnel » speaks of the break room once it can be built', async () => {
+  const staff = { ...STAFF, withoutBreakRoom: 15 }
+  expect(await render(StaffPanel, {}, { staff })).toContain(`15\u00a0employés sans salle de repos. Elle donnerait +${MORALE.breakRoom} de moral.`)
+  expect(await render(StaffPanel, {}, { staff, unlocked: [] })).not.toContain('sans salle de repos')
+})
+
+it('Odette keeps the place of a second hall on the ground floor', () => {
+  const { basements } = building.size
+  const hall = building.rooms[HALL_ID]
+  const lift = { id: 0, kind: 'standard', x: hall.x - 2, bottom: basements, top: basements + 3, carCount: 1, served: building.slabs.map(() => true) } as const
+  const town: BuildingView = { ...building, shafts: [lift] }
+  for (let id = 1; id < 8; id++) {
+    const spot = spotForNew('cafe', town)!
+    town.rooms = [...town.rooms, { id, type: 'cafe', x: spot.x, level: basements + spot.bottomFloor }]
+  }
+  const place = { from: hall.x + ROOMS.hall.width, to: hall.x + 2 * ROOMS.hall.width }
+  const isInPlace = town.rooms.some(({ id, level, x }) => id !== HALL_ID && level === basements && x < place.to && x + ROOMS.cafe.width > place.from)
+  expect(town.rooms.some(({ id, level }) => id !== HALL_ID && level === basements)).toBe(true)
+  expect(isInPlace).toBe(false)
+})

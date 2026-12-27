@@ -1,4 +1,4 @@
-import { CLEANING_HOURS, CLEANING_MINUTES_PER_DAY, HOME_CLEANING_HOURS, HOTEL_CLEANING_FROM, ROOMS_PER_CART } from '../data/balance.ts'
+import { CLEANING_MINUTES, DIRTY_FROM, HOME_CLEANING_HOURS, HOTEL_CLEANING_FROM, ROOMS_PER_CART } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { FIGURE_BONUS } from '../data/figures.ts'
 import type { Room } from './building.ts'
@@ -15,12 +15,19 @@ const QUIET_SHARE = 4
 
 const isBetween = (time: number, { from, to }: { from: number; to: number }) => time >= at(from) && time < at(to)
 
-/** Without power, a floor is closed and empty: a good time to clean it. The other incidents leave no place for that. */
-const isDark = ({ requests }: World, room: Room) => requests.some(({ template, level }) => template === 'powerCut' && level === room.level)
+/** Without power, a floor is closed and empty: a good time to clean it. A kitchen closed by an inspection waits for just that. */
+const mayEnterClosed = ({ requests }: World, { id, level }: Room) =>
+  requests.some((request) => (request.template === 'powerCut' && request.level === level) || (request.template === 'inspection' && request.room === id))
+
+const isOffLimits = (world: World, room: Room) => room.isDemolished || (room.closedUntil > world.tick && !mayEnterClosed(world, room))
+
+/** Rooms that wait for a cleaner. */
+export const countDirty = (world: World): number =>
+  world.building.rooms.filter((room) => room.isReachable && room.dirt >= DIRTY_FROM && !isOffLimits(world, room)).length
 
 /** Dirty, and nobody there to disturb. */
 export function isCleanable(world: World, room: Room): boolean {
-  if (room.dirt === 0 || room.isDemolished || (room.closedUntil > world.tick && !isDark(world, room))) return false
+  if (room.dirt === 0 || isOffLimits(world, room)) return false
   const time = timeOfDay(world.tick)
   const { use, seats = 0 } = roomSpec(room.type)
   if (use === 'hotel') return room.occupants === 0 && time >= at(HOTEL_CLEANING_FROM)
@@ -29,13 +36,14 @@ export function isCleanable(world: World, room: Room): boolean {
   return room.present === 0 || (isHome && isBetween(time, HOME_CLEANING_HOURS))
 }
 
-/** The best room for a cleaner to go to now, unless the day of the team is over. */
+/** Odette knows how to sweep faster. */
+export const cleaningMinutes = ({ bonuses }: World): number =>
+  Math.round((CLEANING_MINUTES * 100) / (bonuses.includes('odette') ? 100 + FIGURE_BONUS.cleaningPercent : 100))
+
+/** The best room for a cleaner to go to now. Nobody cleans without being paid. */
 export function findRoomToClean(world: World, { router }: Traffic, person: number): number | undefined {
-  const { people, building, tick } = world
-  const { workMinutes, travelMinutes } = building.rooms[people.home[person]].crew!
-  const bonus = world.bonuses.includes('odette') ? FIGURE_BONUS.cleaningPercent : 0
-  const isDayOver = (workMinutes[0] + travelMinutes[0]) * 100 >= CLEANING_MINUTES_PER_DAY * (100 + bonus)
-  if (world.isCleaningUnpaid || isDayOver || !isBetween(timeOfDay(tick), CLEANING_HOURS)) return undefined
+  const { people, building, staffing } = world
+  if (staffing!.areWagesUnpaid) return undefined
   const taken = tasksOf(world, Role.Cleaner)
   const rooms = building.rooms.filter((room) => !taken.has(room.id) && isCleanable(world, room))
   const roomsAt = countByLevel(rooms)

@@ -196,3 +196,17 @@
 | Mouvements | L’écran suit la simulation avec un tick et 30 ms de retard, à allure régulière ; en pause, tout glisse jusqu’au dernier tick (`src/render/playback.ts`) | Les ticks arrivent avec 5 à 15 ms d’avance ou de retard, ce qui se voyait |
 | Étape d’Odette | Sa carte n’est ramenée à l’écran qu’une fois, puis après un appui sur le bouton cerclé qui y mène. Replier, déplier ou annuler ne la ramène pas | Un onglet ouvert par le joueur était aussitôt quitté |
 | Cibles à la souris | 36 px en général, 32 px au moins ; 44 px de haut au doigt | |
+
+## Retours 4 : employés, hall et difficulté (règles dans RETOURS-4.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Difficulté | Un seul réglage, plus dur. Payer ne règle plus rien : chaque problème a une cause et un remède durable | Choix du joueur |
+| Préavis | Un seul critère de sortie, le moral prévu ; pas de bouton « accorder » | Un bouton payant aurait ramené l'ancien défaut |
+| Promesses | Le soir où un métier passe sous 40, sa paie et ses équipes ne baissent plus pendant 12 jours, sauf salaires impayés | Monter la paie à 19 h 59 puis la baisser à 20 h 01 annulait la grève. Sans l'exception, un joueur ruiné ne pouvait plus économiser |
+| Charge de travail | Figée à partir du préavis, puis partagée entre tous les locaux du même type | Un jour creux n'est pas un remède, un local de plus en est un |
+| Contournement accepté | Construire un local puis le démolir peut annuler un préavis | Il coûte la moitié du local et la charge revient ; interdire la démolition bloquerait des travaux légitimes |
+| Démissions | Aucune entre un préavis et la fin de la grève, ni pendant les jours calmes | Le départ du seul réceptionniste valait une paix |
+| Réceptionnistes | Un seul au départ | Avec deux, le hall ne montrait son rôle qu'à la 2e étoile |
+| Prestataire | Son prix monte de moitié à chaque appel des 9 derniers jours, jusqu'à 10 fois | Sans plafond haut, payer restait plus simple que d'embaucher |
+| Rue | Ni bus ni camionnette | Ils cachaient la file et le piquet |

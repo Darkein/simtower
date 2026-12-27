@@ -1,26 +1,35 @@
-import { DIRTY_FROM, MAINTAINED_BREAKDOWN_PERCENT, TECHNICAL_ROOM_CARS } from '../data/balance.ts'
+import { DIRTY_FROM, TROUBLE_STAR } from '../data/balance.ts'
 import { PUBLICS, roomSpec, type Public } from '../data/catalog.ts'
-import { FIGURE_BONUS, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
+import { FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { QUIET_DAYS, guideStepIndex } from '../data/guide.ts'
 import {
   ATTENDANCE_REWARD_PERCENT, CROWD_VISITORS, DEMANDS, DEMAND_DAYS, DESIRES, DESIRES_PER_CYCLE, DESIRE_DAYS, DESIRE_MIN_PEOPLE,
-  DESIRE_REWARD_DAYS, GOALS, INCIDENTS, MAX_ACTIVE_REQUESTS, MOOD_REWARD, OPPORTUNITIES, REQUEST_COOLDOWN_DAYS, REQUEST_HOURS,
-  REQUEST_INTERVAL, REWARD_DAYS, STORY_DAYS, STORY_DELAY_DAYS, STORY_RETRY_DAYS, TROUBLE_MOOD, URGENT_FIX_MINUTES, opportunity,
-  type DemandTemplate, type DesireTemplate, type Goal, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
+  DESIRE_REWARD_DAYS, DRAWN_INCIDENTS, GOALS, INCIDENTS, MAX_ACTIVE_REQUESTS, MOOD_REWARD, OPPORTUNITIES, REQUEST_COOLDOWN_DAYS, REQUEST_HOURS,
+  REQUEST_INTERVAL, REWARD_DAYS, STORY_DAYS, STORY_DELAY_DAYS, STORY_RETRY_DAYS, TROUBLE_MOOD, opportunity,
+  type ConflictTemplate, type DemandTemplate, type DesireTemplate, type Goal, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
 } from '../data/requests.ts'
+import { RECEPTION, type Trade } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import type { Target } from './commands.ts'
-import { earn, spend } from './economy.ts'
+import { isAttended } from './demand.ts'
+import { earn } from './economy.ts'
 import { createGoal, isGoalDone, pickOne, type Details } from './goals.ts'
+import { groundHalls } from './hall.ts'
 import { NOBODY, Role } from './people.ts'
 import { isRoomUsed, isUnlocked, reachableRooms, tenantsOf } from './progress.ts'
 import type { FigureProgress, Request, RequestKind, RequestTemplate } from './requestTypes.ts'
-import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, timeOfDay } from './time.ts'
+import { isOpenHour } from './shifts.ts'
+import { currentNoise } from './survey.ts'
+import { DAYS_PER_CYCLE, NEVER, TICKS_PER_DAY, at, dayOf, timeOfDay } from './time.ts'
 import type { Traffic } from './traffic.ts'
 import type { World } from './world.ts'
 
 export const REQUEST_CHECK_MINUTES = 10
+/** The first check from this tick. */
+export const nextRequestCheck = (tick: number) => Math.ceil(tick / REQUEST_CHECK_MINUTES) * REQUEST_CHECK_MINUTES
 const DESIRE_TIME = at(7)
+/** Minutes before the first and the last visitor of a crowd. */
+const CROWD_ARRIVAL = { from: 5, to: 60 }
 const REMEMBERED_REQUESTS = 8
 
 const usedRooms = (world: World) => world.building.rooms.filter(isRoomUsed)
@@ -34,19 +43,25 @@ export const isAnswered = (world: World, request: Request): boolean =>
 /** Called several times per hour: closes finished requests, then maybe opens a new one. */
 export function runRequests(world: World, traffic: Traffic): void {
   for (const request of [...world.requests]) {
+    if (request.template === 'inspection' && world.building.rooms[request.room].dirt === 0) shortenIncident(world, request, world.tick)
     if (isAnswered(world, request)) succeed(world, request)
-    else if (request.expiresAt <= world.tick) expire(world, request)
+    else if (request.expiresAt <= world.tick) expire(world, request, traffic)
   }
   world.effects = world.effects.filter(({ until }) => until > world.tick)
   world.loudLevels = world.loudLevels.filter(({ until }) => until > world.tick)
   const time = timeOfDay(world.tick)
   if (time === DESIRE_TIME && dayOf(world.tick) % DAYS_PER_CYCLE === 0 && !isLearning(world)) openDesires(world)
-  if (world.requests.filter(({ kind }) => kind !== 'desire').length >= MAX_ACTIVE_REQUESTS) return
+  // A conflict changes nothing to what the others ask for.
+  const others = world.requests.filter(({ kind }) => kind !== 'conflict')
+  if (others.filter(({ kind }) => kind === 'demand' || kind === 'opportunity').length >= MAX_ACTIVE_REQUESTS) return
   if (openStory(world)) return
-  const isTooSoon = world.requests.length > 0 && (world.tick < world.nextRequestTick || dayOf(world.tick) === 0)
+  const isTooSoon = others.length > 0 && (world.tick < world.nextRequestTick || dayOf(world.tick) === 0)
   if (isTooSoon || isLearning(world) || time < at(REQUEST_HOURS.from) || time >= at(REQUEST_HOURS.to)) return
   openEvent(world, traffic)
 }
+
+/** Neither wear nor trouble yet, except the inspections. */
+export const isCalm = ({ star, staffing, tick }: World): boolean => star < TROUBLE_STAR || tick < staffing!.calmUntil
 
 function isLearning({ guide, tick }: World): boolean {
   return guide !== undefined && !guide.isStopped && guide.step < guideStepIndex('requests') && dayOf(tick) < QUIET_DAYS
@@ -63,7 +78,7 @@ function openStory(world: World): boolean {
     const template = `${figure.name}${figure.step + 1}` as StoryTemplate
     const details = createGoal(world, GOALS[template].goal, true)
     if (!details) continue
-    open(world, 'story', template, details, STORY_DAYS)
+    open(world, 'story', template, details, world.tick + STORY_DAYS * TICKS_PER_DAY)
     return true
   }
   return false
@@ -94,7 +109,10 @@ export function openDemand(world: World): Request | undefined {
 
 function openEvent(world: World, traffic: Traffic): void {
   const isReady = isReadyIn(world)
-  const incidents = world.requests.some(({ kind }) => kind === 'incident') ? [] : (Object.keys(INCIDENTS) as IncidentTemplate[]).filter(isReady)
+  // One at a time, except inspections and what comes from the wear: they last until somebody comes, and would keep the others away from a neglected tower.
+  const isTroubled = world.requests.some(({ template }) => template === 'noiseComplaint' || template === 'crowd')
+  const incidents = DRAWN_INCIDENTS.filter((template) =>
+    template === 'inspection' ? (world.templateReadyAt.inspection ?? 0) <= world.tick : !isTroubled && isReady(template) && !isCalm(world))
   const opportunities = (Object.keys(OPPORTUNITIES) as OpportunityTemplate[]).filter(isReady)
   const kinds: (() => Request | undefined)[] = [
     () => openDemand(world),
@@ -111,31 +129,39 @@ function openEvent(world: World, traffic: Traffic): void {
 }
 
 function openFirstPossible<Template extends RequestTemplate>(
-  world: World, kind: RequestKind, templates: Template[], prepare: (template: Template) => Details | undefined, days?: number,
+  world: World, kind: RequestKind, templates: Template[], prepare: (template: Template) => Details | undefined, givenDays?: number,
 ): Request | undefined {
   const candidates = [...templates]
   while (candidates.length > 0) {
     const [template] = candidates.splice(world.rng.next() % candidates.length, 1)
     const details = prepare(template)
-    if (details) return open(world, kind, template, details, days ?? daysOf(template))
+    if (!details) continue
+    const days = givenDays ?? daysOf(template)
+    const request = open(world, kind, template, details, days === undefined ? NEVER : world.tick + days * TICKS_PER_DAY)
+    if (kind !== 'desire') {
+      world.templateReadyAt[template] = world.tick + REQUEST_COOLDOWN_DAYS * TICKS_PER_DAY
+      world.nextRequestTick = world.tick + world.rng.between(REQUEST_INTERVAL.min, REQUEST_INTERVAL.max)
+    }
+    return request
   }
   return undefined
 }
 
-function daysOf(template: RequestTemplate): number {
-  if (template in INCIDENTS) return INCIDENTS[template as IncidentTemplate].days
+const incidentSpec = (template: IncidentTemplate): { days?: number; cost?: number } => INCIDENTS[template]
+
+function daysOf(template: RequestTemplate): number | undefined {
+  if (template in INCIDENTS) return incidentSpec(template as IncidentTemplate).days
   return isGoalTemplate(template) ? (GOALS[template].days ?? DEMAND_DAYS) : 1
 }
 
-function open(world: World, kind: RequestKind, template: RequestTemplate, details: Details, days: number): Request {
+function open(world: World, kind: RequestKind, template: RequestTemplate, details: Details, expiresAt: number): Request {
   const isDesire = kind === 'desire'
   const spec = isGoalTemplate(template) ? GOALS[template] : undefined
   const money = kind === 'opportunity' ? opportunity(template as OpportunityTemplate).money : (spec?.money ?? 0)
   const request: Request = {
-    id: world.nextRequestId++, template, kind, public: spec?.public, createdAt: world.tick,
-    expiresAt: world.tick + days * TICKS_PER_DAY,
+    id: world.nextRequestId++, template, kind, public: spec?.public, createdAt: world.tick, expiresAt,
     isAccepted: false, room: -1, shaft: -1, level: -1, amount: 0,
-    cost: kind === 'incident' ? INCIDENTS[template as IncidentTemplate].cost : 0,
+    cost: kind === 'incident' ? (incidentSpec(template as IncidentTemplate).cost ?? 0) : 0,
     reward: {
       money,
       mood: isDesire || spec?.mood ? MOOD_REWARD : 0,
@@ -145,16 +171,30 @@ function open(world: World, kind: RequestKind, template: RequestTemplate, detail
     ...details,
   }
   world.requests.push(request)
-  if (!isDesire && kind !== 'story') {
-    world.templateReadyAt[template] = world.tick + REQUEST_COOLDOWN_DAYS * TICKS_PER_DAY
-    world.nextRequestTick = world.tick + world.rng.between(REQUEST_INTERVAL.min, REQUEST_INTERVAL.max)
-  }
-  world.events.push({ type: kind === 'incident' ? 'incident' : 'request' })
+  world.events.push({ type: kind === 'incident' || kind === 'conflict' ? 'incident' : 'request' })
   return request
+}
+
+/** A notice has no place; a strike is seen in the entrance hall. The date and the end are up to the trade: see strikes.ts. */
+export function openConflict(world: World, template: ConflictTemplate, trade: Trade, expiresAt: number): void {
+  const request = open(world, 'conflict', template, template === 'strike' ? locationOf(world.building.rooms[0])! : {}, expiresAt)
+  request.trade = trade
+}
+
+export function closeConflict(world: World, trade: Trade): void {
+  world.requests = world.requests.filter((request) => request.trade !== trade)
 }
 
 const close = (world: World, request: Request) => {
   world.requests = world.requests.filter((other) => other !== request)
+}
+
+/** What they were about is gone, with everything they caused. */
+export function cancelRequests(world: World, isGone: (request: Request) => boolean): void {
+  for (const request of world.requests.filter(isGone)) {
+    shortenIncident(world, request, world.tick)
+    close(world, request)
+  }
 }
 
 function remember(world: World, { id, template, kind, public: audience, reward }: Request, isDone: boolean): void {
@@ -192,8 +232,12 @@ function advanceStory(world: World, figure: FigureProgress): void {
   if (figure.step === STORY_STEPS) world.bonuses.push(figure.name)
 }
 
-function expire(world: World, request: Request): void {
-  if (request.template === 'brokenCar') world.building.shafts[request.shaft].brokenCars = 0
+function expire(world: World, request: Request, traffic: Traffic): void {
+  if (request.template === 'brokenCar') {
+    world.building.shafts[request.shaft].brokenCars = 0
+    // The routes are worked out with the cars in service.
+    traffic.refreshRoutes()
+  }
   if (request.kind === 'story') figureOf(world, request).nextStepAt = world.tick + STORY_RETRY_DAYS * TICKS_PER_DAY
   close(world, request)
   // An incident that ends is no failure.
@@ -202,85 +246,74 @@ function expire(world: World, request: Request): void {
   world.events.push({ type: 'expired', request })
 }
 
-function prepareIncident(world: World, template: IncidentTemplate): Details | undefined {
-  const { publicShafts, groundLevel } = world.building
+/** Never without a cause that the player can see, and remove. */
+function prepareIncident(world: World, template: (typeof DRAWN_INCIDENTS)[number]): Details | undefined {
   const rooms = usedRooms(world)
   switch (template) {
-    case 'brokenCar': {
-      const shaft = pickOne(world, publicShafts.filter(({ activeCars }) => activeCars >= 2))
-      const cars = publicShafts.reduce((sum, { carCount }) => sum + carCount, 0)
-      const isMaintained = reachableRooms(world, 'technical').length * TECHNICAL_ROOM_CARS >= cars
-      const luck = world.bonuses.includes('nour') ? FIGURE_BONUS.breakdownPercent : 100
-      const percent = ((isMaintained ? MAINTAINED_BREAKDOWN_PERCENT : 100) * luck) / 100
-      return shaft && world.rng.chance(percent) ? { shaft: shaft.id } : undefined
-    }
-    case 'waterLeak':
-      return locationOf(pickOne(world, rooms))
-    case 'powerCut':
-      return locationOf(pickOne(world, rooms.filter(({ level }) => level > groundLevel)))
-    case 'noiseComplaint':
-      return locationOf(pickOne(world, rooms.filter(({ type }) => roomSpec(type).use !== 'client')))
-    case 'lateDelivery':
-      return locationOf(pickOne(world, rooms.filter(({ type }) => type === 'shop' || type === 'cafe' || type === 'restaurant')))
     case 'inspection':
-      return locationOf(pickOne(world, rooms.filter(({ type, dirt }) => roomSpec(type).isFood && dirt > 0 && dirt < DIRTY_FROM)))
+      return locationOf(pickOne(world, rooms.filter(({ type, dirt, closedUntil }) => roomSpec(type).isFood && dirt >= DIRTY_FROM && closedUntil <= world.tick)))
+    case 'noiseComplaint':
+      return locationOf(pickOne(world, rooms.filter((room) => roomSpec(room.type).use !== 'client' && currentNoise(world, room) !== 'low')))
     case 'crowd': {
-      const room = pickOne(world, rooms.filter(({ type }) => roomSpec(type).use === 'client'))
+      const hasQueued = groundHalls(world).some(({ deskWaits = [0, 0] }) => deskWaits[1] > RECEPTION.freeMinutes)
+      const { tick } = world
+      const isOpen = (room: Room) => isOpenHour(room.type, tick) && isOpenHour(room.type, tick + CROWD_ARRIVAL.to) && room.closedUntil <= tick && isAttended(world, room)
+      const room = hasQueued ? pickOne(world, rooms.filter(isOpen)) : undefined
       return room && { ...locationOf(room), amount: CROWD_VISITORS }
     }
-    case 'lostItem': {
-      const audience = pickOne(world, PUBLICS.filter((candidate) => tenantsOf(world, candidate) >= DESIRE_MIN_PEOPLE))
-      return audience && { public: audience }
-    }
+  }
+}
+
+/** Trouble that comes from the wear: it does not delay what people ask for. */
+export function openTrouble(world: World, traffic: Traffic, template: 'brokenCar' | 'waterLeak' | 'powerCut', details: Details): void {
+  startIncident(world, open(world, 'incident', template, details, NEVER), traffic)
+}
+
+/** Does this incident close this room? */
+function isClosedBy({ template, room: id, level }: Request, room: Room): boolean {
+  if (template === 'powerCut') return room.level === level && roomSpec(room.type).income > 0
+  return (template === 'waterLeak' || template === 'inspection' || template === 'lateDelivery') && room.id === id
+}
+
+/** To do again each time the end of an incident changes, or for a new room: another one may keep the same room closed for longer. */
+export function closeRooms(world: World, cause: Request): void {
+  for (const room of world.building.rooms) {
+    if (isClosedBy(cause, room)) room.closedUntil = Math.max(...world.requests.filter((request) => isClosedBy(request, room)).map(({ expiresAt }) => expiresAt))
   }
 }
 
 function startIncident(world: World, request: Request, traffic: Traffic): void {
   const { building } = world
-  if (reachableRooms(world, 'security').length > 0) request.expiresAt = world.tick + (request.expiresAt - world.tick) / 2
   const { template, level, room, expiresAt: until, id } = request
   if (template === 'brokenCar') {
     const shaft = building.shafts[request.shaft]
     traffic.releasePassengers(shaft, shaft.carCount - 1, () => (shaft.brokenCars = 1))
   }
   if (template === 'waterLeak') building.rooms[room].dirt = 100
-  if (template === 'waterLeak' || template === 'lateDelivery' || template === 'inspection') building.rooms[room].closedUntil = until
-  if (template === 'powerCut') {
-    for (const other of building.rooms) if (other.level === level && roomSpec(other.type).income > 0) other.closedUntil = until
-  }
   if (template === 'noiseComplaint') world.loudLevels.push({ level, until, request: id })
-  if (template === 'crowd' || template === 'lostItem') {
-    world.effects.push({ kind: 'mood', public: request.public, amount: TROUBLE_MOOD, until, request: id })
+  if (template === 'crowd') {
+    world.effects.push({ kind: 'mood', amount: TROUBLE_MOOD, until, request: id })
+    inviteVisitors(world, 'tourist', request.amount, room, world.tick + CROWD_ARRIVAL.from, world.tick + CROWD_ARRIVAL.to)
   }
-  if (template === 'crowd') inviteVisitors(world, 'tourist', request.amount, room, world.tick + 5, world.tick + 60)
+  closeRooms(world, request)
 }
 
 /** Everything the incident caused now ends at the given time. */
 export function shortenIncident(world: World, request: Request, until: number): void {
-  for (const room of world.building.rooms) if (room.closedUntil === request.expiresAt) room.closedUntil = until
   for (const cause of [...world.loudLevels, ...world.effects]) if (cause.request === request.id) cause.until = until
   if (request.template === 'waterLeak' || request.template === 'inspection') world.building.rooms[request.room].dirt = 0
   request.expiresAt = until
+  closeRooms(world, request)
 }
 
-/** Pays for an urgent fix, takes an opportunity, or declines. Returns false when it is not possible. */
+/** Takes an opportunity, or declines a request. Returns false when it is not possible: nobody can pay for an incident to end. */
 export function answerRequest(world: World, id: number, accept: boolean): boolean {
   const request = world.requests.find((other) => other.id === id)
-  if (!request || request.isAccepted) return false
-  if (request.kind === 'demand' || request.kind === 'desire') {
-    if (accept) return false
-    close(world, request)
-    return true
-  }
-  if (request.kind === 'opportunity') {
-    if (accept) startOpportunity(world, request)
-    close(world, request)
-    return true
-  }
-  if (request.kind !== 'incident' || !accept || world.money < request.cost) return false
-  spend(world, 'upkeep', request.cost)
-  request.isAccepted = true
-  shortenIncident(world, request, Math.min(request.expiresAt, world.tick + URGENT_FIX_MINUTES))
+  const isOffer = request?.kind === 'opportunity'
+  const isWish = request?.kind === 'demand' || request?.kind === 'desire'
+  if (!request || !(isOffer || (isWish && !accept))) return false
+  if (isOffer && accept) startOpportunity(world, request)
+  close(world, request)
   return true
 }
 
@@ -300,8 +333,10 @@ function startOpportunity(world: World, { template, level, room, amount }: Reque
   if (rooms && percent) {
     world.effects.push({ kind: 'attendance', roomTypes: [...rooms], amount: percent, until: world.tick + 2 * TICKS_PER_DAY })
   }
-  const morning = (dayOf(world.tick) + 1) * TICKS_PER_DAY
-  if (audience) inviteVisitors(world, audience, amount, room, morning + at(8), morning + at(9))
+  if (!audience) return
+  const [[opening]] = roomSpec(world.building.rooms[room].type).openings ?? [[8]]
+  const start = (dayOf(world.tick) + 1) * TICKS_PER_DAY + at(opening)
+  inviteVisitors(world, audience, amount, room, start, start + 60)
 }
 
 function inviteVisitors(world: World, audience: Public, count: number, room: number, from: number, to: number): void {

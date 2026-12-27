@@ -24,6 +24,7 @@ function describeGroup({ kind, problems }: ProblemGroup): string {
   if (kind === 'dirt') return plural(count, 'pièce sale', 'pièces sales')
   if (kind === 'wait' && count === 1) return first.minutes ? `${plural(first.minutes, 'minute')} d’attente` : 'trop longue'
   if (kind === 'wait') return `trop longue à ${count} étages`
+  if (kind === 'staff') return `${plural(count, 'pièce')} sans assez d’employés`
   return kind === 'noise' ? plural(count, 'pièce mécontente du bruit', 'pièces mécontentes du bruit') : plural(count, 'problème')
 }
 

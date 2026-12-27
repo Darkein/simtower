@@ -18,7 +18,7 @@ const isConfirming = ref(false)
 function start(): void {
   if (isLeaving && !isConfirming.value) isConfirming.value = true
   else {
-    settings.isStaffNewsRead = true
+    settings.isStaffPayNewsRead = true
     void game.newGame(place)
   }
 }

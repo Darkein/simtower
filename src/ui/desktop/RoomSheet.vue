@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { RoomDetail } from '../../worker/protocol.ts'
+import CrewBlock from '../content/CrewBlock.vue'
 import DemolishRow from '../content/DemolishRow.vue'
+import HallFacts from '../content/HallFacts.vue'
 import MoodBlock from '../content/MoodBlock.vue'
 import PriceChoice from '../content/PriceChoice.vue'
 import ProjectProgress from '../content/ProjectProgress.vue'
@@ -21,6 +23,8 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
   <SideSheet :title="name" :subtitle="subtitle" :floor="floorNumber">
     <p class="about"><FineText :text="about" /></p>
     <RoomProblems :detail="detail" class="problems" />
+    <HallFacts :detail="detail" class="hall" />
+    <CrewBlock :detail="detail" />
     <MoodBlock :detail="detail" />
     <ProjectProgress v-if="project" />
     <PriceChoice v-if="spec.income > 0" :detail="detail" />
@@ -32,4 +36,5 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
 
 <style scoped>
 .problems { margin-top: var(--s-l); }
+.hall { margin-top: var(--s-m); }
 </style>

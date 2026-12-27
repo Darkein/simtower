@@ -5,12 +5,14 @@ import { settings } from '../../storage/settings.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import type { IconName } from '../icons.ts'
+import { useStaff } from '../staff.ts'
 import { useSummary } from '../summary.ts'
 import { applyUpdate, isUpdateReady } from '../updates.ts'
 
 /** One line above the tower for what concerns the whole game: opened again, out of date, or changed since the last time. */
 const { game } = useUi()
 const { day, clock } = useSummary()
+const { open: openStaff } = useStaff()
 const isUpdatePostponed = ref(false)
 
 interface Strip {
@@ -22,11 +24,12 @@ interface Strip {
   /** Missing when it would say the same as the action. */
   close?: () => void
 }
+const forgetNews = () => (settings.isStaffPayNewsRead = true)
 const strip = computed((): Strip | undefined => {
   const isPlaying = game.ui.dialog !== 'title'
   if (isPlaying && game.ui.isBack) return { name: 'back', text: `Jour ${day.value}, ${clock.value}.`, action: 'Reprendre', icon: 'play', run: () => game.togglePause(), close: () => (game.ui.isBack = false) }
   if (isUpdateReady.value && !isUpdatePostponed.value) return { name: 'update', text: 'Nouvelle version.', action: 'Mettre à jour', run: applyUpdate, close: () => (isUpdatePostponed.value = true) }
-  if (isPlaying && !settings.isStaffNewsRead) return { name: 'news', text: STAFF_NEWS, action: 'Compris', run: () => (settings.isStaffNewsRead = true) }
+  if (isPlaying && !settings.isStaffPayNewsRead) return { name: 'news', text: STAFF_NEWS, action: 'Voir', run: () => (forgetNews(), openStaff()), close: forgetNews }
   return undefined
 })
 </script>

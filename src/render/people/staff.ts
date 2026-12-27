@@ -14,17 +14,19 @@ const TRAY_DISTANCE_PX = 15
 /** Between two places further apart than this, there are stairs. */
 export const SAME_FLOOR_PX = 10
 export const STROLL_PX_PER_SECOND = 40
+/** Walk to a place after coming in. */
+export const ENTER_PX_PER_SECOND = 150
 
-/** A gesture that only people of the right trade know, for the places where the spot itself does not tell. */
-const TRADES: Partial<Record<PlacedRoom['type'], string>> = { security: 'openArms', spa: 'sweep' }
 /** Another gesture that tells the trade: cooks can serve too, but not at a counter. */
 const TRADE_OF: Record<string, string> = { idleFront: 'openArms', serve: 'till' }
 
 /** Nobody of the staff plays at the opera: these have dark clothes, and are not dressed for a trade. */
 export const MUSICIANS = ['greenSuit', 'executive2', 'executive4', 'executive7', 'executive8', 'executive9', 'redStole', 'artist2']
 
-/** Exists on screen only. */
+/** Somebody at a place of the team of a room. */
 export interface StaffMember {
+  /** Missing for those who exist on screen only. */
+  person?: number
   body: Body
   spot: Spot
   /** In the room, in art pixels. */
@@ -32,31 +34,42 @@ export interface StaffMember {
   y: number
   /** -1 or 1 while walking. */
   direction: number
+  isComingIn: boolean
+  /** Everybody has their own rhythm. */
+  seed: number
   round: number
   /** Away from their place, until this time. */
   visit: { x: number; until: number; hasTray: boolean } | undefined
 }
 
-/** One person per place, of the right trade, whom nobody nearby looks like. A twin next door is better than a cook at the reception. */
-export function hireStaff({ type }: PlacedRoom, spots: readonly Spot[], candidates: readonly Body[], nearby: readonly Body[], start: number): StaffMember[] {
-  const team = new Set<Body>()
-  return spots.flatMap((spot, index) => {
-    const trade = TRADES[type] ?? TRADE_OF[spot.activities[0]] ?? spot.activities[0]
-    const inOrder = candidates.map((_, step) => candidates[(start + index + step) % candidates.length])
-    const skilled = inOrder.filter(({ gestures }) => gestures.has(trade))
-    const isNew = (each: Body) => !team.has(each) && !nearby.includes(each)
-    const expert = skilled.find((each) => isNew(each) && each.gestures.has(spot.activities[0]))
-    const body = expert ?? skilled.find(isNew) ?? skilled.find((each) => !team.has(each)) ?? inOrder.find((each) => !team.has(each)) ?? inOrder[0]
-    if (!body) return []
-    team.add(body)
-    return [{ body, spot, x: spot.x, y: spot.y, direction: 0, round: -1, visit: undefined }]
+export const isSkilled = ({ gestures }: Body, { activities: [first] }: Spot): boolean => gestures.has(TRADE_OF[first] ?? first)
+
+/** Of the right trade, and whom nobody nearby looks like. A twin next door is better than a cook at the reception. */
+export function chooseBody(spot: Spot, candidates: readonly Body[], team: readonly Body[], nearby: readonly Body[], start: number): Body | undefined {
+  const inOrder = candidates.map((_, step) => candidates[(start + step) % candidates.length])
+  const skilled = inOrder.filter((each) => isSkilled(each, spot))
+  const isNew = (each: Body) => !team.includes(each) && !nearby.includes(each)
+  const expert = skilled.find((each) => isNew(each) && each.gestures.has(spot.activities[0]))
+  return expert ?? skilled.find(isNew) ?? skilled.find((each) => !team.includes(each)) ?? inOrder.find((each) => !team.includes(each)) ?? inOrder[0]
+}
+
+export const memberAt = (spot: Spot, body: Body, seed: number): StaffMember =>
+  ({ body, spot, x: spot.x, y: spot.y, direction: 0, isComingIn: false, seed, round: -1, visit: undefined })
+
+/** One person per place, on screen only. */
+export function hireStaff(spots: readonly Spot[], candidates: readonly Body[], nearby: readonly Body[], start: number): StaffMember[] {
+  const members: StaffMember[] = []
+  spots.forEach((spot, index) => {
+    const body = chooseBody(spot, candidates, members.map((member) => member.body), nearby, start + index)
+    if (body) members.push(memberAt(spot, body, start + index))
   })
+  return members
 }
 
 /** Two of them change places, a waiter goes to a table, the others take a few steps. `guests`: where visitors are. */
-export function moveStaff(team: readonly StaffMember[], { id, width }: PlacedRoom, clock: number, step: number, guests: () => readonly number[]): void {
-  team.forEach((member, index) => {
-    const phase = hash(id, 40 + index)
+export function moveStaff(team: readonly StaffMember[], { id, width }: PlacedRoom, clock: number, seconds: number, guests: () => readonly number[]): void {
+  for (const member of team) {
+    const phase = hash(id, member.seed)
     const round = Math.floor((clock + (phase % ROUND_MS)) / ROUND_MS)
     if (member.round !== round) {
       const isFirst = member.round === -1
@@ -64,15 +77,16 @@ export function moveStaff(team: readonly StaffMember[], { id, width }: PlacedRoo
       if (!isFirst && !member.visit && hash(phase, round) % 2 === 0) startRound(member, team, hash(phase, round + 1), clock, width, guests)
     }
     if (member.visit && clock > member.visit.until) member.visit = undefined
-    walk(member, step)
-  })
+    walk(member, (member.isComingIn ? ENTER_PX_PER_SECOND : STROLL_PX_PER_SECOND) * seconds)
+  }
 }
 
 function startRound(member: StaffMember, team: readonly StaffMember[], choice: number, clock: number, roomWidth: number, guests: () => readonly number[]): void {
   const { body, spot } = member
   if (postureOf(spot.activities[0]) === 'seated') return
   const canReplace = (one: StaffMember, other: StaffMember) => one.spot.activities.some((activity) => other.body.gestures.has(activity))
-  const partner = team.find((other) => other !== member && !other.visit && Math.abs(other.spot.y - spot.y) <= SAME_FLOOR_PX && other.spot.plane === spot.plane
+  const isEmployee = ({ person }: StaffMember) => person !== undefined
+  const partner = team.find((other) => other !== member && isEmployee(other) === isEmployee(member) && !other.visit && Math.abs(other.spot.y - spot.y) <= SAME_FLOOR_PX && other.spot.plane === spot.plane
     && postureOf(other.spot.activities[0]) !== 'seated' && canReplace(member, other) && canReplace(other, member))
   if (partner) {
     member.spot = partner.spot
@@ -100,6 +114,7 @@ function walk(member: StaffMember, step: number): void {
     member.x = target
     member.y = member.spot.y
     member.direction = 0
+    member.isComingIn = false
     return
   }
   member.direction = Math.sign(distance)

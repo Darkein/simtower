@@ -31,7 +31,7 @@ const SHADE = '#1c0a2a'
 
 /** What most objects are made of. */
 const OBJECT_COLORS: Palette = {
-  C: '#fff6e6', c: '#c9b99e', M: '#c9c2b4', m: '#8d877c', K: LEATHER, B: '#fff8ea', b: '#d0c2a4', R: '#a81c34', X: '#23877a', x: '#14574f',
+  C: '#fff6e6', c: '#c9b99e', M: '#c9c2b4', m: '#8d877c', K: LEATHER, B: '#fff8ea', b: '#d0c2a4', R: '#a81c34',
   O: '#3a241c', W: '#fff8ea', w: '#cbbd9e', A: '#c8402c', a: '#7a2018', 7: '#d9a860', 8: '#9a6c34', 9: '#f0cc94',
 }
 

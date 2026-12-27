@@ -4,6 +4,7 @@ import type { Price } from '../data/balance.ts'
 import { FIGURES, type FigureName } from '../data/figures.ts'
 import type { PlaceId } from '../data/places.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
+import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
 import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
@@ -75,9 +76,73 @@ export interface BuildingView {
   slabs: { start: number; end: number }[]
 }
 
+/** What weighs on the morale of a trade, on average. */
+export interface MoraleFactor {
+  cause: 'pay' | 'load' | 'waits' | 'breakRoom' | 'unpaid'
+  points: number
+}
+
+export interface TradeView {
+  trade: Trade
+  /** People hired, out of so many posts. */
+  hired: number
+  posts: number
+  morale: number
+  /** Where the morale goes with the pay chosen for the next morning and the conditions of today. */
+  expectedMorale: number
+  /** The heaviest first; none of them is zero. */
+  factors: MoraleFactor[]
+  /** Chosen by the player, in force from the next morning when `isPayNew`. */
+  pay: Pay
+  isPayNew: boolean
+  /** What the trade costs in a day at each level. */
+  wages: Record<Pay, number>
+  /** Days before the pay may go down again, 0 when it may. */
+  payLockDays: number
+  conflict?: { kind: 'notice' | 'strike'; from: number; until: number }
+}
+
+export interface StaffView {
+  /** Only the trades that have a post. */
+  trades: TradeView[]
+  employees: number
+  /** Wages of a day at the pays in force. */
+  payroll: number
+  /** Average of everybody, or 0 without anybody. */
+  morale: number
+  withoutBreakRoom: number
+  areWagesUnpaid: boolean
+}
+
+/** The desk of a hall on the ground floor. */
+export interface ReceptionView {
+  room: number
+  /** People in the queue, and how long the next one would wait. */
+  waiting: number
+  waitMinutes: number
+  perMinute: number
+  /** What the team can receive in a day, and what came. */
+  perDay: number
+  receivedToday: number
+  receivedYesterday: number
+  leftToday: number
+}
+
 export interface CrewView {
+  job: Job
+  /** People hired, out of `posts`. */
   size: number
-  /** Rooms cleaned, or repairs done. */
+  posts: number
+  /** Only where the player chooses the number of posts. */
+  limits?: { min: number; max: number }
+  /** In the order in which they are filled. */
+  shifts: (Shift & { hired: number; present: number })[]
+  /** Until the first one comes in, a new room waits for its team. */
+  isAwaited: boolean
+  /** Before the empty posts are filled. */
+  hiringHours?: number
+  isOnStrike: boolean
+  /** Rooms cleaned, repairs done, visitors received. */
   jobsToday: number
   jobsYesterday: number
   /** Share of their time spent on trips since yesterday, queues included. Missing until they have worked. */
@@ -88,11 +153,20 @@ export interface CrewView {
 export interface BreakdownView {
   kind: Breakdown['kind']
   repair: RepairState
-  minutesLeft: number
+  contractor: ContractorView
 }
 
-/** `repair` only for the incidents that a technician can end: a leak, a power cut, a broken car, until the player pays. */
-export type RequestView = Request & { repair?: RepairState }
+/** Somebody from outside. The price rises with the calls of the last days. */
+export interface ContractorView {
+  price: number
+  /** Calls of the last days, this one not included. */
+  recentCalls: number
+  /** When they come, once called. */
+  arrivesAt?: number
+}
+
+/** `repair` for the incidents that a member of the staff can end; `contractor` for those that somebody from outside can: a leak, a power cut, a broken car. */
+export type RequestView = Request & { repair?: RepairState; contractor?: ContractorView }
 
 export interface RoomDetail {
   kind: 'room'
@@ -109,13 +183,18 @@ export interface RoomDetail {
   clientsYesterday: number
   /** Only where clients come. Those on their way have their seat already: the room may look half empty. */
   seats?: number
+  /** With the whole team; `seats` counts what those present can serve. */
+  usualSeats?: number
   takenSeats: number
   clientsOnTheWay: number
   /** Clients who found no free seat. */
   refusedToday: number
   refusedYesterday: number
-  /** Only in the rooms of the staff, once hired. */
+  /** Only in the rooms that have a team. */
   crew?: CrewView
+  reception?: ReceptionView
+  /** Missing where nothing wears out. */
+  wear?: number
   breakdown?: BreakdownView
   revenueToday: number
   revenueYesterday: number
@@ -134,6 +213,7 @@ export interface ShaftDetail {
   top: number
   cars: number
   brokenCars: number
+  wear: number
   skippedFloors: number[]
   priorities: Priorities
   /** Average minutes per time slot, for the last full day. */
@@ -188,13 +268,17 @@ export interface GameStatus {
   averageMood: { public: Public; mood: number; count: number }[]
   averageWait: number
   detail: Detail | undefined
-  /** One byte per room id, made of RoomFlag. */
-  roomLooks: Uint8Array
+  /** One number per room id, made of RoomFlag. */
+  roomLooks: Uint16Array
   /** One byte per room id, from 0 to 100, or NO_MOOD. */
   roomMoods: Uint8Array
   /** One byte per room id: 0 no data, 1 good, 2 average, 3 bad. */
   overlayLevels: Uint8Array
   brokenCars: number[]
+  staff: StaffView
+  receptions: ReceptionView[]
+  /** Those who stand in the entrance hall with their signs, by day. */
+  pickets: { job: Job; count: number }[]
   events: GameEvent[]
 }
 
@@ -247,9 +331,9 @@ export class Snapshot {
   }
 }
 
-/** The kind is the public, then one value for each named figure, then the two trades of the staff. */
-export const CLEANER_KIND = PUBLICS.length + FIGURES.length
-export const TECHNICIAN_KIND = CLEANER_KIND + 1
+/** The kind is the public, then one value for each named figure, then one for each job of the staff. */
+export const STAFF_KIND = PUBLICS.length + FIGURES.length
+export const kindOfJob = (job: Job) => STAFF_KIND + JOBS.indexOf(job)
 export const packLook = (state: number, kind: number, patience: number) => state | (kind << 3) | (patience << 8)
 export const lookState = (look: number) => look & 7
 export const lookKind = (look: number) => (look >> 3) & 31
@@ -264,6 +348,8 @@ export const RoomFlag = {
   /** An agent is at work in the room now. */
   Cleaning: 32,
   Repairing: 64,
-  /** A small breakdown, and no technician in the tower. */
+  /** A small breakdown, no technician in the tower, and no contractor on the way. */
   Neglected: 128,
+  /** Open hours, and nobody or not half of the team for an hour. With Closed when nobody is there. */
+  Understaffed: 256,
 } as const

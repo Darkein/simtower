@@ -20,7 +20,7 @@
 ## Rooms
 
 - `isBasement`: painted without window, for floors below ground. Rooms that can stand anywhere have both kinds.
-- `scheme`: hotel decor (4), wallpaper (5), and for `hall` the place: 0 city, 1 sea, 2 mountain. `hall` plan 0 is for the 15th floor and above, plan 1 for the ground floor.
+- `scheme`: hotel decor (4), wallpaper (5), and for `hall` the place: 0 city, 1 sea, 2 mountain. `hall` plan 0 is for the 15th floor and above, without reception, plan 1 for the ground floor. There, keep the floor free from x 168 to 264: the queue of the reception stands there.
 - To fade between lit and unlit, or between day and night, put the picture that goes away on top and fade only that one: the holes of an unlit room are always inside those of the lit one.
 - `café` and `parking` have letters: do not mirror them. Every other room can be mirrored, with its spots.
-- Spots whose name starts with `staff` are for the staff that the display adds. In `janitor` and `technical` rooms the real agents take ordinary spots. Those that start with `child` are for children. Plane 0 is behind counters and tables, 2 in front of everything.
+- Spots whose name starts with `staff` are for the team of the room, the most telling one first. In `janitor`, `technical` and `breakRoom` the staff takes ordinary spots. Those that start with `picket`, in the hall of the ground floor, are for a strike. Those that start with `child` are for children. Plane 0 is behind counters and tables, 2 in front of everything.

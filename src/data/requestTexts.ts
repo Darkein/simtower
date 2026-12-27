@@ -3,7 +3,7 @@ import { atFloor, floorName, ofFloor, theFloor } from './texts.ts'
 
 interface RequestText {
   title: string
-  /** {amount}, {rating}, {room}, {public}, {floor}, {theFloor}, {atFloor} and {ofFloor} are replaced by the details of the request. */
+  /** {amount}, {rating}, {room}, {public}, {people}, {when}, {stopped}, {floor}, {theFloor}, {atFloor} and {ofFloor} are replaced by the details of the request. */
   body: string
   accept?: string
   decline?: string
@@ -44,14 +44,17 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
   artistGarden: { title: 'De la lumière et des feuilles', body: 'Les artistes rêvent d’un jardin à {amount} étages au plus {ofFloor}.' },
   artistCafe: { title: 'Refaire le monde', body: 'Les artistes rêvent d’un café à {amount} étages au plus {ofFloor}.' },
 
-  brokenCar: { title: 'Panne d’ascenseur', body: 'Une cabine est bloquée. Sans dépannage, elle repart toute seule plus tard.', accept: 'Dépanner' },
-  waterLeak: { title: 'Fuite d’eau', body: '{room}, {floor} : de l’eau partout. La pièce ferme.', accept: 'Appeler le plombier' },
-  powerCut: { title: 'Coupure de courant', body: 'Plus une lampe {atFloor}. Tout y est fermé jusqu’au retour du courant.', accept: 'Appeler l’électricien' },
-  noiseComplaint: { title: 'Tapage', body: "Un voisin bruyant dérange tout {theFloor}.", accept: 'Régler le problème' },
-  lateDelivery: { title: 'Livraison en retard', body: "{room}, {floor} : les rayons sont vides. La pièce rouvre au passage du camion.", accept: 'Envoyer un coursier' },
-  inspection: { title: 'Inspection d’hygiène', body: '{room}, {floor} : l’inspectrice a trouvé une miette. La pièce rouvre après le nettoyage.', accept: 'Nettoyer tout de suite' },
-  crowd: { title: 'Affluence imprévue', body: "Une vidéo a fait le tour du monde : {amount} curieux arrivent {atFloor}. Tout le monde râle.", accept: 'Renforcer l’accueil' },
-  lostItem: { title: 'Objet perdu', body: 'Le chat de la tour a disparu. {public} : le moral est en berne.', accept: 'Lancer les recherches' },
+  brokenCar: { title: 'Panne d’ascenseur', body: 'Une cabine est bloquée. Elle ne repart qu’une fois réparée.' },
+  waterLeak: { title: 'Fuite d’eau', body: '{room}, {floor} : de l’eau partout. La pièce ferme jusqu’à la réparation.' },
+  powerCut: { title: 'Coupure de courant', body: 'Plus une lampe {atFloor}. Tout y est fermé jusqu’à la réparation.' },
+  noiseComplaint: { title: 'Tapage', body: 'À force de bruit, une dispute a éclaté : {theFloor} entier s’en plaint.' },
+  lateDelivery: { title: 'Livraison en retard', body: "{room}, {floor} : les rayons sont vides. La pièce rouvre au passage du camion." },
+  inspection: { title: 'Inspection d’hygiène', body: '{room}, {floor} : la cuisine était sale. La pièce ferme jusqu’au passage d’un agent d’entretien.' },
+  crowd: { title: 'Affluence imprévue', body: 'Hier, la file à l’accueil a fait parler d’elle : {amount} curieux arrivent {atFloor}. Tout le monde râle.' },
+  lostItem: { title: 'Objet perdu', body: 'Le chat de la tour a disparu. {public} : le moral est en berne.' },
+
+  strikeNotice: { title: 'Préavis de grève', body: 'Les {people} s’arrêtent {when}, pour 3 jours. {stopped}' },
+  strike: { title: 'Grève', body: 'Les {people} ont cessé le travail. {stopped}' },
 
   filmShoot: { title: 'Tournage de film', body: "Une équipe veut tourner un jour {atFloor}. Elle paie bien, mais fait du bruit.", accept: 'Accepter', decline: 'Refuser' },
   congress: { title: 'Congrès', body: "{amount} cadres viendraient demain matin {atFloor}, le plus haut occupé. Attention aux ascenseurs.", accept: 'Accepter', decline: 'Refuser' },
@@ -92,7 +95,7 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
 }
 
 /** The body of a request with its details, and « 1 boutique » rather than « 1 boutiques ». */
-export function requestBody(template: RequestTemplate, { floor, ...details }: { floor: number } & Record<'amount' | 'rating' | 'room' | 'public', string>): string {
+export function requestBody(template: RequestTemplate, { floor, ...details }: { floor: number } & Record<'amount' | 'rating' | 'room' | 'public' | 'people' | 'when' | 'stopped', string>): string {
   const words: Record<string, string> = { ...details, floor: floorName(floor).toLowerCase(), theFloor: theFloor(floor), atFloor: atFloor(floor), ofFloor: ofFloor(floor) }
   const text = REQUEST_TEXTS[template].body.replace(/\{(\w+)\}/g, (_, name: string) => words[name])
   const singular = text.replace(/(^|\s)1 (\p{L}+)s(?!\p{L})/gu, (_, before: string, noun: string) => `${before}1 ${noun}`)

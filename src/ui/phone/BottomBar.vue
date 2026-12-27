@@ -15,7 +15,7 @@ const toggle = (panel: 'build' | 'views' | 'requests') => game.openPanel(game.ui
     <SpeedKey />
     <button class="key" data-test="open-views" :aria-expanded="game.ui.panel === 'views'" @click="toggle('views')"><AppIcon name="views" :size="20" />Vues</button>
     <button class="button major" data-test="open-build" @click="toggle('build')"><AppIcon name="plus" :size="18" />Construire</button>
-    <button class="key" data-test="open-requests" :aria-label="`${countLabel}${placelessIncident ? ', dont un incident sans étage' : ''}`" @click="toggle('requests')">
+    <button class="key" data-test="open-requests" :aria-label="`${countLabel}${placelessIncident ? `, dont « ${placelessIncident} »` : ''}`" @click="toggle('requests')">
       <span class="count"><AppIcon name="requests" :size="20" /><DigitText v-if="cards.length > 0" :text="cards.length" :class="newMark" data-test="request-count" /><i v-if="placelessIncident" class="placeless">!</i></span>Demandes
     </button>
     <button class="key" data-test="open-menu" @click="game.ui.dialog = 'menu'"><AppIcon name="menu" :size="20" />Menu</button>

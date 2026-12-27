@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { ROOM_TYPES, SHAFTS, roomSpec } from '../../data/catalog.ts'
 import { WORKS_PERCENT } from '../../data/balance.ts'
-import { ROOM_TEXTS, SHAFT_NAMES } from '../../data/texts.ts'
+import { ROOM_TEXTS, SHAFT_NAMES, wageRiseText } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
@@ -15,7 +15,8 @@ import { closeStarMoment, starMoment } from './celebrations.ts'
 /** A star is worth a real moment: short, beside the game, closed with one touch. */
 const { game } = useUi()
 const { canChoosePolicy, openPolicies } = useOffers()
-const star = computed(() => starMoment.value ?? 1)
+const star = computed(() => starMoment.value?.star ?? 1)
+const moreWages = computed(() => starMoment.value?.moreWages ?? 0)
 const openings = computed(() => [
   ...ROOM_TYPES.filter((type) => roomSpec(type).star === star.value && !roomSpec(type).policy && roomSpec(type).use !== 'project').map((type) => ROOM_TEXTS[type].name),
   ...(SHAFTS.express.star === star.value ? [SHAFT_NAMES.express] : []),
@@ -49,6 +50,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', pressKey, { capture:
         <ul><li v-for="name in openings" :key="name"><AppIcon name="key" :size="18" />{{ name }}</li></ul>
       </template>
       <p class="second"><FineText :text="`Les travaux coûtent désormais ${worksRise} % de plus qu’au premier jour.`" /></p>
+      <p v-if="moreWages > 0" class="second" data-test="more-wages">{{ wageRiseText(moreWages) }}</p>
       <footer>
         <button class="button outlined" data-test="close-moment" @click="closeStarMoment">Continuer</button>
         <button v-if="canChoosePolicy" class="button strong" data-test="moment-policy" @click="choosePolicy">Choisir une politique</button>

@@ -1,8 +1,8 @@
 import { PLACE_IDS } from '../../../../src/data/places.ts'
-import { BRASS, BURGUNDY, COGNAC, COPPER, GREEN, MARBLE, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
+import { BRASS, BURGUNDY, COPPER, GREEN, MARBLE, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
 import { Surface } from '../../engine.ts'
 import { standInFront, type Designs } from '../design.ts'
-import { suitcase, asFurniture, plant } from '../furniture.ts'
+import { asFurniture, plant } from '../furniture.ts'
 import { bulb, globeLamp, glow, shine } from '../lamps.ts'
 import type { Scene } from '../scene.ts'
 import { boards, mouldedPanels, skirting, slabFloor, woodFloor } from '../surfaces.ts'
@@ -72,6 +72,14 @@ function hallBench(s: Scene, x: number, finish: HallFinish): void {
   })
 }
 
+/** Where the queue of the reception starts, against the glazed front. */
+function queueRope(s: Scene, finish: HallFinish): void {
+  asFurniture(s, (pixels) => {
+    for (const x of [241, 261]) pixels.rect(x, 38, 2, 15, BRASS.base).rect(x, 38, 1, 15, BRASS.rim).rect(x - 1, 37, 4, 2, BRASS.light).rect(x - 1, 53, 4, 1, BRASS.dark)
+    pixels.rect(243, 40, 3, 2, finish.bench.base).rect(246, 42, 4, 2, finish.bench.base).rect(250, 43, 4, 2, finish.bench.base).rect(254, 42, 4, 2, finish.bench.base).rect(258, 40, 3, 2, finish.bench.base)
+  })
+}
+
 const finishOf = (s: Scene) => FINISHES[s.seed % FINISHES.length]
 
 /** Halls of the 15th floor and above: a window, a bench, a lot of room to wait. */
@@ -92,11 +100,10 @@ function skyLobby(s: Scene): void {
   hallBench(s, 198, finish)
   plant(s, 256, 55, 38, 'palm', finish.pot)
   plant(s, 194, 54, 34, 'olive', finish.pot)
-  standInFront(s)
-  receptionDesk(s, finish)
+  plant(s, 296, 55, 26, 'olive', finish.pot)
 }
 
-/** Ground floor: a revolving door on the street, letter boxes and luggage. */
+/** Ground floor: a revolving door on the street, letter boxes, and the reception with room for its queue. */
 function streetLobby(s: Scene): void {
   const { pixels } = s
   const finish = finishOf(s)
@@ -121,10 +128,9 @@ function streetLobby(s: Scene): void {
   glow(s, 140, 14, 26, 26, { strength: 0.4 })
   reception(s, finish)
   plant(s, 165, 55, 36, 'olive', finish.pot)
-  plant(s, 252, 55, 30, 'palm', finish.pot)
+  queueRope(s, finish)
   standInFront(s)
   receptionDesk(s, finish)
-  if (!s.isEmpty) suitcase(s, 246, 58, COGNAC)
 }
 
 export const HALL: Designs = {

@@ -2,6 +2,7 @@ import type { Price } from '../data/balance.ts'
 import type { RoomType, ShaftKind } from '../data/catalog.ts'
 import type { Sight } from '../data/guide.ts'
 import type { PolicyId } from '../data/policies.ts'
+import type { Pay, Trade } from '../data/staff.ts'
 
 export type Priority = 'up' | 'down' | 'balanced'
 export type Priorities = [Priority, Priority, Priority, Priority]
@@ -25,6 +26,11 @@ export type Command =
   | { type: 'undo' }
   | { type: 'setPrice'; room: number; price: Price }
   | { type: 'takeLoan' }
+  /** From the next morning. */
+  | { type: 'setPay'; trade: Trade; pay: Pay }
+  | { type: 'setTeam'; room: number; size: number }
+  /** Somebody from outside comes to repair what is broken in this room, or in this elevator. */
+  | { type: 'callContractor'; target: Target }
   | { type: 'choosePolicy'; policy: PolicyId }
   | { type: 'answerRequest'; request: number; accept: boolean }
   | { type: 'guide'; action: GuideAction }

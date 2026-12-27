@@ -210,3 +210,25 @@ Limites connues :
 - Aucun essai sur un vrai téléphone ni sur un vrai écran à 120 Hz. Si un appareil n'arrive pas à calculer 24 pas par seconde à ×6, les mouvements restent irréguliers.
 - À la sortie d'une pause en ×1, un quart de seconde passe avant le premier mouvement.
 - Sur une tablette en 1366 × 1024, quatre sortes de problèmes à la fois ne montrent plus que leur signe, dans des touches de moins de 44 px de large.
+
+## Quatrièmes retours : employés, hall et difficulté (28 décembre 2026)
+
+Demandes et règles dans [RETOURS-4.md](RETOURS-4.md), décisions dans [DECISIONS.md](DECISIONS.md). Neuf lots développés en parallèle, 31 défauts confirmés en relecture, puis trois contrôles indépendants ; les défauts importants sont corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 342 réussis |
+| Parties dans Chrome | Les 12 essais, sur ordinateur et téléphone simulé : réussis |
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage, 423 parties de robots | Tous les critères tenus. Joueur appliqué : fin entre les jours 133 et 166, sans grève |
+| Payer pour tout régler | Fin 20 à 37 % plus tard, contre 5 à 8 % avant |
+| Paie basse pour tous | 12 à 26 grèves en 150 jours, jamais plus de 3★ |
+| Tour 5★ réelle | 4,4 ms au plus sur ordinateur, 4,1 ms au plus au téléphone, processeur ralenti 4 fois (limite 8) |
+
+Limites connues :
+
+- La 1re étoile reste calme pour un joueur appliqué.
+- Une grande tour ancienne n'a qu'un hall : elle en demande un deuxième après 6 jours calmes, sinon la note baisse et l'accueil fait grève.
+- À la mer, la file du premier jour peut atteindre 31 minutes et faire repartir une dizaine de visiteurs.
+- Construire un local puis le démolir peut annuler un préavis, contre la moitié de son prix.
+- Aucun essai sur un vrai téléphone.

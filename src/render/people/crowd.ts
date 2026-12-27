@@ -1,10 +1,10 @@
 import type { Texture } from 'pixi.js'
 import { PUBLICS, SHAFTS, type Public } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
-import { isStaffRoom } from '../../sim/building.ts'
+import { JOBS, TEAMS, type Job } from '../../data/staff.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
 import {
-  CLEANER_KIND, MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
+  MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, STAFF_KIND, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
 } from '../../worker/protocol.ts'
 import type { Body, Gesture, TowerAtlas } from '../atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Spot } from '../atlas/types.ts'
@@ -16,17 +16,20 @@ import { isAsleep, type VisibleArea } from '../roomsView.ts'
 import { Casting } from './casting.ts'
 import { PersonLight, faded } from './light.ts'
 import { gesturesFor, postureOf } from './postures.ts'
-import { MUSICIANS, SAME_FLOOR_PX, STROLL_PX_PER_SECOND, gestureOfStaff, hireStaff, moveStaff, type StaffMember } from './staff.ts'
+import {
+  ENTER_PX_PER_SECOND, MUSICIANS, SAME_FLOOR_PX, STROLL_PX_PER_SECOND, chooseBody, gestureOfStaff, hireStaff, isSkilled, memberAt, moveStaff, type StaffMember,
+} from './staff.ts'
 
 const UNIT_PX = CELL_PX / UNITS_PER_CELL
 const NOBODY = -1
 const NOWHERE = -1
 /** In a room that has no free place left. */
 const NO_SPOT = -2
+/** At a place of the team: `RoomPlaces.staff` tells which one. */
+const AT_POST = -3
 const NUMBER_HEIGHT_PX = 20
 const MARGIN_PX = 40
-/** Walk to a place after coming in, and catching up with the simulation in corridors. */
-const ENTER_PX_PER_SECOND = 150
+/** Catching up with the simulation in corridors. */
 const CATCH_UP_PX_PER_TICK = 200
 /** Further than this, people appear at their place instead of walking there. */
 const LONGEST_WALK_PX = 420
@@ -48,6 +51,13 @@ const CHILD_BESIDE_PX = 8
 const QUEUE_STEP_PX = 17
 const QUEUE_FIRST_PX = 14
 const QUEUE_PLACES_PER_SIDE = 9
+/** From the left of an entrance hall: the simulation puts there everybody after the sixth, and only their number is shown. */
+const LINE_END_PX = 160
+const LINE_NUMBER_PX = 132
+/** On the floor in front of the desk: lower, shoes would be over the slab. */
+const LINE_Y_PX = 57
+/** The people who wait for an elevator leave these cells of an entrance hall to the line and to the desk. */
+const LINE_CELLS = { from: 4, to: 10 }
 const RIDER_STEP_PX = 17
 const CAR_MARGIN_PX = 12
 /** At the edge of a room of several floors, people vanish over this distance: its upper levels have no floor. */
@@ -59,6 +69,7 @@ const NUMBER_ROOM_PX = 46
 
 /** Beginnings of the names of the spots that are not for everybody. */
 const STAFF_SPOT = 'staff'
+const PICKET_SPOT = 'picket'
 const CHILD_SPOT = 'child'
 const STAGE_SPOTS = ['actor', 'singer']
 const WALK = ['walk']
@@ -66,14 +77,18 @@ const STANDING = ['idle', 'calm', 'idleFront']
 const RIDING = ['idle', 'calm', 'idleFront', 'phone', 'checkWatch']
 /** By patience. */
 const WAITING = [['calm', 'idle', 'phone', 'talk', 'listen', 'idleFront'], ['checkWatch', 'checkWatch', 'tired'], ['openArms', 'angry', 'openArms']]
-/** Of the cleaners, then of the technicians. */
-const AT_WORK = [['sweep'], ['repair', 'repairHigh']]
+/** Away from their own room. */
+const AT_WORK: Partial<Record<Job, string[]>> = { cleaner: ['sweep'], technician: ['repair', 'repairHigh'], guard: ['openArms', 'talk', 'calm'] }
 const AT_SHAFT = ['repair']
 /** So much of a technician stands in the opening of a broken elevator. */
 const REPAIR_REACH_PX = 6
 const CHILD_WALK = ['trot']
 const CHILD_WAIT = ['wait']
 const FAMILY = PUBLICS.indexOf('family')
+/** The only one who stays in an entrance hall without waiting there. */
+const ODETTE_KIND = PUBLICS.length + FIGURES.indexOf('odette')
+/** At the desks and on the floors of the rooms without a team of their own. */
+const DECOR_JOBS: readonly Job[] = ['guard', 'receptionist', 'server', 'clerk']
 
 /** In a room where people are well, or not, some show it: moods go from 0 to 100. */
 const HAPPY_FROM = 80
@@ -119,6 +134,7 @@ interface RoomPlaces {
   order: number[]
   /** Spots for children, in the same order. */
   childOrder: number[]
+  /** The employees who are there, and those who exist on screen only. */
   staff: StaffMember[]
   /** Person on each spot; on those for children, the parent. */
   taken: Int32Array
@@ -154,7 +170,8 @@ export class Crowd {
   private readonly adults: Casting
   private readonly children: Casting
   private readonly hasChildren: boolean
-  private readonly staff: Body[]
+  private readonly bodiesOf: (group: string) => Body[]
+  private readonly decor: Body[]
   private readonly artists: Body[]
   private readonly musicians: Body[]
   private readonly light = new PersonLight()
@@ -166,6 +183,11 @@ export class Crowd {
   private shaftAt: (ShaftView | undefined)[] = []
   private readonly queuePlaces = new Map<string, QueuePlaces>()
   private riders = new Map<number, number[]>()
+  /** The hall where strikers stand, and how they look. */
+  private entrance = NOWHERE
+  private strikers: Body[] = []
+  /** By entrance hall: people of the line who are not drawn. */
+  private readonly lineExtras = new Map<number, number>()
   private clock = 0
   private tick = 0
 
@@ -200,19 +222,20 @@ export class Crowd {
   /** Counts the snapshots read. */
   private reading = 0
   private moods: Uint8Array = new Uint8Array(0)
-  private flags: Uint8Array = new Uint8Array(0)
+  private flags: Uint16Array = new Uint16Array(0)
 
   constructor({ bodies }: TowerAtlas) {
     const adultsOf = (group: string) => bodies.filter(({ art }) => art.group === group && !art.isChild)
     const children = bodies.filter(({ art }) => art.isChild)
-    const groups = [...PUBLICS, ...FIGURES, 'cleaner', 'technician'].map((group) => {
+    const groups = [...PUBLICS, ...FIGURES, ...JOBS].map((group) => {
       const own = adultsOf(group)
       return own.length > 0 ? own : adultsOf('retiree')
     })
     this.adults = new Casting(bodies, groups, bodies.filter(({ art }) => !art.isChild && PUBLICS.includes(art.group as Public)))
     this.children = new Casting(bodies, [children], [])
     this.hasChildren = children.length > 0
-    this.staff = adultsOf('staff')
+    this.bodiesOf = adultsOf
+    this.decor = DECOR_JOBS.flatMap(adultsOf)
     this.artists = adultsOf('artist')
     this.musicians = bodies.filter(({ art }) => MUSICIANS.includes(art.id))
   }
@@ -224,13 +247,19 @@ export class Crowd {
     this.roomOf = new Int32Array(0)
     this.queueOf = []
     this.moods = new Uint8Array(0)
-    this.flags = new Uint8Array(0)
+    this.flags = new Uint16Array(0)
+    this.strikers = []
   }
 
   /** The mood of a room shows in the posture of some of its people. A closed room hides them. */
-  showStatus({ roomMoods, roomLooks }: GameStatus): void {
+  showStatus({ roomMoods, roomLooks, pickets }: GameStatus): void {
     this.moods = roomMoods
     this.flags = roomLooks
+    // One of each job first: there is room for a few only.
+    this.strikers = pickets.flatMap(({ job, count }) => Array.from({ length: count }, (_, rank) => ({ job, rank }))).sort((a, b) => a.rank - b.rank).flatMap(({ job, rank }) => {
+      const bodies = this.bodiesOf(job)
+      return bodies[rank % bodies.length] ?? []
+    })
   }
 
   private isClosed(room: number): boolean {
@@ -252,6 +281,7 @@ export class Crowd {
       this.places.set(room.id, places)
       for (let level = room.level; level < room.level + room.levels; level++) this.roomAt.fill(places, this.cellIndex(room.cell, level), this.cellIndex(room.cell + room.cells, level))
     }
+    this.entrance = rooms.find(isEntrance)?.id ?? NOWHERE
     this.introduceNeighbours()
     this.placeQueues(view)
     this.mustReadAll = true
@@ -271,12 +301,12 @@ export class Crowd {
       const ends = Array.from({ length: cells }, (_, index) => [this.cellIndex(cell + index, level - 1), this.cellIndex(cell + index, level + levels)]).flat()
       places.beside = others(places, sides)
       places.around = others(places, ends.filter((index) => index >= 0 && index < this.roomAt.length))
-      if (places.staff.length > 0) continue
-      const spots = places.spots.filter(({ name }) => name.startsWith(STAFF_SPOT))
+      if (places.staff.some(({ person }) => person === undefined)) continue
+      const spots = TEAMS[places.room.type] ? [] : places.spots.filter(({ name }) => name.startsWith(STAFF_SPOT))
       const stage = places.spots.filter(({ name }) => STAGE_SPOTS.some((start) => name.startsWith(start)))
       const nearby = places.beside.flatMap(({ staff }) => staff.map(({ body }) => body))
-      const team = hireStaff(places.room, spots, places.room.type === 'opera' ? this.musicians : this.staff, nearby, hash(id, 7))
-      places.staff = [...team, ...hireStaff(places.room, stage, this.artists, [...nearby, ...team.map(({ body }) => body)], hash(id, 9))]
+      const team = hireStaff(spots, places.room.type === 'opera' ? this.musicians : this.decor, nearby, hash(id, 7))
+      places.staff.push(...team, ...hireStaff(stage, this.artists, [...nearby, ...team.map(({ body }) => body)], hash(id, 9)))
     }
     for (const places of this.places.values()) places.around.push(...places.beside.flatMap(({ beside }) => beside))
   }
@@ -291,7 +321,7 @@ export class Crowd {
     const startsWith = (index: number, start: string) => spots[index].name.startsWith(start)
     return {
       room, spots, staff: [], taken: new Int32Array(spots.length).fill(NOBODY), beside: [], around: [], extra: 0, freedAt: 0, isAsleep: false, version: 0,
-      order: inOrder.filter((index) => ![STAFF_SPOT, CHILD_SPOT, ...STAGE_SPOTS].some((start) => startsWith(index, start))),
+      order: inOrder.filter((index) => ![STAFF_SPOT, PICKET_SPOT, CHILD_SPOT, ...STAGE_SPOTS].some((start) => startsWith(index, start))),
       childOrder: inOrder.filter((index) => startsWith(index, CHILD_SPOT)),
     }
   }
@@ -301,13 +331,16 @@ export class Crowd {
     const known = new Map(this.queuePlaces)
     this.queuePlaces.clear()
     const sorted = [...shafts].sort((a, b) => a.x - b.x)
-    const tallRooms = [...this.places.values()].map(({ room }) => room).filter(({ levels }) => levels > 1)
+    const rooms = [...this.places.values()].map(({ room }) => room)
+    const tallRooms = rooms.filter(({ levels }) => levels > 1)
+    const entrances = rooms.filter(isEntrance)
     slabs.forEach(({ start, end }, level) => {
       const passing = sorted.filter((shaft) => level >= shaft.bottom && level <= shaft.top)
       const here = passing.filter((shaft) => shaft.served[level])
       const obstacles = [
         ...passing.map(({ x, kind }) => ({ from: x, to: x + SHAFTS[kind].width })),
         ...tallRooms.filter((room) => level > room.level && level < room.level + room.levels).map(({ cell, cells }) => ({ from: cell, to: cell + cells })),
+        ...entrances.filter((room) => level === room.level).map(({ cell }) => ({ from: cell + LINE_CELLS.from, to: cell + LINE_CELLS.to })),
       ]
       let group: ShaftView[] = []
       here.forEach((shaft, index) => {
@@ -358,7 +391,8 @@ export class Crowd {
         continue
       }
       const index = this.cellIndex(Math.floor(xs[person] / UNITS_PER_CELL), Math.floor(ys[person] / Y_UNITS_PER_LEVEL))
-      const places = state === PersonState.InRoom && !this.workplaceAt(lookKind(look), index) ? this.roomAt[index] : undefined
+      const isSettling = state === PersonState.InRoom && !this.workplaceAt(lookKind(look), index) && !this.lineAt(lookKind(look), index)
+      const places = isSettling ? this.roomAt[index] : undefined
       const queue = state === PersonState.Waiting ? this.queueAt[index] : undefined
       // First, while `spotOf` still tells the seat in the car.
       if (state !== PersonState.Riding && this.carOf[person] !== NOWHERE) this.leaveCar(person)
@@ -373,8 +407,15 @@ export class Crowd {
 
   /** The room where somebody of the staff works: they take nobody's place there. */
   private workplaceAt(kind: number, index: number): PlacedRoom | undefined {
-    const room = kind >= CLEANER_KIND ? this.roomAt[index]?.room : undefined
-    return room && !isStaffRoom(room.type) ? room : undefined
+    const job = JOBS[kind - STAFF_KIND]
+    const room = AT_WORK[job] && this.roomAt[index]?.room
+    return room && room.type !== 'breakRoom' && TEAMS[room.type]?.job !== job ? room : undefined
+  }
+
+  /** The hall where somebody waits to be received: they take nobody's place there. */
+  private lineAt(kind: number, index: number): PlacedRoom | undefined {
+    const room = kind < STAFF_KIND && kind !== ODETTE_KIND ? this.roomAt[index]?.room : undefined
+    return room && isEntrance(room) ? room : undefined
   }
 
   private hasNews({ freedAt }: { freedAt: number }): boolean {
@@ -397,8 +438,9 @@ export class Crowd {
     this.adults.recast(person, kind, room, near, around)
   }
 
-  /** Only the first riders are seen. */
+  /** Only the first riders are seen. The staff keeps the look it has at work. */
   private dressRider(person: number, kind: number, riders: readonly number[]): void {
+    if (kind >= STAFF_KIND) return
     const seen = riders.slice(0, MOST_RIDERS_SHOWN)
     if (seen.includes(person)) this.adults.recast(person, kind, new Set(seen.filter((other) => other !== person && other !== NOBODY).map((other) => this.adults.current(other))))
   }
@@ -452,6 +494,7 @@ export class Crowd {
     const before = this.places.get(this.roomOf[person])
     if (before && this.versionOf[person] === before.version) {
       if (this.spotOf[person] === NO_SPOT) before.extra--
+      else if (this.spotOf[person] === AT_POST) this.leavePost(person, before)
       else before.freedAt = this.reading
       for (const spot of [this.spotOf[person], this.childSpotOf[person]]) if (before.taken[spot] === person) before.taken[spot] = NOBODY
     }
@@ -460,6 +503,7 @@ export class Crowd {
     this.roomOf[person] = places?.room.id ?? NOWHERE
     if (!places) return
     this.versionOf[person] = places.version
+    if (kind >= STAFF_KIND && this.takePost(person, kind, places)) return
     const spot = this.freeSpot(places, this.adults.of(person, kind))
     this.spotOf[person] = spot
     if (spot === NO_SPOT) {
@@ -469,7 +513,7 @@ export class Crowd {
     places.taken[spot] = person
     this.strollOf[person] = strollTurn(person, this.clock)
     this.isStrolling[person] = 0
-    this.dress(person, kind, places)
+    if (kind < STAFF_KIND || TEAMS[places.room.type]) this.dress(person, kind, places)
     if (places.isAsleep || !this.hasChild(person, kind)) return
     const childSpot = places.childOrder.find((index) => places.taken[index] === NOBODY)
     if (childSpot === undefined) return
@@ -477,6 +521,33 @@ export class Crowd {
     this.childSpotOf[person] = childSpot
     this.childX[person] = this.shownX[person]
     this.dressChild(person, places)
+  }
+
+  /** At the first free place of the team that suits their clothes. Nobody comes to the other rooms with such places: they have no team. */
+  private takePost(person: number, kind: number, { room, spots, staff, beside }: RoomPlaces): boolean {
+    const free = spots.filter((spot) => spot.name.startsWith(STAFF_SPOT) && !staff.some((member) => member.spot === spot))
+    if (free.length === 0) return false
+    const team = staff.map(({ body }) => body)
+    const own = this.adults.of(person, kind)
+    const suited = free.find((spot) => isSkilled(own, spot))
+    const spot = suited ?? free[0]
+    const nearby = beside.flatMap((other) => other.staff.map(({ body }) => body))
+    const other = suited && !team.includes(own) ? undefined : chooseBody(spot, this.bodiesOf(JOBS[kind - STAFF_KIND]), team, nearby, person)
+    const body = other && isSkilled(other, spot) && !team.includes(other) ? other : own
+    this.adults.wear(person, kind, body)
+    const member = { ...memberAt(spot, body, person), person }
+    const [x, y] = [this.shownX[person] - room.x, this.shownY[person] - room.y]
+    if (Math.abs(x - spot.x) <= LONGEST_WALK_PX && Math.abs(y - spot.y) <= LONGEST_STEP_UP_PX) Object.assign(member, { x, y, isComingIn: true })
+    staff.push(member)
+    this.spotOf[person] = AT_POST
+    return true
+  }
+
+  /** They walk out from where they are drawn. */
+  private leavePost(person: number, { room, staff }: RoomPlaces): void {
+    const [member] = staff.splice(staff.findIndex((other) => other.person === person), 1)
+    this.shownX[person] = room.x + member.x
+    this.shownY[person] = room.y + member.y
   }
 
   private hasChild(person: number, kind: number): boolean {
@@ -550,13 +621,17 @@ export class Crowd {
   draw(frame: CrowdFrame): void {
     for (const layer of frame.planes) layer.clear()
     this.visiblePeople = 0
+    this.lineExtras.clear()
     this.frame++
     if (this.view && this.roomOf.length > 0) {
       this.clock += frame.elapsed
       this.light.setNight(frame.night)
       for (const room of frame.visibleRooms) this.light.setRoom(room)
       this.drawPeople(frame)
-      for (const { id } of frame.visibleRooms) this.drawStaff(this.places.get(id), frame)
+      for (const { id } of frame.visibleRooms) {
+        this.drawStaff(this.places.get(id), frame)
+        if (id === this.entrance) this.drawPicket(this.places.get(id)!, frame)
+      }
       if (!frame.isReduced) {
         this.drawRoomExtras(frame)
         this.drawQueueExtras(frame)
@@ -602,22 +677,27 @@ export class Crowd {
       }
       const kind = lookKind(look)
       const body = this.adults.of(person, kind)
-      const isAtWork = kind >= CLEANER_KIND && state === PersonState.InRoom
-      const workplace = isAtWork ? this.workplaceAt(kind, this.cellIndex(Math.floor(currentX[person] / UNITS_PER_CELL), Math.floor(y / Y_UNITS_PER_LEVEL))) : undefined
+      if (state === PersonState.InRoom && this.roomOf[person] !== NOWHERE) {
+        this.drawInRoom(person, body, frame, enterStep)
+        continue
+      }
+      const index = this.cellIndex(Math.floor(currentX[person] / UNITS_PER_CELL), Math.floor(y / Y_UNITS_PER_LEVEL))
+      const workplace = state === PersonState.InRoom ? this.workplaceAt(kind, index) : undefined
       if (workplace || state === PersonState.Repairing) {
         this.drawAtWork(person, body, kind, x, floorY, workplace, frame)
         continue
       }
-      if (state === PersonState.InRoom) {
-        this.drawInRoom(person, body, frame, enterStep)
+      const child = this.hasChild(person, kind) ? this.children.of(person, 0) : undefined
+      const hall = state === PersonState.InRoom ? this.lineAt(kind, index) : undefined
+      if (hall) {
+        this.drawInLine(person, body, child, lookPatience(look), currentX[person] * UNIT_PX, hall, frame, catchUpStep)
         continue
       }
-      if (floorY - LEVEL_PX > bottom) {
+      if (state === PersonState.InRoom || floorY - LEVEL_PX > bottom) {
         this.shownX[person] = NaN
         continue
       }
       this.shownY[person] = floorY
-      const child = this.hasChild(person, kind) ? this.children.of(person, 0) : undefined
       if (state === PersonState.Waiting) this.drawWaiting(person, body, child, lookPatience(look), floorY, frame, catchUpStep)
       else if (state === PersonState.Riding) this.drawRiding(person, body, child, floorY, frame)
       else if (state === PersonState.Climbing) {
@@ -641,7 +721,7 @@ export class Crowd {
     this.shownY[person] = floorY
     const color = room && !this.isClosed(room.id) ? this.light.inRoom(room, x - room.x) : this.light.outside
     const facing = !room || hash(person, room.id) % 2 === 0 ? 1 : -1
-    this.drawBody(frame, 2, body, room ? AT_WORK[kind - CLEANER_KIND] : AT_SHAFT, person, this.shownX[person], floorY, facing, color, room?.id)
+    this.drawBody(frame, 2, body, room ? AT_WORK[JOBS[kind - STAFF_KIND]]! : AT_SHAFT, person, this.shownX[person], floorY, facing, color, room?.id)
   }
 
   /** Nobody is seen in front of the upper levels of a tall room. */
@@ -664,6 +744,7 @@ export class Crowd {
   }
 
   private drawInRoom(person: number, body: Body, frame: CrowdFrame, enterStep: number): void {
+    if (this.spotOf[person] === AT_POST) return
     const places = this.places.get(this.roomOf[person])
     if (!places || this.spotOf[person] === NO_SPOT || this.isClosed(places.room.id)) {
       this.shownX[person] = NaN
@@ -748,13 +829,24 @@ export class Crowd {
   }
 
   private drawStaff(places: RoomPlaces | undefined, frame: CrowdFrame): void {
-    if (!places || places.room.lamp < 0.5) return
+    if (!places || this.isClosed(places.room.id)) return
     const { room, staff } = places
-    if (frame.elapsed > 0) moveStaff(staff, room, this.clock, (STROLL_PX_PER_SECOND * frame.elapsed) / 1000, () => this.seatsTaken(places))
-    staff.forEach((member, index) => {
-      const person = room.id * 31 + index
-      const gesture = gestureOfStaff(member, hash(person, turnOf(person, this.clock, ACTIVITY_MS)))
-      this.drawGesture(frame, member.spot.plane, gesture, person, room.x + member.x, room.y + member.y, member.direction || member.spot.facing, this.light.inRoom(room, member.x))
+    if (frame.elapsed > 0) moveStaff(staff, room, this.clock, frame.hasMotion ? frame.elapsed / 1000 : Infinity, () => this.seatsTaken(places))
+    for (const member of staff) {
+      const { person, seed, spot, x, y, direction } = member
+      if (person === undefined && room.lamp < 0.5) continue
+      const gesture = gestureOfStaff(member, hash(seed, turnOf(seed, this.clock, ACTIVITY_MS)))
+      this.drawGesture(frame, spot.plane, gesture, seed, room.x + x, room.y + y, direction || spot.facing, this.light.inRoom(room, x))
+      if (person !== undefined) this.seenIn[person] = this.frame
+    }
+  }
+
+  /** Nobody is there in the simulation. */
+  private drawPicket({ room, spots }: RoomPlaces, frame: CrowdFrame): void {
+    if (this.isClosed(room.id)) return
+    spots.filter(({ name }) => name.startsWith(PICKET_SPOT)).slice(0, this.strikers.length).forEach(({ x, y, plane, facing, activities }, index) => {
+      const [gesture] = gesturesFor(this.strikers[index], activities)
+      this.drawGesture(frame, plane, gesture, index, room.x + x, room.y + y, facing, this.light.inRoom(room, x))
     })
   }
 
@@ -768,12 +860,27 @@ export class Crowd {
     if (!queue || place === NO_SPOT) return
     const side = place % 2 === 0 ? -1 : 1
     const distance = QUEUE_FIRST_PX + Math.floor(place / 2) * QUEUE_STEP_PX + (hash(place, queue.level) % 5)
-    const direction = this.moveTowards(person, side < 0 ? queue.left - distance : queue.right + distance, step)
+    this.drawInQueue(person, body, child, patience, side < 0 ? queue.left - distance : queue.right + distance, floorY, side, this.corridorColor(queue.level, this.shownX[person]), frame, step)
+  }
+
+  /** In front of the desk of an entrance hall, one behind the other. */
+  private drawInLine(person: number, body: Body, child: Body | undefined, patience: number, x: number, room: PlacedRoom, frame: CrowdFrame, step: number): void {
+    if (x - room.x <= LINE_END_PX) {
+      this.shownX[person] = x
+      this.lineExtras.set(room.id, (this.lineExtras.get(room.id) ?? 0) + 1)
+      return
+    }
+    this.shownY[person] = room.y + LINE_Y_PX
+    if (!this.isClosed(room.id)) this.drawInQueue(person, body, child, patience, x, room.y + LINE_Y_PX, -1, this.light.inRoom(room, x - room.x), frame, step)
+  }
+
+  /** `side`: where the queue is, seen from what it waits for. */
+  private drawInQueue(person: number, body: Body, child: Body | undefined, patience: number, x: number, y: number, side: number, color: number, frame: CrowdFrame, step: number): void {
+    const direction = this.moveTowards(person, x, step)
     const isMoving = direction !== 0
     const facing = isMoving ? direction : -side
-    const color = this.corridorColor(queue.level, this.shownX[person])
-    this.drawBody(frame, 2, body, isMoving ? WALK : WAITING[patience], person, this.shownX[person], floorY, facing, color, turnOf(person, this.clock, WAITING_ACTIVITY_MS))
-    if (child) this.drawBody(frame, 2, child, isMoving ? CHILD_WALK : CHILD_WAIT, person, this.shownX[person] + side * CHILD_BESIDE_PX, floorY, facing, color)
+    this.drawBody(frame, 2, body, isMoving ? WALK : WAITING[patience], person, this.shownX[person], y, facing, color, turnOf(person, this.clock, WAITING_ACTIVITY_MS))
+    if (child) this.drawBody(frame, 2, child, isMoving ? CHILD_WALK : CHILD_WAIT, person, this.shownX[person] + side * CHILD_BESIDE_PX, y, facing, color)
   }
 
   private drawRiding(person: number, body: Body, child: Body | undefined, floorY: number, frame: CrowdFrame): void {
@@ -817,6 +924,8 @@ export class Crowd {
     for (const { id, x, y, width } of frame.visibleRooms) {
       const places = this.places.get(id)
       if (!places || this.isClosed(id)) continue
+      const inLine = this.lineExtras.get(id)
+      if (inLine) addNumber(frame.marks, `+${inLine}`, x + LINE_NUMBER_PX, y)
       if (places.extra > 0 && !places.isAsleep) {
         const everybody = [...this.peopleIn(id), ...places.staff.map((member) => member.x)]
         const isLeftTaken = everybody.some((person) => person < NUMBER_ROOM_PX)
@@ -862,7 +971,7 @@ export class Crowd {
       waitsOf.set(queue, waits)
     })
     for (const [{ key, level, taken, left, right }, waits] of waitsOf) {
-      const furthest = (side: number) => Math.max(-1, ...taken.map((person, place) => (person !== NOBODY && person !== undefined && place % 2 === side ? Math.floor(place / 2) : -1)))
+      const furthest = (side: number) => Math.max(-1, ...Array.from(taken, (person = NOBODY, place) => (person !== NOBODY && place % 2 === side ? Math.floor(place / 2) : -1)))
       // The longer side stands for the whole queue: a frame around both would mostly hold the shafts.
       const [onLeft, onRight] = [furthest(0), furthest(1)]
       const isOnLeft = onLeft >= onRight
@@ -879,7 +988,7 @@ export class Crowd {
   /** How many people look like somebody else in their room, beside it or in their car. Uniforms do not count. */
   lookalikes(): number {
     let count = 0
-    const looksOf = (people: readonly number[]) => people.filter((person) => person !== NOBODY && lookKind(this.lastLook[person]) < CLEANER_KIND).map((person) => this.adults.current(person))
+    const looksOf = (people: readonly number[]) => people.filter((person) => person !== NOBODY && lookKind(this.lastLook[person]) < STAFF_KIND).map((person) => this.adults.current(person))
     for (const places of this.places.values()) {
       const looks = [places, ...places.beside].map(({ order, taken }) => looksOf(order.map((index) => taken[index])))
       const [own, ...others] = looks
@@ -902,6 +1011,9 @@ export class Crowd {
     return places.spots.filter((_, index) => places.taken[index] !== NOBODY).map(({ x }) => x)
   }
 }
+
+/** With a desk where newcomers are received. */
+const isEntrance = ({ type, floor }: PlacedRoom) => type === 'hall' && floor === 0
 
 const ridersShown = ({ kind }: { kind: ShaftView['kind'] }) =>
   Math.floor((SHAFTS[kind].width * CELL_PX - CAR_MARGIN_PX * 2) / RIDER_STEP_PX) + 1

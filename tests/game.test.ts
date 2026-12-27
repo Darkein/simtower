@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Command } from '../src/sim/commands.ts'
-import { PersonState, Role } from '../src/sim/people.ts'
+import { PersonState, Role, isStaff } from '../src/sim/people.ts'
+import { openTrouble } from '../src/sim/requests.ts'
 import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
@@ -46,7 +47,7 @@ test('occupants and presence counters match the people', () => {
       let present = 0
       let occupants = 0
       for (let person = 0; person < people.count; person++) {
-        if (people.state[person] === PersonState.InRoom && people.destination[person] === room.id) present++
+        if (people.state[person] === PersonState.InRoom && people.destination[person] === room.id && !isStaff(people.role[person])) present++
         const isTenant = people.role[person] === Role.Employee || people.role[person] === Role.Resident
         const isGuest = people.role[person] === Role.Guest && people.phase[person] > 0
         if (people.state[person] !== PersonState.Free && (isTenant || isGuest) && people.home[person] === room.id) occupants++
@@ -163,14 +164,15 @@ test('locked rooms, exclusive policies and the loan follow their rules', () => {
   expect(simulation.apply({ type: 'takeLoan' })).toBe('unavailable')
 })
 
-test('a breakdown is fixed at once when paid, and frees the passengers', () => {
-  const simulation = newGame({ demandPercent: 300 })
+test('a broken car frees its passengers, and a contractor brings it back in half a day', () => {
+  const simulation = newGame({ demandPercent: 300, star: 2 })
   const { world } = simulation
-  const shaft = world.building.shafts[0]
-  for (let hour = 0; hour < 24 * 40 && shaft.brokenCars === 0; hour++) run(simulation, 60)
-  expect(shaft.activeCars).toBe(1)
-  const request = world.requests.find(({ template }) => template === 'brokenCar')!
-  expect(simulation.apply({ type: 'answerRequest', request: request.id, accept: true })).toBeUndefined()
-  run(simulation, 121)
+  const [shaft] = world.building.shafts
+  while (shaft.carLoad[1] === 0) run(simulation, 1)
+  openTrouble(world, simulation['traffic'], 'brokenCar', { shaft: 0 })
+  expect([shaft.activeCars, shaft.carLoad[1]]).toEqual([1, 0])
+  expect(simulation.apply({ type: 'answerRequest', request: world.requests.at(-1)!.id, accept: true })).toBe('unavailable')
+  expect(simulation.apply({ type: 'callContractor', target: { kind: 'shaft', id: 0 } })).toBeUndefined()
+  run(simulation, 4 * 60)
   expect(shaft.activeCars).toBe(2)
 })

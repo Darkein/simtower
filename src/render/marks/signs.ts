@@ -5,6 +5,7 @@ import type { ProblemKind } from '../viewApi.ts'
 const OUTLINES: Record<ProblemKind | 'average' | 'repair', string> = {
   breakdown: 'M14 1.5 27.5 26H.5z',
   wait: 'M1.5 14a12.5 12.5 0 1 0 25 0a12.5 12.5 0 1 0-25 0z',
+  staff: 'M14 .5 26.5 7.5v13L14 27.5 1.5 20.5v-13z',
   noise: 'M14 .5 27.5 14 14 27.5 .5 14z',
   dirt: 'M2.5 2.5h23v23h-23z',
   repair: 'M6 1.5h16q4.5 0 4.5 4.5v16q0 4.5-4.5 4.5h-16q-4.5 0-4.5-4.5v-16q0-4.5 4.5-4.5z',
@@ -13,6 +14,7 @@ const OUTLINES: Record<ProblemKind | 'average' | 'repair', string> = {
 const DRAWINGS: Record<ProblemKind | 'repair', string> = {
   breakdown: 'M15.5 8.5 8.5 18h4.5L11.5 24l7.5-9h-4.5l3-6.5z',
   wait: 'M12.6 6.5h2.8v6.7l4.6 2.7-1.4 2.4-6-3.5z',
+  staff: 'M14 5.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM6.5 21.5c.4-4.4 3.2-6.5 7.5-6.5s7.1 2.1 7.5 6.5z',
   noise: 'M6.5 11.5h3l5-4v13l-5-4h-3zM16.5 10.5h2v7h-2zM20 8.5h2v11h-2z',
   dirt: 'M19.5 5 22 7l-5 6 2 2-3 8L6 18l7-5.5 1.5.5z',
   /** The wrench of the tickets. */

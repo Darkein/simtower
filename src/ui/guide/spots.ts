@@ -47,10 +47,21 @@ export function tallestLift({ shafts, size }: BuildingView): ShaftView | undefin
   return shafts.filter(({ kind, bottom, top }) => kind !== 'service' && bottom <= size.basements && top > size.basements).sort((one, two) => two.top - one.top)[0]
 }
 
+const groundHall = ({ rooms, size }: BuildingView) => rooms.find(({ type, level }) => type === 'hall' && level === size.basements)
+
+/** Beside the hall, the ground floor keeps the place of a second one. */
+function secondHallBlock(building: BuildingView): Block[] {
+  const hall = groundHall(building)
+  if (!hall) return []
+  const { basements } = building.size
+  const { width } = ROOMS.hall
+  return [{ x: hall.x + width, end: hall.x + 2 * width, bottom: basements, top: basements, isLoud: false }]
+}
+
 function spotForLift(building: BuildingView): Spot | undefined {
   const { basements, width: ground } = building.size
   const { width } = SHAFTS.standard
-  const hall = building.rooms.find(({ type, level }) => type === 'hall' && level === basements)
+  const hall = groundHall(building)
   if (!hall) return undefined
   const blocks = blocksOf(building)
   for (let away = 0; away < FARTHEST_CELLS; away++) {
@@ -68,7 +79,7 @@ function spotForRoom(building: BuildingView, room: RoomType, floors: number[], n
   if (!lift) return undefined
   const { basements, width: ground } = building.size
   const { width } = ROOMS[room]
-  const blocks = blocksOf(building)
+  const blocks = [...blocksOf(building), ...secondHallBlock(building)]
   const served = floors.filter((floor) => lift.served[floor + basements])
   for (const isStrict of needsQuiet ? [true, false] : [false]) {
     for (const floor of served) {

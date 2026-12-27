@@ -2,6 +2,7 @@ import type { Command } from '../sim/commands.ts'
 import { Simulation } from '../sim/simulation.ts'
 import { ROOMS, type RoomType } from './catalog.ts'
 import type { Place } from './places.ts'
+import { TEAMS } from './staff.ts'
 
 export interface StressOptions {
   blocks: number
@@ -11,14 +12,14 @@ export interface StressOptions {
 const DEFAULT_STRESS: StressOptions = { blocks: 1, floors: 60 }
 const BLOCK_WIDTH = 140
 const HALL_X = 46
-const PEOPLE_PER_60_FLOORS = 10_000
+const PEOPLE_PER_60_FLOORS = 10_250
 const ZONE_FLOORS = 15
 const STRESS_ROOMS_PER_FLOOR: RoomType[] = [
   'headquarters', ...Array<RoomType>(13).fill('office'), ...Array<RoomType>(4).fill('apartment'), 'cafe', 'shop',
 ]
 
 /**
- * Benchmark tower, wider than any real place. One block of 60 floors holds 10 000 people,
+ * Benchmark tower, wider than any real place. One block of 60 floors holds 10 000 people and its staff,
  * with one elevator zone every 15 floors; blocks stand side by side.
  */
 export function createStressTower(seed: number, { blocks, floors }: StressOptions = DEFAULT_STRESS): Simulation {
@@ -36,6 +37,12 @@ export function createStressTower(seed: number, { blocks, floors }: StressOption
       if (error) throw new Error(`${error} ${JSON.stringify(command)}`)
     }
   }
+  const { building, staffing } = simulation.world
+  for (const { id, level } of building.activeRooms('hall')) {
+    if (level === building.groundLevel) simulation.apply({ type: 'setTeam', room: id, size: TEAMS.hall!.max! })
+  }
+  // The measures must not depend on a strike or on a breakdown.
+  staffing!.calmUntil = Number.MAX_SAFE_INTEGER
   return simulation
 }
 

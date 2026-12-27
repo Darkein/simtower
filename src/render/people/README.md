@@ -4,7 +4,7 @@
 |---|---|
 | `crowd.ts` | Gives everybody a place, a gesture and a light |
 | `casting.ts` | Who looks like whom |
-| `staff.ts` | The staff, who exist on screen only, and their rounds |
+| `staff.ts` | Those at the places of a team, employees or not, and their rounds |
 | `postures.ts` | Every activity by posture, and what replaces one that a body has not learnt |
 | `light.ts` | Tints |
 
@@ -17,7 +17,7 @@ export class Crowd {
   reset(): void
   /** After each change of the building. Rooms keep their id and their furniture. */
   showRooms(rooms: readonly PlacedRoom[], view: BuildingView): void
-  /** The mood of the rooms shows in some postures. */
+  /** The mood of the rooms shows in some postures; strikers come from `pickets`. */
   showStatus(status: GameStatus): void
   /** Once per snapshot; some are skipped at high speed. Ask `isAsleep(room, tick)` who is in bed. */
   readTick(snapshot: Snapshot, peopleCount: number, tick: number): void
@@ -40,7 +40,7 @@ export class Crowd {
 |---|---|
 | `planes[0]` | behind the front furniture of the rooms |
 | `planes[1]` | in front of it; riders of the cars and people on stairs too |
-| `planes[2]` | closest to us: queues, people who walk past rooms |
+| `planes[2]` | closest to us: queues, lines at the desk, people who walk past rooms |
 | `marks` | "+n", with `addNumber` |
 
 ## Rules
@@ -48,7 +48,13 @@ export class Crowd {
 - A person inside a room keeps one `Spot` as long as they stay. A spot has one person at most. The order in which spots fill differs from room to room (`hash(room.id, spot)`).
 - `spot.activities` are the only gestures allowed there. A body that lacks one takes another of the same posture. Beds, water, sauna and games have no replacement: whoever has not learnt them goes elsewhere, or counts in "+n".
 - Nobody looks like somebody in the same room or in the nearest one on each side. A twin changes as it comes in, even while the player is watching. Out of sight, people also differ from those two rooms away, above and below. The first riders of a car all differ too. Figures always keep their own body.
-- Spots whose name starts with `staff` are for the staff: one person of the right trade each, there when the room is lit. At the opera they are musicians, `MUSICIANS` in `staff.ts`. From time to time they swap places, bring a tray to a table or take a few steps.
+- Spots whose name starts with `staff` are for the team of the room. An employee who comes in takes the first free one that suits their clothes, walks there, and walks out from there. When none is left, they take an ordinary place.
+- An employee keeps the same body all day long: it only changes on the way to a place, for a trade that nobody has there yet, or for a twin.
+- Rooms without a team in `TEAMS` (headquarters, great projects) and stages have staff on screen only, there when the room is lit. At the opera they are musicians, `MUSICIANS` in `staff.ts`.
+- From time to time those at such places swap them, bring a tray to a table or take a few steps.
+- Cleaners, technicians and guards `InRoom` in a room that is neither theirs nor a break room are at work there: they stand in front of the furniture and take nobody's place.
+- Visitors `InRoom` in a hall of the ground floor wait at the desk, one behind the other where the simulation puts them. Six are drawn, the others become "+n". The queues of the elevators stop before them.
+- Spots that start with `picket` are for strikers, in the first hall of the ground floor. Nobody is there in the simulation.
 - Spots that start with `child` are for the children who come with seven family members out of ten. A child is drawn beside the parent elsewhere, is not counted, and is not shown asleep.
 - About once a minute, everybody awake may go to another free spot of the same storey and plane: 45 % do when standing, 15 % when seated.
 - In a room with a mood of 80 or more, or under 40, about a third of the people show it.

@@ -78,6 +78,11 @@ li:not(.loss) .slot { color: var(--second); }
 .short .cars-line :deep(.button) { height: 44px; }
 .short .cars-line :deep(.digits) { --t: var(--n-l) !important; }
 .short .cars-line :deep(p) { font-size: var(--t-legend); line-height: var(--lh-title); font-stretch: var(--w-narrow); white-space: nowrap; }
+/* Three lines beside the buttons: what a car gives back waits in the unfolded sheet. */
+.short .cars-line :deep(.stepper) { grid-row: 1 / 4; }
+.short .cars-line :deep(.prices > :last-child) { display: none; }
+.short .cars-line :deep(.wear) { grid-column: 2; justify-content: flex-start; gap: var(--s-xs); }
+.unfolded .cars-line :deep(.wear) { margin-top: var(--s-s); }
 .short .stack :deep(.urgent) { min-height: var(--target); }
 .short .stack :deep(.technician) { font-size: var(--t-legend); font-stretch: var(--w-snug); }
 .cars-line { padding-top: var(--s-xs); border-top: 1px solid var(--gold); }
@@ -86,6 +91,7 @@ li:not(.loss) .slot { color: var(--second); }
 .priorities { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-s) var(--s-m); }
 .priorities label { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: var(--s-xs); }
 @media (max-width: 339px) {
+  .short .stack :deep(.rules) { display: none; }
   .unit { font-stretch: var(--w-tight); }
   .priorities label { grid-template-columns: 1fr; }
 }

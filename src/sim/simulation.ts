@@ -2,42 +2,49 @@ import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
 import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { PLACES, type PlaceId } from '../data/places.ts'
+import { PAY_CHANGE_HOUR } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { closeDay } from './closeDay.ts'
+import { callContractor, runContractors } from './contractor.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
-import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
+import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isAttended, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
 import { canTakeLoan, clientIncome, earn, refundFor, spend, takeLoan, worksPrice } from './economy.ts'
 import { settleFigures } from './figures.ts'
 import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
+import { isInLine, isNewcomer, joinLine, receive } from './hall.ts'
 import { hashBuffers } from './hash.ts'
 import { maybeReview, moodFactors, moodFrom, waitPenalty, type MoodFactor } from './moods.ts'
-import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Role, isStaff } from './people.ts'
+import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Phase, Role, isStaff } from './people.ts'
 import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
-import { isUnderRepair, runBreakdowns } from './repairs.ts'
-import { REQUEST_CHECK_MINUTES, answerRequest, runRequests } from './requests.ts'
+import { REQUEST_CHECK_MINUTES, answerRequest, cancelRequests, closeRooms, runRequests } from './requests.ts'
 import { plainState } from './save.ts'
 import { Router } from './routing.ts'
 import type { Shaft } from './shaft.ts'
-import { directStaff, hireStaff, onStaffOut, startTask } from './staff.ts'
+import { teamOf } from './shifts.ts'
+import { adoptStaff, directStaff, hireStaff, onStaffOut, setTeam, startTask } from './staff.ts'
+import { runStrikes } from './strikes.ts'
 import { surveyRooms } from './survey.ts'
-import { DAYS_PER_CYCLE, TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
+import { DAYS_PER_CYCLE, NEVER, TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
+import { applyPays, newStaffing, setPay } from './trades.ts'
 import { Traffic, type TrafficListener } from './traffic.ts'
+import { runWear } from './wear.ts'
 import { isStormy, planStorms } from './weather.ts'
 import { World, type WorldConfig } from './world.ts'
-
-const Phase = { Away: 0, Home: 1, Out: 2, Afternoon: 3, Leaving: 4 } as const
 
 const LUNCH_OUT_PERCENT = 70
 const OUTING_PERCENT = 60
 const DINNER_PERCENT = 60
 const SECOND_VISIT_PERCENT = 25
 const PLANNING_TIME = at(6)
+const PAY_CHANGE_TIME = at(PAY_CHANGE_HOUR)
 const REVIEW_TIME = at(22)
 const GUIDE_CHECK_MINUTES = 5
 /** An elevator is often pulled while the time runs: a mistake can still be undone for a while. */
 const RESIZE_UNDO_MINUTES = 120
 /** Odette stands at the reception of the hall. */
 const ODETTE_FIGURE = FIGURES.indexOf('odette') + 1
+/** The first hall is always the first room. Any other one may go. */
+const ENTRANCE = 0
 const CAR_OWNERS = ['executive', 'family']
 
 export const defaultConfig = (seed: number, place: PlaceId = 'city'): WorldConfig => ({
@@ -49,13 +56,15 @@ export class Simulation implements TrafficListener {
   private readonly traffic: Traffic
   private surveyedVersion = -1
   private hasNewRooms = false
+  /** Counted once per change of the building: too long for each car. */
+  private parkingPlaces = 0
 
   constructor(world: World) {
     this.world = world
     this.traffic = new Traffic(world, this)
   }
 
-  /** A new game: the tower only has its entrance hall. */
+  /** A new game: the tower only has its entrance. */
   static create(config: WorldConfig): Simulation {
     const simulation = new Simulation(new World(config))
     const { world } = simulation
@@ -63,8 +72,8 @@ export class Simulation implements TrafficListener {
     simulation.traffic.refreshRoutes()
     const odette = world.addPerson(Role.Figure, PUBLICS.indexOf('retiree'), 0)
     world.people.figure[odette] = ODETTE_FIGURE
-    world.people.nextActionTick[odette] = Number.MAX_SAFE_INTEGER
-    simulation.traffic.place(odette, world.building.rooms[0])
+    simulation.seatOdette(odette)
+    world.staffing = newStaffing(0)
     world.figures = FIGURES.map((name) => ({ name, step: 0, nextStepAt: FIGURE_SPECS[name].day * TICKS_PER_DAY, person: NOBODY }))
     world.figures[0].person = odette
     if (config.hasTutorial) startGuide(world)
@@ -77,26 +86,47 @@ export class Simulation implements TrafficListener {
     return simulation
   }
 
+  private seatOdette(odette: number): void {
+    const { people, building } = this.world
+    people.nextActionTick[odette] = NEVER
+    this.traffic.place(odette, building.rooms[0])
+  }
+
+  /** A game saved before the staff was paid. Only once its checksum is checked: this changes it. */
+  adopt(): void {
+    const { world } = this
+    if (world.staffing) return
+    adoptStaff(world, this.traffic)
+    // She used to leave at the first minute.
+    const { people, figures } = world
+    const { person: odette } = figures[0]
+    if (people.figure[odette] === ODETTE_FIGURE && people.state[odette] === PersonState.Outside) this.seatOdette(odette)
+  }
+
   get tick(): number {
     return this.world.tick
   }
 
   step(): void {
     const { world } = this
+    this.adopt()
     world.tick++
     this.refresh()
     this.openNewRooms()
     const time = timeOfDay(world.tick)
     if (time === 0) closeDay(world)
+    if (time === PAY_CHANGE_TIME) applyPays(world)
+    if (time % REQUEST_CHECK_MINUTES === 0) runStrikes(world)
     if (time === PLANNING_TIME) {
       planDay(world)
       settleFigures(world)
     }
     if (time === REVIEW_TIME) this.concludeDays()
     if (time % REQUEST_CHECK_MINUTES === 0) {
-      runBreakdowns(world)
+      runContractors(world)
+      runWear(world, this.traffic)
       runRequests(world, this.traffic)
-      hireStaff(world, this.traffic)
+      hireStaff(world)
     }
     if (time % GUIDE_CHECK_MINUTES === 0) runGuide(world)
     this.traffic.step()
@@ -185,12 +215,17 @@ export class Simulation implements TrafficListener {
         if (!canTakeLoan(world)) return 'unavailable'
         takeLoan(world)
         return undefined
+      case 'setPay':
+        return setPay(world, command.trade, command.pay) ? undefined : 'unavailable'
+      case 'setTeam':
+        return setTeam(world, command.room, command.size) ? undefined : 'invalid-target'
+      case 'callContractor':
+        return callContractor(world, command.target)
       case 'choosePolicy':
         if (!availablePolicies(world).includes(command.policy)) return 'unavailable'
         world.policies.push(command.policy)
         return undefined
       case 'answerRequest':
-        if (isUnderRepair(world, command.request)) return 'unavailable'
         return answerRequest(world, command.request, command.accept) ? undefined : 'unavailable'
       case 'guide':
         return answerGuide(world, command.action) ? undefined : 'unavailable'
@@ -214,6 +249,8 @@ export class Simulation implements TrafficListener {
     const slabStart = building.slabStart.slice()
     const slabEnd = building.slabEnd.slice()
     const target = building.build(command, world.tick)
+    // The new room may be on a floor without power.
+    for (const request of world.requests) if (request.template === 'powerCut') closeRooms(world, request)
     spend(world, 'construction', cost)
     world.lastBuild = { target, tick: world.tick, cost, moneyBefore, slabStart, slabEnd }
     world.events.push({ type: 'built' })
@@ -243,6 +280,8 @@ export class Simulation implements TrafficListener {
     if (!shaft || shaft.isDemolished) return 'invalid-target'
     const { cars, skippedFloors, priorities } = command
     if (cars !== undefined && (cars < 1 || cars > shaft.maxCars)) return 'invalid-shaft'
+    // Selling the broken car would repair the elevator at once.
+    if (cars !== undefined && cars < shaft.carCount && cars <= shaft.brokenCars) return 'unavailable'
     const addedValue = ((cars ?? shaft.carCount) - shaft.carCount) * SHAFTS[shaft.kind].costPerCar
     const cost = addedValue < 0 ? -refundFor(-addedValue) : worksPrice(addedValue, world.star)
     if (cost > 0 && cost > world.money) return 'not-enough-money'
@@ -256,7 +295,6 @@ export class Simulation implements TrafficListener {
       if (cars !== undefined) {
         shaft.carLevel.fill(shaft.bottom, shaft.carCount, Math.max(cars, shaft.carCount))
         shaft.carCount = cars
-        shaft.brokenCars = Math.min(shaft.brokenCars, cars - 1)
       }
       if (skippedFloors) shaft.skippedLevels = skippedFloors.map((floor) => world.building.toLevel(floor))
       world.building.refreshServedLevels(shaft)
@@ -280,9 +318,7 @@ export class Simulation implements TrafficListener {
     const { building } = this.world
     if (kind === 'shaft') return building.shafts[id]?.isDemolished === false
     if (kind === 'stairs') return building.stairs[id]?.isDemolished === false
-    const room = building.rooms[id]
-    const isEntrance = room?.type === 'hall' && room.level === building.groundLevel
-    return room?.isDemolished === false && !isEntrance
+    return id !== ENTRANCE && building.rooms[id]?.isDemolished === false
   }
 
   /** In pause only, except for the ends of an elevator. */
@@ -321,20 +357,21 @@ export class Simulation implements TrafficListener {
 
   /** Demolishes an item and sends away the people who depend on it. */
   private remove(target: Target): void {
-    const { building, people, requests } = this.world
+    const { building, people } = this.world
     if (target.kind === 'shaft') {
       this.traffic.releasePassengers(building.shafts[target.id], 0, () => building.demolish(target))
-      this.world.requests = requests.filter(({ shaft }) => shaft !== target.id)
+      cancelRequests(this.world, ({ shaft }) => shaft === target.id)
     } else {
       if (target.kind === 'room') {
         for (let person = 0; person < people.count; person++) {
           if (people.state[person] === PersonState.Free) continue
-          if (people.home[person] === target.id && people.role[person] !== Role.Leaving && !isStaff(people.role[person])) sendAway(this.world, person)
-          else if (people.destination[person] === target.id && people.state[person] === PersonState.InRoom) {
+          const isTheirs = people.home[person] === target.id
+          if (isTheirs && people.role[person] !== Role.Leaving && !isStaff(people.role[person])) sendAway(this.world, person)
+          else if ((isTheirs && isStaff(people.role[person])) || (people.destination[person] === target.id && people.state[person] === PersonState.InRoom)) {
             people.nextActionTick[person] = this.world.tick
           }
         }
-        this.world.requests = requests.filter(({ room }) => room !== target.id)
+        cancelRequests(this.world, ({ room }) => room === target.id)
       }
       building.demolish(target)
       this.traffic.refreshRoutes()
@@ -346,6 +383,7 @@ export class Simulation implements TrafficListener {
     const { building } = this.world
     if (this.surveyedVersion === building.version) return
     surveyRooms(this.world, this.traffic.router)
+    this.parkingPlaces = reachableRooms(this.world, 'parking').length * PARKING_PLACES
     this.surveyedVersion = building.version
     this.hasNewRooms = true
   }
@@ -353,8 +391,10 @@ export class Simulation implements TrafficListener {
   private openNewRooms(): void {
     if (!this.hasNewRooms) return
     this.hasNewRooms = false
-    for (const room of this.world.building.rooms) {
-      if (room.builtAt === -1 || room.isDemolished || !room.isReachable) continue
+    const { building } = this.world
+    for (const room of building.rooms) {
+      // A room with a team opens when the first of them comes in.
+      if (room.builtAt === -1 || room.isDemolished || !room.isReachable || teamOf(building, room)) continue
       room.builtAt = -1
       openRoom(this.world, room)
     }
@@ -378,8 +418,7 @@ export class Simulation implements TrafficListener {
     const { people } = world
     if (!CAR_OWNERS.includes(PUBLICS[people.public[person]]) || people.parking[person] === Parking.Parked) return
     people.parking[person] = Parking.None
-    const places = reachableRooms(world, 'parking').length * PARKING_PLACES
-    if (world.parkedCars >= places) return
+    if (world.parkedCars >= this.parkingPlaces) return
     people.parking[person] = Parking.Parked
     world.parkedCars++
   }
@@ -389,6 +428,11 @@ export class Simulation implements TrafficListener {
     const { people, rng, building } = world
     const { phase } = people
     const home = people.home[person]
+    if (isNewcomer(people, person)) {
+      const hall = isInLine(people, person) ? building.rooms[people.destination[person]] : undefined
+      if (!hall || hall.isDemolished) return joinLine(world, person)
+      receive(world, person, hall)
+    }
     switch (people.role[person]) {
       case Role.Employee: {
         if (phase[person] === Phase.Home) {
@@ -425,7 +469,7 @@ export class Simulation implements TrafficListener {
           return findClientRoom(world, people.level[person], false)
         }
         const target = building.rooms[home]
-        if (target.isDemolished || target.closedUntil > world.tick) return OUTSIDE_ROOM
+        if (target.isDemolished || target.closedUntil > world.tick || !isAttended(world, target)) return OUTSIDE_ROOM
         if (!hasFreeSeat(world, target) && !this.findOtherSeat(person, target)) return OUTSIDE_ROOM
         phase[person] = rng.chance(SECOND_VISIT_PERCENT) ? Phase.Out : Phase.Leaving
         return people.home[person]
@@ -465,6 +509,8 @@ export class Simulation implements TrafficListener {
       startTask(world, person, room)
       return
     }
+    // Their turn was fixed at the door.
+    if (isInLine(people, person)) return
     this.recordTrip(person)
     const { use, stayMinutes } = roomSpec(room.type)
     if (use === 'client' && role !== Role.Leaving) this.serveClient(room, role)

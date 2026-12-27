@@ -77,6 +77,16 @@ describe.each(PLACE_IDS)('%s', (place) => {
     expect(wheels).toEqual(wheels.toSorted((a, b) => a - b))
   })
 
+  it('has no vehicle tall enough to hide the queue and the picket of the hall', () => {
+    const LOW_PX = 44
+    for (const side of [-4000, 0, 4000]) {
+      const brush = new ListBrush(place)
+      SCENES[place].drawStreet(brush, momentOf(place, 0.5, 4, at(12), side))
+      const heights = brush.drawn.filter(({ name }) => name.startsWith('vehicle/')).map(({ name }) => brush.sizeOf(name).height)
+      expect(Math.max(...heights)).toBeLessThanOrEqual(LOW_PX)
+    }
+  })
+
   it('changes its light without any jump', () => {
     const colors = new InkColors(place)
     const at = (tick: number) => {

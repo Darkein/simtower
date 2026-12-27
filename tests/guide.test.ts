@@ -46,7 +46,7 @@ test.each(PLACE_IDS)('a beginner who follows Odette reaches the first policy, %s
   expect(Math.min(...player.log.map(({ money }) => money))).toBeGreaterThan(25_000)
   // Everything up to the star fits in the first day; the star itself asks for a few more.
   expect(player.log[guideStepIndex('requests')].tick).toBeLessThan(TICKS_PER_DAY)
-  expect(player.log[guideStepIndex('star')].tick).toBeLessThan(TICKS_PER_DAY * 12)
+  expect(player.log[guideStepIndex('star')].tick).toBeLessThan(TICKS_PER_DAY * 8)
 })
 
 test('a step passes at once in pause, pays, and the next one opens', () => {

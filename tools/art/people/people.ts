@@ -111,11 +111,11 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     cut: 'gown', bottom: '#2c2832', legs: 'bare', shoes: '#16121a', isSlim: true,
   },
   waiter: {
-    group: 'staff', hair: 'short', hairColor: 'black', skin: 4, top: '#2b2830', sleeves: '#fff6e6', collar: '#fff6e6',
+    group: 'server', hair: 'short', hairColor: 'black', skin: 4, top: '#2b2830', sleeves: '#fff6e6', collar: '#fff6e6',
     apron: '#cf3322', cut: 'trousers', bottom: '#35313c', shoes: '#16121a', worn: [{ shape: 'bowTie', colors: { A: '#e23a2a' } }],
   },
   barista: {
-    group: 'staff', hair: 'topBun', hairColor: 'red', skin: 1, top: '#efe4d4', bib: '#1f7a50', apron: '#1f7a50', cut: 'trousers',
+    group: 'server', hair: 'topBun', hairColor: 'red', skin: 1, top: '#efe4d4', bib: '#1f7a50', apron: '#1f7a50', cut: 'trousers',
     bottom: '#3a3642', shoes: '#241a1c', isSlim: true,
   },
   housekeeper: {
@@ -124,7 +124,7 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     isSlim: true, holds: { shape: 'broom' },
   },
   bellhop: {
-    group: 'staff', hair: 'short', hairColor: 'brown', skin: 2, hat: { shape: 'pillbox', color: '#d8323a' }, top: '#b3202e',
+    group: 'receptionist', hair: 'short', hairColor: 'brown', skin: 2, hat: { shape: 'pillbox', color: '#d8323a' }, top: '#b3202e',
     collar: '#f2c25a', cuffs: '#f2c25a', belt: '#f2c25a', cut: 'trousers', bottom: '#2c2a3a', shoes: '#17131a', gloves: '#fff8ee',
     worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
   },
@@ -406,25 +406,25 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     bottom: '#b85a2a', shoes: '#3a2822', isSlim: true,
   },
   staff1: {
-    group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, top: '#2b2830', sleeves: '#fff6ea',
+    group: 'server', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, top: '#2b2830', sleeves: '#fff6ea',
     collar: '#fff6ea', apron: '#fff6ea', cut: 'skirt', bottom: '#2b2830', legs: '#4b3140', shoes: '#3a2822', isSlim: true,
     worn: [{ shape: 'bowTie', colors: { A: '#1f7a50' } }],
   },
   staff2: {
-    group: 'staff', isExtra: true, hair: 'short', hairColor: 'black', skin: 5, hat: { shape: 'chefHat', color: '#fffaf0' },
+    group: 'server', isExtra: true, hair: 'short', hairColor: 'black', skin: 5, hat: { shape: 'chefHat', color: '#fffaf0' },
     top: '#fff6ea', apron: '#d8d0c0', cut: 'trousers', bottom: '#4a4458', shoes: '#3a2822',
     worn: [{ shape: 'buttons', colors: { A: '#8a8494' } }],
   },
   staff3: {
-    group: 'staff', isExtra: true, hair: 'receding', hairColor: 'chestnut', skin: 1, beard: 'moustache', top: '#efe4d4',
+    group: 'server', isExtra: true, hair: 'receding', hairColor: 'chestnut', skin: 1, beard: 'moustache', top: '#efe4d4',
     bib: '#6a2a3a', apron: '#6a2a3a', cut: 'trousers', bottom: '#3a3642', shoes: '#3a2822',
   },
   staff4: {
-    group: 'staff', isExtra: true, hair: 'topBun', hairColor: 'black', skin: 4, top: '#5a8a8a', hasShortSleeves: true,
+    group: 'clerk', isExtra: true, hair: 'topBun', hairColor: 'black', skin: 4, top: '#5a8a8a', hasShortSleeves: true,
     cut: 'trousers', bottom: '#5a8a8a', shoes: '#3a2822', isSlim: true,
   },
   staff5: {
-    group: 'staff', isExtra: true, hair: 'short', hairColor: 'brown', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
+    group: 'guard', isExtra: true, hair: 'short', hairColor: 'brown', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
     top: '#3a4a6a', collar: '#fff3de', belt: '#16121a', cut: 'trousers', bottom: '#2a3248', shoes: '#3a2822',
     worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
   },
@@ -439,7 +439,7 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     holds: { shape: 'toolbox', colors: { A: '#a8322e' } },
   },
   staff8: {
-    group: 'staff', isExtra: true, hair: 'lowBun', hairColor: 'red', skin: 1, hat: { shape: 'chefHat', color: '#fffaf0' },
+    group: 'server', isExtra: true, hair: 'lowBun', hairColor: 'red', skin: 1, hat: { shape: 'chefHat', color: '#fffaf0' },
     top: '#fff6ea', apron: '#a8322e', cut: 'trousers', bottom: '#3a3642', shoes: '#3a2822', isSlim: true,
     worn: [{ shape: 'buttons', colors: { A: '#a8322e' } }],
   },
@@ -448,9 +448,29 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     apron: '#fff8ee', cut: 'trousers', bottom: '#2f5468', shoes: '#fff6ea', holds: { shape: 'broom' },
   },
   staff10: {
-    group: 'staff', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
+    group: 'guard', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 2, hat: { shape: 'cap', color: '#2a3248' },
     top: '#3a4a6a', collar: '#fff3de', belt: '#16121a', cut: 'trousers', bottom: '#2a3248', shoes: '#16121a', isSlim: true,
     worn: [{ shape: 'buttons', colors: { A: '#d8d2c8' } }],
+  },
+  receptionist1: {
+    group: 'receptionist', isExtra: true, hair: 'topBun', hairColor: 'chestnut', skin: 5, top: '#b3202e', collar: '#f2c25a', cuffs: '#f2c25a', belt: '#f2c25a',
+    cut: 'skirt', bottom: '#2c2a3a', legs: '#4b3140', shoes: '#17131a', isSlim: true, worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  receptionist2: {
+    group: 'receptionist', isExtra: true, hair: 'quiff', hairColor: 'honey', skin: 1, beard: 'moustache', top: '#b3202e', collar: '#f2c25a', cuffs: '#f2c25a',
+    belt: '#f2c25a', cut: 'trousers', bottom: '#2c2a3a', shoes: '#17131a', worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  clerk1: {
+    group: 'clerk', isExtra: true, hair: 'sleekBob', hairColor: 'chestnut', skin: 2, top: '#2f7f7a', sleeves: '#fff6e6', collar: '#fff6e6',
+    cut: 'skirt', bottom: '#2a3f48', legs: '#4b3140', shoes: '#241a1c', isSlim: true, worn: [{ shape: 'bowTie', colors: { A: '#f2c25a' } }],
+  },
+  clerk2: {
+    group: 'clerk', isExtra: true, hair: 'short', hairColor: 'black', skin: 6, beard: 'short', top: '#2f7f7a', sleeves: '#fff6e6', collar: '#fff6e6',
+    cut: 'trousers', bottom: '#2a3f48', shoes: '#241a1c', worn: [{ shape: 'bowTie', colors: { A: '#f2c25a' } }],
+  },
+  clerk3: {
+    group: 'clerk', isExtra: true, hair: 'curls', hairColor: 'red', skin: 1, glasses: '#c8804a', top: '#2f7f7a', sleeves: '#fff6e6', collar: '#fff6e6',
+    cut: 'trousers', bottom: '#2a3f48', shoes: '#241a1c', worn: [{ shape: 'bowTie', colors: { A: '#f2c25a' } }],
   },
   staff11: {
     group: 'cleaner', isExtra: true, hair: 'short', hairColor: 'black', skin: 3, hat: { shape: 'bandana', color: '#fff8ee' }, top: '#3f6f8a',

@@ -53,15 +53,15 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
     todo: 'Construis un café au rez-de-chaussée.',
     why: 'Il attire du monde de toute la ville, et les cadres y déjeunent. En bas, son bruit ne dérange personne.',
     reminder: 'Un café, au rez-de-chaussée.',
-    done: 'Ça sent déjà bon dans le hall.',
+    done: 'Ses serveurs arrivent. Ça sentira bientôt bon dans le hall.',
     already: 'Ton café sert déjà.',
   },
   janitor: {
     title: 'Un coup de balai',
     todo: 'Construis un local d’entretien.',
-    why: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Les agents d’un local font une quarantaine de pièces par jour, davantage si elles sont proches.',
+    why: 'Après deux jours, une pièce est sale et les avis s’en ressentent. Les agents viennent de la ville, prennent l’ascenseur et font une quinzaine de pièces chacun par jour.',
     reminder: 'Un local d’entretien.',
-    done: 'Regarde tes agents aller nettoyer de pièce en pièce.',
+    done: 'Tes agents arrivent. Regarde-les passer.',
     already: 'Tu as déjà pensé au ménage.',
   },
   sheet: {
@@ -75,7 +75,8 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   },
   reviews: {
     title: 'Ce qu’on dit de toi',
-    todo: 'Ouvre « Avis » et lis le premier.',
+    todo: 'Clique sur ta note, en haut, et lis le premier avis.',
+    touchTodo: 'Touche ta note, en haut, et lis le premier avis.',
     waiting: 'Laisse passer le temps : le premier avis arrive après une visite au café.',
     waitingReminder: 'Un avis arrive : laisse passer le temps.',
     why: 'Les avis font ta réputation, et la réputation fait venir les gens. Chacun dit pourquoi il est content, ou non.',
@@ -158,7 +159,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
 export const STAR_ADVICE = {
   build: 'Ce qui manque le plus : {room}.',
   full: 'La tour est pleine : étire l’ascenseur.',
-  save: 'Garde un peu d’argent : les loyers tombent à minuit.',
+  save: 'Garde un peu d’argent : à minuit, tu touches les loyers et tu paies les salaires.',
   wait: 'Tout le monde a sa place : laisse le temps passer.',
 }
 /** A room built where the elevator does not go. {floor} is « au sous-sol 1 » or « à l’étage 4 ». */
@@ -176,9 +177,13 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
   overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },
-  breakdown: { title: 'Une cabine en panne', line: 'Elle repart seule, ou contre un dépannage.', body: 'Elle repart seule dans la journée. Tu peux payer un dépannage. Les techniciens d’un local technique réparent sans rien demander.' },
+  breakdown: { title: 'Une cabine en panne', line: 'Il faut un technicien ou un prestataire.', body: 'Elle ne repart qu’une fois réparée. Les techniciens d’un local technique s’en chargent, et entretiennent le reste avant la panne. Un prestataire coûte cher, et de plus en plus.' },
+  reception: { title: 'Ça bouchonne à l’accueil', line: 'Ajoute un réceptionniste au hall.', body: 'Tes visiteurs passent d’abord à l’accueil. Un réceptionniste en reçoit 700 par jour : ouvre la fiche du hall et ajoutes-en un. Au-delà de 30 minutes de file, ils repartent.' },
+  morale: { title: 'Ça grogne en coulisses', line: 'Un métier a le moral bas.', body: 'Ouvre « Demandes », puis « Personnel » : tu y vois ce qui pèse sur chaque métier. L’argent ne règle pas tout : une salle de repos ou une personne de plus aide aussi.' },
+  strikeNotice: { title: 'Un préavis de grève', line: 'Remonte leur moral prévu à 50.', body: 'Tu as un jour et demi. Ouvre « Demandes », puis « Personnel », et remonte leur moral prévu à 50 : ils renoncent aussitôt. Le préavis dit ce qui pèse, et ce qui aiderait.' },
+  secondHall: { title: 'Pense au deuxième hall', line: 'Garde 10 cases libres en bas.', body: 'Un hall complet suffit pour 2 800 visiteurs par jour, et il en viendra davantage. Garde 10 cases libres au rez-de-chaussée, ou démolis-y une pièce, pour un deuxième hall.' },
   queue: { title: 'On fait la queue', line: 'Ajoute une cabine ou un ascenseur.', body: 'Le bon remède : une cabine de plus, ou un deuxième ascenseur. Le matin, tu peux aussi donner la priorité à la montée.' },
-  dirt: { title: 'Une pièce sale', line: 'Il manque peut-être un local d’entretien.', body: 'Les agents d’un local font une quarantaine de pièces par jour, moins s’ils vont loin. Construis un autre local près d’ici, ou un ascenseur de service.' },
+  dirt: { title: 'Une pièce sale', line: 'Il manque un agent, ou un local plus proche.', body: 'Un agent fait une quinzaine de pièces par jour, moins s’il va loin. Ajoute un agent au local, construis-en un autre près d’ici, ou un ascenseur de service.' },
   storm: { title: 'Une tempête arrive', line: 'Demain, moitié moins de visiteurs.', body: 'Demain, moitié moins de visiteurs. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
   season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
   project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },

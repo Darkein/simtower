@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { GuideStep } from '../../data/guide.ts'
 import { GUIDE_TEXTS, OUTCOME_WORDS } from '../../data/guideTexts.ts'
 import { REQUEST_TEXTS } from '../../data/requestTexts.ts'
@@ -44,7 +44,7 @@ const queue = ref<Celebration[]>([])
 /** Money already in the till of the game, but not yet arrived on screen. */
 const moneyOnTheWay = ref(0)
 /** The star that has just been won, until the player closes it. */
-export const starMoment = ref<number>()
+export const starMoment = shallowRef<{ star: number; moreWages: number }>()
 let nextId = 1
 let timers: number[] = []
 const isShowing = ref(false)
@@ -125,10 +125,10 @@ export function settleGains(): void {
   }
 }
 
-export function openStarMoment(star: number): void {
+export function openStarMoment(won: { star: number; moreWages: number }): void {
   settleGains()
-  starMoment.value = star
-  later(() => starMoment.value === star && closeStarMoment(), MOMENT_MS)
+  starMoment.value = won
+  later(() => starMoment.value === won && closeStarMoment(), MOMENT_MS)
 }
 export function closeStarMoment(): void {
   if (starMoment.value === undefined) return

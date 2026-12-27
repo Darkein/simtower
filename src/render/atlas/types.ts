@@ -1,5 +1,6 @@
 import type { Public, RoomType } from '../../data/catalog.ts'
 import type { FigureName } from '../../data/figures.ts'
+import type { Job } from '../../data/staff.ts'
 
 /** One art pixel is one world unit. A cell is 32 wide, a floor 64 high; a room picture stands on the slab of its floor. */
 export const CELL_PX = 32
@@ -56,7 +57,7 @@ export interface RoomArt {
 export interface PersonArt {
   id: string
   /** Who this body can stand for. */
-  group: Public | 'staff' | 'cleaner' | 'technician' | FigureName
+  group: Public | Job | FigureName
   isChild: boolean
   /** Every picture faces left. The anchor is the middle of the feet, or of the seat. */
   activities: Record<string, { frames: Frame[]; durations: number[]; anchorX: number; anchorY: number }>

@@ -3,6 +3,7 @@ import type { Command } from '../src/sim/commands.ts'
 import { refundFor } from '../src/sim/economy.ts'
 import { MAX_LEGS, NOBODY, PersonState } from '../src/sim/people.ts'
 import { Rng } from '../src/sim/rng.ts'
+import { openTrouble } from '../src/sim/requests.ts'
 import { loadWorld, saveWorld } from '../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
@@ -321,14 +322,13 @@ test('a broken car stays in its shaft, and still works once repaired', () => {
   const simulation = crowdedTower(12)
   const { world } = simulation
   const [shaft] = world.building.shafts
-  for (let hour = 0; hour < 24 * 40 && shaft.brokenCars === 0; hour++) run(simulation, 60)
+  run(simulation, TICKS_PER_DAY)
+  openTrouble(world, simulation['traffic'], 'brokenCar', { shaft: 0 })
   expect(shaft.activeCars).toBe(1)
   shaft.carLevel[1] = shaft.top
   expect(simulation.apply(resize(5))).toBeUndefined()
   expect(shaft.carLevel[1]).toBe(shaft.top)
-  const request = world.requests.find(({ template }) => template === 'brokenCar')!
-  expect(request.shaft).toBe(0)
-  expect(simulation.apply({ type: 'answerRequest', request: request.id, accept: true })).toBeUndefined()
+  expect(simulation.apply({ type: 'callContractor', target: { kind: 'shaft', id: 0 } })).toBeUndefined()
   run(simulation, TICKS_PER_DAY)
   expect(shaft.activeCars).toBe(2)
   expectConsistentLifts(world)

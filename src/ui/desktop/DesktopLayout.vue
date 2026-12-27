@@ -29,13 +29,14 @@ import StairsSheet from './StairsSheet.vue'
 import TopBar from './TopBar.vue'
 import TouchBuildButtons from './TouchBuildButtons.vue'
 import ViewBar from './ViewBar.vue'
+import { isRegisterOpen } from './register.ts'
 
 useShortcuts()
 const { game, view, vCover } = useUi()
 const { showPlace, toggleRequests, closeRequests } = useWholeTower()
 const { cards, reviews, readNewRequests } = useRequests()
 const { canChoosePolicy, canTakeLoan } = useOffers()
-const isBoardOpen = computed(() => game.ui.panel === 'requests' || game.ui.panel === 'reviews')
+const isBoardOpen = computed(() => isRegisterOpen(game.ui.panel))
 /** The board takes the place of the sheet. */
 const detail = computed(() => (isBoardOpen.value || !game.ui.selected ? undefined : game.status.value?.detail))
 /** The goals and the offers hang from the middle of the bar, where the full card of Odette may reach. */
@@ -54,6 +55,7 @@ const planHeight = computed(() => layout.height - TOP_BAR - 4 * layout.buttonHei
 const TICKET_HEIGHT = 250
 const REVIEW_HEIGHT = 84
 const isBoardWide = computed(() => {
+  if (game.ui.panel === 'staff') return false
   const [count, height] = game.ui.panel === 'requests' ? [cards.value.length, TICKET_HEIGHT] : [reviews.value.length, REVIEW_HEIGHT]
   return count * height > layout.height - TOP_BAR - BUILD.height - 92
 })
@@ -69,7 +71,7 @@ const foldedRight = computed(() => (panelWidth.value ? besidePanel.value - 1 : 0
 const floatRight = computed(() => besidePanel.value + (settings.isPlanOpen ? 0 : layout.buttonHeight))
 
 function openBuild(event: MouseEvent): void {
-  if (game.ui.panel === 'requests') closeRequests()
+  if (isBoardOpen.value) closeRequests()
   game.openPanel('build')
   passFocus(event, '.tray [aria-selected="true"]')
 }

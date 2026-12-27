@@ -4,10 +4,11 @@ import {
   POLICIES, PROJECTS, PROJECT_DAYS, PROJECT_PEOPLE, VOCATIONS, type PolicyId, type Vocation,
 } from '../data/policies.ts'
 import type { Room } from './building.ts'
+import { averageMorale } from './morale.ts'
 import { PersonState } from './people.ts'
 import type { World } from './world.ts'
 
-export type ConditionName = 'population' | 'reputation' | 'security' | 'maintenance' | 'floors' | 'people' | 'mood' | 'hotelGuests' | 'hotelRating' | 'room'
+export type ConditionName = 'population' | 'reputation' | 'security' | 'maintenance' | 'staffMorale' | 'floors' | 'people' | 'mood' | 'hotelGuests' | 'hotelRating' | 'room'
 
 export interface Condition {
   name: ConditionName
@@ -96,6 +97,7 @@ export function starConditions(world: World): Condition[] {
     const floors = [...levels].filter((level) => level > world.building.groundLevel).length
     conditions.push(condition('floors', floors, rule.usedFloors))
   }
+  if (rule.staffMorale) conditions.push(condition('staffMorale', averageMorale(world) ?? 0, rule.staffMorale))
   return conditions
 }
 

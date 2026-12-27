@@ -3,22 +3,24 @@ import type { Condition } from '../sim/progress.ts'
 import type { RepairState } from '../sim/repairs.ts'
 import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
-import type { Overlay } from '../worker/protocol.ts'
-import type { Price, StaffRoomType } from './balance.ts'
+import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
+import type { Price } from './balance.ts'
 import type { Public, RoomType, ShaftKind } from './catalog.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
+import { BREAK_ROOM, CONTRACTOR, MORALE, PAY_CHANGE_HOUR, RECEPTION, STRIKE, WEAR, type Job, type Pay, type Trade } from './staff.ts'
 
 /** Every text of the game. */
 export const GAME_NAME = 'Gratte-ciel'
 export const TAGLINE = 'Bâtis une tour. Fais-la vivre. Soigne sa réputation.'
 
 export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about: string }> = {
-  hall: { name: 'Hall', plural: 'Halls', about: 'Entrée de la tour, puis correspondance entre ascenseurs tous les 15 étages.' },
-  janitor: { name: 'Local d’entretien', plural: 'Locaux d’entretien', about: 'Ses agents nettoient 40 à 60 pièces par jour, selon les trajets.' },
-  technical: { name: 'Local technique', plural: 'Locaux techniques', about: 'Ses techniciens réparent gratuitement fuites, coupures et pannes. Un local pour 10 cabines : 4 fois moins de pannes d’ascenseur.' },
-  security: { name: 'Poste de sécurité', plural: 'Postes de sécurité', about: 'Divise par 2 la durée des incidents. Exigé pour la 3e étoile.' },
+  hall: { name: 'Hall', plural: 'Halls', about: 'En bas, un accueil de plus. Aux étages 15, 30, 45…, on y change d’ascenseur et les express s’y arrêtent.' },
+  janitor: { name: 'Local d’entretien', plural: 'Locaux d’entretien', about: 'Ses agents nettoient 15 pièces chacun par jour, davantage si elles sont proches.' },
+  technical: { name: 'Local technique', plural: 'Locaux techniques', about: `Ses techniciens entretiennent ce qui s’use et réparent ce qui casse. Un local pour ${WEAR.roomsPerTechnicalRoom} pièces et 10 cabines.` },
+  security: { name: 'Poste de sécurité', plural: 'Postes de sécurité', about: 'Ses agents vont sur place en cas de tapage ou de foule. Exigé pour la 3e étoile.' },
+  breakRoom: { name: 'Salle de repos', plural: 'Salles de repos', about: `${BREAK_ROOM.people} employés y prennent leur pause, à ${BREAK_ROOM.floors} étages au plus : moral +${MORALE.breakRoom}.` },
   garden: { name: 'Jardin intérieur', plural: 'Jardins intérieurs', about: 'Apaise jusqu’à 5 étages au-dessus et au-dessous. Plaît aux retraités, aux familles et aux artistes.' },
   parking: { name: 'Parking', plural: 'Parkings', about: '8 places pour les cadres et les familles. En sous-sol seulement.' },
   office: { name: 'Bureau', plural: 'Bureaux', about: '6 cadres. Ils détestent l’attente et le bruit.' },
@@ -42,12 +44,18 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’une tour de culture. Occupe 3 étages.' },
 }
 
+/** In the sheet of a hall: what it does there. */
+export const HALL_ABOUT = {
+  ground: `Visiteurs et clients d’hôtel sont reçus ici avant de monter. S’il manque des réceptionnistes, ils font la queue : ils se fâchent après ${RECEPTION.freeMinutes} min et repartent après ${RECEPTION.leaveAfterMinutes} min.`,
+  upper: 'On y change d’ascenseur, et les express s’y arrêtent.',
+}
+
 export const SHAFT_NAMES: Record<ShaftKind, string> = { standard: 'Ascenseur', express: 'Ascenseur express', service: 'Ascenseur de service' }
 const SHAFT_LIMIT_RULE = 'Un ascenseur dessert 31 étages au plus.'
 const SERVICE_LIMIT_RULE = 'Un ascenseur de service dessert 46 étages au plus.'
 export const shaftLimitRule = (kind: ShaftKind) => (kind === 'service' ? SERVICE_LIMIT_RULE : SHAFT_LIMIT_RULE)
 export const SHAFT_SHORTEST_RULE = 'Un ascenseur relie au moins 2 étages.'
-export const STAFF_ONLY = 'Réservé aux agents et aux techniciens.'
+export const STAFF_ONLY = 'Réservé au personnel.'
 const SERVICE_ABOUT = `${STAFF_ONLY} Deux fois plus rapide qu’un ascenseur, il dessert 46 étages au plus.`
 /** The gesture is not the same with a mouse and with a finger. */
 export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> = {
@@ -85,24 +93,86 @@ export const PRICE_ABOUT: Record<Price, string> = {
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
   tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
 }
-export const STAFF_NEWS = 'Du nouveau : des agents font le ménage. L’ascenseur de service les aide.'
-/** What is being done about a breakdown or an incident. */
-export const REPAIR_NAMES: Record<RepairState, string> = {
-  nobody: 'Personne ne s’en occupe', planned: 'Un technicien passera', coming: 'Un technicien arrive', repairing: 'Réparation en cours',
+export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
+const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
+export const workerName = (job: Job, room: RoomType) => (room === 'shop' ? 'vendeur' : WORKER_NAMES[job])
+/** What they have done in a day, for those who are counted. */
+export const WORK_NAMES: Partial<Record<Job, [string, string]>> = {
+  cleaner: ['pièce faite', 'pièces faites'], technician: ['intervention', 'interventions'],
 }
-export const TECHNICIAN_WORDS = {
-  free: 'c’est gratuit.',
-  wanted: 'Un local technique réparerait gratuitement.',
-  locked: 'Dès la 2e étoile, un local technique s’en chargera.',
+/** « 45 pièces », then « 12 réparations ou entretiens ». */
+export const NORMAL_WORK_NAMES: Record<'cleaner' | 'technician', [string, string]> = {
+  cleaner: ['pièce', 'pièces'], technician: ['réparation ou entretien', 'réparations ou entretiens'],
 }
-/** What the people of a staff room are called, and what they do. */
-export const CREW_TEXTS: Record<StaffRoomType, { worker: string; job: [string, string] }> = {
-  janitor: { worker: 'agent', job: ['pièce faite', 'pièces faites'] },
-  technical: { worker: 'technicien', job: ['réparation', 'réparations'] },
+export const longTravelText = (job: Job, percent: number) =>
+  `Les ${WORKER_NAMES[job]}s passent ${percent} % de leur temps en trajet. Un local plus proche ou un ascenseur de service les aiderait.`
+
+/** What is being done about a breakdown or an incident, and by whom. */
+export function repairText(state: RepairState, job: Job): string {
+  if (state === 'nobody') return 'Personne ne s’en occupe'
+  if (state === 'repairing') return job === 'technician' ? 'Réparation en cours' : job === 'cleaner' ? 'Nettoyage en cours' : 'Intervention en cours'
+  return `Un ${WORKER_NAMES[job]} ${state === 'planned' ? 'passera' : 'arrive'}`
 }
-export const longTravelText = (type: StaffRoomType, percent: number) =>
-  `Les ${CREW_TEXTS[type].worker}s passent ${percent} % de leur temps en trajet. Un local plus proche ou un ascenseur de service les aiderait.`
-export const PROBLEM_NAMES = { breakdown: 'Panne', wait: 'Attente', noise: 'Bruit', dirt: 'Saleté' }
+export const NOTHING_TO_PAY = 'rien de plus à payer.'
+/** For a trouble that nobody takes care of. */
+export const neededRoomText = (room: RoomType, isLocked: boolean) => {
+  const name = `un ${ROOM_TEXTS[room].name.toLowerCase()}`
+  return isLocked ? `Dès la 2e étoile, ${name} s’en chargera.` : `Il faut ${name}.`
+}
+export const CONTRACTOR_TEXTS = {
+  call: `Prestataire, dans ${CONTRACTOR.hours} h`,
+  wear: 'Il laisse la moitié de l’usure.',
+  expected: (time: string) => `Prestataire attendu ${time}.`,
+  dearer: (calls: number) => `Déjà ${plural(calls, 'appel')} en ${CONTRACTOR.memoryDays} jours : prix +${Math.min(CONTRACTOR.maxPercent - 100, calls * CONTRACTOR.morePerCallPercent)} %.`,
+}
+export const wearText = (wear: number) => (wear > WEAR.breakFrom ? 'Panne possible' : wear > WEAR.maintainFrom ? 'À entretenir' : 'Bon état')
+
+/** `stopped` is what the tower lacks while they are on strike. */
+export const TRADE_TEXTS: Record<Trade, { name: string; worker: [string, string]; stopped: string }> = {
+  front: { name: 'Accueil et sécurité', worker: ['agent d’accueil et de sécurité', 'agents d’accueil et de sécurité'], stopped: 'Plus personne à l’accueil ni à la sécurité.' },
+  cleaning: { name: 'Entretien', worker: ['agent d’entretien', 'agents d’entretien'], stopped: 'Plus de ménage.' },
+  technical: { name: 'Technique', worker: ['technicien', 'techniciens'], stopped: 'Plus d’entretien ni de réparations.' },
+  service: { name: 'Service', worker: ['serveur', 'serveurs'], stopped: 'Cafés, restaurants et bars fermés.' },
+  sales: { name: 'Vente', worker: ['vendeur ou hôte', 'vendeurs et hôtes'], stopped: 'Boutiques et lieux de visite fermés.' },
+}
+export const PAY_NAMES: Record<Pay, string> = { low: 'Basse', normal: 'Normale', high: 'Haute' }
+export const newPayText = (isTomorrow: boolean) => `Dès ${isTomorrow ? 'demain à ' : ''}${formatHour(PAY_CHANGE_HOUR)}`
+export const payLockText = (days: number) => `Ne peut plus baisser, encore ${plural(days, 'jour')}`
+export const teamLockText = (days: number) => `Moral passé sous ${MORALE.angry} : aucun retrait avant ${plural(days, 'jour')}.`
+const MORALE_CAUSES: Record<MoraleFactor['cause'], string> = {
+  pay: 'Paie haute', load: 'Trop de travail', waits: 'Attente aux ascenseurs', breakRoom: 'Salle de repos', unpaid: 'Salaires impayés',
+}
+export const moraleCauseName = ({ cause, points }: MoraleFactor) => (cause === 'pay' && points < 0 ? 'Paie basse' : MORALE_CAUSES[cause])
+/** What the player can do about each thing that weighs on a trade. */
+export const MORALE_REMEDIES: Record<Exclude<MoraleFactor['cause'], 'breakRoom' | 'load'>, string> = {
+  pay: 'Choisis une paie plus haute.', waits: 'Ajoute une cabine ou un ascenseur de service.', unpaid: 'Garde de quoi payer à minuit.',
+}
+/** In service and sales, the clients never outnumber the places. */
+export const LOAD_REMEDIES: Partial<Record<Trade, string>> = {
+  front: 'Ajoute des réceptionnistes, au besoin dans un autre hall en bas.', cleaning: 'Ajoute des agents, au besoin dans un autre local.', technical: 'Ajoute des techniciens, au besoin dans un autre local.',
+}
+export const PEACE_TEXTS = {
+  notice: `À ${STRIKE.peace}, ils renoncent aussitôt.`,
+  strike: (end: string) => `À ${STRIKE.peace}, ils reprennent le matin suivant. Sinon, ils reviennent ${end}, mais un quart démissionne.`,
+  calledOff: 'C’est gagné : ils renoncent à la grève.',
+  won: `C’est gagné : ils reprennent le travail à ${PAY_CHANGE_HOUR}\u00a0h.`,
+}
+export const UNPAID_TEXT = 'Salaires impayés : le moral de tous baisse.'
+/** « 3 serveurs », then the same for several trades at once. */
+export function resignedText(resigned: { trade: Trade; count: number }[]): string {
+  const counts = new Map<Trade, number>()
+  for (const { trade, count } of resigned) counts.set(trade, (counts.get(trade) ?? 0) + count)
+  return `Démissions : ${Array.from(counts, ([trade, count]) => plural(count, ...TRADE_TEXTS[trade].worker)).join(', ')}.`
+}
+export const strikeText = (trade: Trade) => `Les ${TRADE_TEXTS[trade].worker[1]} sont en grève.`
+export function peaceText({ trade, wasStrike, left }: { trade: Trade; wasStrike: boolean; left: number }): string {
+  const people = TRADE_TEXTS[trade].worker[1]
+  if (!wasStrike) return `Préavis levé : les ${people} restent au travail.`
+  return `Fin de la grève des ${people}${left > 0 ? `, ${plural(left, 'démission')}` : ''}.`
+}
+export const wageRiseText = (more: number) => `Les salaires suivent : ${formatMoney(more)} de plus par jour.`
+
+export const PROBLEM_NAMES = { breakdown: 'Panne', wait: 'Attente', staff: 'Personnel', noise: 'Bruit', dirt: 'Saleté' }
 export const SLOT_NAMES = ['Matin', 'Midi', 'Soir', 'Nuit']
 export const SLOT_HOURS = ['5 h à 11 h', '11 h à 15 h', '15 h à 21 h', '21 h à 5 h']
 export const PRIORITY_NAMES: Record<Priority, string> = { up: 'Montée', down: 'Descente', balanced: 'Équilibré' }
@@ -160,7 +230,7 @@ export const STORM_TEXTS = {
 }
 
 export const LEDGER_NAMES: Record<LedgerLine, string> = {
-  rents: 'Loyers', hotel: 'Hôtel', clients: 'Clients', rewards: 'Récompenses', loan: 'Prêt', upkeep: 'Charges et réparations',
+  rents: 'Loyers', hotel: 'Hôtel', clients: 'Clients', rewards: 'Récompenses', loan: 'Prêt', wages: 'Salaires', upkeep: 'Charges et réparations',
   construction: 'Travaux', repayment: 'Remboursement du prêt',
 }
 export const ESTABLISHMENT_NAMES: Record<string, string> = { offices: 'Bureaux', residence: 'Résidence', hotel: 'Hôtel', studios: 'Ateliers' }
@@ -187,7 +257,7 @@ export const CAUSE_NAMES: Record<MoodCause, string> = {
   shortTrips: 'Trajets courts', cafe: 'Café proche', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique accessible',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
-  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', neutral: 'Rien à signaler',
+  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', neutral: 'Rien à signaler',
 }
 
 /** {minutes} is replaced by the longest wait of the day. */
@@ -214,6 +284,8 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   cleanAir: ['Cet air ! J’ai dix ans de moins.', 'On respire, enfin.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
   full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
+  reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait de la tour. Moi aussi, du coup.'],
+  strike: ['Des pancartes dans le hall, et personne pour servir.', 'Ils ont sûrement raison, mais j’avais faim.'],
   event: ['La direction écoute ses habitants, ça se sent.', 'Ils avaient promis, ils ont tenu parole.'],
   neutral: ['Rien à redire, rien à applaudir.', 'Une tour comme une autre.'],
 }
@@ -259,13 +331,15 @@ export function conditionText({ name, value, goal, isDone, public: audience, roo
   const presence = { goal: value > 0 ? 'en place' : 'à construire' }
   switch (name) {
     case 'population':
-      return { label: 'Population', ...quantity(), about: 'Habitants, employés, artistes, clients d’hôtel et un quart des visiteurs, en moyenne sur 3 jours' }
+      return { label: 'Population', ...quantity(), about: 'Habitants, cadres, artistes, clients d’hôtel et un quart des visiteurs, en moyenne sur 3 jours' }
     case 'reputation':
       return { label: 'Réputation', ...threshold(formatRating), about: 'Moyenne des notes, pondérée par la fréquentation des 3 derniers jours' }
     case 'security':
       return { label: 'Poste de sécurité', ...presence, about: 'Un poste de sécurité accessible' }
     case 'maintenance':
       return { label: 'Cabines entretenues', ...quantity(), about: '1 local technique pour 10 cabines' }
+    case 'staffMorale':
+      return { label: 'Moral du personnel', ...threshold((morale) => formatCount(Math.floor(morale))), about: 'Moyenne de tous tes employés, sur 100' }
     case 'floors':
       return { label: 'Étages occupés', ...quantity(), about: 'Étages au-dessus du sol avec au moins une pièce utilisée' }
     case 'people':
@@ -306,5 +380,12 @@ export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : 
 export const theFloor = (floor: number) => (floor > 0 ? `l’étage ${floor}` : `le ${floorName(floor).toLowerCase()}`)
 export const atFloor = (floor: number) => (floor > 0 ? `à l’étage ${floor}` : `au ${floorName(floor).toLowerCase()}`)
 export const ofFloor = (floor: number) => (floor > 0 ? `de l’étage ${floor}` : `du ${floorName(floor).toLowerCase()}`)
+/** « 5 h 30 », from 5.5. */
+export function formatHour(hour: number): string {
+  const minutes = Math.round((hour % 1) * 60)
+  return `${Math.floor(hour)}${NO_BREAK_SPACE}h${minutes === 0 ? '' : `${NO_BREAK_SPACE}${String(minutes).padStart(2, '0')}`}`
+}
+/** The day of a date, seen from today. */
+export const dayWord = (days: number) => ['aujourd’hui', 'demain', 'après-demain'][days] ?? `dans ${days} jours`
 /** plural(3, 'pièce') gives « 3 pièces »; French uses the singular below 2. */
 export const plural = (count: number, singular: string, many = `${singular}s`) => `${formatCount(count)}${NO_BREAK_SPACE}${count < 2 ? singular : many}`

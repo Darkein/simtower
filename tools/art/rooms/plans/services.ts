@@ -4,10 +4,11 @@ import { standInFront, type Designs } from '../design.ts'
 import {
   electricCabinet, linen, linenTrolley, lockers, parkedCar, pipe, screenWall, shelves, tank, washingMachine,
 } from '../equipment.ts'
-import { asFurniture, cabinet, cup, deskChair, table } from '../furniture.ts'
-import { lightTube, tableLamp } from '../lamps.ts'
+import { asFurniture, cabinet, chair, coffeeMachine, cup, deskChair, painting, sofa, table } from '../furniture.ts'
+import { domeLamp, lightTube, tableLamp } from '../lamps.ts'
 import type { Scene } from '../scene.ts'
-import { slabFloor, tiles } from '../surfaces.ts'
+import { slabFloor, tiles, woodFloor } from '../surfaces.ts'
+import { casementWindow } from '../windows.ts'
 
 /** Painted concrete with a yellow line. */
 function serviceWalls(s: Scene): void {
@@ -160,11 +161,35 @@ function longDesk(s: Scene): void {
   tableLamp(s, 98, 38, GREEN)
 }
 
+/** Lockers, a sofa, a table and the coffee machine, in the warm colours that the other service rooms lack. */
+function breakRoom(s: Scene): void {
+  const { pixels, width, isBasement } = s
+  pixels.rect(0, 0, width, 48, '#dcc79c').rect(0, 0, width, 3, '#8a857a').rect(0, 33, width, 1, IVORY.base).rect(0, 34, width, 12, '#7f9a80').rect(0, 46, width, 2, '#5b564e')
+  woodFloor(s, '#a5794f')
+  if (isBasement) painting(s, 78, 10, 23, 18, 6)
+  else casementWindow(s, 79, 21)
+  // What people pin up, above the sofa.
+  pixels.rect(40, 13, 15, 13, OAK.dark).rect(41, 14, 13, 11, OAK.rim).rect(42, 15, 4, 5, IVORY.rim).rect(48, 15, 5, 3, YELLOW.base).rect(43, 21, 5, 3, TERRACOTTA.base).rect(50, 20, 3, 4, IVORY.rim)
+  tube(s, 6, 56)
+  domeLamp(s, 89, 9, TERRACOTTA)
+  lockers(s, 2, 54, 2, SAGE)
+  sofa(s, 27, 56, 42, TERRACOTTA)
+  cabinet(s, 108, 54, 19, 21, OAK, 2)
+  coffeeMachine(s, 110, 33)
+  chair(s, 76, 55, 1, OAK)
+  chair(s, 102, 55, -1, OAK)
+  standInFront(s)
+  table(s, 79, 57, 21)
+  cup(s, 83, 38)
+  cup(s, 93, 38)
+}
+
 const COLD_WHITE = [0.98, 0.98, 0.82] as const
 
 export const SERVICES: Designs = {
   parking: { lampColor: COLD_WHITE, schemes: 3, levels: 'basement', plans: [parkingWithAFreeBay, parkingLeftFree] },
   janitor: { lampColor: COLD_WHITE, levels: 'both', plans: [linenRoom, broomCupboard] },
   technical: { lampColor: COLD_WHITE, levels: 'both', plans: [boilerRoom, liftMachinery] },
+  breakRoom: { lampColor: [1, 0.88, 0.64], levels: 'both', plans: [breakRoom] },
   security: { lampColor: COLD_WHITE, levels: 'both', plans: [screensAndLockers, longDesk] },
 }

@@ -4,6 +4,7 @@ import type { Room } from './building.ts'
 import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL, isStaff, shaftOfDestination } from './people.ts'
 import { Router, WALK_UNITS_PER_TICK } from './routing.ts'
 import { DOWN, UP, callIndex, type Shaft } from './shaft.ts'
+import { StaffPhase } from './tasks.ts'
 import { slotIndex } from './time.ts'
 import type { World } from './world.ts'
 
@@ -123,8 +124,10 @@ export class Traffic {
   }
 
   private countInside(person: number, change: number): void {
-    const { people, building } = this.world
-    if (!isStaff(people.role[person])) building.rooms[people.destination[person]].present += change
+    const { people, building, staffIn } = this.world
+    const destination = people.destination[person]
+    if (!isStaff(people.role[person])) building.rooms[destination].present += change
+    else if (destination === people.home[person] && people.phase[person] !== StaffPhase.Resting) staffIn[destination] += change
   }
 
   private countComing(person: number, change: number): void {
@@ -199,8 +202,11 @@ export class Traffic {
 
   private continueTrip(person: number, maxLegs: number): void {
     const { people, building, stats } = this.world
-    const toLevel = this.destinationRoom(person)?.level ?? this.destinationShaft(person)?.repairLevel ?? building.groundLevel
-    if (!this.router.plan(people, person, toLevel, this.destinationX(person), maxLegs)) {
+    const shaft = this.destinationShaft(person)
+    const toLevel = this.destinationRoom(person)?.level ?? shaft?.repairLevel ?? building.groundLevel
+    const canPlan = (legs: number) => this.router.plan(people, person, toLevel, this.destinationX(person), legs)
+    // The place of a repair moves when the car breaks down, or goes again: the end of the trip is then new.
+    if (!canPlan(maxLegs) && !(shaft && canPlan(MAX_LEGS))) {
       stats.strandedTrips++
       this.leaveTower(person)
       return

@@ -1,25 +1,35 @@
 import { DIRTY_FROM } from '../data/balance.ts'
 import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS, ROOM_TYPES, roomSpec } from '../data/catalog.ts'
+import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../data/staff.ts'
 import type { Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
-import { demandBalance, isRentalOccupant } from '../sim/demand.ts'
+import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
 import { breakdownOf, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
-import { PersonState, Role, isStaff } from '../sim/people.ts'
+import { assignBreakRooms, averageMorale, forecastMorale } from '../sim/morale.ts'
+import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
+import { contractorView } from '../sim/contractor.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
 import { guideView } from '../sim/guide.ts'
+import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
-import { repairPlace, repairState } from '../sim/repairs.ts'
+import { helperOf, neglectedRooms, repairPlace, repairState } from '../sim/repairs.ts'
 import { isAnswered } from '../sim/requests.ts'
 import type { Request } from '../sim/requestTypes.ts'
+import { isOpenHour, postsOf, postsOnShift, teamOf } from '../sim/shifts.ts'
+import { picketsOf } from '../sim/strikes.ts'
 import { currentNoise } from '../sim/survey.ts'
-import { tasksOf } from '../sim/tasks.ts'
-import { SLOTS, dayOf } from '../sim/time.ts'
+import { StaffPhase, employees, tasksOf, teams } from '../sim/tasks.ts'
+import { SLOTS, TICKS_PER_DAY, at, dayOf, timeOfDay } from '../sim/time.ts'
+import { dailyWages, isOnStrike, nextPayOf, tradeOf, wagesOf } from '../sim/trades.ts'
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
-import { NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type RequestView, type RoomDetail, type ShaftDetail } from './protocol.ts'
+import {
+  NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
+  type TradeView,
+} from './protocol.ts'
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { size, rooms, stairs, shafts, slabStart, slabEnd } = world.building
@@ -41,6 +51,9 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
   const isFinished = world.finishedAt !== -1
   const starGoals = starConditions(world)
   const [cleanings, repairs] = [tasksOf(world, Role.Cleaner), tasksOf(world, Role.Technician)]
+  const members = teams(world)
+  const inside = roomsWithStaff(world)
+  const neglected = neglectedRooms(world, repairs)
   const events = world.events
   world.events = []
   return {
@@ -64,7 +77,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     undoable: simulation.undoable,
     ledgers: world.ledgers,
     reviews: world.reviews,
-    requests: world.requests.filter((request) => !isAnswered(world, request)).map((request) => viewRequest(world, request, repairs)),
+    requests: world.requests.filter((request) => !isAnswered(world, request)).map((request) => viewRequest(world, request)),
     answeredRequests: world.requests.filter((request) => isAnswered(world, request)),
     closedRequests: world.closedRequests ?? [],
     guide: guideView(world),
@@ -75,11 +88,14 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     })).filter(({ room }) => room !== -1),
     averageMood: averageMoods(world),
     averageWait: averageWaitYesterday(world).minutes,
-    detail: selected && describe(world, selected, repairs),
+    detail: selected && describe(world, selected, repairs, members),
     roomMoods: Uint8Array.from(roomMoods(world), (mood) => (mood === undefined ? NO_MOOD : Math.round(mood))),
-    roomLooks: Uint8Array.from(world.building.rooms, (room) => roomFlags(world, room, cleanings, repairs)),
+    roomLooks: Uint16Array.from(world.building.rooms, (room) => roomFlags(world, room, cleanings, repairs, inside.has(room.id), neglected.has(room.id), members.get(room.id) ?? [])),
     overlayLevels: overlay === 'none' ? new Uint8Array(0) : overlayLevels(world, overlay),
     brokenCars: world.building.shafts.map(({ brokenCars }) => brokenCars),
+    staff: viewStaff(world),
+    receptions: groundHalls(world).map((hall) => viewReception(world, hall)),
+    pickets: picketsOf(world),
     events,
   }
 }
@@ -89,24 +105,55 @@ const roomOfEstablishment = (world: World, key: string) =>
 
 type Tasks = ReadonlyMap<number, boolean>
 
-function viewRequest(world: World, request: Request, repairs: Tasks): RequestView {
-  const place = repairPlace(request)
-  return { ...request, repair: place === undefined ? undefined : repairState(world, place, repairs) }
+function viewRequest(world: World, request: Request): RequestView {
+  const job = helperOf(request)
+  if (!job) return request
+  return {
+    ...request,
+    repair: repairState(world, repairPlace(request)!, tasksOf(world, roleOf(job)), job),
+    contractor: job === 'technician' ? contractorView(world, request) : undefined,
+  }
 }
 
-function roomFlags(world: World, room: Room, cleanings: Tasks, repairs: Tasks): number {
+/** Rooms where somebody serves or takes a break. Cleaning and repairs have their own flags. */
+function roomsWithStaff(world: World): Set<number> {
+  const { people } = world
+  const isIn = (person: number) =>
+    people.state[person] === PersonState.InRoom && (people.destination[person] === people.home[person] || people.phase[person] === StaffPhase.Resting)
+  return new Set(employees(world).filter(isIn).map((person) => people.destination[person]))
+}
+
+const isAtWork = ({ people }: World, person: number) => people.phase[person] !== StaffPhase.Off
+const hasOpened = ({ builtAt }: Room) => builtAt === -1
+
+/** While the room is open: nobody, or not half of those who should be there since an hour. A strike has its own sign, in the hall. */
+function isUnderstaffed(world: World, room: Room, members: number[]): boolean {
+  const { building, tick } = world
+  const team = teamOf(building, room)
+  if (!team || room.isDemolished || !room.isReachable || !hasOpened(room) || isOnStrike(world, TRADE_OF_JOB[team.job])) return false
+  if (!team.shifts && !isOpenHour(room.type, tick)) return false
+  const time = timeOfDay(tick)
+  const expected = shiftsOf(room.type).reduce((sum, { from, to }, shift, shifts) => {
+    const isUnderWay = time >= at(from + 1) && time < at(to)
+    return isUnderWay ? sum + postsOnShift(postsOf(room, team), shift, shifts.length) : sum
+  }, 0)
+  return members.filter((person) => isAtWork(world, person)).length * 2 < expected
+}
+
+function roomFlags(world: World, room: Room, cleanings: Tasks, repairs: Tasks, hasStaffInside: boolean, isNeglected: boolean, members: number[]): number {
   const { use } = roomSpec(room.type)
-  const isNeglected = breakdownOf(world, room.id) && repairState(world, room.id, repairs) === 'nobody'
   const isOccupied = room.occupants > 0 || (use !== 'rental' && use !== 'hotel')
+  const isClosed = room.closedUntil > world.tick || (isOpenHour(room.type, world.tick) && !isAttended(world, room))
   return (
     (isOccupied ? RoomFlag.Occupied : 0) |
-    (room.present > 0 ? RoomFlag.Present : 0) |
+    (room.present > 0 || hasStaffInside ? RoomFlag.Present : 0) |
     (room.dirt >= DIRTY_FROM ? RoomFlag.Dirty : 0) |
-    (room.closedUntil > world.tick ? RoomFlag.Closed : 0) |
+    (isClosed ? RoomFlag.Closed : 0) |
     (room.isReachable ? 0 : RoomFlag.Unreachable) |
     (cleanings.get(room.id) ? RoomFlag.Cleaning : 0) |
     (repairs.get(room.id) ? RoomFlag.Repairing : 0) |
-    (isNeglected ? RoomFlag.Neglected : 0)
+    (isNeglected ? RoomFlag.Neglected : 0) |
+    (isUnderstaffed(world, room, members) ? RoomFlag.Understaffed : 0)
   )
 }
 
@@ -122,7 +169,7 @@ function averageMoods(world: World): GameStatus['averageMood'] {
   return sums.map((group) => ({ ...group, mood: group.count === 0 ? 0 : Math.round(group.mood / group.count) }))
 }
 
-function describe(world: World, { kind, id }: Target, repairs: Tasks): Detail | undefined {
+function describe(world: World, { kind, id }: Target, repairs: Tasks, members: ReadonlyMap<number, number[]>): Detail | undefined {
   const { building } = world
   if (kind === 'stairs') {
     const flight = building.stairs[id]
@@ -133,10 +180,10 @@ function describe(world: World, { kind, id }: Target, repairs: Tasks): Detail | 
     return shaft && !shaft.isDemolished ? describeShaft(world, shaft) : undefined
   }
   const room = building.rooms[id]
-  return room && !room.isDemolished ? describeRoom(world, room, repairs) : undefined
+  return room && !room.isDemolished ? describeRoom(world, room, repairs, members.get(id) ?? []) : undefined
 }
 
-function describeRoom(world: World, room: Room, repairs: Tasks): RoomDetail {
+function describeRoom(world: World, room: Room, repairs: Tasks, members: number[]): RoomDetail {
   const { people } = world
   const totals = new Map<MoodFactor['cause'], number>()
   let users = 0
@@ -152,6 +199,7 @@ function describeRoom(world: World, room: Room, repairs: Tasks): RoomDetail {
   }
   const factors = Array.from(totals, ([cause, points]) => ({ cause, points: Math.round(points / users) }))
   const breakdown = breakdownOf(world, room.id)
+  const { seats } = roomSpec(room.type)
   return {
     kind: 'room',
     id: room.id,
@@ -164,13 +212,17 @@ function describeRoom(world: World, room: Room, repairs: Tasks): RoomDetail {
     audience: room.audience,
     clientsToday: room.clientsToday,
     clientsYesterday: room.clientsYesterday,
-    seats: roomSpec(room.type).seats,
+    // Closed for the night, nobody is there, and nothing is missing.
+    seats: seats && isOpenHour(room.type, world.tick) ? seatsServed(world, room) : seats,
+    usualSeats: seats,
     takenSeats: room.present + world.comingTo[room.id],
     clientsOnTheWay: world.comingTo[room.id],
     refusedToday: room.refusedToday ?? 0,
     refusedYesterday: room.refusedYesterday ?? 0,
-    crew: describeCrew(world, room),
-    breakdown: breakdown && { kind: breakdown.kind, repair: repairState(world, room.id, repairs), minutesLeft: breakdown.until - world.tick },
+    crew: describeCrew(world, room, members),
+    reception: groundHalls(world).includes(room) ? viewReception(world, room) : undefined,
+    wear: room.wear,
+    breakdown: breakdown && { kind: breakdown.kind, repair: repairState(world, room.id, repairs), contractor: contractorView(world, breakdown) },
     revenueToday: room.revenueToday,
     revenueYesterday: room.revenueYesterday,
     rating: world.ratingOf(room),
@@ -181,16 +233,83 @@ function describeRoom(world: World, room: Room, repairs: Tasks): RoomDetail {
   }
 }
 
-function describeCrew(world: World, { id, crew }: Room): CrewView | undefined {
-  if (!crew) return undefined
-  const { jobs, workMinutes, travelMinutes } = crew
+function viewReception(world: World, hall: Room): ReceptionView {
+  const { people } = world
+  let waiting = 0
+  for (let person = 0; person < people.count; person++) if (people.destination[person] === hall.id && isInLine(people, person)) waiting++
+  return {
+    room: hall.id,
+    waiting,
+    waitMinutes: Math.round(deskWait(world, hall)),
+    perMinute: deskRate(world, hall),
+    perDay: dailyReception(world, hall),
+    receivedToday: hall.clientsToday,
+    receivedYesterday: hall.clientsYesterday,
+    leftToday: hall.leftToday ?? 0,
+  }
+}
+
+function describeCrew(world: World, room: Room, members: number[]): CrewView | undefined {
+  const team = teamOf(world.building, room)
+  if (!team) return undefined
+  const { people, tick } = world
+  const { jobs, workMinutes, travelMinutes } = room.crew ?? { jobs: [0, 0], workMinutes: [0, 0], travelMinutes: [0, 0] }
+  const posts = postsOf(room, team)
   const travel = travelMinutes[0] + travelMinutes[1]
   const total = travel + workMinutes[0] + workMinutes[1]
   return {
-    size: world.staff.filter((person) => world.people.home[person] === id).length,
+    job: team.job,
+    size: members.length,
+    posts,
+    limits: team.min === undefined ? undefined : { min: team.min, max: team.max! },
+    shifts: shiftsOf(room.type).map((shift, index) => {
+      const onShift = members.filter((person) => people.public[person] === index)
+      return { ...shift, hired: onShift.length, present: onShift.filter((person) => isAtWork(world, person)).length }
+    }),
+    isAwaited: posts > 0 && !hasOpened(room),
+    hiringHours: room.hireAt === undefined ? undefined : Math.max(1, Math.ceil((room.hireAt - tick) / 60)),
+    isOnStrike: isOnStrike(world, TRADE_OF_JOB[team.job]),
     jobsToday: jobs[0],
     jobsYesterday: jobs[1],
     travelPercent: total === 0 ? undefined : Math.round((100 * travel) / total),
+  }
+}
+
+function viewStaff(world: World): StaffView {
+  const { staffing } = world
+  // An older game, before its first minute.
+  if (!staffing) return { trades: [], employees: 0, payroll: 0, morale: 0, withoutBreakRoom: 0, areWagesUnpaid: false }
+  const breakRooms = assignBreakRooms(world)
+  const everybody = employees(world)
+  return {
+    trades: TRADES.map((trade) => viewTrade(world, trade, breakRooms)).filter(({ posts }) => posts > 0),
+    employees: everybody.length,
+    payroll: dailyWages(world),
+    morale: averageMorale(world) ?? 0,
+    withoutBreakRoom: everybody.filter((person) => !breakRooms.has(world.people.home[person])).length,
+    areWagesUnpaid: staffing.areWagesUnpaid,
+  }
+}
+
+function viewTrade(world: World, trade: Trade, breakRooms: ReadonlyMap<number, Room>): TradeView {
+  const { building, tick } = world
+  const { nextPay, payLockedUntil, strike } = world.staffing!.trades[trade]
+  const { morale: expectedMorale, factors } = forecastMorale(world, trade, breakRooms)
+  return {
+    trade,
+    hired: employees(world).filter((person) => tradeOf(world, person) === trade).length,
+    posts: building.rooms.reduce((sum, room) => {
+      const team = teamOf(building, room)
+      return team && !room.isDemolished && TRADE_OF_JOB[team.job] === trade ? sum + postsOf(room, team) : sum
+    }, 0),
+    morale: averageMorale(world, trade) ?? expectedMorale,
+    expectedMorale,
+    factors,
+    pay: nextPayOf(world, trade),
+    isPayNew: nextPay !== undefined,
+    wages: Object.fromEntries(PAYS.map((pay) => [pay, wagesOf(world, trade, pay)])) as Record<Pay, number>,
+    payLockDays: Math.max(0, Math.ceil((payLockedUntil - tick) / TICKS_PER_DAY)),
+    conflict: strike && { kind: isOnStrike(world, trade) ? 'strike' : 'notice', ...strike },
   }
 }
 
@@ -214,6 +333,7 @@ function describeShaft(world: World, shaft: Shaft): ShaftDetail {
     top: building.toFloor(shaft.top),
     cars: shaft.carCount,
     brokenCars: shaft.brokenCars,
+    wear: shaft.wear ?? 0,
     skippedFloors: shaft.skippedLevels.map((level) => building.toFloor(level)),
     priorities: shaft.priorities,
     slotWait: SLOTS.map((_, slot) => average(slot)),

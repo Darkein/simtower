@@ -431,9 +431,9 @@ for (const { id, repair } of REPAIRS) {
   assert.equal(await part('arrival').evaluate((element) => element.classList.contains('pressing')), isAlone, `red only when nobody comes: ${repair}`)
   await part('arrival').tap()
   await part('technician').waitFor()
-  assert.match(await part('technician').innerText(), isAlone ? /Personne ne s’en occupe\. .*un local technique/ : /gratuit/)
-  if (repair === 'repairing') assert.equal(await part('accept').count(), 0, 'at work, he cannot be hurried')
-  else assert.equal(await part('accept').evaluate((button) => button.classList.contains('urgent')), isAlone, 'paying is no longer the obvious choice, but stays possible')
+  assert.match(await part('technician').innerText(), isAlone ? /Personne ne s’en occupe\. .*un local technique/ : /rien de plus à payer|en cours/)
+  if (repair === 'repairing') assert.equal(await part('contractor').count(), 0, 'at work, he cannot be hurried')
+  else assert.equal(await part('contractor').evaluate((button) => button.classList.contains('urgent')), isAlone, 'paying is no longer the obvious choice, but stays possible')
   await press('close-sheet')
 }
 

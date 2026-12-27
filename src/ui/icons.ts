@@ -40,6 +40,9 @@ const STROKES = {
   handle: ['<path d="M12 3v18M7.5 7.5 12 3l4.5 4.5M7.5 16.5 12 21l4.5-4.5"/>'],
   door: ['<path d="M6 21V3.5h12V21M3 21h18M14.5 12.5v.5M8.5 8h7"/>'],
   report: ['<path d="M4 20.5h16M6 17v-5M10 17V7M14 17v-7M18 17V4"/>'],
+  staff: ['<circle cx="8.5" cy="8.5" r="3.2"/><path d="M2.5 19.5c.5-4 2.6-6 6-6s5.5 2 6 6zM15 5.6a3 3 0 0 1 0 5.8M17 13.8c2.6.5 4.1 2.4 4.5 5.7"/>', 'M7 16.5l1.5 1.5 1.5-1.5'],
+  strike: ['<path d="M5 3.5h14v9H5zM12 12.5V21"/><path d="M12 5.5v2.8M12 10.3v.2" stroke-width="2.2"/>', 'M9.5 21h5'],
+  breakRoom: ['<path d="M4.5 9.5h11v5.5a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4zM15.5 11h2a2.3 2.3 0 0 1 0 4.6h-2M3 21.5h14.5"/>', 'M7.5 7c-1-1.2 1-2 0-3.5M10.5 7c-1-1.2 1-2 0-3.5M13 7c-1-1.2 1-2 0-3.5'],
 } as const satisfies Record<string, readonly [string, string?]>
 
 export type IconName = keyof typeof STROKES
@@ -47,12 +50,14 @@ export type IconName = keyof typeof STROKES
 const SIGN_OUTLINES = {
   breakdown: '<path d="M14 1.5 27.5 26H.5z"/>',
   wait: '<circle cx="14" cy="14" r="12.5"/>',
+  staff: '<path d="M14 .5 26.5 7.5v13L14 27.5 1.5 20.5v-13z"/>',
   noise: '<path d="M14 .5 27.5 14 14 27.5 .5 14z"/>',
   dirt: '<path d="M2.5 2.5h23v23h-23z"/>',
 }
 const SIGN_DRAWINGS = {
   breakdown: 'M15.5 8.5 8.5 18h4.5L11.5 24l7.5-9h-4.5l3-6.5z',
   wait: 'M12.6 6.5h2.8v6.7l4.6 2.7-1.4 2.4-6-3.5z',
+  staff: 'M14 5.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM6.5 21.5c.4-4.4 3.2-6.5 7.5-6.5s7.1 2.1 7.5 6.5z',
   noise: 'M6.5 11.5h3l5-4v13l-5-4h-3zM16.5 10.5h2v7h-2zM20 8.5h2v11h-2z',
   dirt: 'M19.5 5 22 7l-5 6 2 2-3 8L6 18l7-5.5 1.5.5z',
 }

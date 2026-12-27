@@ -157,11 +157,12 @@ export class MarksView {
   }
 
   /** On a corner of the frame, where it hides nobody. */
-  private addCornerSign({ key, kind, isInHand, area, target }: TowerProblem, peopleIn: (room: number) => number[], zoom: number): void {
+  private addCornerSign({ key, kind, isInHand, area, target, room }: TowerProblem, peopleIn: (room: number) => number[], zoom: number): void {
     const size = signSize(zoom)
     const spread = size * 0.2
     const corners = [area.x + spread, area.x + area.width - spread, area.x + area.width / 2]
-    const people = target?.kind === 'room' ? peopleIn(target.id).map((x) => area.x + x) : []
+    // The area of a line in a hall is not the whole room, and starts with a number.
+    const people = target?.kind !== 'room' ? [] : room ? peopleIn(target.id).map((x) => area.x + x) : [area.x]
     const isHiding = (x: number) => people.some((person) => Math.abs(person - x) < size / 2 + HEAD_HALF_WIDTH)
     const current = this.corners.get(key) ?? 0
     const corner = isHiding(corners[current]) ? Math.max(0, corners.findIndex((x) => !isHiding(x))) : current

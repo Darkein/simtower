@@ -9,18 +9,18 @@
 import type { Ref, ShallowRef } from 'vue'
 import type { RoomType } from '../data/catalog.ts'
 import type { FigureName } from '../data/figures.ts'
-import type { IncidentTemplate } from '../data/requests.ts'
+import type { ConflictTemplate, IncidentTemplate } from '../data/requests.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
 
 /** The signs of the problems, always in this order. */
-export const PROBLEM_KINDS = ['breakdown', 'wait', 'noise', 'dirt'] as const
+export const PROBLEM_KINDS = ['breakdown', 'wait', 'staff', 'noise', 'dirt'] as const
 export type ProblemKind = (typeof PROBLEM_KINDS)[number]
 
 export interface Problem {
   /** The same as long as the problem lasts. */
   key: string
   kind: ProblemKind
-  /** A technician takes care of it: it is no longer a problem for the player. */
+  /** Somebody takes care of it, of the staff or from outside: it is no longer a problem for the player. */
   isInHand?: boolean
   /** Middle of the room, of the shaft or of the queue. */
   x: number
@@ -30,7 +30,7 @@ export interface Problem {
   target?: Target
   room?: RoomType
   /** Set when an incident causes it: the matching request is `GameStatus.requests` with this id. */
-  incident?: { template: IncidentTemplate; request: number }
+  incident?: { template: IncidentTemplate | ConflictTemplate; request: number }
   /** For a queue: the longest present wait and how many people lose patience. */
   minutes?: number
   people?: number

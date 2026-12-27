@@ -1,7 +1,7 @@
 import type { Shaft } from './shaft.ts'
 import { Shaft as ShaftClass } from './shaft.ts'
 import { People, PersonState, isStaff } from './people.ts'
-import { countStaff } from './tasks.ts'
+import { countStaff, countStaffIn } from './tasks.ts'
 import { World, type WorldConfig } from './world.ts'
 
 export const SAVE_VERSION = 2
@@ -18,7 +18,7 @@ export interface SaveData {
   rng: number
 }
 
-const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff']
+const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn']
 const BUILDING_PLAIN = ['rooms', 'stairs', 'version']
 const BUILDING_ARRAYS = ['slabStart', 'slabEnd', 'cells']
 
@@ -72,6 +72,7 @@ export function loadWorld(data: SaveData): World {
   world.rng.state[0] = saved.rng
   countComing(world)
   countStaff(world)
+  countStaffIn(world)
   return world
 }
 

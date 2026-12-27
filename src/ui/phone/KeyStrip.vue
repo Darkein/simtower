@@ -11,7 +11,10 @@ import { groupLabel, problemOnKey, useProblems } from '../problems.ts'
 const { vCover } = useUi()
 const { groups, shownKind, showKind } = useProblems()
 const NAMED_KEYS = 2
+/** A small screen has no room for four keys with their floor. */
+const KEYS_WITH_FLOOR = 3
 const areNamed = computed(() => groups.value.length <= NAMED_KEYS)
+const haveFloors = computed(() => groups.value.length <= KEYS_WITH_FLOOR)
 </script>
 
 <template>
@@ -20,8 +23,8 @@ const areNamed = computed(() => groups.value.length <= NAMED_KEYS)
       <span class="plate">
         <ProblemSign :kind="group.kind" :size="20" />
         <b v-if="areNamed">{{ PROBLEM_NAMES[group.kind] }}</b>
-        <DigitText :text="formatFloor(problemOnKey(group).floor)" />
-        <AppIcon v-if="group.direction" name="arrow" :size="11" :data-toward="group.direction" />
+        <DigitText v-if="haveFloors" :text="formatFloor(problemOnKey(group).floor)" />
+        <AppIcon v-if="haveFloors && group.direction" name="arrow" :size="11" :data-toward="group.direction" />
       </span>
       <span v-if="group.problems.length > 1" class="count">{{ group.problems.length > 99 ? '99+' : `×${group.problems.length}` }}</span>
       <svg class="string" viewBox="0 0 16 18" aria-hidden="true"><path d="M7 4Q4 11 8 15.5Q12 11 9 4" /><circle cx="8" cy="4" r="3.4" /></svg>

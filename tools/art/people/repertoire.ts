@@ -1,3 +1,4 @@
+import { JOBS } from '../../../src/data/staff.ts'
 import type { Look } from './look.ts'
 import type { Activity } from './postures.ts'
 
@@ -24,39 +25,43 @@ const EXTRA_HABITS: Partial<Record<Look['group'], readonly Activity[]>> = {
 /** The cast knows everything that is not a trade. */
 const LEISURE: readonly Activity[] = [
   ...EVERYDAY,
-  'idlePocket', 'idleSide', 'happy', 'tired', 'lean', 'readStanding', 'drinkStanding', 'applaud', 'lookAtArt', 'enterLift', 'present', 'cook',
-  'exercise', 'liftWeights', 'run', 'walkPhone', 'pullSuitcase',
+  'idlePocket', 'idleSide', 'happy', 'tired', 'readStanding', 'drinkStanding', 'applaud', 'lookAtArt', 'present', 'cook',
+  'exercise', 'liftWeights', 'pullSuitcase',
   'type', 'readPaper', 'watchTv', 'watchShow', 'slouch', 'doze', 'sulk', 'sitAngry', 'sitTired',
 ]
 
-const ON_DUTY: readonly Activity[] = ['idle', 'idleFront', 'calm', 'talk', 'tired', 'walk', 'enterLift', 'browse', 'type', 'drink', 'sitTired', 'sit']
-/** They go from room to room, and never sit where they are seen. */
-const ON_THE_MOVE: readonly Activity[] = ['idle', 'idleFront', 'calm', 'checkWatch', 'tired', 'browse', 'walk']
+/** The staff works, walks to its room, takes a break and goes on strike. */
+const ON_DUTY: readonly Activity[] = [
+  'idle', 'idleFront', 'calm', 'checkWatch', 'talk', 'tired', 'browse', 'walk', 'sit', 'sitTired', 'drink', 'picket',
+]
 
 /** The trades, by person. */
 const WAITING: readonly Activity[] = ['serve', 'till', 'carryTray', 'presentTray']
 const COUNTER: readonly Activity[] = ['serve', 'till']
 const CLEANING: readonly Activity[] = ['sweep']
-const SPA: readonly Activity[] = ['serve', 'sweep', 'pushCart']
 const REPAIRS: readonly Activity[] = ['repair', 'repairHigh', 'readStanding']
-const DOOR: readonly Activity[] = ['till', 'openArms', 'happy']
+const RECEPTION: readonly Activity[] = ['till', 'openArms', 'happy']
+const WATCH: readonly Activity[] = ['type', 'openArms', 'happy']
+const SHOP: readonly Activity[] = ['serve', 'till', 'openArms']
 const KITCHEN: readonly Activity[] = ['cook', 'serve']
 const ART: readonly Activity[] = ['paint', 'sketch', 'sculpt']
 const TRADES: Readonly<Record<string, readonly Activity[]>> = {
-  waiter: WAITING, staff1: WAITING, barista: COUNTER, staff3: COUNTER, housekeeper: CLEANING, staff4: SPA, technician: REPAIRS,
-  staff6: REPAIRS, staff7: REPAIRS, bellhop: DOOR, staff5: DOOR, staff10: DOOR, staff2: KITCHEN, staff8: KITCHEN, staff9: CLEANING, staff11: CLEANING,
+  waiter: WAITING, staff1: WAITING, barista: COUNTER, staff3: COUNTER, staff2: KITCHEN, staff8: KITCHEN,
+  housekeeper: CLEANING, staff9: CLEANING, staff11: CLEANING, technician: REPAIRS, staff6: REPAIRS, staff7: REPAIRS,
+  bellhop: RECEPTION, receptionist1: RECEPTION, receptionist2: RECEPTION, staff5: WATCH, staff10: WATCH,
+  clerk1: SHOP, clerk2: SHOP, clerk3: SHOP, staff4: [...SHOP, 'sweep'],
   odette: CLEANING, bruno: KITCHEN, nour: REPAIRS, salome: ART, painter: ART, leatherApron: ART, redStole: ART,
 }
 
-const SPORTS: readonly Activity[] = ['exercise', 'liftWeights', 'run', 'lean', 'slouch']
+const SPORTS: readonly Activity[] = ['exercise', 'liftWeights', 'slouch']
 
 /** What clothes, age or health rule out. */
 function isUnsuited(look: Look, activity: Activity): boolean {
   if (activity === 'pullSuitcase') return look.holds?.shape !== 'suitcase'
   if (activity === 'wheel') return !look.usesWheelchair
-  if (look.usesWheelchair) return SPORTS.includes(activity) || ['back', 'browse', 'lookAtArt', 'swim', 'bathe', 'enterLift'].includes(activity)
+  if (look.usesWheelchair) return SPORTS.includes(activity) || ['back', 'browse', 'lookAtArt', 'swim', 'bathe'].includes(activity)
   const hasSkirt = ['skirt', 'dress', 'gown'].includes(look.cut)
-  if (hasSkirt && ['exercise', 'run', 'lean'].includes(activity)) return true
+  if (hasSkirt && activity === 'exercise') return true
   const wearsBaby = look.worn?.some(({ shape }) => shape === 'baby' || shape === 'belly') === true
   return (look.group === 'retiree' || wearsBaby) && SPORTS.includes(activity)
 }
@@ -64,6 +69,7 @@ function isUnsuited(look: Look, activity: Activity): boolean {
 export function repertoireOf(id: string, look: Look): Activity[] {
   const trade = TRADES[id] ?? []
   const habits = look.isExtra ? [...EVERYDAY, ...(EXTRA_HABITS[look.group] ?? [])] : LEISURE
-  const known = look.group === 'staff' ? [...ON_DUTY, ...trade] : look.group === 'cleaner' || look.group === 'technician' ? [...ON_THE_MOVE, ...trade] : [...habits, ...trade, ...(look.usesWheelchair ? ['wheel' as const] : [])]
+  const isStaff = JOBS.some((job) => job === look.group)
+  const known = isStaff ? [...ON_DUTY, ...trade] : [...habits, ...trade, ...(look.usesWheelchair ? ['wheel' as const] : [])]
   return [...new Set(known)].filter((activity) => !isUnsuited(look, activity))
 }

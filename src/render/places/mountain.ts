@@ -91,7 +91,7 @@ export const MOUNTAIN_SCENE: PlaceScene = {
   drawStreet(brush, moment) {
     drawRoad(brush, moment.view)
     drawPlanting(brush, moment, { step: 460, trees: [{ name: 'fir/1', x: 120 }, { name: 'drift', x: 230 }, { name: 'fir/2', x: 330 }] })
-    drawTraffic(brush, moment, { vehicles: [0, 1, 2, 3, 4, 5], density: 0.55 })
+    drawTraffic(brush, moment, { vehicles: [0, 3, 4, 3], density: 0.55 })
   },
 }
 

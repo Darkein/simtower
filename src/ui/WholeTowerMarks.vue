@@ -73,7 +73,7 @@ function spread<Item extends { level: number }>(items: Item[], height: number) {
   return overflow > 0 ? placed.map((item) => ({ ...item, y: item.y - overflow, shift: item.shift + overflow })) : placed
 }
 const flags = computed(() => spread(groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level })), flagHeight.value))
-const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
+const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.kind !== 'conflict' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
 const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { '--left': `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
 
 const project = computed(() => {

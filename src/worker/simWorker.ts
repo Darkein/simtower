@@ -97,6 +97,7 @@ function loadGame({ data, checksum, autoSavedAt: replacedAt }: Extract<ToWorker,
   try {
     const loaded = new Simulation(loadWorld(data))
     if (loaded.hash() !== checksum) throw new Error('damaged save')
+    loaded.adopt()
     adoptGuide(loaded.world)
     autoSavedAt = replacedAt
     start(loaded, true)

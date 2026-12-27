@@ -142,7 +142,7 @@ const LANES = [
 ] as const
 
 export interface Traffic {
-  /** Pictures `vehicle/<number>`; one that is named twice comes more often. */
+  /** Pictures `vehicle/<number>`; one that is named twice comes more often. No bus nor van: they would hide the queue and the picket of the hall. */
   vehicles: number[]
   /** 1: as busy as a city. */
   density: number

@@ -25,6 +25,8 @@ export function paintPeople(): PaintedPerson[]
 | `spots.ts` | `spotsOf(type, plan)`: where people stand, sit and sleep in each room |
 | `postures.ts` | Every activity, by posture: the list itself is in `src/render/people/postures.ts` |
 
+The group of a person is a public, a named figure or a job of `src/data/staff.ts`. All the staff knows `ON_DUTY` in `repertoire.ts` (walk, wait, take a break, go on strike), and each body adds the gestures of its trade.
+
 To add a person: an entry in `people.ts`. To add a gesture: an entry in `gestures.ts`, its name in `postures.ts`, and who knows it in `repertoire.ts`.
 
 ## Names of the activities
@@ -36,17 +38,17 @@ The spots of the rooms use these names. No body knows them all: the display repl
 | Standing | `idle`, `idleFront`, `idlePocket`, `idleSide`, `calm`, `talk`, `listen`, `phone` | everywhere |
 | Standing | `checkWatch`, `tired`, `openArms`, `angry` | hall, in the queue |
 | Standing | `happy`, `drinkStanding`, `applaud` | café, sky bar, stage |
-| Standing | `lean` (against something behind) | not used by a spot yet |
 | Standing | `browse` (from behind, at a shelf), `readStanding` | shop, library |
 | Standing | `lookAtArt`, `back` (from behind) | gallery, windows |
-| Standing | `order` (from behind), `enterLift` (from behind) | café counter, lift |
+| Standing | `order` (from behind) | café counter |
 | Standing | `present` | office, conference |
 | Standing | `paint`, `sketch` (same pictures), `sculpt` | studio |
 | Standing | `exercise`, `liftWeights` | garden, hotel room, apartment |
 | Standing, trades | `serve`, `till`, `presentTray`, `cook`, `repair` (kneeling), `repairHigh` | café, shop, restaurant, technical |
+| Standing, staff | `picket` (with a placard; tools are put down) | hall of the ground floor, on strike |
 | Standing, children | `play`, `wait` | garden, apartment, library |
-| Moving | `walk`, `run`, `walkPhone`, `pullSuitcase`, `wheel` (wheelchair), `trot` (children) | corridors |
-| Moving, trades | `pushCart`, `sweep`, `carryTray` | corridors, janitor |
+| Moving | `walk`, `pullSuitcase`, `wheel` (wheelchair), `trot` (children) | corridors |
+| Moving, trades | `sweep`, `carryTray` | corridors, janitor |
 | Seated | `sit`, `chat`, `drink`, `read`, `readPaper`, `doze`, `sulk`, `sitAngry` (same pictures as `sulk`), `sitTired`, `sitHappy` | everywhere |
 | Seated | `type` | office, headquarters, coworking |
 | Seated | `eat` | restaurant, café, apartment |

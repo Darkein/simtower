@@ -9,8 +9,8 @@ const DEFAULTS = {
   reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   slowOnIncident: false,
   hasTutorial: true,
-  /** The agents who move and repair, told once to those who come back to an older game. */
-  isStaffNewsRead: false,
+  /** The pay and the morale of the staff, told once to those who come back to an older game. */
+  isStaffPayNewsRead: false,
   /** Kept from one game to the next. */
   isRequestBoardOpen: false,
   isPlanOpen: true,

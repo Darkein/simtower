@@ -60,7 +60,7 @@ button { height: 44px; white-space: nowrap; }
 .landscape header { right: auto; border-radius: 0 0 var(--radius-l) 0; }
 .landscape .aims { gap: var(--s-xl); }
 /* An unfolded sheet needs this place. */
-.landscape:has(.sheet.unfolded) .fame { display: none; }
+.landscape:has(.sheet.unfolded) .fame, .landscape:has(.sheet.unfolded) .left { display: none; }
 .narrow .aims { gap: var(--s-xs); }
 /* The weather needs this place. */
 .narrow .more .icon + .icon { display: none; }

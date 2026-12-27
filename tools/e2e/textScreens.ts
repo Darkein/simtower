@@ -4,7 +4,7 @@ import type { GameEvent } from '../../src/sim/world.ts'
 import { RoomFlag } from '../../src/worker/protocol.ts'
 import type { Stage } from './textStage.ts'
 import {
-  FIRST_ROOM, guideFake, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, starFake, troubledFake, WISHES, type Fake,
+  ANGRY_STAFF, CONFLICTS, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
 } from './textValues.ts'
 
 /** The same tower, with everything wrong, then without money either. */
@@ -260,6 +260,8 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
     await show(`${name}-unfolded`)
   }
   for (const [type, details] of ROOMS_TO_OPEN) await showSheet(`room-${type}`, 'room', ROOM.id, { ...RICH, detail: { ...ROOM, type, ...details } })
+  await showSheet('room-reception', 'room', HALL_ID, { ...RICH, detail: HALL_WITH_QUEUE })
+  await showSheet('room-reception-strikes', 'room', HALL_ID, { ...RICH, staff: ANGRY_STAFF, requests: STRIKES, detail: HALL_WITH_QUEUE })
   await showSheet('room-incident', 'room', ROOM.id, { ...poor, detail: { ...ROOM, isReachable: false, closedMinutes: 700 } })
   await press('demolish-selected')
   await show('room-demolish')
@@ -342,6 +344,18 @@ async function visitPanels({ page, isPhone, show, has, press, reveal, fake, clea
   await show('requests-accepted', true)
   await fake(RICH)
   await show('requests-none')
+  await fake({ ...RICH, staff: STAFF })
+  await openPanel('staff')
+  await show('staff')
+  await fake({ ...RICH, staff: ANGRY_STAFF, requests: CONFLICTS })
+  await show('staff-angry')
+  for (const { id, template } of CONFLICTS) {
+    if (await has(`request-${id}`)) await press(`request-${id}`)
+    await show(`staff-${template}`, true)
+  }
+  await openPanel('requests')
+  await show('requests-conflicts')
+  await fake(RICH)
   await openPanel('reviews')
   await show('reviews')
   await page.evaluate((base) => {
@@ -451,8 +465,8 @@ async function visitCelebrations({ page, show, fake, clear }: Stage, { poor }: T
   await celebrate('expired', { type: 'expired', request: WISHES[1] })
   await celebrate('step-passed', stepPassed, { ...RICH, ...guideFake('stretch') })
   await celebrate('step-passed-alone', stepPassed)
-  await celebrate('star', { type: 'star', star: 2 }, { ...poor, ...starFake(2) })
-  await celebrate('star-express', { type: 'star', star: 3 }, { ...RICH, ...starFake(3) })
+  await celebrate('star', { type: 'star', star: 2, moreWages: 1_234 }, { ...poor, ...starFake(2) })
+  await celebrate('star-express', { type: 'star', star: 3, moreWages: 12_345 }, { ...RICH, ...starFake(3) })
   await celebrate('finished', { type: 'finished' }, { ...RICH, bonuses: ['odette', 'malik', 'ines', 'bruno', 'tanaka', 'salome', 'lopes', 'viktor', 'colette', 'nour'], isFinished: true })
   await clear()
 }

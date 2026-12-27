@@ -10,7 +10,7 @@ import { findProblems } from '../src/render/problems.ts'
 import { PersonState } from '../src/sim/people.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import { Simulation } from '../src/sim/simulation.ts'
-import { RoomFlag, Snapshot, type BuildingView, type RequestView } from '../src/worker/protocol.ts'
+import { RoomFlag, Snapshot, type BuildingView, type GameStatus, type RequestView } from '../src/worker/protocol.ts'
 import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 
@@ -95,10 +95,11 @@ describe('people on screen', () => {
 
 describe('problems', () => {
   const request = (template: RequestView['template'], details: Partial<RequestView>) => ({ kind: 'incident', template, id: 1, room: -1, shaft: -1, level: -1, ...details }) as RequestView
-  const problemsWith = (change: (looks: Uint8Array) => RequestView[], queues: Parameters<typeof findProblems>[0]['queues'] = []) => {
+  const problemsWith = (change: (looks: Uint16Array) => RequestView[], queues: Parameters<typeof findProblems>[0]['queues'] = [], receptions: GameStatus['receptions'] = []) => {
     const status = gameStatus(simulation, undefined, 'none')
-    status.roomLooks = status.roomLooks.map((look) => look & ~(RoomFlag.Dirty | RoomFlag.Closed | RoomFlag.Neglected))
+    status.roomLooks = status.roomLooks.map((look) => look & ~(RoomFlag.Dirty | RoomFlag.Closed | RoomFlag.Neglected | RoomFlag.Understaffed))
     status.requests = change(status.roomLooks)
+    status.receptions = receptions
     return findProblems({ status, view, rooms, snapshot: takeSnapshot(), queues, before: [] })
   }
 
@@ -134,6 +135,39 @@ describe('problems', () => {
       expect(problems('powerCut', repair)).toEqual([[id, true]])
       expect(problems('waterLeak', repair)).toEqual([[id, true]])
     }
+  })
+
+  it('leave a leak to whoever comes from outside', () => {
+    const [{ id, level }] = rooms
+    const contractor = { price: 4_000, recentCalls: 0, arrivesAt: 10 }
+    expect(problemsWith(() => [request('waterLeak', { room: id, level, repair: 'nobody', contractor })]).map(({ isInHand }) => isInHand)).toEqual([true])
+  })
+
+  it('tell a room without enough people from a breakdown, even during a power cut', () => {
+    const [{ id, level }, dark, empty] = rooms.filter((room) => room.level === rooms[60].level)
+    const problems = problemsWith((looks) => {
+      looks[id] |= RoomFlag.Closed
+      looks[dark.id] |= RoomFlag.Closed
+      looks[empty.id] |= RoomFlag.Closed | RoomFlag.Understaffed | RoomFlag.Dirty
+      return [request('powerCut', { room: id, level, repair: 'nobody' })]
+    })
+    expect(problems.map(({ kind, target }) => [kind, target?.id])).toEqual([['breakdown', id], ['breakdown', dark.id], ['staff', empty.id]])
+  })
+
+  it('show a single sign in the hall for every strike, and none for a notice', () => {
+    const hall = rooms.find(({ id }) => id === 0)!
+    const conflict = (template: RequestView['template'], id: number) => request(template, { kind: 'conflict', id, room: template === 'strike' ? hall.id : -1 })
+    const problems = problemsWith(() => [conflict('strikeNotice', 1), conflict('strike', 2), conflict('strike', 3)])
+    expect(problems).toMatchObject([{ kind: 'staff', target: { kind: 'room', id: hall.id }, incident: { template: 'strike', request: 2 } }])
+  })
+
+  it('show the line of a hall when it is long', () => {
+    const { id, x, width } = rooms.find((room) => room.type === 'hall' && room.floor === 0)!
+    const reception = { room: id, waiting: 12, waitMinutes: 4, perMinute: 3, perDay: 700, receivedToday: 0, receivedYesterday: 0, leftToday: 0 }
+    expect(problemsWith(() => [], [], [reception])).toEqual([])
+    const [problem] = problemsWith(() => [], [], [{ ...reception, waitMinutes: 9 }])
+    expect(problem).toMatchObject({ key: `reception/${id}`, kind: 'wait', floor: 0, target: { kind: 'room', id }, minutes: 9, people: 12 })
+    expect(problem.area.x >= x && problem.area.x + problem.area.width <= x + width).toBe(true)
   })
 
   it('leave the lost item to the requests: it has no floor', () => {

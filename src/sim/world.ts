@@ -4,6 +4,7 @@ import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
 import type { GuideStep } from '../data/guide.ts'
 import type { Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
+import type { Pay, Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
 import { Building, MAX_ROOMS, type Room } from './building.ts'
 import type { Target } from './commands.ts'
@@ -24,10 +25,10 @@ export interface WorldConfig {
   hasTutorial: boolean
 }
 
-export type LedgerLine = 'rents' | 'hotel' | 'clients' | 'rewards' | 'loan' | 'upkeep' | 'construction' | 'repayment'
+export type LedgerLine = 'rents' | 'hotel' | 'clients' | 'rewards' | 'loan' | 'wages' | 'upkeep' | 'construction' | 'repayment'
 export type Ledger = Record<LedgerLine, number>
 export const emptyLedger = (): Ledger => ({
-  rents: 0, hotel: 0, clients: 0, rewards: 0, loan: 0, upkeep: 0, construction: 0, repayment: 0,
+  rents: 0, hotel: 0, clients: 0, rewards: 0, loan: 0, wages: 0, upkeep: 0, construction: 0, repayment: 0,
 })
 
 export interface Establishment {
@@ -39,7 +40,7 @@ export interface Establishment {
 
 export type MoodCause =
   | 'wait' | 'walk' | 'dirt' | 'noise' | 'highPrice' | 'lowPrice'
-  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'neutral'
+  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'neutral'
 
 export interface Review {
   tick: number
@@ -70,22 +71,53 @@ export interface LoudLevel {
   request?: number
 }
 
+export interface TradeState {
+  pay: Pay
+  /** Chosen for the next morning. Missing when nothing changes. */
+  nextPay?: Pay
+  /** Neither the pay nor a team goes down before. */
+  payLockedUntil: number
+  /** No new notice before. */
+  restUntil: number
+  /** A notice as long as `from` is ahead, then a strike. */
+  strike?: { from: number; until: number }
+}
+
+export interface Staffing {
+  trades: Record<Trade, TradeState>
+  /** Neither notice, nor wear, nor new trouble before. */
+  calmUntil: number
+  areWagesUnpaid: boolean
+  /** Dates of the calls to the contractor. */
+  contractorCalls: number[]
+}
+
 export const BREAKDOWN_KINDS = ['tap', 'bulb', 'socket', 'heating'] as const
 
-/** A small one: the room stays open, and it ends by itself at the given time if nobody repairs it. */
+/** A small one: the room stays open. */
 export interface Breakdown {
   room: number
   kind: (typeof BREAKDOWN_KINDS)[number]
-  until: number
+  /** Missing in a game saved when they ended by themselves. */
+  since?: number
+  /** Missing until somebody repairs it. */
+  until?: number
+  /** When the contractor comes. */
+  contractorAt?: number
 }
 
 export type GameEvent =
   | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' | 'guideNote' }
-  | { type: 'star'; star: number }
+  /** `moreWages`: what the going rate adds to a day. */
+  | { type: 'star'; star: number; moreWages: number }
   | { type: 'success'; request: Request; target: Target | undefined }
   | { type: 'expired'; request: Request }
   | { type: 'guideStep'; step: GuideStep; money: number; isAlready: boolean; target: Target | undefined }
   | { type: 'review'; rating: number }
+  | { type: 'resigned'; trade: Trade; count: number }
+  | { type: 'wagesUnpaid' }
+  /** `left`: how many resigned at the end of a strike. A notice called off has none. */
+  | { type: 'peace'; trade: Trade; wasStrike: boolean; left: number }
 
 /** Everything that defines a game. Plain data only, so that it can be saved as it is. */
 export class World {
@@ -99,6 +131,7 @@ export class World {
   money: number
   debt = 0
   lastLoanTick = -1
+  /** No longer used, but in the checksum of the older games. */
   isCleaningUnpaid = false
   policies: PolicyId[] = []
   /** Today first. */
@@ -128,12 +161,16 @@ export class World {
   closedRequests: ClosedRequest[] | undefined
   /** Missing until the first one, for the same reason. */
   breakdowns: Breakdown[] | undefined
+  /** Missing in a game saved before the staff was paid, until it is adopted: its checksum must not change. */
+  staffing: Staffing | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Clients on their way to each room. Not saved: counted again from the people. */
   readonly comingTo = new Int32Array(MAX_ROOMS)
-  /** Cleaners and technicians. Not saved either: some may have left since the last count. */
+  /** Everybody who works for the tower. Not saved either: some may have left since the last count. */
   staff: number[] = []
+  /** Members of the team of each room who are in it now, or on their break. Not saved: counted again from the people. */
+  readonly staffIn = new Int32Array(MAX_ROOMS)
   /** Not saved: lets the display react, then emptied. */
   events: GameEvent[] = []
   /** Not saved: only valid while the game stays paused, and a little longer for an elevator whose ends moved. */

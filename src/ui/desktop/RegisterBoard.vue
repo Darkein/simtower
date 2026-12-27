@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { ROOMS } from '../../data/catalog.ts'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
+import StaffPanel from '../content/StaffPanel.vue'
 import { useUi } from '../context.ts'
 import PastRequests from '../guide/PastRequests.vue'
 import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
 import RegisterTabs from './RegisterTabs.vue'
 
-/** Requests and reviews, in one or two columns of tickets. */
+/** Requests and reviews, in one or two columns, or the staff. */
 const { chosen, isWide } = defineProps<{ chosen: number | undefined; isWide: boolean }>()
 const emit = defineEmits<{ showRequest: [card: RequestCard] }>()
 const { game, view, lookAt, vCover } = useUi()
 const { cards, reviews, answer } = useRequests()
-const areRequests = computed(() => game.ui.panel === 'requests')
 const inColumns = <Item>(items: Item[]) => !isWide ? [items] : [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)].filter((column) => column.length > 0)
 
 const chosenReview = ref<string>()
@@ -29,15 +29,16 @@ function showRoom({ room, key }: ReviewCard): void {
 </script>
 
 <template>
-  <aside v-cover="'right'" class="register" :class="{ wide: isWide }" aria-label="Demandes et avis" data-test="register">
+  <aside v-cover="'right'" class="register" :class="{ wide: isWide }" aria-label="Demandes, avis et personnel" data-test="register">
     <RegisterTabs />
-    <div v-if="areRequests" class="columns scrolls" role="tabpanel">
+    <div v-if="game.ui.panel === 'requests'" class="columns scrolls" role="tabpanel">
       <div v-for="(column, index) in inColumns(cards)" :key="index">
         <RequestTicket v-for="card in column" :key="card.id" :card="card" :is-chosen="card.id === chosen" @answer="(accept) => answer(card.id, accept)" @show="emit('showRequest', card)" />
       </div>
       <p v-if="cards.length === 0" class="paper empty">Rien pour le moment.</p>
       <PastRequests />
     </div>
+    <div v-else-if="game.ui.panel === 'staff'" class="staff scrolls" role="tabpanel"><StaffPanel /></div>
     <div v-else class="paper reviews scrolls" role="tabpanel">
       <p v-if="reviews.length === 0">Les premiers avis arrivent après une journée de visites.</p>
       <template v-else>
@@ -50,7 +51,8 @@ function showRoom({ room, key }: ReviewCard): void {
 
 <style scoped>
 .register { position: absolute; right: var(--plan-area); top: var(--below-bar); z-index: 2; width: var(--panel); max-height: var(--panel-height); display: flex; flex-direction: column; gap: var(--s-s); }
-.columns { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); align-items: start; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
+:is(.columns, .staff) { min-height: 0; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); align-items: start; }
 .wide .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); }
 .empty { grid-column: 1 / -1; padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }

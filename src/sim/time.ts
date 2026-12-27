@@ -1,5 +1,7 @@
 export const TICKS_PER_DAY = 1440
 export const DAYS_PER_CYCLE = 3
+/** The last tick that the arrays can hold. */
+export const NEVER = 0x7fffffff
 
 export const at = (hour: number, minute = 0) => hour * 60 + minute
 

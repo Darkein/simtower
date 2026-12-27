@@ -2,9 +2,12 @@ import { DIRTY_FROM, STAR_RULES } from '../data/balance.ts'
 import { IMPATIENT_AFTER_TICKS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { STORY_STEPS } from '../data/figures.ts'
 import { GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep, type Novelty, type Sight } from '../data/guide.ts'
+import { MORALE, RECEPTION, TRADES } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
+import { deskWait, groundHalls } from './hall.ts'
+import { averageMorale } from './morale.ts'
 import { PersonState, isStaff } from './people.ts'
 import { projectType, reachableRooms } from './progress.ts'
 import { openDemand } from './requests.ts'
@@ -216,6 +219,10 @@ export function seeSight(world: World, sight: Sight): void {
 const dirtyRoom = (world: World): Room | undefined => world.building.rooms.find((room) => !room.isDemolished && room.isReachable && room.dirt >= DIRTY_FROM)
 const brokenShaft = (world: World): Shaft | undefined => activeShafts(world).find(({ brokenCars }) => brokenCars > 0)
 
+const crowdedHall = (world: World): Room | undefined => groundHalls(world).find((hall) => deskWait(world, hall) > RECEPTION.freeMinutes)
+
+const hasAngryTrade = (world: World): boolean => TRADES.some((trade) => (averageMorale(world, trade) ?? MORALE.start) < MORALE.angry)
+
 function hasLongQueue({ people, tick }: World): boolean {
   let impatient = 0
   for (let person = 0; person < people.count; person++) {
@@ -235,6 +242,14 @@ function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
       return world.money < 0
     case 'breakdown':
       return brokenShaft(world) !== undefined
+    case 'reception':
+      return crowdedHall(world) !== undefined
+    case 'morale':
+      return hasAngryTrade(world)
+    case 'strikeNotice':
+      return world.requests.some(({ template }) => template === 'strikeNotice')
+    case 'secondHall':
+      return world.star >= GUIDE_GOALS.secondHallStar && groundHalls(world).length < 2
     case 'queue':
       return hasLongQueue(world)
     case 'dirt':
@@ -285,6 +300,7 @@ function targetOf(world: World, step: GuideStep): Target | undefined {
 function noteTarget(world: World, note: Novelty): Target | undefined {
   if (note === 'dirt') return targetRoom(dirtyRoom(world))
   if (note === 'breakdown') return targetShaft(brokenShaft(world))
+  if (note === 'reception') return targetRoom(crowdedHall(world))
   return note === 'queue' ? targetShaft(busiestShaft(world)) : undefined
 }
 

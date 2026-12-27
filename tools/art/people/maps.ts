@@ -3,7 +3,7 @@ export interface PixelMap {
   rows: readonly string[]
   /** What the numbers mean is said above each group of maps. */
   numbers: readonly number[]
-  /** `behind` or `onFloor`. */
+  /** `behind`. */
   flag: string | undefined
 }
 

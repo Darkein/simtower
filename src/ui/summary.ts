@@ -64,7 +64,7 @@ export function useSummary() {
     /** Result of the last full day, works excluded. */
     dailyResult: computed(() => {
       const ledger = status.value.ledgers[1]
-      return ledger && ledger.rents + ledger.hotel + ledger.clients + ledger.upkeep
+      return ledger && ledger.rents + ledger.hotel + ledger.clients + ledger.wages + ledger.upkeep
     }),
     reputation: computed(() => (hasReviews(status.value) ? formatRating(status.value.reputation) : undefined)),
     neededReputation: computed(() => {

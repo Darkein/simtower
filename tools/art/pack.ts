@@ -87,11 +87,12 @@ export class Packer {
       const name = `${this.group}-${pages.size}`
       const placed: { trimmed: Trimmed; x: number; y: number }[] = []
       let bottom = 0
-      while (waiting.length > 0 && bottom + waiting[0].height <= PAGE_SIZE) {
-        const shelfHeight = waiting[0].height
+      const tallestThatFits = () => waiting.find(({ height }) => bottom + height <= PAGE_SIZE)
+      for (let tallest = tallestThatFits(); tallest; tallest = tallestThatFits()) {
+        const shelfHeight = tallest.height
         let x = 0
         for (let i = 0; i < waiting.length && x < USED_WIDTH; ) {
-          if (x + waiting[i].width > USED_WIDTH) {
+          if (waiting[i].height > shelfHeight || x + waiting[i].width > USED_WIDTH) {
             i++
             continue
           }

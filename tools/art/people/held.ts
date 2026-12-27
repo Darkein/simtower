@@ -23,9 +23,8 @@ export function paintObject(picture: Pixels, shape: string, handX: number, handY
   if (shape === 'broom') return paintBroom(picture, handX, handY, slant)
   if (shape === 'suitcase') return paintSuitcase(picture, handX, handY, colors)
   if (shape === 'ball') return paintRows(picture, ['.WW.', 'WAWW', 'WWAW', '.WW.'], handX, handY, { W: '#fff6e6', A: '#2a2428' })
-  const { rows, numbers, flag } = mapNamed(OBJECTS, shape)
-  const top = flag === 'onFloor' ? ANCHOR_Y - rows.length + 1 : handY + numbers[1]
-  paintRows(picture, rows, handX + numbers[0], top, colors)
+  const { rows, numbers } = mapNamed(OBJECTS, shape)
+  paintRows(picture, rows, handX + numbers[0], handY + numbers[1], colors)
 }
 
 function paintCane(picture: Pixels, handX: number, handY: number, color: Color): void {
@@ -54,21 +53,21 @@ interface Holding {
   frame: GestureFrame
   canHold: boolean
   isSeated: boolean
-  isLeaning: boolean
   nearHand: () => [number, number]
   farHand: () => [number, number]
 }
 
 /** In a free hand, or else on the floor. */
-export function paintHeldObject(picture: Pixels, { shape, colors }: Item, { frame, canHold, isSeated, isLeaning, nearHand, farHand }: Holding): void {
+export function paintHeldObject(picture: Pixels, { shape, colors }: Item, { frame, canHold, isSeated, nearHand, farHand }: Holding): void {
   const palette = objectColors(colors)
   const idle = IDLE_ARMS[frame.view]
   const nearPose = frame.near ?? frame.right ?? ''
   const farPose = frame.far ?? frame.left ?? ''
   if (canHold && idle.near.includes(nearPose)) return paintObject(picture, shape, ...nearHand(), palette)
   if (canHold && idle.far.includes(farPose) && shape !== 'suitcase') return paintObject(picture, shape, ...farHand(), palette)
+  if (shape === 'broom' && isSeated) return
   if (shape === 'cane' || shape === 'broom') return paintObject(picture, shape, TORSO_X + (isSeated ? 3 : 17), ANCHOR_Y - (isSeated ? 19 : 21), palette)
-  if (POCKET_OBJECTS.includes(shape) || isLeaning) return
+  if (POCKET_OBJECTS.includes(shape)) return
   const x = TORSO_X + (isSeated ? 17 : 18)
   if (shape === 'suitcase') return paintObject(picture, shape, x, ANCHOR_Y - 17, palette)
   const { rows, numbers } = mapNamed(OBJECTS, shape)

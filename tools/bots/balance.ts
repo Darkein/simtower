@@ -1,6 +1,6 @@
 /**
- * Plays the balance matrix of the specification and checks its criteria, on several threads.
- * Usage: node tools/bots/balance.ts [specialist,monoculture,passive,wrecker] [seeds, 1-5] [places]
+ * Plays every kind of player in every place and checks what the rules expect of them, on several threads.
+ * Usage: node tools/bots/balance.ts [kinds of player, or monoculture] [seeds, 1-5] [places]
  */
 import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort } from 'node:worker_threads'
@@ -8,17 +8,17 @@ import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec, type RoomType } from '../../src/data/catalog.ts'
 import { PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
-import { Simulation, defaultConfig } from '../../src/sim/simulation.ts'
-import { TICKS_PER_DAY, dayOf } from '../../src/sim/time.ts'
-import { Bot, type BotStyle } from './planner.ts'
+import { dayOf } from '../../src/sim/time.ts'
+import { playGame, type Period } from './game.ts'
+import { STYLES } from './planner.ts'
 
-const LAST_DAY = 300
 const WRECK_DAYS = 60
-const RECOVERY_DAYS = 30
-const HOUR = 60
+/** A tower that no longer grows has nothing more to show. */
+const LAST_DAY: Partial<Record<Kind, number>> = { stingy: 150, careless: 120, monoculture: 200, wrecker: WRECK_DAYS + 45 }
+const LONGEST_DAY = 300
 /** Leaves a few cores to the rest of the computer. */
 const THREADS = Math.max(1, Math.min(8, availableParallelism() - 2))
-const KINDS = ['specialist', 'monoculture', 'passive', 'wrecker'] as const
+const KINDS = [...STYLES, 'monoculture'] as const
 type Kind = (typeof KINDS)[number]
 
 interface Game {
@@ -33,6 +33,7 @@ interface Result extends Game {
   /** Day of the opening, or the last day played. */
   day: number
   isFinished: boolean
+  /** From the second star. */
   starDays: number[]
   star: number
   money: number
@@ -42,31 +43,26 @@ interface Result extends Game {
   /** Longest periods in days. */
   poorDays: number
   idleDays: number
+  periods: Period[]
 }
 
 function play(game: Game): Result {
-  const simulation = Simulation.create({ ...defaultConfig(game.seed, game.place), hasTutorial: false })
-  const { world } = simulation
-  const style: BotStyle = { ignoresRequests: game.kind === 'passive', onlyRoom: game.onlyRoom }
-  let bot = new Bot(simulation, game.vocation, game.kind === 'wrecker' ? { isWrecker: true } : style)
-  const lastDay = game.kind === 'wrecker' ? WRECK_DAYS + RECOVERY_DAYS : LAST_DAY
-  const starDays: number[] = []
+  const { kind } = game
   const incomeRooms = ROOM_TYPES.filter((type) => roomSpec(type).income > 0 && !roomSpec(type).policy)
   const cheapest = Math.min(...incomeRooms.filter((type) => roomSpec(type).star === 1).map((type) => ROOMS[type].cost))
   let [poor, idle, poorest, idlest] = [0, 0, 0, 0]
-  while (dayOf(world.tick) < lastDay && world.finishedAt === -1) {
-    if (world.tick === WRECK_DAYS * TICKS_PER_DAY && game.kind === 'wrecker') bot = new Bot(simulation, game.vocation)
-    if (world.tick % HOUR === HOUR / 2) {
-      bot.play()
-      poor = world.money < cheapest ? poor + 1 : 0
-      idle = world.requests.length === 0 ? idle + 1 : 0
+  const { simulation: { world }, starDays, periods } = playGame({
+    ...game,
+    style: kind === 'monoculture' ? 'careful' : kind,
+    lastDay: LAST_DAY[kind] ?? LONGEST_DAY,
+    reformedOn: kind === 'wrecker' ? WRECK_DAYS : undefined,
+    onHour: ({ world: { money, requests } }) => {
+      poor = money < cheapest ? poor + 1 : 0
+      idle = requests.length === 0 ? idle + 1 : 0
       poorest = Math.max(poorest, poor)
       idlest = Math.max(idlest, idle)
-    }
-    simulation.step()
-    for (const event of world.events) if (event.type === 'star') starDays.push(dayOf(world.tick))
-    world.events.length = 0
-  }
+    },
+  })
   const cells: Partial<Record<RoomType, number>> = {}
   let total = 0
   for (const { type, isDemolished } of world.building.rooms) {
@@ -77,12 +73,13 @@ function play(game: Game): Result {
   const [topRoom, topCells] = Object.entries(cells).sort(([, a], [, b]) => b - a)[0] ?? ['none', 0]
   return {
     ...game, day: dayOf(world.tick), isFinished: world.finishedAt !== -1, starDays, star: world.star, money: world.money, reputation: world.reputation,
-    topRoom, topShare: Math.round((100 * topCells) / Math.max(1, total)), poorDays: poorest / 24, idleDays: idlest / 24,
+    topRoom, topShare: Math.round((100 * topCells) / Math.max(1, total)), poorDays: poorest / 24, idleDays: idlest / 24, periods,
   }
 }
 
 function runAll(games: Game[]): Promise<Result[]> {
-  const queue = [...games]
+  // The longest first: the last thread must not start one when the others are done.
+  const queue = games.toSorted((a, b) => (LAST_DAY[b.kind] ?? LONGEST_DAY) - (LAST_DAY[a.kind] ?? LONGEST_DAY))
   const results: Result[] = []
   return new Promise((resolve, reject) => {
     for (let index = 0; index < Math.min(THREADS, games.length); index++) {
@@ -104,46 +101,84 @@ function runAll(games: Game[]): Promise<Result[]> {
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]
+const check = (name: string, isPassed: boolean, detail: unknown) => console.log(isPassed ? 'OK  ' : 'FAIL', name, '|', detail)
+/** The games that never open the great project come last. */
+const endOf = ({ isFinished, day }: Result) => (isFinished ? day : Infinity)
+const describe = ({ place, vocation, seed, isFinished, day, star, starDays }: Result) =>
+  `${place} ${vocation} s${seed}: ${starDays.join('/')} ${isFinished ? `end ${day}` : `stays at ${star}*`}`
+
+/** How often each trouble comes, and what the wages weigh. */
+function reportTroubles(kind: Kind, games: Result[]): void {
+  for (let star = 1; star <= 5; star++) {
+    const periods = games.map(({ periods: all }) => all[star - 1]).filter((period) => period?.days > 0)
+    if (periods.length === 0) continue
+    const sum = (valueOf: (period: Period) => number) => periods.reduce((total, period) => total + valueOf(period), 0)
+    const days = sum((period) => period.days)
+    const names = [...new Set(periods.flatMap(({ troubles }) => Object.keys(troubles)))].sort()
+    const rates = names.map((name) => ({ name, rate: (10 * sum(({ troubles }) => troubles[name] ?? 0)) / days })).filter(({ rate }) => rate > 0)
+    const wages = ((100 * sum((period) => period.wages)) / sum(({ revenue }) => revenue)).toFixed(1)
+    console.log(`     ${kind} at ${star}*: ${Math.round(days / periods.length)} days, wages ${wages} %, per 10 days: ${rates.map(({ name, rate }) => `${name} ${rate.toFixed(1)}`).join(', ')}`)
+  }
+}
 
 function report(results: Result[], places: readonly PlaceId[]): void {
-  const of = (kind: Kind) => results.filter((result) => result.kind === kind)
-  const check = (name: string, isPassed: boolean, detail: unknown) => console.log(isPassed ? 'OK  ' : 'FAIL', name, '|', detail)
-  const worst = (games: Result[], key: 'poorDays' | 'idleDays' | 'topShare') => {
-    const top = games.toSorted((a, b) => b[key] - a[key])[0]
-    return `${top[key].toFixed(1)} (${top.place} ${top.vocation} s${top.seed}${key === 'topShare' ? ` ${top.topRoom}` : ''})`
+  const sorted = results.toSorted((a, b) => `${a.place}${a.vocation}${a.seed}`.localeCompare(`${b.place}${b.vocation}${b.seed}`))
+  const of = (kind: Kind) => sorted.filter((result) => result.kind === kind)
+  for (const kind of KINDS) {
+    const games = of(kind)
+    if (games.length === 0) continue
+    for (const game of games) console.log(`     ${kind} ${describe(game)}${game.onlyRoom ? ` ${game.onlyRoom}` : ''}`)
+    reportTroubles(kind, games)
   }
-  const specialists = of('specialist')
-  const medianDay = (place: PlaceId, vocation: Vocation) => median(specialists.filter((game) => game.place === place && game.vocation === vocation).map(({ day }) => day))
-  if (specialists.length > 0) {
-    const fastest: Vocation[] = []
-    for (const place of places) {
-      const days = VOCATIONS.map((vocation) => medianDay(place, vocation))
-      fastest.push(VOCATIONS[days.indexOf(Math.min(...days))])
-      for (const vocation of VOCATIONS) {
-        const games = specialists.filter((game) => game.place === place && game.vocation === vocation)
-        console.log(place, vocation, 'days', games.map(({ day }) => day).join(' '), '| stars', games.map(({ starDays }) => starDays.join('/')).join(' '), '| top', games.map(({ topRoom, topShare }) => `${topRoom} ${topShare}`).join(', '))
-      }
-      check(`${place}: slowest vocation at most 25 % slower`, Math.max(...days) <= Math.min(...days) * 1.25, days.join(' '))
+  const medianEnd = (kind: Kind, place: PlaceId, vocation: Vocation) => median(of(kind).filter((game) => game.place === place && game.vocation === vocation).map(endOf))
+  const pairs = places.flatMap((place) => VOCATIONS.map((vocation) => ({ place, vocation })))
+  /** Percent of days more than a careful player. */
+  const delaysOf = (kind: Kind) => pairs.map(({ place, vocation }) => Math.round(100 * medianEnd(kind, place, vocation) / medianEnd('careful', place, vocation) - 100))
+  const delaysText = (kind: Kind) => delaysOf(kind).map((delay) => (delay === Infinity ? 'never' : `${delay} %`)).join(', ')
+  const careful = of('careful')
+  if (careful.length > 0) {
+    const worst = (key: 'poorDays' | 'idleDays' | 'topShare') => {
+      const top = careful.toSorted((a, b) => b[key] - a[key])[0]
+      return `${top[key].toFixed(1)} (${top.place} ${top.vocation} s${top.seed}${key === 'topShare' ? ` ${top.topRoom}` : ''})`
     }
-    const days = specialists.map(({ day }) => day)
-    check('finished between days 120 and 240', specialists.every(({ isFinished, day }) => isFinished && day >= 120 && day <= 240), `${Math.min(...days)} to ${Math.max(...days)}`)
-    check('the fastest vocation changes with the place', new Set(fastest).size > 1, fastest.join(' '))
-    check('no room type above 35 %', specialists.every(({ topShare }) => topShare <= 35), worst(specialists, 'topShare'))
-    check('never poor for more than 3 days', specialists.every(({ poorDays }) => poorDays <= 3), worst(specialists, 'poorDays'))
-    check('never idle for more than 1 day', specialists.every(({ idleDays }) => idleDays <= 1), worst(specialists, 'idleDays'))
+    const ends = careful.map(endOf)
+    check('careful: ends between days 120 and 240', ends.every((day) => day >= 120 && day <= 240), `${Math.min(...ends)} to ${Math.max(...ends)}`)
+    const fastest = places.map((place) => {
+      const days = VOCATIONS.map((vocation) => medianEnd('careful', place, vocation))
+      check(`careful: in ${place}, slowest vocation at most 25 % slower`, Math.max(...days) <= Math.min(...days) * 1.25, days.join(' '))
+      return VOCATIONS[days.indexOf(Math.min(...days))]
+    })
+    if (places.length > 1) check('careful: the fastest vocation changes with the place', new Set(fastest).size > 1, fastest.join(' '))
+    check('careful: no room type above 35 %', careful.every(({ topShare }) => topShare <= 35), worst('topShare'))
+    check('careful: never poor for more than 3 days', careful.every(({ poorDays }) => poorDays <= 3), worst('poorDays'))
+    check('careful: never idle for more than 1 day', careful.every(({ idleDays }) => idleDays <= 1), worst('idleDays'))
   }
+  const hesitant = of('hesitant')
+  if (hesitant.length > 0) {
+    check('hesitant: third star before day 90', hesitant.every(({ starDays }) => starDays[1] < 90), hesitant.map(({ starDays }) => starDays[1] ?? 'never').join(' '))
+    check('hesitant: ends before day 300', hesitant.every(({ isFinished }) => isFinished), hesitant.map(endOf).join(' '))
+  }
+  const passive = of('passive')
+  if (passive.length > 0) check('passive: never 5 stars', passive.every(({ star }) => star < 5), passive.map(({ star }) => star).join(' '))
+  const payers = of('payer')
+  if (payers.length > 0 && careful.length > 0) check('payer: at least 15 % later, or never', delaysOf('payer').every((delay) => delay >= 15), delaysText('payer'))
+  if (of('unrepaired').length > 0 && careful.length > 0) check('unrepaired: at least 10 % later in the median', median(delaysOf('unrepaired')) >= 10, delaysText('unrepaired'))
+  const countIn = ({ periods }: Result, trouble: string) => periods.reduce((sum, { troubles }) => sum + (troubles[trouble] ?? 0), 0)
+  const strikesIn = (game: Result) => countIn(game, 'strike')
+  const indifferent = of('indifferent')
+  if (indifferent.length > 0) {
+    const notices = indifferent.map((game) => countIn(game, 'strikeNotice'))
+    check('indifferent: a strike notice in most games', notices.filter((count) => count > 0).length > notices.length / 2, `${notices.join(' ')} notices, ${indifferent.map(strikesIn).join(' ')} strikes`)
+  }
+  if (careful.length > 0) check('careful: no strike', careful.every((game) => strikesIn(game) === 0), careful.map(strikesIn).join(' '))
+  const stingy = of('stingy')
+  if (stingy.length > 0) check('stingy: strikes, and never 5 stars', stingy.every((game) => strikesIn(game) > 0 && game.star < 5), stingy.map((game) => `${strikesIn(game)} strikes ${game.star}*`).join(', '))
+  const careless = of('careless')
+  if (careless.length > 0) check('careless: 2 stars at most', careless.every(({ star }) => star <= 2), careless.map(({ star }) => star).join(' '))
+  const wreckers = of('wrecker')
+  if (wreckers.length > 0) check('wrecker: recovers in 45 days', wreckers.every(({ money, reputation }) => money > 0 && reputation >= 3), wreckers.map(({ money, reputation }) => `${Math.round(money / 1000)}k ${reputation.toFixed(1)}`).join(', '))
   const monocultures = of('monoculture')
   if (monocultures.length > 0) check('a single room type never exceeds 3 stars', monocultures.every(({ star }) => star <= 3), monocultures.map(({ place, onlyRoom, star }) => `${place} ${onlyRoom} ${star}`).join(', '))
-  const passives = of('passive')
-  if (passives.length > 0) {
-    check('passive: 3 stars before day 240', passives.every(({ starDays }) => starDays[1] < 240), passives.map(({ starDays }) => starDays[1] ?? 'never').join(' '))
-    if (specialists.length > 0) {
-      const gaps = places.flatMap((place) => VOCATIONS.map((vocation) => median(passives.filter((game) => game.place === place && game.vocation === vocation).map(({ day }) => day)) - medianDay(place, vocation)))
-      check('passive: finishes after the specialist', gaps.every((gap) => gap > 0), gaps.join(' '))
-    }
-  }
-  const wreckers = of('wrecker')
-  if (wreckers.length > 0) check('wrecker: recovers in 30 days', wreckers.every(({ money, reputation }) => money > 0 && reputation >= 3), wreckers.map(({ money, reputation }) => `${Math.round(money / 1000)}k ${reputation.toFixed(1)}`).join(', '))
 }
 
 if (isMainThread) {

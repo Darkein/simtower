@@ -1,6 +1,6 @@
 import { COVERS, LEGS } from './bodies.ts'
 import type { GestureFrame } from './gestures.ts'
-import { mirror, replaceLetters, stretch, widen } from './grid.ts'
+import { replaceLetters, stretch, widen } from './grid.ts'
 import type { Look } from './look.ts'
 import { mapNamed, type PixelMap } from './maps.ts'
 import { cloth, type Palette } from './palette.ts'
@@ -48,7 +48,6 @@ function stanceOf({ cut, isSlim }: Look, { view, legs = '' }: GestureFrame, isSk
   }
   if (legs === 'slouch') return { ...standing, legs: isSkirt || cut === 'coat' ? 'sit2' : legs, fit: 'sit', isSeated: true }
   if (legs === 'kneel') return { ...standing, legs, fit: 'sitSide', isSeated: true }
-  if (legs === 'lean' && isSkirt) return { ...standing, legs: 'side' }
   if (legs.startsWith('walk')) {
     const step = Number(legs.at(-1))
     const name = `walk${((step - 1) % 3) + 1}`
@@ -57,15 +56,8 @@ function stanceOf({ cut, isSlim }: Look, { view, legs = '' }: GestureFrame, isSk
   return { ...standing, legs }
 }
 
-/** From behind, one foot leaves the floor, then the other. */
-function legMap(name: string): PixelMap {
-  if (name === 'backStepLeft') return mapNamed(LEGS, 'backStep')
-  if (name !== 'backStepRight') return mapNamed(LEGS, name)
-  return mirror(mapNamed(LEGS, 'backStep'), { 4: '6', 6: '4' })
-}
-
 function plainLegs(look: Look, stance: Stance): Layer {
-  const { rows, numbers: [column = 0] } = legMap(stance.legs)
+  const { rows, numbers: [column = 0] } = mapNamed(LEGS, stance.legs)
   return { rows: dressLegs(look, stance, stance.hasOtherFootInFront ? otherFoot(rows) : rows), column }
 }
 
@@ -87,13 +79,13 @@ export function legLayers(look: Look, frame: GestureFrame, palette: Palette): La
 
   const coverName = isSkirt ? `${cut}.${fit}` : cut === 'coat' ? `coat.${frame.view === 'back' ? 'back' : fit}` : ''
   const cover = COVERS[coverName]
-  if (cover && legs !== 'kneel' && !(legs === 'lean' && cut === 'coat')) {
+  if (cover && legs !== 'kneel') {
     layer.rows = legsUnderCover(look, layer.rows, cover, isSkirt, isSeated)
     layers.push({ rows: cover.rows, column: cover.numbers[0] ?? 0, colors: coverColors(look, frame, cut === 'coat', palette) })
   }
 
   const apron = COVERS[`apron.${frame.view === 'back' ? 'back' : fit}`]
-  if (look.apron && !frame.hasTowel && apron && legs !== 'kneel' && frame.legs !== 'lean') {
+  if (look.apron && !frame.hasTowel && apron && legs !== 'kneel') {
     const [rim, base, shadow] = cloth(look.apron)
     layers.push({ rows: apron.rows, column: apron.numbers[0] ?? 0, colors: { 9: rim, 7: base, 8: shadow } })
   }

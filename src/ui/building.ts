@@ -9,6 +9,7 @@ import { refundFor, worksPrice } from '../sim/economy.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
+import { teamText } from './staff.ts'
 
 export const NEW_SHAFT_CARS = 2
 
@@ -74,8 +75,9 @@ export function useBuildItems() {
   function roomItem(type: RoomType): BuildItem {
     const { star, cost } = roomSpec(type)
     const price = priceOf(cost)
+    const about = [ROOM_TEXTS[type].about, teamText(type, status.value)].filter(Boolean).join(' ')
     return {
-      id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about: ROOM_TEXTS[type].about, price, star,
+      id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about, price, star,
       demand: status.value.demand.find((other) => other.type === type),
       lock: status.value.unlocked.includes(type) ? undefined : (lockBefore(star) ?? lockReason(type)),
       isTooExpensive: price > status.value.money,

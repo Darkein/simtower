@@ -174,6 +174,6 @@ export const SEA_SCENE: PlaceScene = {
   drawStreet(brush, moment) {
     drawRoad(brush, moment.view)
     drawPlanting(brush, moment, { step: 420, trees: [{ name: 'palm/0', x: 130 }, { name: 'palm/1', x: 280 }] })
-    drawTraffic(brush, moment, { vehicles: [0, 1, 2, 3, 4, 5, 6], density: 0.75 })
+    drawTraffic(brush, moment, { vehicles: [0, 1, 3, 4, 6], density: 0.75 })
   },
 }

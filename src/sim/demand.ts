@@ -3,9 +3,13 @@ import { OCCUPANTS, PUBLICS, ROOM_TYPES, roomSpec, type Public, type RoomType } 
 import { FIGURE_BONUS, FIGURE_SPECS } from '../data/figures.ts'
 import { STORM_VISITORS_PERCENT } from '../data/places.ts'
 import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS } from '../data/policies.ts'
+import { TEAMS, TRADE_OF_JOB } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { NOBODY, OUTSIDE_ROOM, PersonState, Role } from './people.ts'
+import { isOpenHour } from './shifts.ts'
+import { employees } from './tasks.ts'
 import { TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
+import { isOnStrike } from './trades.ts'
 import { isStormy, seasonPercent } from './weather.ts'
 import type { World } from './world.ts'
 
@@ -18,20 +22,30 @@ const AMBASSADORS = ['ines', 'tanaka', 'lopes', 'colette'] as const
 export const isRentalOccupant = (role: number) => role === Role.Employee || role === Role.Resident
 
 /** Rooms that share the demand for their type. */
-export function openRooms(world: World, type: RoomType): Room[] {
+function usableRooms(world: World, type: RoomType): Room[] {
   return world.building.activeRooms(type).filter((room) => room.isReachable && room.closedUntil <= world.tick)
 }
+
+/** Those with clients that have somebody to serve today. A new one waits for its team. */
+function servedRooms(world: World, type: RoomType): Room[] {
+  if (isOnStrike(world, TRADE_OF_JOB[TEAMS[type]!.job])) return []
+  const hired = new Set(employees(world).map((person) => world.people.home[person]))
+  return usableRooms(world, type).filter((room) => room.builtAt === -1 && hired.has(room.id))
+}
+
+/** Clients are only served by somebody who is there. */
+export const isAttended = ({ staffIn }: World, { id, type }: Room): boolean => roomSpec(type).use !== 'client' || staffIn[id] > 0
 
 /** A room, or the idea of one not built yet. */
 type RatedRoom = Pick<Room, 'type' | 'price' | 'id'>
 
 /** People of a public who want this very room, before its capacity is applied. */
-export function demandFor(world: World, room: RatedRoom, audience: Public, sharedBetween: number): number {
+export function demandFor(world: World, room: RatedRoom, audience: Public, sharedBetween: number, reputation: number): number {
   const base = DEMAND[room.type]?.[audience]?.[world.star - 1] ?? 0
   const { favoredPercent } = world.config.place
   const factors =
     interpolate(RATING_DEMAND, world.ratingOf(room)) *
-    interpolate(REPUTATION_DEMAND, world.reputation) *
+    interpolate(REPUTATION_DEMAND, reputation) *
     (PRICES[room.price].demand / 100) *
     ((favoredPercent[audience] ?? 100) / 100) *
     (bonusPercent(world, room.type, audience) / 100) *
@@ -65,13 +79,13 @@ export function planDay(world: World): void {
     const { use } = roomSpec(type)
     if (use === 'rental') planTenants(world, type, 1 / 2)
     if (use === 'hotel') planGuests(world, type)
-    if (use === 'client') planVisitors(world, type, openRooms(world, type), 1)
+    if (use === 'client') planVisitors(world, type, servedRooms(world, type), 1)
   }
 }
 
 /** Lets a room built during the day find its first users without waiting for the next morning. */
 export function openRoom(world: World, room: Room): void {
-  if (!room.isReachable) return
+  if (!room.isReachable || room.closedUntil > world.tick) return
   const { use, openings } = roomSpec(room.type)
   const time = timeOfDay(world.tick)
   if (use === 'rental' && time < LAST_MOVE_IN) planTenants(world, room.type, 1, room)
@@ -87,11 +101,12 @@ export function openRoom(world: World, room: Room): void {
 function wantedOccupants(world: World, type: RoomType): Map<Room, number> {
   const { capacity } = roomSpec(type)
   const wanted = new Map<Room, number>()
+  const { reputation } = world
   for (const audience of OCCUPANTS[type]!) {
-    const rooms = openRooms(world, type).filter((room) => room.audience === audience)
+    const rooms = usableRooms(world, type).filter((room) => room.audience === audience)
     let carried = 0
     for (const room of rooms) {
-      const share = demandFor(world, room, audience, rooms.length) + carried
+      const share = demandFor(world, room, audience, rooms.length, reputation) + carried
       carried = share - Math.floor(share)
       wanted.set(room, Math.min(capacity, Math.floor(share)))
     }
@@ -103,11 +118,12 @@ function wantedOccupants(world: World, type: RoomType): Map<Room, number> {
 function assignEmptyRooms(world: World, type: RoomType): void {
   const publics = OCCUPANTS[type]!
   if (publics.length === 1) return
-  const rooms = openRooms(world, type)
+  const rooms = usableRooms(world, type)
   const { capacity } = roomSpec(type)
+  const { reputation } = world
   const missing = publics.map((audience) => {
     const settled = rooms.filter((room) => room.occupants > 0 && room.audience === audience).length
-    return demandFor(world, { type, price: 'normal', id: -1 }, audience, 1) - settled * capacity
+    return demandFor(world, { type, price: 'normal', id: -1 }, audience, 1, reputation) - settled * capacity
   })
   for (const room of rooms) {
     if (room.occupants > 0) continue
@@ -187,11 +203,11 @@ function planGuests(world: World, type: RoomType, only?: Room): void {
 }
 
 function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: number): void {
-  const { rng, tick, people } = world
+  const { rng, tick, people, reputation } = world
   const { capacity, openings, isFood } = roomSpec(type)
   if (!openings) return
   const places = isFood ? (capacity * VISITORS_FOOD_PERCENT) / 100 : capacity
-  const sharedBetween = openRooms(world, type).length
+  const sharedBetween = servedRooms(world, type).length
   const dayStart = dayOf(tick) * TICKS_PER_DAY
   const now = timeOfDay(tick)
   const next = openings.filter(([, to]) => at(to) > now)
@@ -200,7 +216,7 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
     const dayPercent = isStormy(world) ? (weekPercent * STORM_VISITORS_PERCENT) / 100 : weekPercent
     let carried = rng.between(0, 99) / 100
     for (const room of rooms) {
-      const expected = demandFor(world, room, audience, sharedBetween) * partOfDay * (dayPercent / 100) + carried
+      const expected = demandFor(world, room, audience, sharedBetween, reputation) * partOfDay * (dayPercent / 100) + carried
       const visitors = Math.floor(expected)
       carried = expected - visitors
       for (let added = 0; added < visitors && room.bookedToday < places; added++) {
@@ -214,9 +230,14 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
   })
 }
 
+/** Seats that those present can serve. Without limit where there are none. */
+export function seatsServed({ staffIn }: World, { id, type }: Room): number {
+  const { seats } = roomSpec(type)
+  return seats === undefined ? Infinity : Math.floor(seats * Math.min(1, staffIn[id] / TEAMS[type]!.usual))
+}
+
 /** A free place at this very moment, once those on their way have come. */
-export const hasFreeSeat = (world: World, room: Room): boolean =>
-  room.present + world.comingTo[room.id] < (roomSpec(room.type).seats ?? Infinity)
+export const hasFreeSeat = (world: World, room: Room): boolean => room.present + world.comingTo[room.id] < seatsServed(world, room)
 
 export const countRefusal = (room: Room) => {
   room.refusedToday = (room.refusedToday ?? 0) + 1
@@ -225,13 +246,11 @@ export const countRefusal = (room: Room) => {
 /** A client room open now that still takes people today, close to the given level. One with a free seat comes before any full one. */
 export function closestClientRoom(world: World, nearLevel: number, isWanted: (type: RoomType) => boolean): Room | undefined {
   const { rng, building, tick } = world
-  const time = timeOfDay(tick)
-  const isOpen = (type: RoomType) => roomSpec(type).openings?.some(([from, to]) => time >= at(from) && time < at(to))
-  const types = new Set(ROOM_TYPES.filter((type) => isWanted(type) && isOpen(type)))
+  const types = new Set(ROOM_TYPES.filter((type) => isWanted(type) && isOpenHour(type, tick)))
   let best: Room | undefined
   let bestDistance = Infinity
   for (const room of building.rooms) {
-    if (!types.has(room.type) || room.isDemolished || !room.isReachable || room.closedUntil > tick) continue
+    if (!types.has(room.type) || room.isDemolished || !room.isReachable || room.closedUntil > tick || !isAttended(world, room)) continue
     if (room.bookedToday >= roomSpec(room.type).capacity) continue
     const distance = Math.abs(room.level - nearLevel) + rng.between(0, 12) + (hasFreeSeat(world, room) ? 0 : FULL_ROOM_DISTANCE)
     if (distance < bestDistance) {
@@ -257,12 +276,13 @@ export function findClientRoom(world: World, nearLevel: number, isFoodOnly: bool
 /** People per day who want a room type in the whole tower, and the places offered to them. */
 export function demandBalance(world: World, type: RoomType): { wanted: number; offered: number } {
   const isRented = OCCUPANTS[type] !== undefined
-  const openNow = openRooms(world, type)
+  const openNow = usableRooms(world, type)
+  const { reputation } = world
   let wanted = 0
   for (const audience of PUBLICS) {
     const rooms = isRented ? openNow.filter((room) => room.audience === audience) : openNow
-    if (rooms.length === 0) wanted += demandFor(world, { type, price: 'normal', id: -1 }, audience, 1)
-    for (const room of rooms) wanted += demandFor(world, room, audience, rooms.length)
+    if (rooms.length === 0) wanted += demandFor(world, { type, price: 'normal', id: -1 }, audience, 1, reputation)
+    for (const room of rooms) wanted += demandFor(world, room, audience, rooms.length, reputation)
   }
   return { wanted: Math.round(wanted), offered: openNow.length * roomSpec(type).capacity }
 }

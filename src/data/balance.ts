@@ -86,30 +86,21 @@ export const NOISE_CELLS = 5
 export const GARDEN_FLOORS = 5
 export const PARKING_PLACES = 8
 
-export const CREW_SIZE = { janitor: 3, technical: 2 } as const
-export type StaffRoomType = keyof typeof CREW_SIZE
-/** Minutes that the cleaners of one room spend out in a day, trips included: about 40 rooms when they are close. */
-export const CLEANING_MINUTES_PER_DAY = 1_300
 export const CLEANING_MINUTES = 16
 /** Rooms done before a cleaner goes back to fill the cart: a far janitor room costs more. */
 export const ROOMS_PER_CART = 8
-export const CLEANING_HOURS = { from: 5, to: 22 }
 /** Tenants at home do not mind a cleaner between these hours. */
 export const HOME_CLEANING_HOURS = { from: 9, to: 18 }
 /** Once the guests have left. */
 export const HOTEL_CLEANING_FROM = 11
 export const TECHNICAL_ROOM_CARS = 10
-export const MAINTAINED_BREAKDOWN_PERCENT = 25
 export const DIRT_PER_DAY = 40
 export const DIRTY_FROM = 80
 
 export const REPAIR_MINUTES = 30
-/** Small breakdowns, from this star: about one a day for so many used rooms. */
-export const BREAKDOWN_STAR = 2
-export const ROOMS_PER_BREAKDOWN = 40
+/** Before this star, nothing wears out, and the only possible incident is an inspection. */
+export const TROUBLE_STAR = 2
 export const BREAKDOWN_HOURS = { from: 8, to: 20 }
-/** They end by themselves after this long. */
-export const BREAKDOWN_DAYS = 2
 export const BREAKDOWN_MOOD = -4
 
 /** Weighs on the mood of somebody who comes and finds no free place. */
@@ -129,12 +120,13 @@ export interface StarRule {
   /** At least one car, all of them covered by technical rooms. */
   needsMaintenance?: boolean
   usedFloors?: number
+  staffMorale?: number
 }
 
 /** Conditions to reach each star. */
 export const STAR_RULES: Record<number, StarRule> = {
   2: { population: 150, reputation: 3 },
   3: { population: 500, reputation: 3.3, needsSecurity: true },
-  4: { population: 1_200, reputation: 3.6, needsMaintenance: true },
-  5: { population: 2_500, reputation: 4, usedFloors: 20 },
+  4: { population: 1_200, reputation: 3.6, needsMaintenance: true, staffMorale: 50 },
+  5: { population: 2_500, reputation: 4, usedFloors: 20, staffMorale: 60 },
 }

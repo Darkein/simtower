@@ -23,7 +23,7 @@ export const guideStepIndex = (step: GuideStep) => GUIDE_STEPS.findIndex(({ name
 export type Sight = Extract<GuideStep, 'sheet' | 'reviews' | 'noise' | 'requests'>
 
 /** What Odette comes back for once the steps are over, once each. */
-export const NOVELTIES = ['farewell', 'policy', 'overdraft', 'breakdown', 'queue', 'dirt', 'storm', 'season', 'project'] as const
+export const NOVELTIES = ['farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project'] as const
 export type Novelty = (typeof NOVELTIES)[number]
 
 export const GUIDE_GOALS = {
@@ -35,6 +35,8 @@ export const GUIDE_GOALS = {
   /** Floors to add to the tallest elevator, unless it is already this high. */
   addedFloors: 2,
   tallEnough: 12,
+  /** The star from which a second hall on the ground floor has to be planned. */
+  secondHallStar: 3,
 }
 /** Before the second star, Odette advises a room only if this much money is left once it is built. */
 export const ADVISED_RESERVE = 40_000

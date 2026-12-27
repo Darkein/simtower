@@ -28,7 +28,9 @@ const pulledStyle = computed(() => (height.value === undefined ? undefined : { h
 const isAtTop = ref(true)
 const canFoldFromBody = computed(() => size === 'both' && isUnfolded.value && isAtTop.value)
 function noteScroll(): void {
-  isAtTop.value = body.value!.scrollTop <= 0
+  // The browser may still tell of a scroll once the sheet is closed.
+  if (!body.value) return
+  isAtTop.value = body.value.scrollTop <= 0
   emit('scroll')
 }
 
