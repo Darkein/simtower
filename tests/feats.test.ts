@@ -61,17 +61,34 @@ describe('a feat', () => {
     expect(isUnlocked(world, 'pool')).toBe(true)
   })
 
-  it('counts the clients of a day in every shop, and the best rating of a hotel or a gallery', () => {
-    const simulation = newTower([LIFT, room('shop', X, 1), room('shop', X, 2), room('hotelRoom', X, 5), room('restaurant', X, 0)], { star: 4 })
+  it('counts the clients of a day in every shop, whatever they do elsewhere', () => {
+    const simulation = newTower([LIFT, room('shop', X, 1), room('shop', X, 2), room('restaurant', X, 0)], { star: 4 })
     const { world } = simulation
     runTo(simulation, 0, at(23, 59))
     for (const shop of world.building.activeRooms('shop')) shop.clientsToday = FEATS.departmentStore.goal / 2
-    Object.assign(world.establishmentOf(roomOf(world, 'restaurant')), { rating: 5, reviewCount: 9 })
-    Object.assign(world.establishmentOf(roomOf(world, 'hotelRoom')), { rating: FEATS.museum.goal, reviewCount: 9 })
+    roomOf(world, 'restaurant').clientsToday = 50
     world.events = []
     run(simulation, 1)
-    expect(world.feats?.values).toMatchObject({ departmentStore: FEATS.departmentStore.goal, museum: FEATS.museum.goal })
-    expect(announced(world)).toEqual([['departmentStore', 'museum']])
+    expect(world.feats?.values.departmentStore).toBe(FEATS.departmentStore.goal)
+    expect(announced(world)).toEqual([['departmentStore']])
+  })
+
+  it('counts the requests satisfied once the star of the museum is there', () => {
+    const simulation = newTower([LIFT, room('shop', X, 1)], { star: 3 })
+    const { world } = simulation
+    /** Somebody asks for what is there already. */
+    const satisfy = () => {
+      world.requests = [{ id: 1, template: 'moreShops', kind: 'demand', public: 'tourist', room: -1, shaft: -1, level: -1, amount: 1, createdAt: 0, expiresAt: Infinity, isAccepted: false, cost: 0, reward: { money: 0, mood: 0, attendance: 0, days: 0 } }]
+      run(simulation, 10)
+    }
+    satisfy()
+    expect([world.closedRequests?.[0].isDone, world.satisfiedRequests]).toEqual([true, undefined])
+    world.star = 4
+    for (let count = 0; count < FEATS.museum.goal; count++) satisfy()
+    expect(world.satisfiedRequests).toBe(FEATS.museum.goal)
+    world.events = []
+    runTo(simulation, 1, 0)
+    expect(announced(world)).toEqual([['museum']])
   })
 
   it('is kept in a save', () => {

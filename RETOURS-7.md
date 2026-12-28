@@ -61,7 +61,7 @@ Chacune est complète, équilibrée, et ouvre les anciennes parties.
 | Cinéma | 150 étudiants et membres de familles |
 | Piscine | 250 retraités et membres de familles |
 | Grand magasin | 700 clients en boutique dans la même journée |
-| Musée | un hôtel ou une galerie noté environ 4,4 sur 5 |
+| Musée | 15 demandes satisfaites à partir de la 4e étoile |
 
 - Règle de réglage : un joueur appliqué réussit chaque exploit 5 à 40 jours après l'étoile du lieu.
 - Les clients des chambres familiales et des auberges comptent. Le compte se fait chaque soir à minuit ; la carte montre celui de la veille.

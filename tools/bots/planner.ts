@@ -213,12 +213,9 @@ export class Bot {
     const isHeldBack = world.reputation < target
     const moods = world.star === 5 ? projectConditions(world).filter(({ name, isDone }) => name === 'mood' && !isDone).map((mood) => mood.public) : []
     const isUnhappy = (room: Room) => moods.includes(room.audience) || (isHeldBack && world.ratingOf(room) < target)
-    /** Asked by a feat to be better rated. */
-    const toPraise = this.pendingFeats.flatMap((feat) => (feat.kind === 'rating' ? feat.rooms : []))
-    const deservesLowPrice = (room: Room) => isUnhappy(room) || toPraise.includes(room.type)
     for (const room of world.building.rooms) {
       if (room.isDemolished || roomSpec(room.type).income === 0) continue
-      const price = world.building.blockOf(room).flat().some(deservesLowPrice) ? 'low' : 'normal'
+      const price = world.building.blockOf(room).flat().some(isUnhappy) ? 'low' : 'normal'
       if (room.price !== price) this.simulation.apply({ type: 'setPrice', room: room.id, price })
     }
   }

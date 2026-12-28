@@ -6,14 +6,14 @@ export type Feat =
   | { kind: 'people'; publics: readonly Public[]; goal: number }
   /** Clients of all the rooms of a type in one day. */
   | { kind: 'clients'; room: RoomType; goal: number }
-  /** The best rating among these rooms. */
-  | { kind: 'rating'; rooms: readonly RoomType[]; goal: number }
+  /** Requests of the people satisfied since the star of the place: before, there would be no telling when it comes. */
+  | { kind: 'requests'; goal: number }
 
 export const FEATS = {
   cinema: { kind: 'people', publics: ['student', 'family'], goal: 150 },
   pool: { kind: 'people', publics: ['retiree', 'family'], goal: 250 },
   departmentStore: { kind: 'clients', room: 'shop', goal: 700 },
-  museum: { kind: 'rating', rooms: ['hotelRoom', 'suite', 'familyRoom', 'hostel', 'gallery'], goal: 4.7 },
+  museum: { kind: 'requests', goal: 15 },
 } as const satisfies Partial<Record<RoomType, Feat>>
 
 export type FeatRoom = keyof typeof FEATS

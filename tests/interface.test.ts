@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ROOMS, type RoomType } from '../src/data/catalog.ts'
 import { MORALE, PAYS, PAY_LEVELS, TRADES, wageOf } from '../src/data/staff.ts'
 import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
-import { ROOM_TEXTS, formatHour, formatMoney, formatRating } from '../src/data/texts.ts'
+import { ROOM_TEXTS, formatHour, formatMoney } from '../src/data/texts.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { at } from '../src/sim/time.ts'
 import type { Game } from '../src/game.ts'
@@ -373,8 +373,6 @@ describe('a great place', () => {
     expect((await itemOf('pool', { star: 3, unlocked: [], feats: featsWith(52) })).lock).toEqual(['Dès la 4e étoile', `Exploit : 52 sur ${FEATS.pool.goal}`])
     expect((await itemOf('pool', { star: 4, unlocked: [], feats: featsWith(52) })).lock).toEqual([`Exploit : 52 sur ${FEATS.pool.goal}`])
     expect((await itemOf('pool', { star: 3, unlocked: [], feats: featsWith(52, true) })).lock).toEqual(['Dès la 4e étoile', 'Exploit réussi'])
-    expect((await itemOf('museum', { star: 4, unlocked: [], feats: featsWith(4.19) })).lock).toEqual([`Exploit : note 4,1, il faut ${formatRating(FEATS.museum.goal)}`])
-    expect((await itemOf('museum', { star: 4, unlocked: [], feats: featsWith(0) })).lock, 'no review yet').toEqual([`Exploit : une note de ${formatRating(FEATS.museum.goal)}`])
   })
 
   it('has its whole condition in its description, until it is met', async () => {

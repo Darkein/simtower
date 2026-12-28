@@ -170,6 +170,8 @@ export class World {
   staffing: Staffing | undefined
   /** Counted at the last midnight, and what has been done once. Missing until the first one, for the same reason. */
   feats: { values: Record<FeatRoom, number>; done: FeatRoom[] } | undefined
+  /** For the feat of the museum. Missing until the first one that counts, for the same reason. */
+  satisfiedRequests: number | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Clients on their way to each room. Not saved: counted again from the people. */

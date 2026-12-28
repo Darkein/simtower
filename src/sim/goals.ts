@@ -37,7 +37,7 @@ const countTotal = (world: World, types: readonly RoomType[]) => types.reduce((s
 const locationOf = (room: Room): Details => ({ room: room.id, level: room.level })
 const hasDirtyRoom = (world: World) => world.building.rooms.some((room) => !room.isDemolished && room.isReachable && room.dirt >= DIRTY_FROM)
 
-export function bestRating(world: World, type: RoomType): number | undefined {
+function bestRating(world: World, type: RoomType): number | undefined {
   const ratings = reachableRooms(world, type).filter((room) => world.establishmentOf(room).reviewCount > 0).map((room) => world.ratingOf(room))
   return ratings.length === 0 ? undefined : Math.max(...ratings)
 }

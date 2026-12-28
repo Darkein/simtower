@@ -1,6 +1,5 @@
 import { roomSpec, type Public } from '../data/catalog.ts'
 import { FEATS, FEAT_ROOMS, type Feat, type FeatRoom } from '../data/feats.ts'
-import { bestRating } from './goals.ts'
 import type { World } from './world.ts'
 
 export interface FeatState {
@@ -21,9 +20,14 @@ function measure(world: World, feat: Feat): number {
       return countPeople(world, feat.publics)
     case 'clients':
       return world.building.rooms.reduce((sum, room) => (room.type === feat.room ? sum + room.clientsToday : sum), 0)
-    case 'rating':
-      return Math.max(0, ...feat.rooms.map((type) => bestRating(world, type) ?? 0))
+    case 'requests':
+      return world.satisfiedRequests ?? 0
   }
+}
+
+/** Counted from the star of the museum on. */
+export function noteSatisfied(world: World): void {
+  if (world.star >= roomSpec('museum').star) world.satisfiedRequests = (world.satisfiedRequests ?? 0) + 1
 }
 
 export const featStates = (world: World): FeatState[] => FEAT_ROOMS.map((room) => ({

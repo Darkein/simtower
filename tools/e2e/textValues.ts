@@ -45,7 +45,7 @@ export function starFake(star: number): Fake {
 }
 
 /** Almost there for each, with the longest numbers. */
-export const FEATS_UNDER_WAY: GameStatus['feats'] = FEAT_ROOMS.map((room) => ({ room, value: FEATS[room].goal - (FEATS[room].kind === 'rating' ? 0.1 : 1), goal: FEATS[room].goal, isDone: false }))
+export const FEATS_UNDER_WAY: GameStatus['feats'] = FEAT_ROOMS.map((room) => ({ room, value: FEATS[room].goal - 1, goal: FEATS[room].goal, isDone: false }))
 
 /* ---------- requests ---------- */
 

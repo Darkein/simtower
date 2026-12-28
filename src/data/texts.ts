@@ -7,7 +7,7 @@ import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
 import { MOOD, type Price } from './balance.ts'
 import type { Sought } from './tastes.ts'
-import type { Public, RoomType, ShaftKind } from './catalog.ts'
+import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
 import { FEATS, type FeatRoom } from './feats.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
@@ -467,8 +467,8 @@ const FEAT_TEXTS: Record<FeatRoom, { goal: string; done: string }> = {
     done: `Tes boutiques ont servi ${formatCount(FEATS.departmentStore.goal)} clients en une journée.`,
   },
   museum: {
-    goal: `obtenir une note de ${formatRating(FEATS.museum.goal)} pour un hôtel, une auberge ou une galerie`,
-    done: `Un hôtel, une auberge ou une galerie a atteint la note de ${formatRating(FEATS.museum.goal)}.`,
+    goal: `satisfaire ${FEATS.museum.goal} demandes à partir de la ${ROOMS.museum.star}e étoile`,
+    done: `Tu as satisfait ${FEATS.museum.goal} demandes depuis ta ${ROOMS.museum.star}e étoile.`,
   },
 }
 /** What opens a great place, in its description. */
@@ -478,12 +478,8 @@ export const featDoneText = (room: FeatRoom) => FEAT_TEXTS[room].done
 export const FEAT_DONE = 'Exploit réussi'
 /** Before the list, in the card of a star and of a feat. */
 export const openingsTitle = (count: number) => (count > 1 ? 'S’ouvrent maintenant' : 'S’ouvre maintenant')
-/** « Exploit : 52 sur 100 », on its card. A rating is a threshold: « 4,1 sur 4,4 » would read like a mark. */
-export function featProgressText({ room, value, goal }: { room: FeatRoom; value: number; goal: number }): string {
-  if (FEATS[room].kind !== 'rating') return `Exploit : ${formatCount(Math.min(value, goal))} sur ${formatCount(goal)}`
-  if (value === 0) return `Exploit : une note de ${formatRating(goal)}`
-  return `Exploit : note ${formatRating(Math.min(goal, Math.floor(value * 10) / 10))}, il faut ${formatRating(goal)}`
-}
+/** « Exploit : 52 sur 100 », on its card. */
+export const featProgressText = ({ value, goal }: { value: number; goal: number }) => `Exploit : ${formatCount(Math.min(value, goal))} sur ${formatCount(goal)}`
 export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
 export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)

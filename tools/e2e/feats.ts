@@ -96,7 +96,7 @@ for (const [screen, size] of Object.entries(SCREENS)) {
 
   await openShops()
   await capture('locked')
-  assert.equal(await textOf('build-cinema'), `Cinéma ${featProgressText({ room: 'cinema', value: COUNTED, goal })}`)
+  assert.equal(await textOf('build-cinema'), `Cinéma ${featProgressText({ value: COUNTED, goal })}`)
   assert.match(await textOf('build-pool'), /^Piscine Dès la 4e étoile Exploit : 0 sur /)
   if (isTouch) {
     await press('fold')
