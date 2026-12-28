@@ -257,6 +257,8 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
     await select(kind, id)
     await show(name)
     if (!isPhone) return
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.body.still')].map(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight))
+    if (hidden.length !== 1 || hidden[0] > 0) throw new Error(`${name}: the folded sheet hides ${hidden} px`)
     await press('fold')
     await show(`${name}-unfolded`)
   }
@@ -372,7 +374,7 @@ async function visitPanels({ page, show, has, press, reveal, fake, announce, cle
   await show('reviews-none')
   await fake(RICH)
   await openPanel('views')
-  for (const overlay of ['none', 'traffic', 'mood', 'noise', 'dirt'] as const) {
+  for (const overlay of ['none', 'traffic', 'mood', 'rating', 'profit', 'noise', 'dirt'] as const) {
     await page.evaluate((name) => window.testApi.game.setOverlay(name), overlay)
     await show(`view-${overlay}`)
   }

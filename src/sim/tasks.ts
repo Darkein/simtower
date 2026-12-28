@@ -19,12 +19,13 @@ export function countStaff(world: World): void {
   for (let person = 0; person < count; person++) if (isStaff(role[person]) && state[person] !== PersonState.Free) world.staff.push(person)
 }
 
+/** Not yet replaced by somebody else in the same slot, nor on the way out for good. */
+export const isEmployed = ({ role, state, phase }: People, person: number): boolean =>
+  isStaff(role[person]) && state[person] !== PersonState.Free && phase[person] !== StaffPhase.Leaving
+
 /** Those who have a job in the tower, wherever they are now. A slot may have changed hands since the last count. */
 export const employees = ({ people, staff, building }: World): number[] =>
-  staff.filter((person) => {
-    const isHired = isStaff(people.role[person]) && people.state[person] !== PersonState.Free && people.phase[person] !== StaffPhase.Leaving
-    return isHired && !building.rooms[people.home[person]].isDemolished
-  })
+  staff.filter((person) => isEmployed(people, person) && !building.rooms[people.home[person]].isDemolished)
 
 /** The people hired for each room. */
 export function teams(world: World): Map<number, number[]> {

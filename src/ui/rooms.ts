@@ -1,19 +1,20 @@
 import { computed } from 'vue'
-import { ANGRY_MOOD, DIRTY_FROM, type Price } from '../data/balance.ts'
+import { ANGRY_MOOD, DIRTY_FROM, MOOD, type Price } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
-import { RECEPTION } from '../data/staff.ts'
+import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, longTravelText, plural, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, longTravelText, missingText, plural, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
 import type { Request } from '../sim/requestTypes.ts'
-import { RoomFlag, type RoomDetail } from '../worker/protocol.ts'
+import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
-import { useRequests } from './requests.ts'
+import { useRequests, type RequestCard } from './requests.ts'
+import { whenText } from './staff.ts'
 
 export const MOOD_LIMIT = ANGRY_MOOD
 export const PRICE_OPTIONS = (['low', 'normal', 'high'] as const satisfies Price[]).map((value) => ({ value, name: PRICE_NAMES[value], about: PRICE_ABOUT[value] }))
@@ -31,6 +32,21 @@ export interface Fact {
   /** On a line of its own where the facts stand side by side. */
   isWide?: boolean
 }
+
+interface KeyFigure {
+  label: string
+  value: string
+  isLoss?: boolean
+}
+interface Headline {
+  text: string
+  points?: string
+  isLoss?: boolean
+  sign?: ProblemKind
+  icon?: IconName
+}
+const NO_FIGURE = '–'
+const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 
 /** Something that could go better, while the room stays open. */
 interface Note {
@@ -124,16 +140,77 @@ export function useRoom(detail: () => RoomDetail) {
     return found
   })
 
+  /** At the desk, then in the rooms whose team goes out to work. */
+  function staffFigures(): KeyFigure[] {
+    const { reception, crew } = detail()
+    const figures: KeyFigure[] = []
+    if (reception) {
+      const { waiting, waitMinutes, receivedToday } = reception
+      figures.push({ label: 'En file', value: formatCount(waiting) }, { label: 'Attente', value: `${Math.round(waitMinutes)}\u00a0min`, isLoss: waitMinutes > RECEPTION.freeMinutes }, { label: 'Reçus', value: formatCount(receivedToday) })
+    } else if (crew) {
+      figures.push({ label: 'En poste', value: formatCount(crew.shifts.reduce((sum, { present }) => sum + present, 0)) })
+      if (crew.travelPercent !== undefined) figures.push({ label: 'En trajet', value: `${crew.travelPercent}\u00a0%`, isLoss: crew.travelPercent >= LONG_TRAVEL_PERCENT })
+    }
+    return [...figures, ...moraleFigure()]
+  }
+  function moraleFigure(): KeyFigure[] {
+    const morale = detail().crew?.morale
+    return morale === undefined ? [] : [{ label: 'Moral équipe', value: String(morale), isLoss: morale < MORALE.angry }]
+  }
+
+  /** What people inside dislike the most, or what they look for when that would weigh more, or what they like. */
+  function opinion(): Headline | undefined {
+    const { factors, missing } = detail()
+    const worst = factors.find(({ points }) => points < 0)
+    if (missing.length > 0 && (!worst || worst.points > -MOOD.sought / 2)) return { text: missingText(missing.slice(0, 1)) }
+    const factor = worst ?? factors[0]
+    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: CAUSE_NAMES[factor.cause] }
+  }
+  const expectedText = ({ arrivesAt }: ContractorView) => arrivesAt !== undefined && CONTRACTOR_TEXTS.expected(whenText(arrivesAt, status.value.tick))
+  function incidentText({ title, conflict, help, contractor }: RequestCard): string {
+    const outcome = (contractor && expectedText(contractor.view)) || help?.advice || help?.state
+    const subject = conflict ? `${title}\u00a0: ${TRADE_TEXTS[conflict.trade].worker[1]}.` : `${title}.`
+    return [subject, ...otherStrikes.value, outcome].filter(Boolean).join(' ')
+  }
+  /** A note in a few words. */
+  function shortText({ name, text }: Note): string {
+    const { breakdown, crew, refusedToday, refusedYesterday } = detail()
+    switch (name) {
+      case 'breakdown':
+        return `${BREAKDOWN_NAMES[breakdown!.kind]}. ${expectedText(breakdown!.contractor) || `${repairText(breakdown!.repair, 'technician')}.`}`
+      case 'full':
+        return `${plural(refusedToday || refusedYesterday, 'client refusé', 'clients refusés')} ${refusedToday > 0 ? 'aujourd’hui' : 'hier'}, faute de place.`
+      case 'queue':
+        return 'Trop de monde à l’accueil.'
+      case 'travel':
+        return `Les ${workerName(crew!.job, detail().type)}s passent leur temps en trajet.`
+      default:
+        return text
+    }
+  }
+
   return {
     spec,
+    /** The only news of the folded sheet of the phone: the first problem, or else what people think. */
+    headline: computed((): Headline | undefined => {
+      if (incident.value) return { sign: incident.value.sign, icon: incident.value.icon, text: incidentText(incident.value) }
+      if (unreachableText.value) return { icon: 'warning', text: 'Personne ne peut venir ici.' }
+      if (closedText.value) return { icon: 'closed', text: closedText.value }
+      const [note] = notes.value
+      return note ? { sign: note.sign, icon: note.icon, text: shortText(note) } : opinion()
+    }),
+    /** Somebody to call at once. For a small breakdown, only when it is the news and nobody of the tower comes. */
+    urgentCall: computed(() => {
+      const { id, breakdown } = detail()
+      const isNews = !incident.value && !unreachableText.value && !closedText.value && notes.value[0]?.name === 'breakdown'
+      const call = incident.value?.contractor ?? (isNews && breakdown?.repair === 'nobody' ? { view: breakdown.contractor, target: { kind: 'room' as const, id } } : undefined)
+      return call?.view.arrivesAt === undefined ? call : undefined
+    }),
     incident,
     otherStrikes,
     unreachableText,
     closedText,
-    hasProblem: computed(() => incident.value !== undefined || closedText.value !== undefined || unreachableText.value !== undefined),
     notes,
-    /** At most a new team on its way, which comes by itself. */
-    hasNothingToDo: computed(() => notes.value.every(({ name }) => name === 'staff' && detail().crew?.isAwaited)),
     /** For a small breakdown that nobody is repairing yet. */
     contractor: computed(() => {
       const { breakdown } = detail()
@@ -163,11 +240,12 @@ export function useRoom(detail: () => RoomDetail) {
       return leftToday > 0 ? [...facts, { value: formatCount(leftToday), label: 'Repartis sans entrer', isLoss: true }] : facts
     }),
     facts: computed<Fact[]>(() => {
-      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, rating, reviewCount, dirt, wear } = detail()
+      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear } = detail()
       const { use, capacity, income, upkeep } = spec.value
       const facts: Fact[] = []
       if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Clients par jour au plus' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
+      if (profitYesterday !== undefined) facts.push({ value: formatProfit(profitYesterday), label: 'Bénéfice hier, salaires payés', isLoss: profitYesterday < 0 })
       if (upkeep > 0) facts.push({ value: formatMoney(upkeep), label: 'Charges par jour' })
       if (income > 0) {
         facts.push(reviewCount > 0 ? { value: formatRating(rating), label: `Note sur 5, ${formatCount(reviewCount)} avis` } : { word: 'Aucune', label: 'Note, pas encore d’avis' })
@@ -175,6 +253,15 @@ export function useRoom(detail: () => RoomDetail) {
       }
       if (wear !== undefined) facts.push({ word: wearText(wear), label: 'Usure', isWide: true })
       return facts
+    }),
+    /** All that counts at a glance, on the short sheet of the phone. */
+    keyFigures: computed<KeyFigure[]>(() => {
+      const { rating, reviewCount, profitYesterday, mood } = detail()
+      if (spec.value.income === 0) return staffFigures()
+      const figures: KeyFigure[] = [{ label: 'Note', value: reviewCount > 0 ? formatRating(rating) : NO_FIGURE, isLoss: reviewCount > 0 && rating < RATING_LEVELS.average }]
+      figures.push({ label: 'Bénéfice hier', value: profitYesterday === undefined ? NO_FIGURE : formatProfit(profitYesterday), isLoss: profitYesterday !== undefined && profitYesterday < 0 })
+      if (mood !== undefined) figures.push({ label: 'Humeur', value: String(mood), isLoss: mood < MOOD_LIMIT })
+      return [...figures, ...moraleFigure()]
     }),
     project: computed(() => (spec.value.use === 'project' ? status.value.project : undefined)),
     isFinished: computed(() => status.value.isFinished),

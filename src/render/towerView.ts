@@ -2,7 +2,7 @@ import { Container, Sprite } from 'pixi.js'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
-import { MAX_CARS_PER_SHAFT, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
+import { TINTED_OVERLAYS, MAX_CARS_PER_SHAFT, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
@@ -130,7 +130,7 @@ export class TowerView {
     const found = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
     this.problems = found.filter(({ isInHand }) => !isInHand)
     this.repairs = found.filter(({ isInHand }) => isInHand)
-    const marked = found.map(({ key, isInHand, kind, area }) => `${key} ${isInHand ? 'repair' : kind} ${area.x} ${area.y} ${area.width}`).join() + status.overlayLevels.join('')
+    const marked = found.map(({ key, isInHand, kind, area }) => `${key} ${isInHand ? 'repair' : kind} ${area.x} ${area.y} ${area.width}`).join() + status.overlayLevels.join('') + status.overlay
     if (marked !== this.marked) this.marksVersion++
     this.marked = marked
     this.statusVersion++
@@ -210,7 +210,7 @@ export class TowerView {
     if (key === this.marksKey) return
     this.marksKey = key
     this.marks.showProblems({
-      problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), rooms: this.rooms, slabs: this.view?.slabs ?? [],
+      problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), isTinted: this.status !== undefined && TINTED_OVERLAYS.includes(this.status.overlay), rooms: this.rooms, slabs: this.view?.slabs ?? [],
       peopleIn: (room) => this.crowd.peopleIn(room), zoom, farShare,
     })
   }

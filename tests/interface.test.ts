@@ -14,10 +14,10 @@ import RoomProblems from '../src/ui/content/RoomProblems.vue'
 import ShaftCars from '../src/ui/content/ShaftCars.vue'
 import StaffPanel from '../src/ui/content/StaffPanel.vue'
 import { provideUi } from '../src/ui/context.ts'
+import RoomGlance from '../src/ui/phone/RoomGlance.vue'
 import PastRequests from '../src/ui/guide/PastRequests.vue'
 import { spotForNew } from '../src/ui/guide/spots.ts'
 import { useRequests } from '../src/ui/requests.ts'
-import { useRoom } from '../src/ui/rooms.ts'
 import { describeConflict } from '../src/ui/staff.ts'
 import type { BuildingView, CrewView, GameStatus, RequestView, RoomDetail, ShaftDetail, TradeView } from '../src/worker/protocol.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
@@ -94,17 +94,11 @@ describe('a new team on its way', () => {
     expect(await render(RoomProblems, { detail: { ...cafe, isReachable: false } })).not.toContain('L’équipe arrive')
   })
 
-  it('leaves the player nothing to do, unlike a queue', async () => {
-    const hasNothingToDo = (detail: RoomDetail) => render({
-      setup() {
-        const room = useRoom(() => detail)
-        return () => String(room.hasNothingToDo.value)
-      },
-    }, {})
-    expect(await hasNothingToDo(calmHall)).toBe('true')
-    expect(await hasNothingToDo({ ...calmHall, crew: RECEPTIONISTS })).toBe('true')
-    expect(await hasNothingToDo(HALL)).toBe('false')
-    expect(await hasNothingToDo({ ...HALL, crew: awaited })).toBe('false')
+  it('still says on the phone what the room is for', async () => {
+    const hall = await render(RoomGlance, { detail: calmHall })
+    expect(hall).toContain('L’équipe arrive à ses heures de service.')
+    expect(hall).toContain('sont reçus ici avant de monter')
+    expect(await render(RoomGlance, { detail: HALL })).not.toContain('sont reçus ici')
   })
 
   it('serves no place yet', async () => {
@@ -117,8 +111,8 @@ it('a short sheet only offers a contractor beside the breakdown', async () => {
   const contractor = { price: 1100, recentCalls: 0 }
   const cafe: RoomDetail = { ...ROOM, type: 'cafe', breakdown: { kind: 'tap', repair: 'nobody', contractor } }
   const awaited: CrewView = { ...RECEPTIONISTS, job: 'server', limits: undefined, isAwaited: true }
-  expect(await render(RoomProblems, { detail: cafe, isShort: true })).toContain('Prestataire')
-  expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited }, isShort: true })).not.toContain('Prestataire')
+  expect(await render(RoomGlance, { detail: cafe })).toContain('Prestataire')
+  expect(await render(RoomGlance, { detail: { ...cafe, crew: awaited } })).not.toContain('Prestataire')
   expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited } })).toContain('Prestataire')
 })
 
@@ -224,5 +218,41 @@ describe('the list of the requests', () => {
     const html = await render(PastRequests, {}, { closedRequests: WISHES.map((request) => ({ ...request, tick: 0, isDone: true })) })
     expect(html).toContain(`Dernières demandes (${WISHES.length})`)
     expect(html).not.toContain('<li')
+  })
+})
+
+describe('the folded sheet of a room', () => {
+  const cafe: RoomDetail = {
+    ...ROOM, type: 'cafe', price: 'normal', mood: 84, factors: [{ cause: 'service', points: -2 }], missing: ['parking', 'cafe'], profitYesterday: -120,
+    crew: { ...RECEPTIONISTS, job: 'server', limits: undefined, morale: 35 },
+  }
+  const glance = (detail: RoomDetail, status: Partial<GameStatus> = {}) => render(RoomGlance, { detail }, status)
+
+  it('gives four figures, what weighs the most, then the price', async () => {
+    const html = await glance(cafe)
+    for (const text of ['Note', 'Bénéfice hier', 'Humeur', 'Moral équipe', 'Ils cherchent\u00a0: où se garer.', 'data-test="price"']) expect(html).toContain(text)
+    expect(await glance({ ...cafe, factors: [{ cause: 'noise', points: -12 }] })).toContain('Bruit')
+    expect(await glance({ ...cafe, factors: [{ cause: 'shortTrips', points: 8 }], missing: [] })).toContain('Trajets courts')
+    expect(await glance({ ...cafe, linkedRooms: 2 })).toContain('Même prix pour les 3')
+  })
+
+  it('puts a breakdown first, and the contractor in place of the price while nobody comes', async () => {
+    const contractor = { price: 500, recentCalls: 0 }
+    const broken: RoomDetail = { ...cafe, breakdown: { kind: 'bulb', repair: 'nobody', contractor } }
+    const alone = await glance(broken)
+    expect(alone).toContain('Ampoule grillée. Personne ne s’en occupe.')
+    expect(alone).toContain('data-test="contractor"')
+    expect(alone).not.toContain('data-test="price"')
+    for (const breakdown of [{ ...broken.breakdown!, repair: 'coming' as const }, { ...broken.breakdown!, contractor: { ...contractor, arrivesAt: 2_000 } }]) {
+      const html = await glance({ ...broken, breakdown })
+      expect(html).toContain('data-test="price"')
+      expect(html).not.toContain('data-test="contractor"')
+    }
+  })
+
+  it('names every strike of a hall, and leads to the staff', async () => {
+    const html = await glance(HALL, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'sales'), strikeOf(2, 'service')] })
+    expect(html).toContain('Grève\u00a0: vendeurs et hôtes. Les serveurs sont en grève.')
+    expect(html).toContain('Voir le personnel')
   })
 })

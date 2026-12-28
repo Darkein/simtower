@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import type { RoomType } from '../data/catalog.ts'
 import { JOBS, MORALE, NORMAL_WORK, PAYS, PAY_CHANGE_HOUR, PAY_LEVELS, STRIKE, TEAMS, TRADE_OF_JOB, wageOf, type Job, type Pay, type Trade } from '../data/staff.ts'
 import {
-  LOAD_REMEDIES, MORALE_REMEDIES, NORMAL_WORK_NAMES, PAY_NAMES, PEACE_TEXTS, TRADE_TEXTS, UNPAID_TEXT, dayWord, formatCount, formatHour, formatMoney, formatSigned, moraleCauseName, newPayText, payLockText, plural, teamLockText, workerName,
+  LOAD_REMEDIES, MORALE_REMEDIES, NORMAL_WORK_NAMES, PAY_NAMES, PEACE_TEXTS, TRADE_TEXTS, UNPAID_TEXT, dayWord, formatCount, formatHour, formatMoney, formatSigned, moraleCauseName, newPayText, payLockText, plural, teamLockText, teamMoodText, workerName,
 } from '../data/texts.ts'
 import { at, dayOf, timeOfDay } from '../sim/time.ts'
 import type { BuildingView, GameStatus, MoraleFactor, RoomDetail, TradeView } from '../worker/protocol.ts'
@@ -152,11 +152,12 @@ export function useCrew(detail: () => RoomDetail) {
       if (seats !== undefined && usualSeats !== undefined && !isAwaited) return `${plural(seats, 'place servie', 'places servies')} sur ${usualSeats}.`
       return job === 'cleaner' || job === 'technician' ? `Travail normal : ${plural(posts * NORMAL_WORK[job], ...NORMAL_WORK_NAMES[job])} par jour.` : undefined
     }),
-    /** What the pay does to this team, before the player goes and changes it. */
-    pay: computed(() => {
-      const morale = tradeView.value ? `Moral ${tradeView.value.morale}, ` : ''
-      return `${morale}${formatMoney(dailyWage(crew.value.job, status.value))} par jour chacun`
+    /** Its reasons are with the whole staff. */
+    morale: computed(() => {
+      const { morale } = crew.value
+      return morale === undefined ? undefined : { value: morale, word: teamMoodText(morale), isAngry: morale < MORALE.angry }
     }),
+    pay: computed(() => `${formatMoney(dailyWage(crew.value.job, status.value))} par jour chacun`),
     /** Why the team cannot get smaller, once the morale of its trade has been too low. */
     lock: computed(() => {
       const { posts, limits } = crew.value

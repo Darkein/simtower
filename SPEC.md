@@ -154,6 +154,7 @@ Chaque personne a une humeur de 0 à 100. Elle repart de 60 à chaque visite et,
 | Voisinage bruyant (moyen / fort, à moins de 5 cases ou 1 étage) | −5 / −12 pour les pièces au bruit faible |
 | Prix bas / élevé | +8 / −8 |
 | Élément recherché par son public présent et accessible | +8 chacun, +24 au plus |
+| Équipe d'une pièce à clients au-dessus / au-dessous du moral habituel (54) | +1 / −1 par tranche de 2 points de moral, 8 au plus |
 | Élément rejeté par son public | effet négatif ci-dessus × 1,5 |
 
 Pour les étudiants, un prix bas compte à la fois comme prix et comme élément recherché.
@@ -162,7 +163,8 @@ Pour les étudiants, un prix bas compte à la fois comme prix et comme élément
 
 - Clients : avis possible en partant. Résidents, salariés et artistes : une fois par cycle, sur la moyenne de leurs humeurs de fin de journée.
 - Probabilité de laisser un avis : 20 %, ou 40 % si l'humeur est sous 40.
-- Note de 1 à 5 : `1 + humeur / 25`, sans arrondi dans les calculs, affichée à une décimale. Le texte cite **la cause dominante** (« 12 minutes devant l'ascenseur… »).
+- Note de 1 à 5 : `1 + humeur / 25`, sans arrondi dans les calculs, affichée à une décimale. Le texte cite **la cause dominante** (« 12 minutes devant l'ascenseur… »). Un avis plutôt content ajoute un regret : ce qui a gêné, sinon ce qui manquait, sinon le service ou le prix.
+- À prix normal, 4,4 au plus sans une équipe heureuse, 4,7 avec ; 5 si le prix est bas aussi.
 - Note d'un établissement : départ à 3,5, puis `note += 0,08 × (avis − note)`. Les avis récents pèsent donc davantage.
 - Les chambres et suites forment un seul établissement « Hôtel », les bureaux et sièges « Bureaux », les appartements « Résidence », les ateliers « Ateliers ». Tout le reste est noté pièce par pièce.
 - **Réputation de la tour** : moyenne des notes, pondérée par la fréquentation du dernier cycle. Sans fréquentation, elle vaut 3,5.
@@ -277,7 +279,7 @@ Chacune a une silhouette reconnaissable et une histoire en 3 étapes, chaque ét
 
 ### Interface
 
-Moderne et sobre autour d'un jeu rétro : barre haute (argent, heure, étoiles, réputation), barre de construction, panneau de détail, flux d'avis et de sollicitations. Vues superposables : circulation, humeur, bruit, propreté. Bilan consultable à la fin de chaque cycle, jamais imposé.
+Moderne et sobre autour d'un jeu rétro : barre haute (argent, heure, étoiles, réputation), barre de construction, panneau de détail, flux d'avis et de sollicitations. Vues superposables : circulation, humeur, notes, rentabilité, bruit, propreté. Bilan consultable à la fin de chaque cycle, jamais imposé.
 
 - Raccourcis : espace (pause), 1/2/3 (vitesse), Échap (annuler), Ctrl/Cmd+Z.
 - Aucune information portée par la couleur seule. Texte d'au moins 14 px. Option pour réduire les animations.

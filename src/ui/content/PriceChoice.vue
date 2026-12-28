@@ -18,8 +18,8 @@ const { setPrice } = useRoom(() => detail)
 </template>
 
 <style scoped>
-.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-l); }
+.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-xs) var(--s-l); }
 .short :deep(.choice-row) { margin: 0; }
 .about { margin-top: var(--s-s); line-height: var(--lh-label); }
-.short .linked { grid-column: 1 / -1; margin-top: calc(var(--s-xs) - var(--s-l)); }
+.short .linked { grid-column: 1 / -1; margin-top: 0; font-size: var(--t-legend); }
 </style>

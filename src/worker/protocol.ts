@@ -3,6 +3,7 @@ import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/cat
 import type { Price } from '../data/balance.ts'
 import { FAMILY_ROLES, FIGURES, type FigureName } from '../data/figures.ts'
 import type { PlaceId } from '../data/places.ts'
+import type { Sought } from '../data/tastes.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
 import type { Advice } from '../sim/advisor.ts'
@@ -27,8 +28,10 @@ export const SNAPSHOT_BUFFERS = 7
 /** Vertical positions are sent in thirds of a level, the progress of one tick on stairs. */
 export const Y_UNITS_PER_LEVEL = 3
 
-export const OVERLAYS = ['none', 'traffic', 'mood', 'noise', 'dirt'] as const
+export const OVERLAYS = ['none', 'traffic', 'mood', 'rating', 'profit', 'noise', 'dirt'] as const
 export type Overlay = (typeof OVERLAYS)[number]
+/** They colour every room, the good ones too. The others only mark what goes wrong. */
+export const TINTED_OVERLAYS: readonly Overlay[] = ['rating', 'profit']
 
 export type ToWorker =
   /** `autoSavedAt` is the date of the automatic save that this game will replace. */
@@ -144,6 +147,8 @@ export interface CrewView {
   /** Before the empty posts are filled. */
   hiringHours?: number
   isOnStrike: boolean
+  /** Of these very people, from 0 to 100. Missing without anybody. */
+  morale?: number
   /** Rooms cleaned, repairs done, visitors received. */
   jobsToday: number
   jobsYesterday: number
@@ -202,11 +207,15 @@ export interface RoomDetail {
   breakdown?: BreakdownView
   revenueToday: number
   revenueYesterday: number
+  /** What was left once the upkeep and the wages of its team were paid. Missing before its first night, and where nothing is earned. */
+  profitYesterday?: number
   rating: number
   reviewCount: number
   dirt: number
   mood: number | undefined
   factors: MoodFactor[]
+  /** What several of those inside look for in vain, the most wanted first. */
+  missing: Sought[]
 }
 
 export interface ShaftDetail {
@@ -278,6 +287,8 @@ export interface GameStatus {
   roomMoods: Uint8Array
   /** One byte per room id: 0 no data, 1 good, 2 average, 3 bad. */
   overlayLevels: Uint8Array
+  /** The view that these levels are for. */
+  overlay: Overlay
   brokenCars: number[]
   staff: StaffView
   receptions: ReceptionView[]
@@ -344,6 +355,10 @@ export const lookState = (look: number) => look & 7
 export const lookKind = (look: number) => (look >> 3) & 31
 export const lookPatience = (look: number) => look >> 8
 
+/** Limits of the view of the ratings, out of 5. */
+export const RATING_LEVELS = { average: 3, good: 4 }
+/** A room that takes longer to pay for itself earns little. */
+export const SLOW_PAYBACK_DAYS = 50
 export const NO_MOOD = 255
 /** Under this mood, people write bad reviews. */
 export const UNHAPPY_UNDER = 40

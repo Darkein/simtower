@@ -1,10 +1,11 @@
+import { MOOD } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { BREAK_ROOM, MORALE, NORMAL_WORK, PAY_LEVELS, type Job, type Trade } from '../data/staff.ts'
 import type { MoraleFactor } from '../worker/protocol.ts'
 import type { Room } from './building.ts'
 import { Role } from './people.ts'
 import { postsOf, teamOf } from './shifts.ts'
-import { employees } from './tasks.ts'
+import { employees, isEmployed } from './tasks.ts'
 import { membersOf, nextPayOf, tradeOf } from './trades.ts'
 import type { World } from './world.ts'
 
@@ -87,6 +88,25 @@ function spokesmenOf(world: World, trade: Trade): number[] {
 export function averageMorale(world: World, trade?: Trade): number | undefined {
   const members = trade ? spokesmenOf(world, trade) : employees(world)
   return members.length === 0 ? undefined : Math.round(members.reduce((sum, person) => sum + world.people.mood[person], 0) / members.length)
+}
+
+/** Of the team of one room. Missing without anybody. Read at each departure of a client: hence no list of everybody. */
+export function teamMorale({ people, staff }: World, room: Room): number | undefined {
+  let [sum, count] = [0, 0]
+  for (const person of staff) {
+    if (people.home[person] !== room.id || !isEmployed(people, person)) continue
+    sum += people.mood[person]
+    count++
+  }
+  return count === 0 ? undefined : Math.round(sum / count)
+}
+
+/** What a team in good or bad spirits does to the mood of its clients. */
+export function servicePoints(world: World, room: Room): number {
+  if (roomSpec(room.type).use !== 'client') return 0
+  const { max, moralePerPoint } = MOOD.service
+  const points = Math.round(((teamMorale(world, room) ?? MORALE.start) - MORALE.start) / moralePerPoint)
+  return Math.max(-max, Math.min(max, points))
 }
 
 export interface Forecast {

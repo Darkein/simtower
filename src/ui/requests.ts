@@ -1,11 +1,12 @@
 import { computed } from 'vue'
+import { MOOD, ratingFrom } from '../data/balance.ts'
 import { ROOMS, type RoomType } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
 import { GOALS, type Goal } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, type Job } from '../data/staff.ts'
 import {
-  FIGURE_TEXTS, NOTHING_TO_PAY, PUBLIC_NAMES, REVIEW_TEXTS, ROOM_TEXTS, TRADE_TEXTS, floorName, formatMoney, formatRating, neededRoomText, plural, repairText, reviewerName, workerName,
+  FIGURE_TEXTS, GOOD_SERVICE_TEXTS, NOTHING_TO_PAY, PUBLIC_NAMES, REGRET_TEXTS, REVIEW_TEXTS, ROOM_TEXTS, TRADE_TEXTS, floorName, formatMoney, formatRating, neededRoomText, plural, repairText, reviewerName, workerName,
 } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
@@ -213,9 +214,10 @@ export function useRequests() {
   }
 }
 
-function quoteOf({ cause, variant, minutes }: Review): string {
-  const texts = REVIEW_TEXTS[cause]
-  return texts[variant % texts.length].replace('{minutes}', String(minutes))
+export function quoteOf({ cause, variant, minutes, rating, regret }: Pick<Review, 'cause' | 'variant' | 'minutes' | 'rating' | 'regret'>): string {
+  const texts = cause === 'service' && rating >= ratingFrom(MOOD.start) ? GOOD_SERVICE_TEXTS : REVIEW_TEXTS[cause]
+  const quote = texts[variant % texts.length].replace('{minutes}', String(minutes))
+  return [quote, regret && REGRET_TEXTS[regret]].filter(Boolean).join(' ')
 }
 
 function suits(goal: Goal, room: RoomType | undefined, floor: number, request: Request, basements: number): boolean {
