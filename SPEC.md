@@ -166,7 +166,7 @@ Pour les étudiants, un prix bas compte à la fois comme prix et comme élément
 - Note de 1 à 5 : `1 + humeur / 25`, sans arrondi dans les calculs, affichée à une décimale. Le texte cite **la cause dominante** (« 12 minutes devant l'ascenseur… »). Un avis plutôt content ajoute un regret : ce qui a gêné, sinon ce qui manquait, sinon le service ou le prix.
 - À prix normal, 4,4 au plus sans une équipe heureuse, 4,7 avec ; 5 si le prix est bas aussi.
 - Note d'un établissement : départ à 3,5, puis `note += 0,08 × (avis − note)`. Les avis récents pèsent donc davantage.
-- Les chambres et suites forment un seul établissement « Hôtel », les bureaux et sièges « Bureaux », les appartements « Résidence », les ateliers « Ateliers ». Tout le reste est noté pièce par pièce.
+- Les chambres et suites forment un seul établissement « Hôtel », les bureaux et sièges « Bureaux », les appartements et les duplex « Résidence », les ateliers « Ateliers ». Tout le reste est noté pièce par pièce.
 - **Réputation de la tour** : moyenne des notes, pondérée par la fréquentation du dernier cycle. Sans fréquentation, elle vaut 3,5.
 
 ### Fréquentation

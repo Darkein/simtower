@@ -86,6 +86,6 @@ footer .button { flex: 1; }
 .low .head :deep(svg) { width: 26px; height: 26px; }
 .low h2 { font-size: var(--t-title); }
 .low .lead, .low ul { margin: var(--s-xs) 0; }
-.low ul { gap: var(--s-xs) var(--s-m); font-size: var(--t-text); }
+.small ul { gap: var(--s-xs) var(--s-m); font-size: var(--t-text); }
 .low footer { margin-top: var(--s-s); }
 </style>

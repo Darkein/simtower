@@ -342,7 +342,10 @@ export class Crowd {
     }
   }
 
-  /** A queue stops at the next shaft, even one that does not serve the level, and at the upper levels of a tall room. */
+  /**
+   * A queue stops at the next shaft, even one that does not serve the level, and at the upper levels of a tall room.
+   * Two queues that face each other share the places between them.
+   */
   private placeQueues({ shafts, slabs }: BuildingView): void {
     const known = new Map(this.queuePlaces)
     this.queuePlaces.clear()
@@ -365,11 +368,14 @@ export class Crowd {
         const right = shaft.x + SHAFTS[shaft.kind].width
         if (here[index + 1]?.x === right) return
         const [left, key] = [group[0].x, `${level}/${group[0].x}`]
-        const placesFor = (freeCells: number) => Math.max(0, Math.min(QUEUE_PLACES_PER_SIDE, Math.floor((freeCells * CELL_PX - QUEUE_FIRST_PX) / QUEUE_STEP_PX)))
+        const placesFor = (freeCells: number) => Math.max(0, Math.floor((freeCells * CELL_PX - QUEUE_FIRST_PX) / QUEUE_STEP_PX))
         const freeFrom = Math.max(start, ...obstacles.filter(({ to }) => to <= left).map(({ to }) => to))
         const freeTo = Math.min(end, ...obstacles.filter(({ from }) => from >= right).map(({ from }) => from))
+        const [allLeft, allRight] = [placesFor(left - freeFrom), placesFor(freeTo - right)]
+        const placesLeft = here.some(({ x, kind }) => x + SHAFTS[kind].width === freeFrom) ? Math.floor(allLeft / 2) : allLeft
+        const placesRight = here.some(({ x }) => x === freeTo) ? Math.ceil(allRight / 2) : allRight
         const queue = known.get(key) ?? { key, level, left: 0, right: 0, taken: [], placesLeft: 0, placesRight: 0, extra: 0, freedAt: 0 }
-        Object.assign(queue, { freedAt: this.reading, left: left * CELL_PX, right: right * CELL_PX, placesLeft: placesFor(left - freeFrom), placesRight: placesFor(freeTo - right) })
+        Object.assign(queue, { freedAt: this.reading, left: left * CELL_PX, right: right * CELL_PX, placesLeft: Math.min(QUEUE_PLACES_PER_SIDE, placesLeft), placesRight: Math.min(QUEUE_PLACES_PER_SIDE, placesRight) })
         this.queuePlaces.set(key, queue)
         this.queueAt.fill(queue, this.cellIndex(left, level), this.cellIndex(right, level))
         group = []

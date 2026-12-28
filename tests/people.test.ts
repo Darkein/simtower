@@ -10,6 +10,7 @@ import { Crowd } from '../src/render/people/crowd.ts'
 import { gesturesFor, isLying, postureOf } from '../src/render/people/postures.ts'
 import { hireStaff, type StaffMember } from '../src/render/people/staff.ts'
 import { placeRooms, type PlacedRoom } from '../src/render/placedRooms.ts'
+import type { Command } from '../src/sim/commands.ts'
 import { isInLine } from '../src/sim/hall.ts'
 import { PersonState, Role, UNITS_PER_CELL } from '../src/sim/people.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
@@ -417,6 +418,33 @@ describe('a day in the tower', () => {
       }
       expect(everybody).toBeGreaterThan(5)
     }
+  })
+
+  it('keeps apart the queues of two elevators that are close', () => {
+    let met = 0
+    for (const gap of [1, 2, 4]) {
+      // Nothing on the left of the first one: its queue has the other one in front of it.
+      const lifts = [90, 90 + SHAFTS.standard.width + gap].map((x) => ({ ...LIFT, x, cars: 1 }) as Command)
+      const tower = newTower([...lifts, ...[1, 2, 3, 4, 5].flatMap((floor) => [104, 108, 112, 116].map((x) => room('office', x, floor)))])
+      const { people } = tower.world
+      const crowd = new Crowd(atlas)
+      const building = buildingView(tower)
+      crowd.showRooms(placeRooms(building, atlas, []), building)
+      for (let tick = 0; tick < 1440; tick++) {
+        tower.step()
+        if (tick % 5 !== 0) continue
+        const snapshot = Snapshot.forCapacity(people.capacity)
+        writeSnapshot(tower.world, snapshot)
+        crowd.readTick(snapshot, people.count, tower.world.tick)
+        const queues = crowd.queues()
+        for (const one of queues) for (const other of queues) {
+          if (one.level !== other.level || one.left >= other.left) continue
+          met++
+          expect(one.right, `${gap} ${one.key} ${other.key}`).toBeLessThanOrEqual(other.left)
+        }
+      }
+    }
+    expect(met).toBeGreaterThan(5)
   })
 
   it('hides the people of closed rooms', () => {

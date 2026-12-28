@@ -15,7 +15,7 @@ const { rect, floors, reachWarning, linkNote } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
 /** Lying down, there is no height to lose. */
-const noteWidth = computed(() => (layout.isLandscape ? 280 : 240))
+const noteWidth = computed(() => (layout.isLandscape ? Math.min(280, layout.width - sheetWidthOf() - 44) : 240))
 /** Beyond the numbers of the floors. */
 const FIRST_ARROW_X = 46
 /** The round handles stick out of a narrow shaft. */
@@ -53,7 +53,7 @@ const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet
 const notePlace = computed(() => {
   if (!rect.value) return {}
   const { x, y, width, height } = rect.value
-  const right = window.innerWidth - sheetWidthOf()
+  const right = layout.width - sheetWidthOf()
   const room = { left: x - 38, right: right - x - width }
   const isRight = room.right >= room.left
   const free = { from: 38 + noteWidth.value / 2, to: right - 6 - noteWidth.value / 2 }
@@ -63,7 +63,7 @@ const notePlace = computed(() => {
     const isAbove = y - ARROW - noteHeight >= freeHeight().top
     const [sideWidth, side] = [Math.max(room.left, room.right) - ARROW - NOTE_GAP, y + height / 2]
     if (!isBelow && !isAbove && sideWidth >= NARROWEST_NOTE) {
-      const place = isRight ? { left: `${x + width + ARROW + NOTE_GAP}px` } : { right: `${window.innerWidth - x + ARROW + NOTE_GAP}px` }
+      const place = isRight ? { left: `${x + width + ARROW + NOTE_GAP}px` } : { right: `${layout.width - x + ARROW + NOTE_GAP}px` }
       return { ...place, top: `${side}px`, translate: '0 -50%', maxWidth: `${Math.min(noteWidth.value, sideWidth)}px` }
     }
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
@@ -77,7 +77,7 @@ const notePlace = computed(() => {
   const end = middle.value.x - reach
   const top = `${Math.max(y + NOTE_TOP, freeHeight().top + NOTE_GAP)}px`
   const maxWidth = `${Math.min(noteWidth.value, isRight ? right - NOTE_GAP - start : end - 38)}px`
-  return isRight ? { left: `${start}px`, top, maxWidth } : { right: `${window.innerWidth - end}px`, top, maxWidth }
+  return isRight ? { left: `${start}px`, top, maxWidth } : { right: `${layout.width - end}px`, top, maxWidth }
 })
 
 function nudge(cells: number, up: number): void {

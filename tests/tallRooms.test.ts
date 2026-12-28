@@ -59,6 +59,11 @@ describe('a duplex', () => {
     }
   })
 
+  it('shares the rating of the apartments', () => {
+    const { world } = newTower([LIFT, room('apartment', X, 3), room('duplex', X, 4)], { star: 3 })
+    expect(world.establishmentOf(roomOf(world, 'duplex'))).toBe(world.establishmentOf(roomOf(world, 'apartment')))
+  })
+
   it('counts for two floors in use', () => {
     const floorsOf = (...rooms: Parameters<typeof newTower>[0]) => {
       const { world } = surveyed([LIFT, ...rooms], { star: 4 })

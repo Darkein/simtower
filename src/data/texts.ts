@@ -82,8 +82,7 @@ export const STAIRS_TEXTS = {
   /** In its sheet only. */
   tip: 'Astuce : un ascenseur qui saute des étages fait moins attendre, si un escalier les dessert.',
 }
-/** A tall room that people live in: on its card, then in its preview and its sheet. */
-export const TALL_ROOM_ENTRY = 'On y entre par l’étage du bas.'
+/** A tall room that people live in: in its preview and its sheet. */
 export const entryText = (floor: number) => (floor > 0 ? `On entre par ${theFloor(floor)} : c’est lui qu’il faut desservir.` : `On entre par ${theFloor(floor)}.`)
 export const OUT_OF_REACH = 'Il faut un ascenseur, ou 3 volées d’escalier au plus.'
 export const UNREACHABLE_TEXTS = {

@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, TALL_ROOM_ENTRY, VOCATION_NAMES, floorName, floorsName } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, floorName, floorsName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -80,7 +80,7 @@ export function useBuildItems() {
   function roomItem(type: RoomType): BuildItem {
     const { star, cost } = roomSpec(type)
     const price = priceOf(cost)
-    const about = [ROOM_TEXTS[type].about, isTallHome(type) && TALL_ROOM_ENTRY, teamText(type, status.value)].filter(Boolean).join(' ')
+    const about = [ROOM_TEXTS[type].about, teamText(type, status.value)].filter(Boolean).join(' ')
     return {
       id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about, price, star,
       demand: status.value.demand.find((other) => other.type === type),
