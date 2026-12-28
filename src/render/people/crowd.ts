@@ -800,7 +800,7 @@ export class Crowd {
     const { room, spots, isAsleep } = places
     const spot = spots[this.spotOf[person]]
     const [targetX, targetY] = [room.x + spot.x, room.y + spot.y]
-    const isWalkable = Math.abs(this.shownY[person] - targetY) <= LONGEST_STEP_UP_PX
+    const isWalkable = !isInBasin(spot) && Math.abs(this.shownY[person] - targetY) <= LONGEST_STEP_UP_PX
     if (!isWalkable || !frame.hasMotion) this.shownX[person] = targetX
     const distance = Math.abs(targetX - this.shownX[person])
     const isStrolling = this.isStrolling[person] === 1
@@ -836,7 +836,7 @@ export class Crowd {
     const target = room.x + spot.x
     const distance = target - this.childX[person]
     const isUpstairs = room.height - spot.y > LEVEL_PX
-    const isWalking = !isUpstairs && Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
+    const isWalking = !isUpstairs && !isInBasin(spot) && Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
     this.childX[person] = isWalking ? this.childX[person] + Math.sign(distance) * step : target
     const color = this.light.inRoom(room, this.childX[person] - room.x, isInAudience(spot))
     const activities = isWalking ? CHILD_WALK : spot.activities
@@ -1081,6 +1081,8 @@ const isEntrance = ({ type, floor }: PlacedRoom) => type === 'hall' && floor ===
 const canTake = (body: Body, { activities, isRaised = false }: Spot, isAsleep = false): boolean =>
   !(isRaised && body.gestures.has('wheel')) && gesturesFor(body, activities, isAsleep).length > 0
 
+/** In the water or on its edge: they are seen there at once, never on their way in their street clothes. */
+const isInBasin = ({ activities: [first] }: Spot) => first === 'sitPoolside' || postureOf(first) === 'inWater'
 const isInAudience = ({ activities: [first] }: Spot): boolean => postureOf(first) === 'fromBehind'
 
 const ridersShown = ({ kind }: { kind: ShaftView['kind'] }) =>

@@ -35,7 +35,7 @@ export interface Spot {
   activities: string[]
   /** On a step or a high seat, where no wheelchair goes. */
   isRaised?: boolean
-  /** Nobody walks from one area to another: the void of a tall room is between them. */
+  /** Nobody walks from one area to another: the void of a tall room, or rows of seats, are between them. */
   area?: number
 }
 

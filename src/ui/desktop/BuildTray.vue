@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { DEMOLISH_TEXTS, plural } from '../../data/texts.ts'
-import { FAMILIES, isSameTool, useBuildItems } from '../building.ts'
+import { FAMILIES, isSameTool, useBuildItems, type BuildItem } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { passFocus } from '../keyboardFocus.ts'
 import { layout } from '../layout.ts'
@@ -14,6 +14,10 @@ import BuildCard from '../content/BuildCard.vue'
 const { game, vCover } = useUi()
 const status = useStatus()
 const { family, families, advice, chosen, choose } = useBuildItems()
+/** A closed card that was pressed: a finger never sees its tooltip. */
+const asked = shallowRef<BuildItem>()
+watch([family, () => game.ui.tool], () => (asked.value = undefined))
+const explained = computed(() => chosen.value ?? asked.value)
 const items = computed(() => families.value.find(({ id }) => id === family.value)!.items)
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
 
@@ -48,13 +52,13 @@ function moveTab(step: 1 | -1): void {
 <template>
   <section v-cover="'bottom'" class="walnut flat tray" aria-label="Construire" data-test="build-tray">
     <div class="leather">
-      <p v-if="isDemolishing || chosen" class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b>{{ chosen!.name }}. </b><FineText :text="advice" /></template></p>
+      <p v-if="isDemolishing || explained" class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b>{{ explained!.name }}. </b><FineText :text="explained!.about" /></template></p>
       <div class="heads">
         <div class="tools">
           <button class="button" data-test="demolish" :aria-pressed="isDemolishing" :title="DEMOLISH_TEXTS.about" @click="game.setTool(isDemolishing ? undefined : { kind: 'demolish' })"><AppIcon name="demolish" />{{ DEMOLISH_TEXTS.name }}</button>
           <button class="button" data-test="undo" :disabled="!status.undoable" title="Défaire la dernière construction, tant que la partie est en pause, ou l’ascenseur que tu viens d’étirer (Ctrl ou Cmd + Z)" @click="game.command({ type: 'undo' })"><AppIcon name="undo" />Défaire</button>
         </div>
-        <p v-if="!isDemolishing && !chosen" class="hint"><FineText :text="advice" /></p>
+        <p v-if="!isDemolishing && !explained" class="hint"><FineText :text="advice" /></p>
         <div class="tabs" role="tablist" @keydown.right.stop="moveTab(1)" @keydown.left.stop="moveTab(-1)">
           <button v-for="{ id, name } in FAMILIES" :key="id" class="tab" role="tab" :aria-selected="family === id" :tabindex="family === id ? 0 : -1" :data-test="`tab-${id}`" @click="family = id">{{ name }}</button>
         </div>
@@ -63,7 +67,7 @@ function moveTab(step: 1 | -1): void {
       <div class="shelf" :class="{ early: !isReady }">
         <button v-if="hidden.before > 0" class="more" :aria-label="plural(hidden.before, 'autre pièce', 'autres pièces')" :title="plural(hidden.before, 'autre pièce', 'autres pièces')" @click="scroll(-1)"><AppIcon name="left" :size="18" /><DigitText :text="hidden.before" /></button>
         <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countOnceSettled">
-          <BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="choose(item.tool)" />
+          <BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="choose(item.tool)" @ask="asked = item" />
         </div>
         <button v-if="hidden.after > 0" class="more" :aria-label="`${plural(hidden.after, 'pièce')} avant`" :title="`${plural(hidden.after, 'pièce')} avant`" @click="scroll(1)"><DigitText :text="hidden.after" /><AppIcon name="right" :size="18" /></button>
       </div>

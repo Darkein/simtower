@@ -11,13 +11,13 @@ import { isNight } from '../theme.ts'
 
 /** One thing to build: its picture, its price, who wants it. Closed ones say why. */
 const { item, isChosen } = defineProps<{ item: BuildItem; isChosen: boolean }>()
-const emit = defineEmits<{ choose: [] }>()
+const emit = defineEmits<{ choose: []; ask: [] }>()
 const { view } = useUi()
 const subject = computed(() => `${item.id}-${isNight.value}`)
 </script>
 
 <template>
-  <button v-if="item.lock" class="closed" aria-disabled="true" :title="item.about" :data-test="`build-${item.id}`"><AppIcon name="key" :size="28" /><span class="title">{{ item.name }}</span><span><template v-for="(line, index) in item.lock" :key="line"><br v-if="index > 0" /><FineText :text="line" /></template></span></button>
+  <button v-if="item.lock" class="closed" aria-disabled="true" :title="item.about" :data-test="`build-${item.id}`" @click="emit('ask')"><AppIcon name="key" :size="28" /><span class="title">{{ item.name }}</span><span><template v-for="(line, index) in item.lock" :key="line"><br v-if="index > 0" /><FineText :text="line" /></template></span></button>
   <button v-else class="paper card" :aria-pressed="isChosen" :aria-disabled="item.isTooExpensive || undefined" :title="item.about" :data-test="`build-${item.id}`" @click="!item.isTooExpensive && emit('choose')">
     <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="pictureScale(item.tool)" /><span v-if="item.isTooExpensive" class="missing">Trop cher</span></span>
     <span class="name">{{ item.name }}</span>

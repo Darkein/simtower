@@ -38,10 +38,14 @@ export function serviceOn(type: RoomType, shift: number, person: number, tick: n
 export const isOpenHour = (type: RoomType, tick: number): boolean =>
   roomSpec(type).openings?.some(([from, to]) => timeOfDay(tick) >= at(from) && timeOfDay(tick) < at(to)) ?? false
 
-/** The end of the show that somebody who comes in now will see. Missing where there are none, and once the last one is over. */
+/** People may take their seat so many minutes before the doors open. */
+const EARLY_SEATS = 30
+
+/** The end of the show that somebody who comes in now will see. Missing where there are none, once the last one is over, and at night. */
 export function showEnd(type: RoomType, tick: number): number | undefined {
   const { openings, showMinutes } = roomSpec(type)
   if (!openings || !showMinutes) return undefined
   const midnight = dayOf(tick) * TICKS_PER_DAY
-  return openings.map(([, to]) => midnight + at(to) + showMinutes).find((end) => end > tick)
+  const show = openings.find(([from, to]) => tick >= midnight + at(from) - EARLY_SEATS && tick < midnight + at(to) + showMinutes)
+  return show && midnight + at(show[1]) + showMinutes
 }

@@ -59,6 +59,9 @@ function spot(name: string, x: number, y: number, facing: Spot['facing'], activi
 /** On a step or a high seat. */
 const raised = (each: Spot): Spot => ({ ...each, isRaised: true })
 
+/** Nobody changes places with those of another area: the rows of seats are between them. */
+const inArea = (area: number, each: Spot): Spot => ({ ...each, area })
+
 /** For furniture painted the other way round. The names keep the sides of the first plan. */
 const mirrored = (type: RoomType, spots: readonly Spot[]): Spot[] =>
   spots.map((each) => ({ ...each, x: ROOMS[type].width * CELL_PX - each.x, facing: each.facing === LEFT ? RIGHT : LEFT }))
@@ -857,8 +860,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('staff, ticket desk', 334, 117, LEFT, TILL, 0),
     spot('staff, popcorn', 370, 117, LEFT, ['serve'], 0),
     spot('staff, projectionist', 370, 55, LEFT, ['sit', 'drink'], 0),
-    spot('staff, usher', 16, 120, RIGHT, WATCHFUL),
-    spot('staff, second usher', 283, 119, RIGHT, WATCHFUL),
+    inArea(1, spot('staff, usher', 16, 120, RIGHT, WATCHFUL)),
+    inArea(2, spot('staff, second usher', 283, 119, RIGHT, WATCHFUL)),
     spot('at the ticket desk, from behind', 324, 121, LEFT, ['order'], 2),
     spot('ticket queue 1', 306, 120, RIGHT, CHATTY_QUEUE, 2),
     spot('ticket queue 2', 293, 121, RIGHT, COUNTER_QUEUE, 2),
@@ -872,8 +875,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('staff, ticket desk', 44, 117, RIGHT, TILL, 0),
     spot('staff, popcorn', 9, 117, RIGHT, ['serve'], 0),
     spot('staff, projectionist', 13, 55, RIGHT, ['sit', 'drink'], 0),
-    spot('staff, usher', 136, 120, RIGHT, WATCHFUL),
-    spot('staff, second usher', 372, 120, LEFT, WATCHFUL),
+    inArea(1, spot('staff, usher', 136, 120, RIGHT, WATCHFUL)),
+    inArea(2, spot('staff, second usher', 372, 120, LEFT, WATCHFUL)),
     spot('at the ticket desk, from behind', 53, 121, LEFT, ['order'], 2),
     spot('ticket queue', 69, 120, LEFT, CHATTY_QUEUE, 2),
     spot('at the popcorn, from behind', 26, 121, LEFT, ['order'], 2),

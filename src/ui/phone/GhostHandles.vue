@@ -38,15 +38,15 @@ const isExpress = computed(() => game.ui.tool?.kind === 'shaft' && game.ui.tool.
 const step = computed(() => (isExpress.value ? 15 : 1))
 const middle = computed(() => (rect.value ? { x: rect.value.x + rect.value.width / 2, y: rect.value.y + rect.value.height / 2 } : { x: 0, y: 0 }))
 const at = (x: number, y: number) => ({ left: `${x - HALF}px`, top: `${y - HALF}px` })
-/** A great room may be larger than the free part of the screen: its arrows then stand over its edges. */
+/** A great room may be larger than the free part of the screen: its arrows then stand over its edges. They leave the screen with it. */
 const arrows = computed(() => {
   if (!rect.value) return undefined
   const { x, y, width, height } = rect.value
   const { top, bottom } = freeHeight()
   const right = layout.width - sheetWidthOf()
   return {
-    left: at(Math.max(x - ARROW_GAP, FIRST_ARROW_X), middle.value.y), right: at(Math.min(x + width + ARROW_GAP, right - HALF), middle.value.y),
-    up: at(middle.value.x, Math.max(y - ARROW_GAP, top + HALF)), down: at(middle.value.x, Math.min(y + height + ARROW_GAP, bottom - HALF)),
+    left: at(Math.max(x - ARROW_GAP, FIRST_ARROW_X), middle.value.y), right: at(Math.max(x, Math.min(x + width + ARROW_GAP, right - HALF)), middle.value.y),
+    up: at(middle.value.x, Math.min(y + height, Math.max(y - ARROW_GAP, top + HALF))), down: at(middle.value.x, Math.max(y, Math.min(y + height + ARROW_GAP, bottom - HALF))),
   }
 })
 const note = computed(() => {
@@ -81,7 +81,10 @@ const notePlace = computed(() => {
     }
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
     // No room around a great one: the label goes over it, between the arrows.
-    if (!isBelow && !isAbove && height >= noteHeight) return { left, top: `${side}px`, translate: '-50% -50%' }
+    const [from, to] = [Math.max(x - ARROW_GAP, FIRST_ARROW_X) + HALF, Math.min(x + width + ARROW_GAP, right - HALF) - HALF]
+    if (!isBelow && !isAbove && height >= noteHeight && to - from >= NARROWEST_NOTE) {
+      return { left: `${(from + to) / 2}px`, top: `${side}px`, translate: '-50% -50%', maxWidth: `${Math.min(noteWidth.value, to - from)}px` }
+    }
     return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${Math.max(freeHeight().top + noteHeight, y - ARROW)}px`, translate: '-50% -100%' }
   }
   // On a short shaft, the label is beside the arrow; on the others, above it.

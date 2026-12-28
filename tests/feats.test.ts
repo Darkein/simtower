@@ -4,7 +4,7 @@ import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { createGoal, isGoalDone } from '../src/sim/goals.ts'
 import { isUnlocked } from '../src/sim/progress.ts'
 import type { Request } from '../src/sim/requestTypes.ts'
-import { serviceOn } from '../src/sim/shifts.ts'
+import { serviceOn, showEnd } from '../src/sim/shifts.ts'
 import type { Simulation } from '../src/sim/simulation.ts'
 import { at, timeOfDay } from '../src/sim/time.ts'
 import type { World } from '../src/sim/world.ts'
@@ -91,6 +91,13 @@ describe('a feat', () => {
     expect(announced(world)).toEqual([['museum']])
   })
 
+  it('changes nothing in the game when it is looked at before the first midnight', () => {
+    const simulation = newTower([LIFT, room('hotelRoom', X, 5), room('shop', X, 1)])
+    const before = simulation.hash()
+    gameStatus(simulation, undefined, 'none')
+    expect(simulation.hash()).toBe(before)
+  })
+
   it('is kept in a save', () => {
     const simulation = openTower([])
     const copy = copyOf(simulation)
@@ -137,6 +144,11 @@ describe('a great place', () => {
     const { start, end, breakAt } = serviceOn('cinema', 0, 0, 0)
     expect([start < at(openings[0][0]), end, breakAt], 'the team stays until the end').toEqual([true, ends.at(-1), ends[0]])
     for (const time of seen) expect(ends.some((end) => time >= end && time <= end + 6), `${time}`).toBe(true)
+  })
+
+  it('keeps nobody who comes once the last film is over', () => {
+    expect([at(13, 40), at(16), at(16, 50), at(22, 39)].map((time) => showEnd('cinema', time))).toEqual([at(16, 40), at(16, 40), at(19, 40), at(22, 40)])
+    expect([0, at(1), at(12), at(22, 40), at(23, 30)].map((time) => showEnd('cinema', time))).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
 
   it('full of water breaks down by its pipes only', () => {

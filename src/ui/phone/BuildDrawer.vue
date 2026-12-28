@@ -43,11 +43,11 @@ onMounted(() => {
 })
 /** The tool was taken elsewhere: once the drawer has its place, the ghost comes out from under it with its arrows. */
 const DRAWER_OPEN_MS = 100
-onMounted(() => game.ui.tool && setTimeout(followGhost, DRAWER_OPEN_MS))
+const showGhost = () => game.ui.tool && setTimeout(followGhost, DRAWER_OPEN_MS)
+onMounted(showGhost)
 
 function pick(tool: Tool): void {
   choose(tool)
-  isUnfolded.value = false
   if (game.ui.tool) void nextTick(placeNear)
 }
 /** The very first lift goes beside the hall, where the hint shows it. */
@@ -72,10 +72,6 @@ async function openFamily(id: FamilyId): Promise<void> {
   await nextTick()
   goTo(id)
 }
-function demolish(): void {
-  isUnfolded.value = false
-  game.setTool({ kind: 'demolish' })
-}
 function giveUp(): void {
   view.cancelGhost()
   if (isDemolishing.value) game.openPanel(undefined)
@@ -87,8 +83,12 @@ const condemned = computed(() => {
   const building = game.building.value
   return placement.value?.target && building ? designate(placement.value.target, building) : undefined
 })
-/** The chosen card stays in sight when the tool comes from elsewhere. */
-watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })))
+/** Wherever the tool comes from, the drawer leaves room for the ghost, and the chosen card stays in sight. */
+watch(() => game.ui.tool, () => {
+  isUnfolded.value = false
+  showGhost()
+  void nextTick(() => rail.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+})
 </script>
 
 <template>
@@ -97,7 +97,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
       <div class="head">
         <div class="families" role="tablist">
           <button v-for="{ id, name, short, icon } in families" :key="id" role="tab" :aria-label="name" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
-          <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="demolish"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
+          <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="game.setTool({ kind: 'demolish' })"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
         </div>
         <div v-if="!isDemolishing" class="advice">
           <p><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>

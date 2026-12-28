@@ -131,6 +131,14 @@ export function openMoment(event: GreatEvent): void {
   settleGains()
   moments.value = [...moments.value, { id: nextId++, event }]
 }
+let lastHeard = 0
+/** A moment that comes back from behind a dialog has already been heard. */
+export function isHeardFirst(): boolean {
+  const { id } = moment.value!
+  const isFirst = id !== lastHeard
+  lastHeard = id
+  return isFirst
+}
 export function closeMoment(): void {
   moments.value = moments.value.slice(1)
   if (!isShowing.value) showNext()

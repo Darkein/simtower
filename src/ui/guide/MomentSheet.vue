@@ -5,7 +5,7 @@ import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import FineText from '../parts/FineText.vue'
 import GoldRain from './GoldRain.vue'
-import { closeMoment } from './celebrations.ts'
+import { closeMoment, isHeardFirst } from './celebrations.ts'
 
 /** A great moment: short, beside the game, closed with one touch. It waits while something larger is open. */
 const { event, title } = defineProps<{ event: GameEvent; title: string }>()
@@ -20,7 +20,7 @@ function pressKey(key: KeyboardEvent): void {
   closeMoment()
 }
 onMounted(() => {
-  game.sound.play(event)
+  if (isHeardFirst()) game.sound.play(event)
   timer = window.setTimeout(closeMoment, SHOWN_MS)
   window.addEventListener('keydown', pressKey, { capture: true })
 })

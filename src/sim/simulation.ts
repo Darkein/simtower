@@ -531,11 +531,11 @@ export class Simulation implements TrafficListener {
     else people.nextActionTick[person] = role === Role.Leaving ? tick : this.endOfVisit(room, [120, 200])
   }
 
-  /** When somebody who has just come in leaves. A show keeps everybody until its end. */
+  /** When somebody who has just come in leaves. A show keeps everybody until its end, and nobody once it is over. */
   private endOfVisit({ type }: Room, usual: readonly [number, number] = [20, 40]): number {
     const { rng, tick } = this.world
-    const end = showEnd(type, tick)
-    return end ? end + rng.between(0, SHOW_EXIT_MINUTES) : tick + rng.between(...(roomSpec(type).stayMinutes ?? usual))
+    const { showMinutes, stayMinutes = usual } = roomSpec(type)
+    return showMinutes ? (showEnd(type, tick) ?? tick) + rng.between(1, SHOW_EXIT_MINUTES) : tick + rng.between(...stayMinutes)
   }
 
   /** During a storm, those who live here spend twice as much on the spot. */
