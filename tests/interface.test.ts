@@ -128,7 +128,7 @@ it('a team cannot get smaller while the pay of its trade is locked', async () =>
 it('the price says that it is the one of the linked rooms', async () => {
   const cafe: RoomDetail = { ...ROOM, type: 'cafe', linkedRooms: 2 }
   expect(await render(PriceChoice, { detail: cafe })).toContain('Même prix pour les 3\u00a0cafés reliés.')
-  expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'also in the short sheet of a phone').toContain('Prix des 3')
+  expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'also in the short sheet of a phone').toContain('Même prix')
   expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 0 } })).not.toContain('Même prix')
 })
 
@@ -233,7 +233,7 @@ describe('the folded sheet of a room', () => {
     for (const text of ['Note', 'Bénéfice hier', 'Humeur', 'Moral équipe', 'Ils cherchent\u00a0: où se garer.', 'data-test="price"']) expect(html).toContain(text)
     expect(await glance({ ...cafe, factors: [{ cause: 'noise', points: -12 }] })).toContain('Bruit')
     expect(await glance({ ...cafe, factors: [{ cause: 'shortTrips', points: 8 }], missing: [] })).toContain('Trajets courts')
-    expect(await glance({ ...cafe, linkedRooms: 2 })).toContain('Prix des 3')
+    expect(await glance({ ...cafe, linkedRooms: 2 })).toContain('Même prix pour les 3')
   })
 
   it('puts a breakdown first, and the contractor in place of the price while nobody comes', async () => {

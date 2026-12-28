@@ -131,7 +131,7 @@ for (const [screen, size] of Object.entries(SCREENS)) {
   await part('sheet').waitFor()
   await settle()
   assert.equal(await chosenPrice(), 'choose-high', 'it takes the price of its neighbour')
-  assert.match(await part('linked-price').innerText(), isTouch ? /^Prix des 2$/ : /^Même prix pour les 2\scafés reliés\.$/)
+  assert.match(await part('linked-price').innerText(), /^Même prix pour les 2\scafés reliés\.$/)
   const isInSight = await part('linked-price').evaluate((line) => {
     const { x, bottom } = line.getBoundingClientRect()
     return line.contains(document.elementFromPoint(x + 2, bottom - 2))
