@@ -43,6 +43,12 @@ export function applyPays({ staffing }: World): void {
 export const wagesOf = (world: World, trade: Trade, pay: Pay): number =>
   employees(world).reduce((sum, person) => (tradeOf(world, person) === trade ? sum + wageOf(jobOf(world.people.role[person]), world.star, pay) : sum), 0)
 
+/** Wage of a day for one person, none during a strike. */
+export function dailyWageOf(world: World, person: number): number {
+  const trade = tradeOf(world, person)
+  return isOnStrike(world, trade) ? 0 : wageOf(jobOf(world.people.role[person]), world.star, world.staffing!.trades[trade].pay)
+}
+
 /** Wages of a day for everybody. Those on strike get none. */
 export const dailyWages = (world: World): number =>
   TRADES.reduce((sum, trade) => (isOnStrike(world, trade) ? sum : sum + wagesOf(world, trade, world.staffing!.trades[trade].pay)), 0)

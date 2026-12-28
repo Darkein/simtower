@@ -10,6 +10,7 @@ import type { ViewApi } from '../src/render/viewApi.ts'
 import CrewBlock from '../src/ui/content/CrewBlock.vue'
 import FoldedTicket from '../src/ui/content/FoldedTicket.vue'
 import PriceChoice from '../src/ui/content/PriceChoice.vue'
+import RoomKeys from '../src/ui/content/RoomKeys.vue'
 import RoomProblems from '../src/ui/content/RoomProblems.vue'
 import ShaftCars from '../src/ui/content/ShaftCars.vue'
 import StaffPanel from '../src/ui/content/StaffPanel.vue'
@@ -224,5 +225,21 @@ describe('the list of the requests', () => {
     const html = await render(PastRequests, {}, { closedRequests: WISHES.map((request) => ({ ...request, tick: 0, isDone: true })) })
     expect(html).toContain(`Dernières demandes (${WISHES.length})`)
     expect(html).not.toContain('<li')
+  })
+})
+
+describe('the figures of the short sheet', () => {
+  const cafe: RoomDetail = { ...ROOM, type: 'cafe', mood: 84, factors: [{ cause: 'service', points: -2 }], missing: ['parking', 'cafe'], profitYesterday: -120, crew: { ...RECEPTIONISTS, job: 'server', morale: 35 } }
+  const keys = (detail: RoomDetail) => render(RoomKeys, { detail, hasComplaint: true })
+
+  it('gives the rating, the profit, the mood and the morale, then what weighs the most', async () => {
+    const html = await keys(cafe)
+    for (const label of ['Note', 'Bénéfice hier', 'Humeur', 'Moral équipe']) expect(html).toContain(label)
+    expect(html).toContain('Ils cherchent\u00a0: où se garer.')
+    expect(await keys({ ...cafe, factors: [{ cause: 'noise', points: -12 }] })).toContain('Bruit')
+  })
+
+  it('has none for a room that earns nothing', async () => {
+    expect(await keys({ ...cafe, type: 'janitor' })).not.toContain('Note')
   })
 })

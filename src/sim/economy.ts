@@ -6,8 +6,9 @@ import { FIGURE_BONUS } from '../data/figures.ts'
 import { LOCAL_INCOME_PERCENT } from '../data/places.ts'
 import { POLICIES } from '../data/policies.ts'
 import type { Room } from './building.ts'
+import { employees } from './tasks.ts'
 import { TICKS_PER_DAY } from './time.ts'
-import { dailyWages } from './trades.ts'
+import { dailyWageOf, dailyWages } from './trades.ts'
 import type { LedgerLine, World } from './world.ts'
 
 export function earn(world: World, line: LedgerLine, amount: number, room?: Room): void {
@@ -42,13 +43,23 @@ export function dailyRent(world: World, room: Room): number {
   return Math.round((income * room.occupants * PRICES[room.price].income * bonus) / (capacity * 10_000))
 }
 
+const localUpkeep = (world: World, amount: number) => Math.round((amount * world.config.place.upkeepPercent) / 100)
+
 export function dailyUpkeep(world: World): number {
   const { rooms, shafts, stairs } = world.building
   let total = 0
   for (const room of rooms) if (!room.isDemolished) total += roomSpec(room.type).upkeep
   for (const shaft of shafts) total += shaft.carCount * SHAFTS[shaft.kind].upkeepPerCar
   for (const flight of stairs) if (!flight.isDemolished) total += STAIRS.upkeep
-  return Math.round((total * world.config.place.upkeepPercent) / 100)
+  return localUpkeep(world, total)
+}
+
+/** What each room costs in a day: its upkeep and the wages of its own team. */
+export function roomCosts(world: World): number[] {
+  const { people, building } = world
+  const costs = building.rooms.map(({ type, isDemolished }) => (isDemolished ? 0 : localUpkeep(world, roomSpec(type).upkeep)))
+  for (const person of employees(world)) costs[people.home[person]] += dailyWageOf(world, person)
+  return costs
 }
 
 /** The part that would exceed the overdraft is cancelled. Returns false when there is one. */

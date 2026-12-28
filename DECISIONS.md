@@ -233,3 +233,13 @@
 | « Nouveau » | Une demande le garde jusqu'à ce qu'elle soit dépliée, et la touche « Demandes » aussi. Aucune nouvelle ne se déplie toute seule pendant que l'onglet est ouvert | Ouvrir l'onglet les marquait toutes comme lues |
 | « Dernières demandes » | Repliées en une ligne, avec leur nombre | Jusqu'à 8 demandes finies restaient dépliées |
 | Annonce d'une demande | Elle ouvre l'onglet sur cette demande, dépliée et à l'écran. La vue garde sa place et son zoom ; « Voir » mène au lieu | L'annonce ne menait pas à sa demande, et la vue reculait sur toute la tour |
+
+## Retours 6 : notes, rentabilité et indices (règles dans RETOURS-6.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Vues « Notes » et « Rentabilité » | Locaux teintés, sans chiffre | Choix du joueur ; les valeurs sont dans la fiche |
+| Service | Le moral de l'équipe d'un local change l'humeur de ses clients, de −8 à +8 | Aucune note ne dépassait 4,4 à prix normal : les 5 étaient hors d'atteinte |
+| Indices | On montre un état ou un regret, jamais le remède | Demande du joueur |
+| Note du vieux grand projet dans les tests | Seuil de 3,9 au lieu de 4 | Selon le tirage, elle descendait déjà à 3,94 avant ce changement |
+| Cordon de la plaque d'étage, téléphone | Part du bord de la fiche | Il dépassait sur la tour |

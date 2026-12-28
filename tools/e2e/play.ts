@@ -193,7 +193,7 @@ for (const [hour, name] of [[9, '08-matin'], [20, '09-soir'], [23.6, '10-nuit']]
   await capture(name)
 }
 await press('open-views')
-for (const overlay of ['traffic', 'mood', 'noise', 'dirt']) {
+for (const overlay of ['traffic', 'mood', 'rating', 'profit', 'noise', 'dirt']) {
   await press(`view-${overlay}`)
   await page.waitForTimeout(400)
   await capture(`11-vue-${overlay}`)

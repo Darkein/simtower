@@ -1,16 +1,16 @@
 import { computed } from 'vue'
-import { ANGRY_MOOD, DIRTY_FROM, type Price } from '../data/balance.ts'
+import { ANGRY_MOOD, DIRTY_FROM, MOOD, type Price } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
-import { RECEPTION } from '../data/staff.ts'
+import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, longTravelText, plural, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, CAUSE_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, longTravelText, missingText, plural, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
 import type { Request } from '../sim/requestTypes.ts'
-import { RoomFlag, type RoomDetail } from '../worker/protocol.ts'
+import { RATING_LEVELS, RoomFlag, type RoomDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
 import { useRequests } from './requests.ts'
@@ -31,6 +31,14 @@ export interface Fact {
   /** On a line of its own where the facts stand side by side. */
   isWide?: boolean
 }
+
+interface KeyFigure {
+  label: string
+  value: string
+  isLoss: boolean
+}
+const NO_FIGURE = '–'
+const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 
 /** Something that could go better, while the room stays open. */
 interface Note {
@@ -163,11 +171,12 @@ export function useRoom(detail: () => RoomDetail) {
       return leftToday > 0 ? [...facts, { value: formatCount(leftToday), label: 'Repartis sans entrer', isLoss: true }] : facts
     }),
     facts: computed<Fact[]>(() => {
-      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, rating, reviewCount, dirt, wear } = detail()
+      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear } = detail()
       const { use, capacity, income, upkeep } = spec.value
       const facts: Fact[] = []
       if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Clients par jour au plus' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
+      if (profitYesterday !== undefined) facts.push({ value: formatProfit(profitYesterday), label: 'Bénéfice hier, salaires payés', isLoss: profitYesterday < 0 })
       if (upkeep > 0) facts.push({ value: formatMoney(upkeep), label: 'Charges par jour' })
       if (income > 0) {
         facts.push(reviewCount > 0 ? { value: formatRating(rating), label: `Note sur 5, ${formatCount(reviewCount)} avis` } : { word: 'Aucune', label: 'Note, pas encore d’avis' })
@@ -175,6 +184,23 @@ export function useRoom(detail: () => RoomDetail) {
       }
       if (wear !== undefined) facts.push({ word: wearText(wear), label: 'Usure', isWide: true })
       return facts
+    }),
+    /** All that counts at a glance, on the short sheet of the phone. */
+    keyFigures: computed<KeyFigure[]>(() => {
+      const { rating, reviewCount, profitYesterday, mood, crew } = detail()
+      if (spec.value.income === 0) return []
+      const figures: KeyFigure[] = [{ label: 'Note', value: reviewCount > 0 ? formatRating(rating) : NO_FIGURE, isLoss: reviewCount > 0 && rating < RATING_LEVELS.average }]
+      figures.push({ label: 'Bénéfice hier', value: profitYesterday === undefined ? NO_FIGURE : formatProfit(profitYesterday), isLoss: profitYesterday !== undefined && profitYesterday < 0 })
+      if (mood !== undefined) figures.push({ label: 'Humeur', value: String(mood), isLoss: mood < MOOD_LIMIT })
+      if (crew?.morale !== undefined) figures.push({ label: 'Moral équipe', value: String(crew.morale), isLoss: crew.morale < MORALE.angry })
+      return figures
+    }),
+    /** What people inside dislike the most, or what they look for when that would weigh more. */
+    complaint: computed(() => {
+      const { factors, missing } = detail()
+      const worst = factors.find(({ points }) => points < 0)
+      if (worst && (missing.length === 0 || worst.points <= -MOOD.sought / 2)) return { points: formatSigned(worst.points), text: CAUSE_NAMES[worst.cause] }
+      return missing.length > 0 ? { text: missingText(missing.slice(0, 1)) } : undefined
     }),
     project: computed(() => (spec.value.use === 'project' ? status.value.project : undefined)),
     isFinished: computed(() => status.value.isFinished),

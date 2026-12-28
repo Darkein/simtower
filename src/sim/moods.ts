@@ -1,12 +1,14 @@
 import {
-  ANGRY_MOOD, ANGRY_REVIEW_PERCENT, BREAKDOWN_MOOD, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING,
+  ANGRY_MOOD, ANGRY_REVIEW_PERCENT, BREAKDOWN_MOOD, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING, ratingFrom,
 } from '../data/balance.ts'
 import { PUBLICS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_BONUS } from '../data/figures.ts'
 import { RECEPTION, STRIKE, TRADES } from '../data/staff.ts'
-import { TASTES, type Rejected, type Sought } from '../data/tastes.ts'
+import { AMENITIES, TASTES, type Amenity, type Rejected, type Sought } from '../data/tastes.ts'
 import type { Room } from './building.ts'
+import { servicePoints } from './morale.ts'
 import { Parking, Role } from './people.ts'
+import { isUnlocked } from './progress.ts'
 import { currentNoise } from './survey.ts'
 import { isOnStrike } from './trades.ts'
 import type { Breakdown, MoodCause, World } from './world.ts'
@@ -40,6 +42,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     { cause: 'trouble', points: breakdownOf(world, room.id) || room.closedUntil > world.tick ? BREAKDOWN_MOOD : 0 },
     { cause: 'reception', points: -receptionPenalty(world, person) },
     { cause: 'strike', points: TRADES.some((trade) => isOnStrike(world, trade)) ? STRIKE.mood : 0 },
+    { cause: 'service', points: servicePoints(world, room) },
   ]
   let sought = 0
   for (const cause of seeks) {
@@ -80,6 +83,31 @@ function isFound(world: World, person: number, room: Room, sought: Sought): bool
   }
 }
 
+/** What this person looks for in vain, among all that the player can offer in this room. */
+export function missingFor(world: World, person: number, room: Room): Sought[] {
+  const isPossible = (sought: Sought) => {
+    if (sought === 'highRoom') return roomSpec(room.type).use === 'hotel'
+    if (sought === 'parking') return isUnlocked(world, 'parking')
+    return !(sought in AMENITIES) || AMENITIES[sought as Amenity].rooms.some((type) => isUnlocked(world, type))
+  }
+  return TASTES[PUBLICS[world.people.public[person]]].seeks.filter((sought) => isPossible(sought) && !isFound(world, person, room, sought))
+}
+
+/** First what bothered, then what was missing, then what only separates a good stay from a perfect one. */
+function regretOf(world: World, person: number, room: Room, factors: MoodFactor[], variant: number): MoodCause | undefined {
+  const [worst] = factors.filter(({ points }) => points < 0).sort((a, b) => a.points - b.points)
+  if (worst) return worst.cause
+  const missing: MoodCause[] = missingFor(world, person, room)
+  if (missing.length > 0) return pick(missing, variant)
+  const details: MoodCause[] = []
+  if (roomSpec(room.type).use === 'client' && servicePoints(world, room) < MOOD.service.max / 2) details.push('service')
+  if (room.price !== 'low') details.push('lowPrice')
+  return details.length > 0 ? pick(details, variant) : undefined
+}
+
+/** The wording depends on the last digits of the variant: this one must not follow them. */
+const pick = <Item>(items: Item[], variant: number): Item => items[Math.floor(variant / 10) % items.length]
+
 export function moodFrom(factors: MoodFactor[]): number {
   const total = factors.reduce<number>((sum, { points }) => sum + points, MOOD.start)
   return Math.max(0, Math.min(100, total))
@@ -93,8 +121,6 @@ function receptionPenalty({ people, staffing, tick }: World, person: number): nu
   return Math.min(RECEPTION.moodMax, Math.max(0, people.moodSum[person] - RECEPTION.freeMinutes) * RECEPTION.moodPerMinute)
 }
 
-export const ratingFrom = (mood: number) => 1 + mood / 25
-
 /** Some people publish a review, unhappy ones more often. */
 export function maybeReview(world: World, person: number, room: Room, mood: number, factors: MoodFactor[]): void {
   const { rng, people } = world
@@ -107,13 +133,15 @@ export function maybeReview(world: World, person: number, room: Room, mood: numb
   establishment.reviewCount++
 
   const isUnhappy = mood < MOOD.start
-  const cause = factors.reduce<MoodFactor>(
-    (strongest, factor) => ((isUnhappy ? factor.points < strongest.points : factor.points > strongest.points) ? factor : strongest),
-    { cause: 'neutral', points: 0 },
-  ).cause
+  const variant = rng.next() % 1000
+  const strongest = factors.reduce((most, { points }) => (isUnhappy ? Math.min(most, points) : Math.max(most, points)), 0)
+  const causes = strongest === 0 ? [] : factors.filter(({ points }) => points === strongest).map(({ cause }) => cause)
+  const regret = isUnhappy ? undefined : regretOf(world, person, room, factors, variant)
   world.reviews.unshift({
     tick: world.tick, room: room.id, public: PUBLICS[people.public[person]], figure: figure <= FIGURES.length ? figure : 0,
-    rating, cause, minutes: people.longestWait[person], variant: rng.next() % 1000,
+    rating, cause: causes.length > 0 ? pick(causes, variant) : 'neutral', minutes: people.longestWait[person], variant,
+    // A missing field and an undefined one are the same in a file, not in the checksum of the game.
+    ...(regret && { regret }),
   })
   world.reviews.length = Math.min(world.reviews.length, MAX_REVIEWS)
   world.events.push({ type: 'review', rating })

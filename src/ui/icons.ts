@@ -33,6 +33,7 @@ const STROKES = {
   play: ['<path d="M8 5.5v13l10.5-6.5z"/>'],
   stairs: ['<path d="M3 20h5v-4h4v-4h4V8h5M4 13 15 3"/>'],
   arrow: ['<path d="M12 20V4M5 11l7-7 7 7" stroke-width="3.4"/>'],
+  profit: ['<circle cx="12" cy="12" r="8.8"/><path d="M15.6 8.8a4.4 4.4 0 1 0 0 6.4M6.8 11h6M6.8 13.4h5"/>'],
   mood: ['<circle cx="12" cy="12" r="8.5"/><path d="M8.5 9.5v1M15.5 9.5v1M8 14.2c2.2 2.6 5.8 2.6 8 0"/>'],
   noise: ['<path d="M3.5 9.5v5h3.5l5 4v-13l-5 4zM15.5 9.5v5M19 7v10"/>'],
   cleanliness: ['<path d="M19.5 4l-6.5 7M10 9.5l5 4.5c-.5 3-2 5-4 6.5-2.5-.3-5-1.5-7-3.5 2.5-1.5 4.5-4 6-7.5zM7.5 17.5l2-2.5M10.5 19l1.5-2.5"/>'],

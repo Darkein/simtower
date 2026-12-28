@@ -372,7 +372,7 @@ async function visitPanels({ page, show, has, press, reveal, fake, announce, cle
   await show('reviews-none')
   await fake(RICH)
   await openPanel('views')
-  for (const overlay of ['none', 'traffic', 'mood', 'noise', 'dirt'] as const) {
+  for (const overlay of ['none', 'traffic', 'mood', 'rating', 'profit', 'noise', 'dirt'] as const) {
     await page.evaluate((name) => window.testApi.game.setOverlay(name), overlay)
     await show(`view-${overlay}`)
   }

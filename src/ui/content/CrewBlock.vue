@@ -8,7 +8,7 @@ import { useCrew, useStaff } from '../staff.ts'
 /** The team of a room: its size, who is there, what it changes. `isShort` keeps the size and the present shift. */
 const { detail, isShort } = defineProps<{ detail: RoomDetail; isShort?: boolean }>()
 const { setTeam, open } = useStaff()
-const { word, count, shifts, vacancy, effect, pay, lock } = useCrew(() => detail)
+const { word, count, shifts, vacancy, effect, pay, lock, morale } = useCrew(() => detail)
 </script>
 
 <template>
@@ -26,6 +26,7 @@ const { word, count, shifts, vacancy, effect, pay, lock } = useCrew(() => detail
     <ul>
       <template v-for="{ hours, people, isNow } in shifts" :key="hours"><li v-if="!isShort || isNow" :class="{ second: !isNow }"><span class="hours">{{ hours }}</span><span>{{ people }}</span></li></template>
     </ul>
+    <p v-if="morale" class="morale" data-test="crew-morale"><span>Moral</span><span :class="{ loss: morale.isAngry }">{{ morale.word }}, {{ morale.value }}</span></p>
     <p v-if="vacancy" class="loss vacancy" data-test="vacancy">{{ vacancy }}</p>
     <template v-if="!isShort">
       <p v-if="effect" class="effect" data-test="crew-effect">{{ effect }}</p>
@@ -39,7 +40,7 @@ const { word, count, shifts, vacancy, effect, pay, lock } = useCrew(() => detail
 .head { display: grid; grid-template-columns: 1fr auto; align-items: center; min-height: var(--h-line); }
 .stepper { display: grid; grid-template-columns: auto 40px auto; align-items: center; justify-items: center; }
 .stepper .button { padding: 0; }
-li { display: flex; justify-content: space-between; gap: var(--s-s); padding: var(--s-xs) 0; }
+li, .morale { display: flex; justify-content: space-between; gap: var(--s-s); padding: var(--s-xs) 0; }
 .hours { white-space: nowrap; }
 li > :last-child { text-align: right; }
 .vacancy { font-weight: 600; }

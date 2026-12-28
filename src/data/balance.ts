@@ -58,6 +58,8 @@ export const VISITORS_FOOD_PERCENT = 65
 export const RATING_DEMAND = [0.4, 0.65, 1, 1.3, 1.6] as const
 export const REPUTATION_DEMAND = [0.7, 0.85, 1, 1.15, 1.3] as const
 
+/** The rating given by somebody in this mood. */
+export const ratingFrom = (mood: number) => 1 + mood / 25
 export const START_RATING = 3.5
 export const RATING_WEIGHT = 0.08
 export const REVIEW_PERCENT = 20
@@ -77,6 +79,8 @@ export const MOOD = {
   noise: { low: 0, medium: 5, high: 12 },
   sought: 8,
   soughtMax: 24,
+  /** Of a room with clients: a team in better spirits than usual serves better, and the other way round. */
+  service: { max: 8, moralePerPoint: 2 },
   rejectedPercent: 150,
 } as const
 

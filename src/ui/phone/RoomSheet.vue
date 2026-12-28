@@ -9,6 +9,7 @@ import MoodBlock from '../content/MoodBlock.vue'
 import PriceChoice from '../content/PriceChoice.vue'
 import ProjectProgress from '../content/ProjectProgress.vue'
 import RoomFacts from '../content/RoomFacts.vue'
+import RoomKeys from '../content/RoomKeys.vue'
 import RoomProblems from '../content/RoomProblems.vue'
 import RoomReviews from '../content/RoomReviews.vue'
 import { useUi } from '../context.ts'
@@ -27,7 +28,7 @@ const { spec, name, about, subtitle, floorNumber, incident, hasProblem, notes, h
 const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
-/** Short, the sheet shows one thing to do: repair, or else the team or the price. The noise is a matter of mood, and a full room rather one of price. */
+/** Short, the sheet shows one thing to do: repair, or else the team or the price. The complaint waits when a problem already takes the place. */
 const note = computed(() => notes.value[0]?.name)
 const isMoodShown = computed(() => (hasProblem.value ? incident.value?.sign === 'noise' : note.value !== 'full' && !contractor.value))
 const isNoisy = computed(() => detail.factors.some(({ cause }) => cause === 'noise'))
@@ -56,7 +57,7 @@ function showNoise(): void {
       </template>
       <template v-else>
         <p v-if="spec.income === 0 && !hasProblem && hasNothingToDo" class="second"><FineText :text="about" /></p>
-        <MoodBlock v-if="isMoodShown" :detail="detail" is-short />
+        <RoomKeys :class="{ spare: hasProblem || contractor }" :detail="detail" :has-complaint="isMoodShown" />
         <RoomProblems :detail="detail" is-short />
         <PriceChoice v-if="spec.income > 0 && !hasProblem && note !== 'breakdown'" :detail="detail" is-short />
         <template v-if="spec.income === 0 && !hasProblem">
@@ -83,5 +84,7 @@ function showNoise(): void {
 .short .stack :deep(.expected) { padding-top: 0; border: 0; }
 .short .stack :deep(.technician) { font-stretch: var(--w-snug); }
 @media (max-width: 339px) { .short .stack :deep(:is(.lacking, .incident .rules)) { display: none; } }
+/* On a small phone, what there is to do comes first. */
+@media (max-height: 760px) and (orientation: portrait), (max-height: 340px) { .short .stack .spare { display: none; } }
 .link { justify-self: start; }
 </style>

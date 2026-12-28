@@ -39,6 +39,8 @@ export interface Room {
   clientsYesterday: number
   revenueToday: number
   revenueYesterday: number
+  /** Upkeep and wages of its own team. Missing until its first night. */
+  costYesterday?: number
   closedUntil: number
   /** Clients who found no free place. Missing in a game saved before the seats were limited. */
   refusedToday?: number
