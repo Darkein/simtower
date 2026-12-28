@@ -149,7 +149,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
 .condemned .title { font-size: var(--t-title-s); }
 .condemned .second { margin-top: var(--s-xs); font-size: var(--t-legend); }
 .landscape .families { grid-template-columns: repeat(3, 1fr); padding-top: var(--s-xs); }
-.landscape .families button { height: 44px; }
+.landscape .families button { height: 44px; gap: 0; }
 .landscape .rail { padding-block: var(--s-xs); }
 /* Lying down, the height goes to the cards: they carry their own words, and each family its title. */
 .landscape .unfolded .head { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: var(--s-s) var(--s-xs) 0 0; }

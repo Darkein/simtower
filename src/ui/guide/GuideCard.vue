@@ -94,7 +94,8 @@ h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0
 .short { grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; min-height: var(--h-tall); padding-right: var(--s-s); }
 .short .portrait { height: var(--h-tall); align-content: start; justify-content: center; padding-top: var(--s-xs); }
 .short .words { padding: var(--s-xs) var(--s-s) var(--s-xs) var(--s-s); }
-.short .title { font: 400 var(--t-title-s)/var(--lh-title) var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Its box goes down to the tails of the letters, which it would cut, without taking more room. */
+.short .title { padding-bottom: var(--s-hair); margin-bottom: calc(-1 * var(--s-hair)); font: 400 var(--t-title-s)/var(--lh-title) var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .line { display: block; margin-top: var(--s-hair); font-size: var(--t-legend); line-height: var(--lh-label); font-stretch: var(--w-narrow); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
 .passed .line { -webkit-line-clamp: 2; }
 /* Beside a wide sheet the card is narrow, but it may be taller. */
