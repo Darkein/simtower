@@ -230,7 +230,7 @@ function suits(goal: Goal, room: RoomType | undefined, floor: number, request: R
     case 'floor':
       return goal.room === room && floor >= request.amount
     case 'more':
-      return goal.room === room
+      return room !== undefined && roomsMeeting(goal.room).includes(room)
     case 'total':
       return room !== undefined && goal.rooms.includes(room)
     default:

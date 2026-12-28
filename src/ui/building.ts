@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, floorName, floorsName } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, featProgressText, featText, floorName, floorsName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -68,9 +68,14 @@ export function useBuildItems() {
   const status = useStatus()
   const priceOf = (value: number) => worksPrice(value, status.value.star)
   const lockBefore = (star: number) => (star > status.value.star ? [`Dès la ${star}e étoile`] : undefined)
+  const featOfRoom = (type: RoomType) => status.value.feats.find(({ room }) => room === type)
 
   function lockReason(type: RoomType): string[] {
-    const { policy, use } = roomSpec(type)
+    const { policy, use, star } = roomSpec(type)
+    const feat = featOfRoom(type)
+    if (feat) return [...(lockBefore(star) ?? []), feat.isDone ? 'Exploit réussi' : featProgressText(feat)]
+    const starLock = lockBefore(star)
+    if (starLock) return starLock
     if (policy) return ['Politique', POLICY_TEXTS[policy].name]
     if (use !== 'project') return []
     if (status.value.project?.room === type) return ['Déjà en place']
@@ -80,11 +85,11 @@ export function useBuildItems() {
   function roomItem(type: RoomType): BuildItem {
     const { star, cost } = roomSpec(type)
     const price = priceOf(cost)
-    const about = [ROOM_TEXTS[type].about, teamText(type, status.value)].filter(Boolean).join(' ')
+    const about = [ROOM_TEXTS[type].about, featOfRoom(type)?.isDone === false && featText(type), teamText(type, status.value)].filter(Boolean).join(' ')
     return {
       id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about, price, star,
       demand: status.value.demand.find((other) => other.type === type),
-      lock: status.value.unlocked.includes(type) ? undefined : (lockBefore(star) ?? lockReason(type)),
+      lock: status.value.unlocked.includes(type) ? undefined : lockReason(type),
       isTooExpensive: price > status.value.money,
     }
   }

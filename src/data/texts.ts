@@ -8,6 +8,7 @@ import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
 import { MOOD, type Price } from './balance.ts'
 import type { Sought } from './tastes.ts'
 import type { Public, RoomType, ShaftKind } from './catalog.ts'
+import { FEATS, type FeatRoom } from './feats.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
@@ -46,6 +47,10 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   library: { name: 'Médiathèque', plural: 'Médiathèques', about: 'Du calme et des livres. Les étudiants y passent leurs journées.' },
   skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'On y vient le soir. Très bruyant, très prisé des touristes.' },
   theater: { name: 'Salle de spectacle', plural: 'Salles de spectacle', about: '200 spectateurs par jour, qui repartent tous ensemble.' },
+  cinema: { name: 'Cinéma', plural: 'Cinémas', about: 'Trois séances par jour pour étudiants et familles. À la fin, toute la salle sort en même temps.' },
+  pool: { name: 'Piscine', plural: 'Piscines', about: 'Pour les familles et les retraités. Tout ce qui est plein d’eau s’use vite : garde un technicien.' },
+  departmentStore: { name: 'Grand magasin', plural: 'Grands magasins', about: 'Touristes et familles y passent en foule. Vaut une boutique pour ceux qui en cherchent une.' },
+  museum: { name: 'Musée', plural: 'Musées', about: 'Touristes, retraités et familles viennent de loin pour ses collections.' },
   worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’une tour d’affaires. Occupe 3 étages.' },
   palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’une tour de tourisme. Occupe 3 étages.' },
   opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’une tour de culture. Occupe 3 étages.' },
@@ -105,7 +110,7 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
-const FEMININE_ROOMS: RoomType[] = ['shop', 'bakery', 'gallery', 'library', 'theater', 'breakRoom']
+const FEMININE_ROOMS: RoomType[] = ['shop', 'bakery', 'gallery', 'library', 'theater', 'pool', 'breakRoom']
 const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
 /** « Relié au café du dessous, prix élevé », before the room is built. */
 export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
@@ -439,6 +444,18 @@ export const formatCount = (amount: number) => integer.format(amount).replace(/\
 export const formatMoney = (amount: number) => `${formatCount(amount)}${NO_BREAK_SPACE}€`
 export const formatSigned = (amount: number) => `${amount > 0 ? '+' : ''}${formatCount(amount)}`
 export const formatRating = (rating: number) => rating.toFixed(1).replace('.', ',')
+
+const FEAT_TEXTS: Record<FeatRoom, string> = {
+  cinema: `loger ${FEATS.cinema.goal} étudiants et membres de familles, hôtels compris`,
+  pool: `loger ${FEATS.pool.goal} retraités et membres de familles, hôtels compris`,
+  departmentStore: `servir ${FEATS.departmentStore.goal} clients en boutique dans la même journée`,
+  museum: `avoir un hôtel ou une galerie noté ${formatRating(FEATS.museum.goal)}`,
+}
+/** What opens a great place, in its description. */
+export const featText = (room: RoomType): string | undefined => (room in FEAT_TEXTS ? `Exploit${NO_BREAK_SPACE}: ${FEAT_TEXTS[room as FeatRoom]}.` : undefined)
+/** « Exploit : 52 sur 100 », on its card. */
+export const featProgressText = ({ room, value, goal }: { room: FeatRoom; value: number; goal: number }): string =>
+  `Exploit${NO_BREAK_SPACE}: ${FEATS[room].kind === 'rating' ? `${formatRating(Math.floor(value * 10) / 10)} sur ${formatRating(goal)}` : `${formatCount(value)} sur ${formatCount(goal)}`}`
 export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
 export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)

@@ -11,6 +11,7 @@ import { assignBreakRooms, averageMorale, forecastMorale, teamMorale } from '../
 import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
 import { contractorView } from '../sim/contractor.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
+import { featStates } from '../sim/feats.ts'
 import { guideView } from '../sim/guide.ts'
 import { linkSide } from '../sim/links.ts'
 import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
@@ -91,6 +92,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     guide: guideView(world),
     demand: ROOM_TYPES.filter((type) => roomSpec(type).income > 0 && isUnlocked(world, type)).map((type) => ({ type, ...demandBalance(world, type) })),
     unlocked: ROOM_TYPES.filter((type) => isUnlocked(world, type)),
+    feats: featStates(world),
     establishments: Object.entries(world.establishments).map(([key, { rating, reviewCount, attendance }]) => ({
       key, room: roomOfEstablishment(world, key), rating, reviewCount, served: attendance[1] + attendance[2] + attendance[3],
     })).filter(({ room }) => room !== -1),

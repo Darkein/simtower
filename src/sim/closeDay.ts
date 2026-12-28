@@ -5,6 +5,7 @@ import type { Crew } from './building.ts'
 import { countDirty } from './cleaning.ts'
 import { roomCosts, settleDay } from './economy.ts'
 import { advanceProject, reachableRooms, starConditions } from './progress.ts'
+import { reviewFeats } from './feats.ts'
 import { countWorn } from './repairs.ts'
 import { teamOf } from './shifts.ts'
 import { DAYS_PER_CYCLE, TICKS_PER_DAY } from './time.ts'
@@ -19,6 +20,7 @@ const LEDGER_DAYS = DAYS_PER_CYCLE * 3
 export function closeDay(world: World): void {
   const workLeft = shareWorkLeft(world)
   settleDay(world)
+  reviewFeats(world)
   addWear(world)
   const { rooms, shafts } = world.building
   const costs = roomCosts(world)

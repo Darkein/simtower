@@ -32,10 +32,12 @@ const inhabited = (world: World, type: RoomType) =>
   reachableRooms(world, type).filter((room) => room.occupants > 0 || roomSpec(type).use !== 'rental')
 const hasNear = (world: World, type: RoomType, level: number, floors: number) =>
   roomsMeeting(type).some((other) => reachableRooms(world, other).some((room) => Math.abs(room.level - level) <= floors))
+const countMeeting = (world: World, type: RoomType) => roomsMeeting(type).reduce((sum, other) => sum + reachableRooms(world, other).length, 0)
+const countTotal = (world: World, types: readonly RoomType[]) => types.reduce((sum, type) => sum + reachableRooms(world, type).length, 0)
 const locationOf = (room: Room): Details => ({ room: room.id, level: room.level })
 const hasDirtyRoom = (world: World) => world.building.rooms.some((room) => !room.isDemolished && room.isReachable && room.dirt >= DIRTY_FROM)
 
-function bestRating(world: World, type: RoomType): number | undefined {
+export function bestRating(world: World, type: RoomType): number | undefined {
   const ratings = reachableRooms(world, type).filter((room) => world.establishmentOf(room).reviewCount > 0).map((room) => world.ratingOf(room))
   return ratings.length === 0 ? undefined : Math.max(...ratings)
 }
@@ -65,9 +67,9 @@ export function createGoal(world: World, goal: Goal, mayBeDone: boolean): Detail
       return rooms.length === 0 || amount >= building.size.floors ? undefined : { amount }
     }
     case 'more':
-      return isUnlocked(world, goal.room) ? { amount: reachableRooms(world, goal.room).length + goal.count } : undefined
+      return isUnlocked(world, goal.room) ? { amount: countMeeting(world, goal.room) + goal.count } : undefined
     case 'total':
-      return goal.rooms.some((type) => isUnlocked(world, type)) ? { amount: goal.count } : undefined
+      return goal.rooms.some((type) => isUnlocked(world, type)) && (mayBeDone || countTotal(world, goal.rooms) < goal.count) ? { amount: goal.count } : undefined
     case 'price': {
       const room = pickOne(world, goal.rooms.flatMap((type) => inhabited(world, type)).filter(({ price }) => price !== 'low'))
       return room && locationOf(room)
@@ -99,9 +101,9 @@ export function isGoalDone(world: World, goal: Goal, { createdAt, level, room, a
     case 'floor':
       return inhabited(world, goal.room).some((other) => building.toFloor(other.level) >= amount)
     case 'more':
-      return reachableRooms(world, goal.room).length >= amount
+      return countMeeting(world, goal.room) >= amount
     case 'total':
-      return goal.rooms.reduce((sum, type) => sum + reachableRooms(world, type).length, 0) >= amount
+      return countTotal(world, goal.rooms) >= amount
     case 'price':
       return building.rooms[room].price === 'low' && dayOf(tick) > dayOf(createdAt)
     case 'wait': {

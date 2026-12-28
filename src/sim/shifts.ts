@@ -35,3 +35,11 @@ export function serviceOn(type: RoomType, shift: number, person: number, tick: n
 
 export const isOpenHour = (type: RoomType, tick: number): boolean =>
   roomSpec(type).openings?.some(([from, to]) => timeOfDay(tick) >= at(from) && timeOfDay(tick) < at(to)) ?? false
+
+/** The end of the show that somebody who comes in now will see. Missing where there are none, and once the last one is over. */
+export function showEnd(type: RoomType, tick: number): number | undefined {
+  const { openings, showMinutes } = roomSpec(type)
+  if (!openings || !showMinutes) return undefined
+  const midnight = dayOf(tick) * TICKS_PER_DAY
+  return openings.map(([, to]) => midnight + at(to) + showMinutes).find((end) => end > tick)
+}

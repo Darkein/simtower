@@ -49,6 +49,10 @@ export const TEAMS: Partial<Record<RoomType, TeamSpec>> = {
   conference: { job: 'clerk', usual: 4 },
   library: { job: 'clerk', usual: 2 },
   theater: { job: 'clerk', usual: 6 },
+  cinema: { job: 'clerk', usual: 5 },
+  pool: { job: 'clerk', usual: 5 },
+  departmentStore: { job: 'clerk', usual: 7 },
+  museum: { job: 'clerk', usual: 5 },
 }
 const HOURS_BEFORE_OPENING = 0.5
 
@@ -133,6 +137,7 @@ export const RECEPTION = {
 
 export const WEAR = {
   roomPerDay: 4,
+  wetPercent: 175,
   boardingsPerPoint: 90,
   maintainFrom: 50,
   breakFrom: 55,

@@ -217,7 +217,7 @@ function succeed(world: World, request: Request): void {
 function answerOf(world: World, { template, room, shaft }: Request): Target | undefined {
   if (!isGoalTemplate(template)) return undefined
   const { goal }: { goal: Goal } = GOALS[template]
-  const types = goal.kind === 'near' ? roomsMeeting(goal.wanted) : goal.kind === 'total' ? goal.rooms : 'room' in goal ? [goal.room] : []
+  const types = goal.kind === 'near' ? roomsMeeting(goal.wanted) : goal.kind === 'total' ? goal.rooms : 'room' in goal ? roomsMeeting(goal.room) : []
   const answer = world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && isReachable)
   if (answer) return { kind: 'room', id: answer.id }
   if (room !== -1) return { kind: 'room', id: room }

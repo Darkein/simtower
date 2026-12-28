@@ -10,6 +10,7 @@ import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
 import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
 import type { InnerStairs } from '../sim/links.ts'
+import type { FeatState } from '../sim/feats.ts'
 import type { GuideView } from '../sim/guide.ts'
 import type { MoodFactor } from '../sim/moods.ts'
 import type { Simulation } from '../sim/simulation.ts'
@@ -283,6 +284,7 @@ export interface GameStatus {
   guide: GuideView | undefined
   demand: DemandView[]
   unlocked: RoomType[]
+  feats: FeatState[]
   establishments: { key: string; room: number; rating: number; reviewCount: number; served: number }[]
   averageMood: { public: Public; mood: number; count: number }[]
   averageWait: number
