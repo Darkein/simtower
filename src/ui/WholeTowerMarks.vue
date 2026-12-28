@@ -129,6 +129,8 @@ button { pointer-events: auto; }
 .ticket { position: absolute; transform: translateY(-50%); width: 66px; height: 44px; display: flex; align-items: center; justify-content: center; gap: var(--s-xs); border-radius: 3px; }
 .ticket .digits { --t: var(--n-m); }
 .ticket .icon { color: var(--lamp); }
+/* Lying down, the labels come as low as the way back and as high as the aim: they stay on the left of both. */
+.landscape .marks { --float-right: calc(var(--bar) + 158px); }
 .phone .flag { min-height: var(--target); gap: var(--s-s); padding: 0 var(--s-s); }
 .phone .flag .digits { --t: var(--n-l); }
 .phone .flag b { font-size: var(--t-strong); line-height: var(--lh-title); }

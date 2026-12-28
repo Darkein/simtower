@@ -383,6 +383,12 @@ async function visitWholeTower({ page, isPhone, show, press, fake }: Stage, { tr
   await fake(troubled)
   await page.evaluate(() => window.testApi.view.fitTower())
   await show('whole-tower')
+  // The longest label: a cut that closes the floor of a room, and nobody to end it.
+  const [, , cut] = INCIDENTS
+  const level = await page.evaluate((room) => window.testApi.game.building.value!.rooms.find(({ id }) => id === room)!.level, cut.room)
+  await fake({ ...RICH, requests: [{ ...cut, level, contractor: undefined }], roomLooks: troubled.roomLooks!.map(() => RoomFlag.Closed) })
+  await show('whole-tower-power-cut')
+  await fake(troubled)
   if (!isPhone) {
     await press('open-requests')
     await show('whole-tower-requests')
