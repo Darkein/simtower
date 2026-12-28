@@ -1,18 +1,20 @@
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ANGRY_MOOD, DIRTY_FROM, MOOD, type Price } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, longTravelText, missingText, plural, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
+import { isOpenHour } from '../sim/shifts.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
+import { priceWarning } from './reach.ts'
 import { useRequests, type RequestCard } from './requests.ts'
 import { whenText } from './staff.ts'
 
@@ -67,8 +69,9 @@ export function useRoom(detail: () => RoomDetail) {
   /** Tenants and guests have a bed or a desk, clients a seat for a moment. */
   const occupancy = computed(() => {
     const { audience, occupants, seats, takenSeats, clientsOnTheWay } = detail()
-    const taken = seats === undefined ? occupants : takenSeats
-    const text = `${taken === 0 ? 'aucune place prise' : plural(taken, 'place prise', 'places prises')} sur ${seats ?? spec.value.capacity}${seats !== undefined && clientsOnTheWay > 0 ? `, dont ${formatCount(clientsOnTheWay)} en route` : ''}`
+    // Short: it stands on one line of a phone, beside « Ouvert ».
+    if (seats !== undefined) return takenSeats === 0 ? `Aucun client sur ${seats}` : `${plural(takenSeats, 'client')} sur ${seats}${clientsOnTheWay > 0 ? `, dont ${formatCount(clientsOnTheWay)} en route` : ''}`
+    const text = `${occupants === 0 ? 'aucune place prise' : plural(occupants, 'place prise', 'places prises')} sur ${spec.value.capacity}`
     return audience ? `${PUBLIC_NAMES[audience]}, ${text}` : text.replace(/^./, (letter) => letter.toUpperCase())
   })
   const place = computed(() => {
@@ -104,14 +107,13 @@ export function useRoom(detail: () => RoomDetail) {
     const { id, type, crew, seats, usualSeats } = detail()
     if (!crew) return undefined
     const word = workerName(crew.job, type)
-    const isClosed = spec.value.use === 'client'
-    if (crew.isOnStrike) return incident.value?.conflict ? undefined : { name: 'staff', icon: 'strike', text: `${isClosed ? 'Fermé : l' : 'L'}es ${word}s sont en grève.` }
-    if (crew.isAwaited) return unreachableText.value ? undefined : { name: 'staff', icon: 'duration', text: `L’équipe arrive à ses heures de service${isClosed ? ', et la pièce ouvrira' : ''}.` }
-    if (!(status.value.roomLooks[id] & RoomFlag.Understaffed)) return undefined
+    if (crew.isOnStrike) return incident.value?.conflict ? undefined : { name: 'staff', icon: 'strike', text: `Les ${word}s sont en grève.` }
+    // A new team comes by itself, at its hours.
+    if (crew.isAwaited || !(status.value.roomLooks[id] & RoomFlag.Understaffed)) return undefined
     const present = crew.shifts.reduce((sum, shift) => sum + shift.present, 0)
     const lack = present === 0 ? `aucun ${word} en poste` : `${plural(present, word)} en poste sur ${crew.posts}`
     const effect = present > 0 && seats !== undefined ? ` : ${plural(seats, 'place')} au lieu de ${usualSeats}` : ''
-    return { name: 'staff', sign: 'staff', icon: 'staff', text: present === 0 && isClosed ? `Fermé : ${lack}.` : `${lack.charAt(0).toUpperCase()}${lack.slice(1)}${effect}.` }
+    return { name: 'staff', sign: 'staff', icon: 'staff', text: `${lack.charAt(0).toUpperCase()}${lack.slice(1)}${effect}.` }
   })
   const queueNote = computed((): Note | undefined => {
     const { reception, crew } = detail()
@@ -217,7 +219,20 @@ export function useRoom(detail: () => RoomDetail) {
       return breakdown && breakdown.repair !== 'repairing' && !incident.value ? breakdown.contractor : undefined
     }),
     name: computed(() => ROOM_TEXTS[detail().type].name),
-    about: computed(() => (detail().type === 'hall' ? HALL_ABOUT[detail().floor === 0 ? 'ground' : 'upper'] : ROOM_TEXTS[detail().type].about)),
+    /** Is it open at this hour, and is there somebody to serve? Only where clients come. */
+    tag: computed(() => {
+      const { id, type, isReachable } = detail()
+      if (!spec.value.openings) return undefined
+      const isOpen = isReachable && isOpenHour(type, status.value.tick) && !(status.value.roomLooks[id] & RoomFlag.Closed)
+      return { text: openTag(type, isOpen), isOpen }
+    }),
+    about: computed(() => {
+      const { type, floor } = detail()
+      if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
+      const { openings } = spec.value
+      return openings ? `${ROOM_TEXTS[type].about} ${openingsText(type, openings)}` : ROOM_TEXTS[type].about
+    }),
+    linkedText: computed(() => (detail().linkedRooms > 0 ? linkedPriceText(detail().type, detail().linkedRooms) : undefined)),
     /** Under the name, at the top of the sheet. */
     subtitle: computed(() => {
       if (spec.value.income > 0) return occupancy.value
@@ -267,6 +282,24 @@ export function useRoom(detail: () => RoomDetail) {
     isFinished: computed(() => status.value.isFinished),
     /** The entrance hall stays. */
     refund: computed(() => (detail().id === 0 ? undefined : refundFor(spec.value.cost))),
-    setPrice: (price: Price) => game.command({ type: 'setPrice', room: detail().id, price }),
+  }
+}
+
+/** A price is chosen at once, unless rooms would no longer be reached: the same one must then be pressed again. */
+export function usePrice(detail: () => RoomDetail) {
+  const { game, view } = useUi()
+  const doubtful = ref<Price>()
+  watch(() => `${detail().id}-${detail().price}`, () => (doubtful.value = undefined))
+  const warningFor = (price: Price) => priceWarning(game.building.value!, detail().id, price)
+  return {
+    doubt: computed(() => {
+      const warning = doubtful.value && warningFor(doubtful.value)
+      return warning && `${warning} ${priceDoubtText(doubtful.value!, view.input.value)}`
+    }),
+    setPrice(price: Price): void {
+      const isConfirmed = price === doubtful.value
+      doubtful.value = !isConfirmed && warningFor(price) ? price : undefined
+      if (!doubtful.value) void game.command({ type: 'setPrice', room: detail().id, price })
+    },
   }
 }

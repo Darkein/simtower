@@ -1,5 +1,6 @@
 import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
+import type { LinkSide } from '../sim/links.ts'
 import type { RepairState } from '../sim/repairs.ts'
 import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
@@ -40,7 +41,7 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   gallery: { name: 'Galerie', plural: 'Galeries', about: 'Beaucoup de visiteurs, tarif modeste. Plaît aux artistes.' },
   conference: { name: 'Centre de conférences', plural: 'Centres de conférences', about: '120 cadres par jour, presque tous à la même heure.' },
   library: { name: 'Médiathèque', plural: 'Médiathèques', about: 'Du calme et des livres. Les étudiants y passent leurs journées.' },
-  skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'Ouvert le soir. Très bruyant, très prisé des touristes.' },
+  skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'On y vient le soir. Très bruyant, très prisé des touristes.' },
   theater: { name: 'Salle de spectacle', plural: 'Salles de spectacle', about: '200 spectateurs par jour, qui repartent tous ensemble.' },
   worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’une tour d’affaires. Occupe 3 étages.' },
   palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’une tour de tourisme. Occupe 3 étages.' },
@@ -86,6 +87,8 @@ export const UNREACHABLE_TEXTS = {
 /** A service elevator never replaces the others: said for a room, then for the elevator itself. */
 export const STAFF_ONLY_REACH = { room: 'Ascenseur de service seul : personne ne viendra.', shaft: 'Réservé au personnel : il faut aussi un ascenseur.' }
 export const cutOffText = (rooms: number) => (rooms < 2 ? '1 pièce ne serait plus desservie.' : `${plural(rooms, 'pièce')} ne seraient plus desservies.`)
+/** Under the prices, after the one above. */
+export const priceDoubtText = (price: Price, input: 'mouse' | 'touch') => `${input === 'mouse' ? 'Clique' : 'Touche'} encore « ${PRICE_NAMES[price]} » pour confirmer.`
 export const DEMOLISH_TEXTS = { name: 'Démolir', about: 'Rembourse la moitié du prix de base.' }
 
 export const PUBLIC_NAMES: Record<Public, string> = { 
@@ -97,17 +100,36 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
+const FEMININE_ROOMS: RoomType[] = ['shop', 'gallery', 'library', 'theater', 'breakRoom']
+const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
+/** « Relié au café du dessous, prix élevé », before the room is built. */
+export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
+  const name = `${FEMININE_ROOMS.includes(room) ? 'Reliée à la' : 'Relié au'} ${ROOM_TEXTS[room].name.toLowerCase()} ${LINK_PLACES[side]}`
+  return price === 'normal' ? name : `${name}, prix${NO_BREAK_SPACE}${PRICE_NAMES[price].toLowerCase()}`
+}
 /** « Même prix pour les 3 cafés reliés. » `others` are linked to the room. */
 export function linkedPriceText(room: RoomType, others: number): string {
   const { name, plural: many } = ROOM_TEXTS[room]
-  const isFeminine = room === 'shop' || room === 'gallery'
-  return `Même prix pour les ${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${isFeminine ? 'reliées' : 'reliés'}.`
+  return `Même prix pour les ${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${FEMININE_ROOMS.includes(room) ? 'reliées' : 'reliés'}.`
+}
+/** Beside the name of a room where clients come. */
+export const openTag = (room: RoomType, isOpen: boolean) => `${isOpen ? 'Ouvert' : 'Fermé'}${FEMININE_ROOMS.includes(room) ? 'e' : ''}`
+/** « Ouvert de 8 h à 10 h, de 12 h à 14 h et de 15 h à 18 h. » */
+export function openingsText(room: RoomType, openings: readonly (readonly [number, number])[]): string {
+  const periods = openings.map(([from, to]) => `de ${formatHour(from)} à ${formatHour(to)}`)
+  return `${openTag(room, true)} ${[periods.slice(0, -1).join(', '), periods.at(-1)].filter(Boolean).join(' et ')}.`
 }
 /** Small breakdowns: the room stays open. */
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
   tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
 }
 export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
+export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
+/** While no card is chosen, for the families that have such rooms. */
+export const LINK_RULES = {
+  client: 'Au même prix, deux cafés voisins ou superposés se relient.',
+  service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
+}
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
 export const workerName = (job: Job, room: RoomType) => (room === 'shop' ? 'vendeur' : WORKER_NAMES[job])
 /** What they have done in a day, for those who are counted. */

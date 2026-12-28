@@ -2,9 +2,10 @@
 import type { IconName } from '../icons.ts'
 import KeyTag from '../parts/KeyTag.vue'
 import FineText from '../parts/FineText.vue'
+import OpenTag from '../parts/OpenTag.vue'
 import FoldButton from './FoldButton.vue'
 
-defineProps<{ title: string; subtitle?: string; floor?: string; icon?: IconName; canFold?: boolean }>()
+defineProps<{ title: string; tag?: { text: string; isOpen: boolean }; subtitle?: string; floor?: string; icon?: IconName; canFold?: boolean }>()
 const isUnfolded = defineModel<boolean>('unfolded', { default: false })
 </script>
 
@@ -13,7 +14,7 @@ const isUnfolded = defineModel<boolean>('unfolded', { default: false })
     <KeyTag v-if="floor || icon" :floor="floor" :icon="icon" />
     <h2><FineText :text="title" /></h2>
     <FoldButton v-if="canFold" v-model="isUnfolded" folded-label="Détails" class="fold" />
-    <p v-if="subtitle" class="second">{{ subtitle }}</p>
+    <p v-if="subtitle" class="second" :class="{ narrow: tag }"><template v-if="tag"><OpenTag v-bind="tag" />{{ ' ' }}</template>{{ subtitle }}</p>
     <div class="side"><slot /></div>
   </header>
 </template>
@@ -22,6 +23,7 @@ const isUnfolded = defineModel<boolean>('unfolded', { default: false })
 header { margin: 0 var(--pad-sheet); padding: var(--s-m) 0 var(--s-xs); display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--s-m); border-bottom: 3px double var(--gold); }
 h2 { font: 400 var(--t-title)/var(--lh-title) var(--title); }
 .second { grid-column: 1; margin-top: var(--s-xs); font-size: var(--t-legend); line-height: var(--lh-label); }
+.narrow { font-stretch: var(--w-narrow); }
 .side { grid-column: 2; grid-row: 1 / 3; align-self: end; }
 .tagged { grid-template-columns: auto 1fr auto; align-items: start; padding: 0 0 var(--s-xs); }
 .tagged .key-tag { grid-row: 1 / 3; }

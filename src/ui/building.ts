@@ -1,14 +1,16 @@
 import { computed, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
+import { takesStairsAway } from '../sim/links.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
+import { blocksIn, hasTwinBeside } from './links.ts'
 import { teamText } from './staff.ts'
 
 export const NEW_SHAFT_CARS = 2
@@ -111,11 +113,12 @@ export function useBuildItems() {
     family,
     families,
     chosen,
-    /** The rule of the chosen piece, or a word about the closed ones. */
+    /** The rule of the chosen piece, or a word about the closed ones, or about those that are linked. */
     advice: computed(() => {
       const canUnlock = status.value.availablePolicies.length > 0 && (family.value === 'client' || family.value === 'rental')
       if (chosen.value) return chosen.value.about
-      return canUnlock ? 'Choisis une politique pour débloquer une de ces pièces.' : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
+      if (canUnlock) return 'Choisis une politique pour débloquer une de ces pièces.'
+      return family.value === 'client' || family.value === 'service' ? LINK_RULES[family.value] : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
     }),
     choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
   }
@@ -170,11 +173,22 @@ export function isAreaFree({ rooms, shafts, stairs, size }: BuildingView, x: num
   )
 }
 
-/** A flight passes in front of the rooms of one floor, never of a taller one nor of a shaft. */
+/** A flight passes in front of the rooms of one floor, never of a taller one nor of a shaft. The inner stairs that it meets must find another place. */
 export function isFlightPlaceFree(view: BuildingView, x: number, floor: number): boolean {
+  const flight = { x, bottom: floor + view.size.basements }
   const tallRooms = view.rooms.filter(({ type }) => heightOf(type) > 1)
-  return isStairwellFree(view.stairs, x, floor + view.size.basements) && isAreaFree({ ...view, rooms: tallRooms, stairs: [] }, x, STAIRS.width, floor, floor + 1)
+  if (!isStairwellFree(view.stairs, x, flight.bottom) || !isAreaFree({ ...view, rooms: tallRooms, stairs: [] }, x, STAIRS.width, floor, floor + 1)) return false
+  const crossed = view.innerStairs.filter((inner) => !isStairwellFree([inner], x, flight.bottom))
+  return crossed.length === 0 || !takesStairsAway(crossed.map(({ room }) => blocksIn(view).get(room)!), view.stairs, flight)
 }
+
+/** Can a room be built there, whatever its floor? */
+export const isRoomPlaceFree = (view: BuildingView, type: RoomType, x: number, floor: number): boolean =>
+  isAreaFree(heightOf(type) === 1 ? { ...view, stairs: [] } : view, x, ROOMS[type].width, floor, floor + heightOf(type) - 1)
+
+/** Where a room goes when it is pointed one cell beside a place that links it to others. */
+export const alignRoom = (view: BuildingView, type: RoomType, x: number, floor: number): number | undefined =>
+  [x, x - 1, x + 1].find((cell) => hasTwinBeside(view, type, cell, floor + view.size.basements) && isRoomPlaceFree(view, type, cell, floor))
 
 /** Where a flight goes when it is pointed almost in line with others: it starts or ends on their landing. */
 export function alignFlight(view: BuildingView, x: number, floor: number): { x: number; floor: number } | undefined {

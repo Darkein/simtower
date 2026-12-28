@@ -2,9 +2,10 @@ import type { Price } from '../data/balance.ts'
 import { STAFF_ROOMS } from '../data/staff.ts'
 import type { Amenity } from '../data/tastes.ts'
 import {
-  HALL_LEVEL_STEP, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
+  HALL_LEVEL_STEP, LINKED_ROOMS, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
 } from '../data/catalog.ts'
 import type { BuildCommand, CommandError, Target, WorldSize } from './commands.ts'
+import { adoptPrice, blocksOf, innerStairsOf, linkSide, takesStairsAway, type Block, type InnerStairs, type LinkSide } from './links.ts'
 import { MAX_SHAFTS, Shaft } from './shaft.ts'
 
 export const MAX_ROOMS = 12_288
@@ -95,6 +96,8 @@ export class Building {
   version = 0
   readonly slabStart: Int16Array
   readonly slabEnd: Int16Array
+  /** Worked out from the rooms and the flights, once for each version. */
+  private links: { version: number; blocks: Map<Room, Block<Room>>; innerStairs: Map<number, InnerStairs> } | undefined
   /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
   private readonly cells: Uint8Array
 
@@ -110,6 +113,24 @@ export class Building {
   /** Those that visitors may take, and that count in what they expect. */
   get publicShafts(): Shaft[] {
     return this.shafts.filter(({ kind }) => kind !== 'service')
+  }
+
+  private get currentLinks() {
+    if (this.links?.version !== this.version) {
+      const blocks = blocksOf(this.rooms)
+      this.links = { version: this.version, blocks, innerStairs: new Map(innerStairsOf(blocks.values(), this.stairs).map((flight) => [flight.room, flight])) }
+    }
+    return this.links!
+  }
+
+  /** The rooms linked to this one, itself included. */
+  blockOf(room: Room): Block<Room> {
+    return this.currentLinks.blocks.get(room) ?? [[room]]
+  }
+
+  /** By the id of the room at their foot. */
+  get innerStairs(): ReadonlyMap<number, InnerStairs> {
+    return this.currentLinks.innerStairs
   }
 
   toLevel(floor: number): number {
@@ -154,7 +175,9 @@ export class Building {
     const area = this.areaOf(command)
     if (command.type !== 'buildStairs') return this.checkArea(area, command.type === 'buildRoom' ? markOf(command.room) : SOLID)
     if (!this.isInside(area)) return 'out-of-bounds'
-    return this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) ? 'occupied' : undefined
+    const flight = { x: area.x, bottom: area.bottom }
+    const isTaken = this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) || takesStairsAway(this.currentLinks.blocks.values(), this.stairs, flight)
+    return isTaken ? 'occupied' : undefined
   }
 
   cost(command: BuildCommand): number {
@@ -168,7 +191,7 @@ export class Building {
     this.version++
     if (command.type === 'buildRoom') {
       this.mark(area, markOf(command.room))
-      this.rooms.push(newRoom(this.rooms.length, command.room, area.x, area.bottom, tick))
+      this.addRoom(newRoom(this.rooms.length, command.room, area.x, area.bottom, tick))
       if (command.room === 'hall') this.serveNewHall(area.bottom)
       return { kind: 'room', id: this.rooms.length - 1 }
     }
@@ -181,6 +204,32 @@ export class Building {
     }
     this.stairs.push({ x: area.x, bottom: area.bottom, isDemolished: false })
     return { kind: 'stairs', id: this.stairs.length - 1 }
+  }
+
+  /** With the price of the neighbour that it is linked to. */
+  private addRoom(room: Room): void {
+    this.rooms.push(room)
+    adoptPrice(this.rooms, room)
+    this.version++
+  }
+
+  setPrice(room: Room, price: Price): void {
+    const linked = this.blockOf(room).flat()
+    for (const each of linked) each.price = price
+    if (LINKED_ROOMS.includes(room.type)) this.version++
+  }
+
+  /** What follows from a room that is not built yet: how it is linked, and an answer worked out as if it stood there. */
+  tryRoom<Answer>(type: RoomType, x: number, level: number, ask: (room: Room) => Answer): { link: { side: LinkSide; price: Price } | undefined; answer: Answer } {
+    const { version, links } = this
+    const room = newRoom(this.rooms.length, type, x, level, 0)
+    this.addRoom(room)
+    const side = linkSide(this.blockOf(room), room)
+    const answer = ask(room)
+    this.rooms.pop()
+    this.version = version
+    this.links = links
+    return { link: side && { side, price: room.price }, answer }
   }
 
   checkResize(shaft: Shaft, bottom: number, top: number): CommandError | undefined {
@@ -366,7 +415,7 @@ const markOf = (type: RoomType) => (heightOf(type) === 1 ? CROSSABLE : SOLID)
 const areaOfRoom = ({ type, x, level }: Room): Area => ({ x, width: ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1 })
 const areaOfShaft = ({ kind, x, bottom, top }: Shaft): Area => ({ x, width: SHAFTS[kind].width, bottom, top })
 
-type Flight = Pick<Stairs, 'x' | 'bottom'> & { isDemolished?: boolean }
+export type Flight = Pick<Stairs, 'x' | 'bottom'> & { isDemolished?: boolean }
 
 export const hasFlight = (stairs: readonly Flight[], x: number, bottom: number): boolean =>
   stairs.some((flight) => flight.x === x && flight.bottom === bottom && !flight.isDemolished)

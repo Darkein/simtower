@@ -11,17 +11,19 @@ import type { BuildCommand } from '../../sim/commands.ts'
 
 /** Arrows around the ghost. A shaft has a handle at each end, which also slides under the finger. */
 const { game, view, followGhost, freeHeight, scrollAtEdge } = useUi()
-const { rect, floors, reachWarning } = useGhostPlace()
+const { rect, floors, reachWarning, linkNote } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
-const NOTE_WIDTH = 210
+/** Lying down, there is no height to lose. */
+const noteWidth = computed(() => (layout.isLandscape ? 280 : 240))
 /** Beyond the numbers of the floors. */
 const FIRST_ARROW_X = 46
 /** The round handles stick out of a narrow shaft. */
 const KNOB_RADIUS = 26
 const NOTE_GAP = 8
-/** Three lines of it. */
+/** Three lines of it, and two more. */
 const NOTE_HEIGHT = 68
+const MORE_LINES = 38
 const TWO_LINES = 46
 /** Beside a shaft, from its top. */
 const NOTE_TOP = 14
@@ -41,7 +43,7 @@ const note = computed(() => {
   const floorNames = current.text.split(' : ')[0]
   // « Rez-de-chaussée à étage 3 » is too long for one line.
   const place = floorNames.includes('chaussée') ? floorNames.replace(' à ', '\nà ') : floorNames
-  return { place, reason: current.canConfirm ? reachWarning.value : reason.join(' : '), answered: current.canConfirm ? answered : undefined }
+  return { place, reason: current.canConfirm ? reachWarning.value : reason.join(' : '), answered: current.canConfirm ? answered : undefined, link: linkNote.value }
 })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
@@ -52,11 +54,12 @@ const notePlace = computed(() => {
   const right = window.innerWidth - sheetWidthOf()
   const room = { left: x - 38, right: right - x - width }
   const isRight = room.right >= room.left
-  const free = { from: 38 + NOTE_WIDTH / 2, to: right - 6 - NOTE_WIDTH / 2 }
+  const free = { from: 38 + noteWidth.value / 2, to: right - 6 - noteWidth.value / 2 }
   if (!isShaft.value) {
-    const isBelow = y + height + ARROW + NOTE_HEIGHT <= freeHeight().bottom
+    const noteHeight = NOTE_HEIGHT + (note.value?.link && note.value.answered && !layout.isLandscape ? MORE_LINES : 0)
+    const isBelow = y + height + ARROW + noteHeight <= freeHeight().bottom
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
-    return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${Math.max(freeHeight().top + NOTE_HEIGHT, y - ARROW)}px`, translate: '-50% -100%' }
+    return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${Math.max(freeHeight().top + noteHeight, y - ARROW)}px`, translate: '-50% -100%' }
   }
   // On a short shaft, the label is beside the arrow; on the others, above it.
   const hasThreeLines = note.value?.answered || (note.value?.reason && note.value.place.includes('\n'))
@@ -65,7 +68,7 @@ const notePlace = computed(() => {
   const start = middle.value.x + reach
   const end = middle.value.x - reach
   const top = `${Math.max(y + NOTE_TOP, freeHeight().top + NOTE_GAP)}px`
-  const maxWidth = `${Math.min(NOTE_WIDTH, isRight ? right - NOTE_GAP - start : end - 38)}px`
+  const maxWidth = `${Math.min(noteWidth.value, isRight ? right - NOTE_GAP - start : end - 38)}px`
   return isRight ? { left: `${start}px`, top, maxWidth } : { right: `${window.innerWidth - end}px`, top, maxWidth }
 })
 
@@ -140,7 +143,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
       <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="at(middle.x, rect.y - 26)" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
       <button class="arrow" aria-label="Un étage plus bas" data-test="ghost-down" :style="at(middle.x, rect.y + rect.height + 26)" @click="nudge(0, -1)"><AppIcon name="down" :size="28" /></button>
     </template>
-    <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br />{{ note.reason }}</template><span v-else-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></span></p>
+    <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br />{{ note.reason }}</template><template v-else><span v-if="note.link" data-test="link"><br />{{ note.link }}</span><span v-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></template></span></p>
   </div>
   <p v-else-if="rect && placement?.target" class="paper note condemned" :style="{ left: `${rect.x}px`, top: `${rect.y - 40}px` }"><AppIcon name="demolish" :size="18" />À démolir</p>
 </template>
@@ -151,7 +154,7 @@ button { position: absolute; width: 44px; height: 44px; display: grid; place-ite
 .arrow { color: var(--lamp-light); filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
 .arrow:active { scale: .88; }
 .knob { border-radius: 50%; color: var(--lamp-light); touch-action: none; cursor: ns-resize; box-shadow: 0 0 0 2px var(--lamp), 0 0 0 4px var(--outline); }
-.note { position: absolute; display: flex; align-items: center; gap: var(--s-s); width: max-content; max-width: v-bind('`${NOTE_WIDTH}px`'); padding: var(--s-xs) var(--s-s); font-weight: 600; font-size: var(--t-text); line-height: var(--lh-label); font-stretch: var(--w-narrow); text-wrap: balance; white-space: pre-line; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
+.note { position: absolute; display: flex; align-items: center; gap: var(--s-s); width: max-content; max-width: v-bind('`${noteWidth}px`'); padding: var(--s-xs) var(--s-s); font-weight: 600; font-size: var(--t-text); line-height: var(--lh-label); font-stretch: var(--w-narrow); text-wrap: balance; white-space: pre-line; box-shadow: 0 0 0 1px var(--outline), var(--shadow-raised); }
 @media (max-width: 339px) { .note { font-size: var(--t-legend); font-stretch: var(--w-tight); } }
 .condemned { font-weight: 700; }
 </style>

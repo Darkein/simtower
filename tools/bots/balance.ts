@@ -153,6 +153,8 @@ function report(results: Result[], places: readonly PlaceId[]): void {
     check('careful: never poor for more than 3 days', careful.every(({ poorDays }) => poorDays <= 3), worst('poorDays'))
     check('careful: never idle for more than 1 day', careful.every(({ idleDays }) => idleDays <= 1), worst('idleDays'))
   }
+  const stackers = of('stacker')
+  if (stackers.length > 0 && careful.length > 0) check('stacker: at most 10 % earlier', delaysOf('stacker').every((delay) => delay >= -10), delaysText('stacker'))
   const hesitant = of('hesitant')
   if (hesitant.length > 0) {
     check('hesitant: third star before day 90', hesitant.every(({ starDays }) => starDays[1] < 90), hesitant.map(({ starDays }) => starDays[1] ?? 'never').join(' '))

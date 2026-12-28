@@ -19,6 +19,7 @@ function start(): void {
   if (isLeaving && !isConfirming.value) isConfirming.value = true
   else {
     settings.isStaffPayNewsRead = true
+    settings.isLinkNewsRead = true
     void game.newGame(place)
   }
 }

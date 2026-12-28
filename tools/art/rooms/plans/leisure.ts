@@ -1,7 +1,7 @@
 import {
   BRASS, COGNAC, FAIENCE, GREEN, IVORY, JADE, LINEN, OAK, OCHRE, OLIVE, PLUM, RED, STONE, TERRACOTTA, WALNUT,
 } from '../../colors.ts'
-import { standInFront, type Designs } from '../design.ts'
+import { mirrored, standInFront, type Designs } from '../design.ts'
 import {
   cashDesk, clothesRail, deckChair, gardenBench, handbag, mannequin, planter, pool, sauna, saunaGlass, shelves, tree,
 } from '../equipment.ts'
@@ -159,7 +159,7 @@ function fountainCourt(s: Scene): void {
 }
 
 export const LEISURE: Designs = {
-  spa: { lampColor: [1, 0.86, 0.62], levels: 'both', plans: [spa] },
+  spa: { lampColor: [1, 0.86, 0.62], levels: 'both', plans: [spa, mirrored(spa)] },
   shop: { lampColor: [1, 0.9, 0.7], schemes: 2, levels: 'both', plans: [clothesShop, bookshop] },
   garden: { lampColor: [1, 0.86, 0.58], levels: 'above', plans: [benchUnderTheTrees, fountainCourt] },
 }

@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { OUT_OF_REACH, STAFF_ONLY_REACH } from '../data/texts.ts'
+import { OUT_OF_REACH, STAFF_ONLY_REACH, linkText } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import { RoomFlag } from '../worker/protocol.ts'
@@ -36,11 +36,16 @@ export function useGhostPlace() {
     if (!(view.placement.value ?? hint)?.isOutOfReach) return undefined
     return shafts.some(({ kind, served }) => kind === 'service' && served[bottom]) ? STAFF_ONLY_REACH.room : OUT_OF_REACH
   })
+  /** What the room would share with its neighbours, once it can be built. */
+  const linkNote = computed(() => {
+    const { tool, hint, link } = game.ui
+    return tool?.kind === 'room' && link && !hint?.isError && !view.placement.value?.error ? linkText(tool.room, link) : undefined
+  })
   let stop = () => {}
   onMounted(() => {
     update()
     stop = view.onMove(update)
   })
   onBeforeUnmount(() => stop())
-  return { rect, floors, reachWarning }
+  return { rect, floors, reachWarning, linkNote }
 }

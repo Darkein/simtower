@@ -11,7 +11,7 @@ Demande du joueur : voir les notes et la rentabilité dans les vues, lire l'esse
 - Elle ne défile jamais (locaux, ascenseurs, escaliers) : elle prend la hauteur de ce qu'elle dit. Un doigt posé n'importe où dessus la tire ou la ferme.
 - Trois rangées pour un local : des chiffres (note, bénéfice d'hier, humeur, moral de l'équipe ; file, attente et reçus au hall ; présents et trajets pour l'entretien et la technique), une seule information (le premier problème, sinon la principale gêne, le principal manque ou le principal plaisir), une seule action (prestataire, « Voir le personnel », prix ou taille de l'équipe).
 - Le prestataire n'y est proposé pour une petite panne que si personne ne vient. Sinon il reste dans « Détails », avec le reste.
-- Locaux reliés : « Même prix pour les 3 cafés reliés. » sous les trois boutons.
+- Locaux reliés : rien ici, « Même prix pour les 3 cafés reliés. » est dans « Détails » (changé par RETOURS-7.md).
 - Barre du bas gardée, choix du joueur : pause, problème suivant et « Fermer » restent sous le pouce.
 
 ## 3. Des indices, jamais la solution

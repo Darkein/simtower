@@ -24,10 +24,12 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
-const { spec, name, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
-const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
+const { spec, name, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
+const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
+/** The warning is at the end of the unfolded sheet. */
+watch(isUnfolded, () => (isConfirming.value = false))
 const isNoisy = computed(() => detail.factors.some(({ cause }) => cause === 'noise'))
 function showNoise(): void {
   game.openPanel('views')
@@ -37,7 +39,7 @@ function showNoise(): void {
 
 <template>
   <BottomSheet v-model:unfolded="isUnfolded" is-still :label="`${name}, ${floorName(detail.floor).toLowerCase()}`" @close="game.select(undefined)">
-    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
+    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :tag="tag" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
     <div class="stack">
       <template v-if="isUnfolded">
         <p class="second"><FineText :text="about" /></p>
@@ -53,6 +55,7 @@ function showNoise(): void {
         <DemolishRow v-if="refund !== undefined && !isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />
       </template>
       <RoomGlance v-else :detail="detail" />
+      <p v-if="warning" class="loss warning" role="alert" data-test="cut-off">{{ warning }}</p>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>
       <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(refund)}`" /></button></DecisionFoot>
@@ -64,4 +67,5 @@ function showNoise(): void {
 .stack { display: grid; gap: var(--s-s); }
 .unfolded .stack { gap: var(--s-m); }
 .link { justify-self: start; }
+.warning { font-weight: 600; line-height: var(--lh-label); }
 </style>

@@ -13,7 +13,7 @@ import FineText from '../parts/FineText.vue'
 /** The estimate beside the ghost: what, where, how much, or why it is refused. */
 const { game, view, freeWidth } = useUi()
 const status = useStatus()
-const { rect, floors, reachWarning } = useGhostPlace()
+const { rect, floors, reachWarning, linkNote } = useGhostPlace()
 const WIDTH = 264
 const GAP = 14
 /** Width of the numbers at the left edge of the screen. */
@@ -59,6 +59,7 @@ const position = computed(() => {
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
       <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ reachWarning }}</p>
+      <p v-if="linkNote" class="link" data-test="link">{{ linkNote }}</p>
       <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
     </template>
   </div>

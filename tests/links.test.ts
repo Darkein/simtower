@@ -1,9 +1,9 @@
 import { describe, expect, it, test } from 'vitest'
 import type { Price } from '../src/data/balance.ts'
 import { MAX_LINKED_ROOMS, ROOMS, type RoomType } from '../src/data/catalog.ts'
-import { linkedPriceText } from '../src/data/texts.ts'
+import { linkText, linkedPriceText } from '../src/data/texts.ts'
 import type { Room } from '../src/sim/building.ts'
-import { adoptPrice, linkedRooms } from '../src/sim/links.ts'
+import { adoptPrice, blocksOf } from '../src/sim/links.ts'
 import { Rng } from '../src/sim/rng.ts'
 import type { Simulation } from '../src/sim/simulation.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
@@ -22,7 +22,7 @@ class Row {
 
   /** Places of the rooms of each group. */
   get groups(): number[][] {
-    return [...new Set(linkedRooms(this.rooms).values())].map((group) => group.map(({ type, x }) => x / ROOMS[type].width))
+    return [...new Set([...blocksOf(this.rooms).values()].flat())].map((group) => group.map(({ type, x }) => x / ROOMS[type].width))
   }
 }
 
@@ -41,7 +41,7 @@ test('three neighbours at most are linked, the oldest first', () => {
 
 test('only touching rooms of the same type, floor and price are linked', () => {
   const row = rowOf(0, 2)
-  row.build(1, 'cafe', 6)
+  row.build(1, 'cafe', 8)
   expect(row.groups).toEqual([[0], [2], [1]])
   row.build(0, 'hotelRoom', 7)
   row.build(1, 'hotelRoom', 7)
@@ -99,7 +99,7 @@ test('in random rows, a construction never breaks a group', () => {
       if (!there) row.build(place)
       else if (rng.between(0, 1) === 0) there.isDemolished = true
       else there.price = prices[rng.between(0, 2)]
-      const groups = new Set(linkedRooms(row.rooms).values())
+      const groups = new Set([...blocksOf(row.rooms).values()].flat())
       for (const group of groups) {
         expect(group.length).toBeLessThanOrEqual(MAX_LINKED_ROOMS)
         group.slice(1).forEach((each, index) => expect([each.x, each.price]).toEqual([group[index].x + ROOMS.cafe.width, group[0].price]))
@@ -165,4 +165,10 @@ describe('in the game', () => {
 test('the price of a group is told in French', () => {
   expect(linkedPriceText('cafe', 2)).toBe('Même prix pour les 3\u00a0cafés reliés.')
   expect(linkedPriceText('shop', 1)).toBe('Même prix pour les 2\u00a0boutiques reliées.')
+})
+
+test('the preview says where the neighbour is, and only a price that is not the usual one', () => {
+  expect(linkText('cafe', { side: 'below', price: 'high' })).toBe('Relié au café du dessous, prix\u00a0élevé')
+  expect(linkText('shop', { side: 'beside', price: 'low' })).toBe('Reliée à la boutique d’à côté, prix\u00a0bas')
+  expect(linkText('janitor', { side: 'above', price: 'normal' })).toBe('Relié au local d’entretien du dessus')
 })

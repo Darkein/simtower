@@ -2,7 +2,7 @@ import { Container, Sprite } from 'pixi.js'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
-import { TINTED_OVERLAYS, MAX_CARS_PER_SHAFT, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
+import { MAX_CARS_PER_SHAFT, RoomFlag, TINTED_OVERLAYS, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
@@ -88,7 +88,7 @@ export class TowerView {
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
       this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.floorNumbers.inShafts.container, this.cars.container,
-      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.structure.greenhouseLamps.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
       this.planes[1].container, this.planes[2].container,
       this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
     )
@@ -126,6 +126,7 @@ export class TowerView {
     if (!this.view) return
     this.status = status
     this.roomsView.showStatus(status)
+    this.structure.showLamps(this.view, (room) => this.roomsView.hasFlag(room, RoomFlag.Closed | RoomFlag.Unreachable))
     this.crowd.showStatus(status)
     const found = findProblems({ status, view: this.view, rooms: this.rooms, snapshot: current, queues: this.crowd.queues(), before: this.problems })
     this.problems = found.filter(({ isInHand }) => !isInHand)

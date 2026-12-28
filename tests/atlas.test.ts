@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
+import { LINKED_ROOMS, ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 import { JOBS, TEAMS } from '../src/data/staff.ts'
+import { INNER_STAIRS_STYLES } from '../src/render/atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
 import { POSTURES } from '../tools/art/people/postures.ts'
 
@@ -93,6 +94,33 @@ describe('atlas', () => {
       const isPartition = name.includes('partition')
       expect(offsetX + w, name).toBe(isPartition ? 6 : STAIRS.width * CELL_PX)
       expect(offsetY + h, name).toBeLessThanOrEqual(isPartition ? ROOM_PX : 2 * LEVEL_PX)
+    }
+  })
+
+  it('has stairs with their own rail for each style of linked rooms, and a greenhouse for two gardens', () => {
+    const boxes: [name: string, width: number][] = [...INNER_STAIRS_STYLES.flatMap((style) => [`stairs.inner.${style}`, `stairs.inner.${style}.rail`]).map((name): [string, number] => [name, STAIRS.width]), ['greenhouse', roomSpec('garden').width]]
+    for (const [name, width] of boxes) {
+      for (const { w, h, offsetX, offsetY } of [atlas.parts[`${name}.day`], atlas.parts[`${name}.night`]]) {
+        expect(offsetX + w, name).toBeLessThanOrEqual(width * CELL_PX)
+        expect(offsetY + h, name).toBeLessThanOrEqual(LEVEL_PX + ROOM_PX)
+      }
+    }
+  })
+
+  it('has two ways at least to furnish the rooms that can be linked', () => {
+    for (const type of LINKED_ROOMS) {
+      for (const isBasement of [false, true]) {
+        const plans = new Set(atlas.rooms.filter((room) => room.type === type && room.isBasement === isBasement).map(({ plan }) => plan))
+        expect(plans.size, type).not.toBe(1)
+      }
+    }
+  })
+
+  it('moves the places and the light along with the furniture when a plan is the mirror of another', () => {
+    for (const type of ['spa', 'skyBar', 'breakRoom'] as const) {
+      const [first, second] = [0, 1].map((plan) => atlas.rooms.find((room) => room.type === type && room.plan === plan)!)
+      expect(second.spots).toEqual(first.spots.map((spot) => ({ ...spot, x: first.width - spot.x, facing: -spot.facing })))
+      expect(second.light, type).toEqual(first.light.toReversed())
     }
   })
 

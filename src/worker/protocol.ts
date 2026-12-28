@@ -9,6 +9,7 @@ import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.
 import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
 import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
+import type { InnerStairs } from '../sim/links.ts'
 import type { GuideView } from '../sim/guide.ts'
 import type { MoodFactor } from '../sim/moods.ts'
 import type { Simulation } from '../sim/simulation.ts'
@@ -58,6 +59,7 @@ export interface RoomView {
   type: RoomType
   x: number
   level: number
+  price: Price
   /** No wall between it and the room on its left. */
   isOpenLeft: boolean
 }
@@ -77,6 +79,10 @@ export interface BuildingView {
   size: WorldSize
   rooms: RoomView[]
   stairs: (Stairs & { id: number })[]
+  /** Those that come with two linked floors. They are part of their rooms: nobody selects them. */
+  innerStairs: InnerStairs[]
+  /** Gardens linked to the one right above them. */
+  greenhouses: { x: number; bottom: number }[]
   shafts: ShaftView[]
   slabs: { start: number; end: number }[]
 }
@@ -181,7 +187,7 @@ export interface RoomDetail {
   type: RoomType
   floor: number
   price: Price
-  /** How many others share its price, without a wall between them. 0 when alone. */
+  /** How many others are linked to it, on one or two floors. 0 when alone. */
   linkedRooms: number
   isReachable: boolean
   closedMinutes: number

@@ -131,12 +131,8 @@ for (const [screen, size] of Object.entries(SCREENS)) {
   await part('sheet').waitFor()
   await settle()
   assert.equal(await chosenPrice(), 'choose-high', 'it takes the price of its neighbour')
+  if (isTouch) await pressPart('fold')
   assert.match(await part('linked-price').innerText(), /^Même prix pour les 2\scafés reliés\.$/)
-  const isInSight = await part('linked-price').evaluate((line) => {
-    const { x, bottom } = line.getBoundingClientRect()
-    return line.contains(document.elementFromPoint(x + 2, bottom - 2))
-  })
-  assert.ok(isInSight, 'without unfolding nor scrolling the sheet')
   await capture('linked-price')
   await pressPart('choose-low')
   await page.evaluate((id) => window.testApi.game.select({ kind: 'room', id }), first)

@@ -269,3 +269,22 @@ Limites connues :
 
 - Les autres joueurs simulés n'ont pas été rejoués.
 - Sur la machine d'essai, sans carte graphique, `touch.ts` et la partie téléphone de `stairs.ts` échouent, avec ou sans ces changements.
+
+## Septièmes retours, première livraison : locaux reliés sur deux étages (28 décembre 2026)
+
+Règles dans [RETOURS-7.md](RETOURS-7.md), décisions dans [DECISIONS.md](DECISIONS.md). Socle, puis dessin, interface et équilibre en parallèle, puis quatre relectures (simulation, interface, affichage, parties au hasard) et une contre-vérification de chaque défaut.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 463 réussis |
+| Parties dans Chrome | 12 essais sur 13 réussis. `touch.ts` échoue sur cette machine lente, comme avant ces changements : l'appui simulé dépasse la demi-seconde du jeu |
+| Textes, 9 tailles d'écran | Une phrase d'aide trop longue sur ordinateur, raccourcie puis remesurée ; rien d'autre |
+| Équilibrage, 27 parties par ligne | Joueur appliqué : fin au jour 147,4 en moyenne (132 à 154), contre 147,8 sans les locaux reliés. Style fondé sur les escaliers intérieurs : 146,4 (132 à 160) |
+| Tours au hasard, environ 870 | Aucun plantage, aucun accès perdu, l'aperçu dit toujours vrai |
+| Anciennes parties | S'ouvrent toutes, aucune pièce ne perd son accès |
+
+Limites connues :
+
+- Dans une tour de plus de 800 bureaux empilés, un jour simulé peut coûter jusqu'à deux fois plus.
+- À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique.
+- Aucun essai sur un vrai téléphone.

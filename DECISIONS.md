@@ -244,3 +244,17 @@
 | Note du vieux grand projet dans les tests | Seuil de 3,9 au lieu de 4 | Selon le tirage, elle descendait déjà à 3,94 avant ce changement |
 | Fiche repliée sans défilement | Hauteur selon le contenu, trois rangées ; barre du bas gardée | Demande du joueur : le défilement gênait, et retirer la barre aurait éloigné pause et problème suivant du pouce |
 | Cordon de la plaque d'étage, téléphone | Part du bord de la fiche | Il dépassait sur la tour |
+
+## Retours 7 : locaux reliés sur deux étages (règles dans RETOURS-7.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Locaux reliés | 15 types, sur le côté et en hauteur, 3 par étage et 2 étages au plus. Remplace la décision « à l'horizontale seulement » | Choix du joueur. L'escalier intérieur est un vrai trajet : l'image ne ment plus |
+| Escalier intérieur | Déduit des locaux et des volées, jamais enregistré | Les anciennes parties s'ouvrent sans conversion |
+| Volée payante à la même place | L'escalier intérieur s'écarte ; refus seulement s'il n'a plus aucune place | Refuser chaque fois aurait condamné des façades entières |
+| Trajets | Deux réseaux, public et personnel ; les trajets identiques ne comptent qu'une fois | Les escaliers du personnel ne servent qu'à lui ; les volées parallèles cachaient parfois le bon ascenseur |
+| Équilibre | Blocs de 6 locaux gardés | 27 parties appliquées et 27 fondées sur les escaliers intérieurs : fin aux jours 147,4 et 146,4 en moyenne, contre 147,8 sans locaux reliés |
+| Pose | Un local pointé à une case d'une place qui le relie s'y range | L'alignement exact était difficile à viser. À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique |
+| Prix | Second appui seulement si des pièces ne seraient plus desservies | Une confirmation à chaque prix gênerait |
+| Fiche d'un local | Plus de message sur l'équipe attendue ni sur les locaux reliés dans la fiche courte. À la place, « Ouvert » ou « Fermé » au début de la ligne sous le nom (jamais dans le titre, qu'elle allongeait), et les heures d'ouverture dans la description | Demande du joueur : ces messages n'apportaient rien |
+| Serre | Ses petites lampes s'éteignent dès qu'un des deux jardins est fermé ou inaccessible | Relecture : elles brillaient dans un jardin noir |

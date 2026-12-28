@@ -23,6 +23,23 @@ test.each(VOCATIONS)('a careful %s player reaches 3 stars, without a strike', (v
   expect(countOf('wagesUnpaid', periods)).toBe(0)
 })
 
+test('a stacker starts without any elevator, then has them skip the floors that the stairs of the blocks serve', () => {
+  let hasStartedOnFoot = false
+  let skippedFloors = 0
+  const { simulation: { world }, starDays, periods } = playGame({
+    seed: 1, place: 'sea', vocation: 'culture', style: 'stacker', lastDay: 60,
+    onHour: ({ world: { building, star } }) => {
+      hasStartedOnFoot ||= star === 2 && building.shafts.length === 0
+      skippedFloors = Math.max(skippedFloors, ...building.shafts.map(({ skippedLevels }) => skippedLevels.length))
+    },
+  })
+  expect(hasStartedOnFoot).toBe(true)
+  expect(skippedFloors).toBeGreaterThan(2)
+  expect(starDays[1]).toBeGreaterThan(25)
+  expect(world.stats.strandedTrips).toBeLessThan(20)
+  expect(countOf('strike', periods)).toBe(0)
+})
+
 test('low pay for everybody brings a strike, even with break rooms', () => {
   const { simulation: { world }, periods } = play('stingy', 'business', 1, 75)
   expect(world.building.activeRooms('breakRoom').length).toBeGreaterThan(0)

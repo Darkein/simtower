@@ -23,9 +23,11 @@ import SheetHead from './SheetHead.vue'
 const { detail } = defineProps<{ detail: ShaftDetail }>()
 const { game } = useUi()
 const { isForStaff, name, span, waiting, slots, busiest, demolitionRefund, setPriority } = useShaft(() => detail)
-const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
+const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
+/** The warning is at the end of the unfolded sheet. */
+watch(isUnfolded, () => (isConfirming.value = false))
 /** Short, a breakdown leaves no room for the rest. */
 const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
 </script>
@@ -55,6 +57,7 @@ const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
         <ShaftFloors :detail="detail" />
         <DemolishRow v-if="!isConfirming" :refund="demolitionRefund" :is-confirming="false" @demolish="demolish" />
       </template>
+      <p v-if="warning" class="loss warning" role="alert" data-test="cut-off">{{ warning }}</p>
     </div>
     <template v-if="isConfirming" #foot>
       <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(demolitionRefund)}`" /></button></DecisionFoot>
@@ -95,4 +98,5 @@ li:not(.loss) .slot { color: var(--second); }
   .unit { font-stretch: var(--w-tight); }
   .priorities label { grid-template-columns: 1fr; }
 }
+.warning { font-weight: 600; line-height: var(--lh-label); }
 </style>

@@ -138,9 +138,9 @@ export const ROOMS_TO_OPEN: [RoomType, Partial<RoomDetail>][] = [
   ['headquarters', {}], ['hotelRoom', { audience: 'tourist', occupants: 2, floor: 79 }], ['familyRoom', { audience: 'family', occupants: 4, floor: 79 }], ['hostel', { audience: 'student', occupants: 10, floor: 79 }], ['conference', {}],
   ['theater', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 200, wear: 72 }], ['restaurant', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server', isOnStrike: true }), ...FULL, usualSeats: 200, seats: 0, linkedRooms: 2 }],
   ['cafe', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server' }), mood: 84, factors: [{ cause: 'shortTrips', points: 8 }], missing: ['highRoom', 'workspace', 'skyBar'], seats: 18, usualSeats: 18, takenSeats: 12, profitYesterday: 1_540, price: 'normal' }],
-  ['janitor', crewOf({})], ['technical', crewOf({ job: 'technician' })],
+  ['janitor', crewOf({})], ['technical', { ...crewOf({ job: 'technician' }), linkedRooms: 5 }], ['library', { ...FULL, linkedRooms: 5 }], ['skyBar', FULL],
   ['apartment', { wear: 72, breakdown: { kind: 'tap', repair: 'nobody', contractor: CONTRACTOR } }], ['studio', { wear: 12, breakdown: { kind: 'heating', repair: 'coming', contractor: CALLED } }],
-  ['security', crewOf({ job: 'guard', limits: undefined, isAwaited: true })], ['breakRoom', WITHOUT_TENANTS],
+  ['security', crewOf({ job: 'guard', limits: undefined, isAwaited: true })], ['breakRoom', { ...WITHOUT_TENANTS, linkedRooms: 5 }],
   ['hall', { ...WITHOUT_TENANTS, floor: 15 }], ['palace', { ...WITHOUT_TENANTS, floor: 76 }],
 ]
 export const LONG_SHAFT: Partial<ShaftDetail> = { wear: 72, slotWait: [12.4, 10.2, 15.7, 0.3], boardings: 1234, busiestFloor: 14, busiestWait: 15.7, waiting: 123, priorities: ['balanced', 'up', 'down', 'balanced'] }

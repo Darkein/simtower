@@ -33,6 +33,8 @@ const MARGIN_PX = 40
 const CATCH_UP_PX_PER_TICK = 200
 /** Further than this, people appear at their place instead of walking there. */
 const LONGEST_WALK_PX = 420
+/** The places kept in 32 bits are this close to the exact ones. */
+const ROUNDING_PX = 0.01
 /** Its people count as standing on its lowest floor, wherever they are drawn. */
 const TALLEST_ROOM_LEVELS = 3
 const ACTIVITY_MS = 24_000
@@ -763,7 +765,8 @@ export class Crowd {
   private moveTowards(person: number, x: number, step: number): number {
     const shown = this.shownX[person]
     const distance = x - shown
-    if (Number.isNaN(shown) || Math.abs(distance) <= step || Math.abs(distance) > LONGEST_WALK_PX) {
+    // What is kept is rounded: a third of a flight is never reached exactly, and in pause somebody would turn round.
+    if (Number.isNaN(shown) || Math.abs(distance) <= Math.max(step, ROUNDING_PX) || Math.abs(distance) > LONGEST_WALK_PX) {
       this.shownX[person] = x
       return Math.abs(distance) > 0.5 && Math.abs(distance) <= step ? Math.sign(distance) : 0
     }

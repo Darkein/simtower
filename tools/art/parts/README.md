@@ -12,6 +12,9 @@
 | `shaft.standard.top`, `shaft.express.top`, `shaft.service.top` (all) | 64 or 128 × 64 | Machinery, in the level above the highest one |
 | `car.standard`, `car.express`, `car.service`, and `.empty`, `.broken` | 64 or 128 × 64 | `service`: the goods cabin of the staff. The floor of the car is at row 60. People stand in front of the picture |
 | `stairs` (all), `stairs.rail` | 64 × 128 | One open flight over two floors, without wall or slab, laid over the rooms and the people in them. It goes up to the right: mirror it, with its rail, on every other level. The rail goes over the people who climb |
+| `stairs.inner.wood`, `.glass`, `.concrete`, and their `.rail` | 64 × 128 | The flight that comes with two linked floors, laid and mirrored like `stairs`. Solid steps and no red rail: it is not one that the player buys. `innerStairsStyle` in `src/render/atlas/parts.ts` tells which rooms have which |
+| `greenhouse` | 192 × 128 | Two gardens linked one above the other: posts, glass and climbing plants over both and over the slab between, behind the people |
+| `greenhouse.lamps` (night only) | 192 × 128 | Its small lamps, laid over it when both gardens are open |
 | `partition` (all) | 6 × 58 | Wall between two rooms that are not linked, laid over the line where they meet, behind the people |
 | `hall.number.0`, `.15` ... `.75` | box of the hall | Laid over a `hall` room at the same place: its board is painted empty |
 | `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |
@@ -23,5 +26,5 @@
 - `isBasement`: painted without window, for floors below ground. Rooms that can stand anywhere have both kinds.
 - `scheme`: hotel decor (4; 2 for `familyRoom`), wallpaper (5), look of a `hostel` (2), and for `hall` the place: 0 city, 1 sea, 2 mountain. `hall` plan 0 is for the 15th floor and above, without reception, plan 1 for the ground floor. There, keep the floor free from x 168 to 264: the queue of the reception stands there.
 - To fade between lit and unlit, or between day and night, put the picture that goes away on top and fade only that one: the holes of an unlit room are always inside those of the lit one.
-- `café` and `parking` have letters: do not mirror them. Every other room can be mirrored, with its spots.
+- `café` and `parking` have letters: do not mirror them. Every other room can be mirrored, with its spots: `mirrored` in `tools/art/rooms/design.ts` and in `tools/art/people/spots.ts` make the second plan of `spa`, `skyBar` and `breakRoom`.
 - Spots whose name starts with `staff` are for the team of the room, the most telling one first. In `janitor`, `technical` and `breakRoom` the staff takes ordinary spots. Those that start with `picket`, in the hall of the ground floor, are for a strike. Those that start with `child` are for children. Plane 0 is behind counters and tables, 2 in front of everything.
