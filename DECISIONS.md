@@ -264,3 +264,4 @@
 | Durée de partie | Robot appliqué qui compte les salaires : fin au jour 147 en moyenne, de 133 à 161 | 27 parties ; inchangée par les trois locaux |
 | Note du duplex | Partagée avec les appartements, « Résidence » | Seul, chacun mettait des semaines à quitter sa note de départ |
 | « La partie continue dans un autre onglet » | Le jeu retient la plus récente de ses propres sauvegardes | Une sauvegarde faite pendant qu'une nouvelle partie démarrait passait pour celle d'un autre onglet |
+| « Voir » sur une demande | Le local ou l'ascenseur concerné est encadré 4 s ; tout l'étage pour une coupure de courant, un tapage ou une opportunité sans visiteurs | Demande du joueur : la vue se déplaçait sans dire de quel local il s'agissait |

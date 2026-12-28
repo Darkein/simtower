@@ -13,7 +13,7 @@ import { drawPlan, layoutPlan } from './plan.ts'
 import type { TowerProblem } from './problems.ts'
 import type { TowerView } from './towerView.ts'
 import {
-  PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type PlanLayout, type Problem, type ProblemGroup, type ScreenRect, type ViewApi,
+  PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type Place, type PlanLayout, type Problem, type ProblemGroup, type ScreenRect, type ViewApi,
 } from './viewApi.ts'
 
 /** Directions and distances of the problems follow the view at this pace. */
@@ -229,6 +229,11 @@ export class View implements ViewApi {
   glow(target: Target): void {
     const area = this.tower?.areaOf(target)
     if (area) this.tower?.marks.startGlow(area, performance.now())
+  }
+
+  pointAt(place: Place): void {
+    const area = place.kind === 'floor' ? this.tower?.areaOfFloor(place.level) : this.tower?.areaOf(place)
+    if (area) this.tower?.marks.startGlow(area, performance.now(), true)
   }
 
   get hasOwnFarLabels(): boolean {
