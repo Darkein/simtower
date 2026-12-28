@@ -257,6 +257,8 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
     await select(kind, id)
     await show(name)
     if (!isPhone) return
+    const hidden = await page.evaluate(() => [...document.querySelectorAll('.body.still')].map(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight))
+    if (hidden.length !== 1 || hidden[0] > 0) throw new Error(`${name}: the folded sheet hides ${hidden} px`)
     await press('fold')
     await show(`${name}-unfolded`)
   }

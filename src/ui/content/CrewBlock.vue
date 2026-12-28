@@ -5,7 +5,7 @@ import DigitText from '../parts/DigitText.vue'
 import FineText from '../parts/FineText.vue'
 import { useCrew, useStaff } from '../staff.ts'
 
-/** The team of a room: its size, who is there, what it changes. `isShort` keeps the size and the present shift. */
+/** The team of a room: its size, who is there, what it changes. `isShort` keeps the size. */
 const { detail, isShort } = defineProps<{ detail: RoomDetail; isShort?: boolean }>()
 const { setTeam, open } = useStaff()
 const { word, count, shifts, vacancy, effect, pay, lock, morale } = useCrew(() => detail)
@@ -23,11 +23,11 @@ const { word, count, shifts, vacancy, effect, pay, lock, morale } = useCrew(() =
       <b v-else>{{ count }}</b>
     </div>
     <p v-if="lock" class="second lock" data-test="team-lock"><FineText :text="lock" /></p>
-    <ul>
-      <template v-for="{ hours, people, isNow } in shifts" :key="hours"><li v-if="!isShort || isNow" :class="{ second: !isNow }"><span class="hours">{{ hours }}</span><span>{{ people }}</span></li></template>
+    <ul v-if="!isShort">
+      <li v-for="{ hours, people, isNow } in shifts" :key="hours" :class="{ second: !isNow }"><span class="hours">{{ hours }}</span><span>{{ people }}</span></li>
     </ul>
-    <p v-if="morale" class="morale" data-test="crew-morale"><span>Moral</span><span :class="{ loss: morale.isAngry }">{{ morale.word }}, {{ morale.value }}</span></p>
-    <p v-if="vacancy" class="loss vacancy" data-test="vacancy">{{ vacancy }}</p>
+    <p v-if="morale && !isShort" class="morale" data-test="crew-morale"><span>Moral</span><span :class="{ loss: morale.isAngry }">{{ morale.word }}, {{ morale.value }}</span></p>
+    <p v-if="vacancy && !isShort" class="loss vacancy" data-test="vacancy">{{ vacancy }}</p>
     <template v-if="!isShort">
       <p v-if="effect" class="effect" data-test="crew-effect">{{ effect }}</p>
       <button class="button link" data-test="crew-staff" @click="open"><span>{{ pay }}</span><AppIcon name="right" :size="18" /></button>

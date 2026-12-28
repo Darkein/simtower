@@ -21,7 +21,7 @@ const refund = refundFor(STAIRS.cost)
 </script>
 
 <template>
-  <BottomSheet :label="STAIRS_TEXTS.name" size="short" @close="game.select(undefined)">
+  <BottomSheet :label="STAIRS_TEXTS.name" size="short" is-still @close="game.select(undefined)">
     <template #head><SheetHead :title="STAIRS_TEXTS.name" :subtitle="`${floorName(bottom)} à ${floorName(bottom + 1).toLowerCase()}`" icon="stairs" /></template>
     <p class="about">{{ STAIRS_TEXTS.about }}</p>
     <p class="about second">{{ STAIRS_TEXTS.tip }}</p>

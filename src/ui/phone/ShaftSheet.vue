@@ -31,7 +31,7 @@ const isOnlyBroken = computed(() => !isUnfolded.value && detail.brokenCars > 0)
 </script>
 
 <template>
-  <BottomSheet v-model:unfolded="isUnfolded" :label="name" @close="game.select(undefined)">
+  <BottomSheet v-model:unfolded="isUnfolded" is-still :label="name" @close="game.select(undefined)">
     <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="`${span} ${detail.waiting === 0 ? waiting : `${detail.waiting}\u00a0en attente.`}`" icon="move" can-fold /></template>
     <div class="stack">
       <ShaftIncident :detail="detail" :is-short="!isUnfolded" />

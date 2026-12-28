@@ -263,5 +263,9 @@ Demandes et règles dans [RETOURS-6.md](RETOURS-6.md), décisions dans [DECISION
 |---|---|
 | Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
 | Équilibrage, 36 parties (appliqué et payeur, 2 tirages) | Tous les critères tenus, avant comme après |
+| Fiche repliée du téléphone, 6 tailles d'écran | Rien de caché, dans tous les locaux et ascenseurs essayés |
 
-Limite connue : les autres joueurs simulés n'ont pas été rejoués.
+Limites connues :
+
+- Les autres joueurs simulés n'ont pas été rejoués.
+- Sur la machine d'essai, sans carte graphique, `touch.ts` et la partie téléphone de `stairs.ts` échouent, avec ou sans ces changements.
