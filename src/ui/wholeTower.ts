@@ -46,6 +46,11 @@ export function useWholeTower() {
       isShownForRequests.value = !view.isWholeTower.value
       if (isShownForRequests.value) show()
     },
+    /** From its notice to a request: the view stays where it is. */
+    openRequest(id: number) {
+      game.openRequest(id)
+      settings.isRequestBoardOpen = true
+    },
     /** From a request to its place: the board stays open beside the tower. */
     showPlace(x: number, level: number) {
       isShownForRequests.value = false

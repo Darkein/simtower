@@ -67,7 +67,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
         <DecisionStrip v-if="starMoment === undefined" />
         <div v-show="starMoment === undefined" class="low" :class="{ raised: canChoosePolicy || canTakeLoan, whole: isWhole }">
           <NoticeList class="wide" :notices="game.ui.toasts" />
-          <ArrivalNotice class="wide arrival-place" @show="game.openPanel('requests')" />
+          <ArrivalNotice class="wide arrival-place" @show="(id) => game.openRequest(id)" />
           <template v-if="!isWhole"><UndoButton class="undo" /><PlanButton class="plan" /></template>
           <GameStrip class="wide" />
           <div v-if="!isWhole" v-cover="'bottom'" class="wide guide-place"><GuideCard is-compact /></div>
@@ -90,7 +90,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
     </template>
     <div v-if="!isAtRest || panel === 'views'" class="high" :class="{ calm: view.problems.value.length === 0 }">
       <p v-if="reminder && isCardHidden" v-cover="'top'" class="leather reminder" role="status" data-test="reminder"><FineText :text="reminder.text" /><b v-if="reminder.progress">{{ reminder.progress }}</b></p>
-      <ArrivalNotice class="arrival-place" @show="game.openPanel('requests')" />
+      <ArrivalNotice class="arrival-place" @show="(id) => game.openRequest(id)" />
       <NoticeList :notices="game.ui.toasts" />
     </div>
     <PhoneOpening v-if="dialog === 'finished'" />

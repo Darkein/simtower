@@ -318,23 +318,27 @@ async function visitPulledLift({ page, show, clear, select, waitForView }: Stage
   await clear()
 }
 
-async function visitPanels({ page, isPhone, show, has, press, reveal, fake, clear, openPanel }: Stage, { poor }: Trouble): Promise<void> {
+async function visitPanels({ page, show, has, press, reveal, fake, announce, clear, openPanel }: Stage, { poor }: Trouble): Promise<void> {
   await fake(poor)
   await openPanel('requests')
+  await announce([...INCIDENTS, ...WISHES].map(({ id }) => id))
   const canFold = await has('fold')
   await show('requests', canFold)
   if (canFold) {
     await press('fold')
     await show('requests-unfolded')
   }
-  for (const { id, template } of isPhone ? [...INCIDENTS, ...WISHES] : []) {
+  await press('toggle-past')
+  await reveal('past-requests')
+  await show('requests-past')
+  for (const { id, template } of [...INCIDENTS, ...WISHES]) {
     await press(`request-${id}`)
     await reveal(`request-${id}`)
     await show(`request-${template}`, true)
   }
   await fake({ ...RICH, requests: REPAIRS })
   await show('requests-technician')
-  for (const { id, repair } of isPhone ? REPAIRS : []) {
+  for (const { id, repair } of REPAIRS) {
     await press(`request-${id}`)
     await reveal(`request-${id}`)
     await show(`request-technician-${repair}`, true)

@@ -1,19 +1,22 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ROOMS } from '../../data/catalog.ts'
+import FoldedTicket from '../content/FoldedTicket.vue'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
 import StaffPanel from '../content/StaffPanel.vue'
 import { useUi } from '../context.ts'
 import PastRequests from '../guide/PastRequests.vue'
+import { useRequestList } from '../requestList.ts'
 import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
 import RegisterTabs from './RegisterTabs.vue'
 
-/** Requests and reviews, in one or two columns, or the staff. */
-const { chosen, isWide } = defineProps<{ chosen: number | undefined; isWide: boolean }>()
+/** Requests, reviews in one or two columns, or the staff. */
+const { isWide } = defineProps<{ isWide: boolean }>()
 const emit = defineEmits<{ showRequest: [card: RequestCard] }>()
 const { game, view, lookAt, vCover } = useUi()
 const { cards, reviews, answer } = useRequests()
+const { opened, unfold } = useRequestList()
 const inColumns = <Item>(items: Item[]) => !isWide ? [items] : [items.filter((_, index) => index % 2 === 0), items.filter((_, index) => index % 2 === 1)].filter((column) => column.length > 0)
 
 const chosenReview = ref<string>()
@@ -31,10 +34,11 @@ function showRoom({ room, key }: ReviewCard): void {
 <template>
   <aside v-cover="'right'" class="register" :class="{ wide: isWide }" aria-label="Demandes, avis et personnel" data-test="register">
     <RegisterTabs />
-    <div v-if="game.ui.panel === 'requests'" class="columns scrolls" role="tabpanel">
-      <div v-for="(column, index) in inColumns(cards)" :key="index">
-        <RequestTicket v-for="card in column" :key="card.id" :card="card" :is-chosen="card.id === chosen" @answer="(accept) => answer(card.id, accept)" @show="emit('showRequest', card)" />
-      </div>
+    <div v-if="game.ui.panel === 'requests'" class="tickets scrolls" role="tabpanel">
+      <template v-for="card in cards" :key="card.id">
+        <RequestTicket v-if="card.id === opened" :card="card" @answer="(accept) => answer(card.id, accept)" @show="emit('showRequest', card)" />
+        <FoldedTicket v-else :card="card" @click="unfold($event, card.id)" />
+      </template>
       <p v-if="cards.length === 0" class="paper empty">Rien pour le moment.</p>
       <PastRequests />
     </div>
@@ -51,11 +55,10 @@ function showRoom({ room, key }: ReviewCard): void {
 
 <style scoped>
 .register { position: absolute; right: var(--plan-area); top: var(--below-bar); z-index: 2; width: var(--panel); max-height: var(--panel-height); display: flex; flex-direction: column; gap: var(--s-s); }
-:is(.columns, .staff) { min-height: 0; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); align-items: start; }
-.wide .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.columns > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-m); }
-.empty { grid-column: 1 / -1; padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }
+:is(.tickets, .staff) { min-height: 0; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
+/* Without the height of its rows, a full list would press the tickets one over the other instead of scrolling. */
+.tickets { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: var(--s-s); align-items: start; }
+.empty { padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }
 .reviews { min-height: 0; padding: var(--s-m) var(--s-l) var(--s-s); }
 .halves { display: grid; margin-top: var(--s-s); }
 .wide .halves { grid-template-columns: 1fr 1fr; gap: var(--s-xl); }

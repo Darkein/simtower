@@ -33,8 +33,8 @@ import { isRegisterOpen } from './register.ts'
 
 useShortcuts()
 const { game, view, vCover } = useUi()
-const { showPlace, toggleRequests, closeRequests } = useWholeTower()
-const { cards, reviews, readNewRequests } = useRequests()
+const { showPlace, openRequest, closeRequests } = useWholeTower()
+const { reviews } = useRequests()
 const { canChoosePolicy, canTakeLoan } = useOffers()
 const isBoardOpen = computed(() => isRegisterOpen(game.ui.panel))
 /** The board takes the place of the sheet. */
@@ -51,14 +51,9 @@ const planArea = computed(() => (settings.isPlanOpen ? PLAN.width + EDGE : EDGE)
 /** The miniature fills the height, but for the four buttons and the margins. */
 const planHeight = computed(() => layout.height - TOP_BAR - 4 * layout.buttonHeight - 20)
 
-/** A second column only when the first one would be cut. */
-const TICKET_HEIGHT = 250
+/** The reviews take a second column only when the first one would be cut. */
 const REVIEW_HEIGHT = 84
-const isBoardWide = computed(() => {
-  if (game.ui.panel === 'staff') return false
-  const [count, height] = game.ui.panel === 'requests' ? [cards.value.length, TICKET_HEIGHT] : [reviews.value.length, REVIEW_HEIGHT]
-  return count * height > layout.height - TOP_BAR - BUILD.height - 92
-})
+const isBoardWide = computed(() => game.ui.panel === 'reviews' && reviews.value.length * REVIEW_HEIGHT > layout.height - TOP_BAR - BUILD.height - 92)
 const boardWidth = computed(() => (isBoardWide.value ? 652 : 332))
 const SHEET_WIDTH = { room: 312, stairs: 312, shaft: 680 }
 const panelWidth = computed(() => (isBoardOpen.value ? boardWidth.value : detail.value && SHEET_WIDTH[detail.value.kind]))
@@ -90,14 +85,12 @@ watch(isPaused, (paused, _, onCleanup) => {
   onCleanup(() => clearTimeout(timer))
 }, { immediate: true })
 
-const chosenRequest = ref<number>()
 function showRequest({ id, x, level }: RequestCard): void {
-  chosenRequest.value = id
+  game.ui.askedRequest = id
   if (x !== undefined && level !== undefined) showPlace(x, level)
 }
 onMounted(() => (view.hasFloorNumbers = true))
 onBeforeUnmount(() => (view.hasFloorNumbers = false))
-watch(() => game.ui.panel, (panel) => (chosenRequest.value = panel === 'requests' ? readNewRequests() : undefined))
 </script>
 
 <template>
@@ -114,13 +107,13 @@ watch(() => game.ui.panel, (panel) => (chosenRequest.value = panel === 'requests
       <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
       <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
     </template>
-    <RegisterBoard v-if="isBoardOpen" :chosen="chosenRequest" :is-wide="isBoardWide" @show-request="showRequest" />
+    <RegisterBoard v-if="isBoardOpen" :is-wide="isBoardWide" @show-request="showRequest" />
     <GuideCard :is-compact="!hasRoomForOdette" class="odette-place" :class="{ aside: !hasRoomForOdette }" />
 
     <div class="foot" :style="{ right: `${footRight}px` }">
       <div v-show="!view.pulledShaft.value" class="notices-place" :class="{ aside: game.ui.panel === 'build' || game.ui.panel === 'views' }">
         <NoticeList v-if="!game.ui.dialog" :notices="game.ui.toasts" />
-        <ArrivalNotice @show="toggleRequests" />
+        <ArrivalNotice @show="openRequest" />
         <TouchBuildButtons v-if="view.placement.value" />
         <GameStrip />
         <button v-if="isPaused && hasPauseMessage" class="leather pause" data-test="paused" @click="game.togglePause()"><AppIcon name="play" />{{ view.input.value === 'touch' ? 'En pause. Reprendre' : 'En pause. Espace pour reprendre' }}</button>

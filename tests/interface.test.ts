@@ -1,4 +1,4 @@
-import { createSSRApp, h, type Component } from 'vue'
+import { createSSRApp, defineComponent, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
 import { ROOMS } from '../src/data/catalog.ts'
@@ -8,17 +8,20 @@ import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import type { Game } from '../src/game.ts'
 import type { ViewApi } from '../src/render/viewApi.ts'
 import CrewBlock from '../src/ui/content/CrewBlock.vue'
+import FoldedTicket from '../src/ui/content/FoldedTicket.vue'
 import PriceChoice from '../src/ui/content/PriceChoice.vue'
 import RoomProblems from '../src/ui/content/RoomProblems.vue'
 import ShaftCars from '../src/ui/content/ShaftCars.vue'
 import StaffPanel from '../src/ui/content/StaffPanel.vue'
 import { provideUi } from '../src/ui/context.ts'
+import PastRequests from '../src/ui/guide/PastRequests.vue'
 import { spotForNew } from '../src/ui/guide/spots.ts'
+import { useRequests } from '../src/ui/requests.ts'
 import { useRoom } from '../src/ui/rooms.ts'
 import { describeConflict } from '../src/ui/staff.ts'
 import type { BuildingView, CrewView, GameStatus, RequestView, RoomDetail, ShaftDetail, TradeView } from '../src/worker/protocol.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
-import { ANGRY_STAFF, CONFLICTS, LONG_SHAFT, ROOM, STAFF } from '../tools/e2e/textValues.ts'
+import { ANGRY_STAFF, CONFLICTS, INCIDENTS, LONG_SHAFT, ROOM, STAFF, WISHES } from '../tools/e2e/textValues.ts'
 
 const HALL_ID = 0
 const simulation = Simulation.create({ ...defaultConfig(1, 'city'), hasTutorial: false })
@@ -193,4 +196,33 @@ it('Odette keeps the place of a second hall on the ground floor', () => {
   const isInPlace = town.rooms.some(({ id, level, x }) => id !== HALL_ID && level === basements && x < place.to && x + ROOMS.cafe.width > place.from)
   expect(town.rooms.some(({ id, level }) => id !== HALL_ID && level === basements)).toBe(true)
   expect(isInPlace).toBe(false)
+})
+
+describe('the list of the requests', () => {
+  const NEW_MARK = 'data-test="new"'
+  const List = defineComponent({
+    setup() {
+      const { cards } = useRequests()
+      return () => cards.value.map((card) => h(FoldedTicket, { card }))
+    },
+  })
+  const orderOf = (html: string) => [...html.matchAll(/data-test="request-(\d+)"/g)].map(([, id]) => Number(id))
+  const [breakdown] = INCIDENTS
+  const requests: RequestView[] = [{ ...breakdown, id: 1 }, { ...WISHES[1], id: 2 }, { ...breakdown, id: 3, repair: 'repairing' }, { ...WISHES[2], id: 4 }, strikeOf(5, 'sales'), { ...WISHES[3], id: 6 }]
+
+  it('starts with what nobody takes care of, then goes from the latest to the oldest', async () => {
+    expect(orderOf(await render(List, {}, { staff: ANGRY_STAFF, requests }))).toEqual([5, 1, 6, 4, 3, 2])
+  })
+
+  it('marks only what has not been read', async () => {
+    const card = { id: 1, title: 'Une demande', summary: 'Touristes', tone: 'demand', icon: 'requests' }
+    expect(await render(FoldedTicket, { card: { ...card, isNew: true } })).toContain(NEW_MARK)
+    expect(await render(FoldedTicket, { card: { ...card, isNew: false } })).not.toContain(NEW_MARK)
+  })
+
+  it('keeps what is over on one line', async () => {
+    const html = await render(PastRequests, {}, { closedRequests: WISHES.map((request) => ({ ...request, tick: 0, isDone: true })) })
+    expect(html).toContain(`Dernières demandes (${WISHES.length})`)
+    expect(html).not.toContain('<li')
+  })
 })

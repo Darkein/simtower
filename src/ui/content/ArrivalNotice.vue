@@ -10,7 +10,7 @@ import ProblemSign from '../parts/ProblemSign.vue'
 import { useRequests } from '../requests.ts'
 
 /** Who asks, and for what. Several requests share it: the most pressing one speaks. */
-const emit = defineEmits<{ show: [] }>()
+const emit = defineEmits<{ show: [request: number] }>()
 const { game, view } = useUi()
 const { cards } = useRequests()
 const SHOWN_MS = 8000
@@ -29,7 +29,7 @@ watch([() => card.value !== undefined, () => news.value.length], ([isShown], _, 
 
 <template>
   <div role="status">
-    <button v-if="card" class="leather arrival" :class="{ pressing: card.isPressing }" data-test="arrival" @click="emit('show')">
+    <button v-if="card" class="leather arrival" :class="{ pressing: card.isPressing }" data-test="arrival" @click="emit('show', card.id)">
       <ProblemSign v-if="card.sign" :kind="card.sign" :size="30" /><AppIcon v-else :name="card.icon" :size="28" />
       <span><b><FineText :text="card.title" /></b><span class="from">{{ card.summary }}{{ others }}</span></span>
       <span class="see">Voir</span>

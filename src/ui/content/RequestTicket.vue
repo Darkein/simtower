@@ -8,14 +8,14 @@ import ConflictBlock from './ConflictBlock.vue'
 import RepairOffer from './RepairOffer.vue'
 
 /** A ticket with its stub: the stub, its drawing and the word tell the kind of request. */
-const { card } = defineProps<{ card: RequestCard; isChosen?: boolean }>()
+const { card } = defineProps<{ card: RequestCard }>()
 const emit = defineEmits<{ answer: [accept: boolean]; show: [] }>()
 /** A conflict leads to the staff rather than to the hall. */
 const isShowable = computed(() => card.level !== undefined && !card.conflict)
 </script>
 
 <template>
-  <article class="paper ticket" :class="[card.tone, { chosen: isChosen }]" :data-test="`request-${card.id}`">
+  <article class="paper ticket" :class="card.tone" :data-test="`request-${card.id}`">
     <span class="stub"><ProblemSign v-if="card.sign" :kind="card.sign" :size="34" /><AppIcon v-else :name="card.icon" :size="28" /></span>
     <div>
       <p class="kind"><b>{{ card.from }}</b><span v-if="card.timeLeft" class="time"><AppIcon name="duration" :size="17" /><span class="hidden-text">Reste </span>{{ card.timeLeft }}</span><span v-else-if="card.kind === 'story'">Histoire</span></p>
@@ -53,7 +53,6 @@ h3 { font: 400 var(--t-title)/var(--lh-title) var(--title); margin: var(--s-s) 0
 .opportunity .stub { color: var(--lamp); background: #22140c; border-right: 5px double var(--lamp); }
 .story .stub { background: var(--walnut) 0 0 / 300px 1000px; border-right: 2px solid var(--gold); }
 .story .stub .icon { width: 33px !important; height: 33px !important; padding: var(--s-xs); border: 1.5px solid var(--lamp); border-radius: 50%; }
-.chosen { outline: 3.5px solid var(--lamp); outline-offset: 0; box-shadow: 0 0 0 5px #14060d, 0 14px 26px #000b; }
 .phone .ticket > div { padding: var(--s-s) var(--pad-card) var(--pad-card); }
 .phone h3 { margin: var(--s-xs) 0; }
 .phone .answers { margin-top: var(--s-s); }
