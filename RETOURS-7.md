@@ -52,7 +52,7 @@ Chacune est complète, équilibrée, et ouvre les anciennes parties.
 
 - La demande de départ remplit 1,3 à 2 locaux à l'étoile de déblocage.
 - Cabinet médical : le bruit d'un voisin le gêne. Piscine : pannes d'eau plus fréquentes.
-- Cinéma : les séances finissent à heure fixe, tout le monde sort en même temps.
+- Cinéma : séances à 15 h, 18 h et 21 h, d'1 h 40. Les portes ouvrent une heure avant ; tout le monde sort en même temps, et l'équipe reste jusqu'à la fin.
 - Goûts : la boulangerie compte comme un café, le grand magasin comme une boutique. Le cinéma n'est pas un « spectacle » : ce goût est celui des retraités et reste au théâtre.
 
 ## 4. Exploits
@@ -64,7 +64,7 @@ Chacune est complète, équilibrée, et ouvre les anciennes parties.
 | Musée | 15 demandes satisfaites à partir de la 4e étoile |
 
 - Règle de réglage : un joueur appliqué réussit chaque exploit 5 à 40 jours après l'étoile du lieu.
-- Les clients des chambres familiales et des auberges comptent. Le compte se fait chaque soir à minuit ; la carte montre celui de la veille.
+- Les clients des chambres familiales et des auberges comptent. Le compte se fait chaque soir à minuit ; la carte montre celui de la veille. Pour le musée, seules les demandes satisfaites depuis la 4e étoile comptent : avant, on ne saurait dire quand l'exploit arrive.
 - Carte verrouillée : l'étoile si elle manque, et l'avancement (« Exploit : 52 sur 100 »). La condition entière est dans la description.
 - Un exploit réussi avant l'étoile est gardé, et un lieu débloqué le reste. Une carte de fête l'annonce ; une seule pour tous à l'ouverture d'une ancienne partie.
 - La fête d'une étoile n'annonce que ce qui est vraiment débloqué.
