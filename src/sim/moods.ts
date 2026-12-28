@@ -1,7 +1,7 @@
 import {
   ANGRY_MOOD, ANGRY_REVIEW_PERCENT, BREAKDOWN_MOOD, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING, ratingFrom,
 } from '../data/balance.ts'
-import { PUBLICS, roomSpec } from '../data/catalog.ts'
+import { HOMES, PUBLICS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_BONUS } from '../data/figures.ts'
 import { RECEPTION, STRIKE, TRADES } from '../data/staff.ts'
 import { AMENITIES, TASTES, type Amenity, type Rejected, type Sought } from '../data/tastes.ts'
@@ -60,7 +60,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
 function placeFactors(world: World, room: Room): MoodFactor[] {
   const { hotelViewMood = 0, residentMood = 0 } = world.config.place
   const hasView = roomSpec(room.type).use === 'hotel' && isHigh(world, room)
-  const isHome = room.type === 'apartment' || room.type === 'studio'
+  const isHome = HOMES.includes(room.type)
   return [{ cause: 'seaView', points: hasView ? hotelViewMood : 0 }, { cause: 'cleanAir', points: isHome ? residentMood : 0 }]
 }
 

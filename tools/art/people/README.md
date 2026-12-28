@@ -25,7 +25,7 @@ export function paintPeople(): PaintedPerson[]
 | `spots.ts` | `spotsOf(type, plan)`: where people stand, sit and sleep in each room |
 | `postures.ts` | Every activity, by posture: the list itself is in `src/render/people/postures.ts` |
 
-The group of a person is a public, a named figure or a job of `src/data/staff.ts`. All the staff knows `ON_DUTY` in `repertoire.ts` (walk, wait, take a break, go on strike), and each body adds the gestures of its trade.
+The group of a person is a public, a named figure or a job of `src/data/staff.ts`. All the staff knows `ON_DUTY` in `repertoire.ts` (walk, wait, take a break, go on strike), and each body adds the gestures of its trade. A body with a `room` works in rooms of this kind only: the bakers and the carers are clerks (`clerk`) in other clothes.
 
 To add a person: an entry in `people.ts`. To add a gesture: an entry in `gestures.ts`, its name in `postures.ts`, and who knows it in `repertoire.ts`.
 

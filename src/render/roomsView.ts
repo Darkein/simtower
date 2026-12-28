@@ -1,5 +1,5 @@
 import { PROJECT_DAYS } from '../data/policies.ts'
-import { roomSpec, type RoomType } from '../data/catalog.ts'
+import { HOMES, roomSpec, type RoomType } from '../data/catalog.ts'
 import type { PlaceId } from '../data/places.ts'
 import { at, timeOfDay } from '../sim/time.ts'
 import { RoomFlag, type GameStatus } from '../worker/protocol.ts'
@@ -37,7 +37,7 @@ export const isVisible = ({ x, y, width, height }: PlacedRoom, area: VisibleArea
 
 /** Residents and guests are in bed: their lamps are off and they lie down. */
 export function isAsleep({ id, type }: PlacedRoom, tick: number): boolean {
-  if (type !== 'apartment' && type !== 'studio' && roomSpec(type).use !== 'hotel') return false
+  if (!HOMES.includes(type) && roomSpec(type).use !== 'hotel') return false
   const time = timeOfDay(tick)
   const shift = hash(id, 1) % SLEEP_SPREAD_TICKS
   return time >= SLEEP.from + shift || time < SLEEP.to + shift / 2
@@ -137,8 +137,8 @@ export class RoomsView {
       const channel = (shift: number) => (((PLAIN_ROOM >> shift) & 255) / 255) * shade
       this.back[0].addRectangle(x + 1, y, room.width - 2, room.height - 6, colorOf(channel(16), channel(8), channel(0)))
     }
-    if (room.hasPartition) layOver(this.partitions, this.partition, x - PARTITION_PX / 2, y + room.height - LEVEL_PX, night)
-    if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => `dirt.${hash(room.id, cell) % DIRT_PICTURES}`)
+    for (const step of room.partitions) layOver(this.partitions, this.partition, x - PARTITION_PX / 2, y + room.height - (step + 1) * LEVEL_PX, night)
+    if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => (hasFloor(room, cell) ? `dirt.${hash(room.id, cell) % DIRT_PICTURES}` : undefined))
     if (room.type === 'hall') this.coverWith(`hall.number.${room.floor}`, room.x, room.y, night)
     if (!this.hasFlag(room.id, RoomFlag.Closed)) return
     this.coverCells(room, night, () => 'closed')
@@ -154,9 +154,12 @@ export class RoomsView {
     return true
   }
 
-  private coverCells({ x, y, cells, height }: PlacedRoom, night: number, nameOf: (cell: number) => string): void {
-    const top = y + height - LEVEL_PX
-    for (let cell = 0; cell < cells; cell++) this.coverWith(nameOf(cell), x + cell * CELL_PX, top, night)
+  /** On each floor of the room: cells count from the left of the lowest one, then go on from the left of the next. */
+  private coverCells({ x, y, cells, levels }: PlacedRoom, night: number, nameOf: (cell: number) => string | undefined): void {
+    for (let cell = 0; cell < cells * levels; cell++) {
+      const name = nameOf(cell)
+      if (name) this.coverWith(name, x + (cell % cells) * CELL_PX, y + (levels - 1 - Math.floor(cell / cells)) * LEVEL_PX, night)
+    }
   }
 
   private coverWith(name: string, x: number, y: number, night: number): void {
@@ -166,6 +169,12 @@ export class RoomsView {
   private dayAndNight(name: string): [Picture | undefined, Picture | undefined] {
     return [this.atlas.part(`${name}.day`), this.atlas.part(`${name}.night`)]
   }
+}
+
+/** Above the lowest floor, only where people have places: there is a void around the stairs. */
+function hasFloor({ cells, height, pictures }: PlacedRoom, cell: number): boolean {
+  if (cell < cells) return true
+  return pictures?.art.spots.some(({ x, y }) => Math.floor(x / CELL_PX) + Math.floor((height - y) / LEVEL_PX) * cells === cell) ?? false
 }
 
 function layOver(layer: Layer, [day, dark]: readonly (Picture | undefined)[], x: number, y: number, night: number): void {

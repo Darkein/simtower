@@ -9,18 +9,22 @@ import { Simulation } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import { playGame, type Period } from '../tools/bots/game.ts'
 import { Bot, type Style } from '../tools/bots/planner.ts'
-import { newTower, room } from './towers.ts'
+import { LIFT, newTower, room } from './towers.ts'
 
 /** The whole table of the players is checked by tools/bots/balance.ts: this only catches what breaks it early. */
 const play = (style: Style, vocation: Vocation = 'business', seed = 1, lastDay = 60) => playGame({ seed, place: 'city', vocation, style, lastDay })
 const countOf = (trouble: string, periods: Period[]) => periods.reduce((sum, { troubles }) => sum + (troubles[trouble] ?? 0), 0)
 
-test.each(VOCATIONS)('a careful %s player reaches 3 stars, without a strike', (vocation) => {
-  const { starDays, periods } = play('careful', vocation)
+test.each(VOCATIONS)('a careful %s player reaches 3 stars, without a strike, with a bakery and a quiet surgery', (vocation) => {
+  const { simulation: { world: { building } }, starDays, periods } = play('careful', vocation)
   expect(starDays).toHaveLength(2)
   expect(starDays[1]).toBeGreaterThan(25)
   expect(countOf('strike', periods)).toBe(0)
   expect(countOf('wagesUnpaid', periods)).toBe(0)
+  expect(building.activeRooms('bakery').length).toBeGreaterThan(0)
+  const surgeries = building.activeRooms('clinic').map(({ noise }) => noise)
+  expect(surgeries.length).toBeGreaterThan(0)
+  expect(new Set(surgeries)).toEqual(new Set(['low']))
 })
 
 test('a stacker starts without any elevator, then has them skip the floors that the stairs of the blocks serve', () => {
@@ -74,6 +78,21 @@ test('a careless player never gets past 2 stars, without going bankrupt', () => 
     expect(reputation).toBeLessThan(3)
     expect(money).toBeGreaterThan(0)
   }
+})
+
+test('a player who wants duplexes finds two free floors for each, away from the noise', () => {
+  // Right above the upper floor of the first ones, where the lower floor would not hear it.
+  const simulation = newTower([LIFT, room('restaurant', 66, 22)], { star: 3 })
+  const { world } = simulation
+  const bot = new Bot(simulation, 'culture', 'careful', 'duplex')
+  for (let hour = 8; hour < 20; hour++) {
+    world.tick = hour * 60
+    bot.play()
+  }
+  simulation.refresh()
+  const duplexes = world.building.activeRooms('duplex')
+  expect(duplexes.length).toBeGreaterThan(5)
+  for (const { noise, isReachable } of duplexes) expect({ noise, isReachable }).toEqual({ noise: 'low', isReachable: true })
 })
 
 test('while the player saves for another express, no other elevator is bought', () => {

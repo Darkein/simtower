@@ -11,7 +11,7 @@ export function partName(atlas: TowerAtlas, place: PlaceId, name: string, moment
 export const INNER_STAIRS_STYLES = ['wood', 'glass', 'concrete'] as const
 export type InnerStairsStyle = (typeof INNER_STAIRS_STYLES)[number]
 
-const WOODEN: readonly RoomType[] = ['cafe', 'restaurant', 'library', 'skyBar']
+const WOODEN: readonly RoomType[] = ['cafe', 'bakery', 'restaurant', 'library', 'skyBar']
 const CONCRETE: readonly RoomType[] = ['parking', 'janitor', 'technical', 'security', 'breakRoom']
 
 /** The stairs between two linked floors go with their rooms. */

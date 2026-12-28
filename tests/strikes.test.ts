@@ -187,9 +187,10 @@ describe('what calls a notice off, as soon as the expected morale reaches 50', (
     simulation.refresh()
     run(simulation, 10)
     expect([conflicts(world), world.staffing!.trades[trade].strike, peaces(world)]).toEqual([[], undefined, [{ type: 'peace', trade, wasStrike: false, left: 0 }]])
+    // The peace comes from the remedy, not from a team too small to strike. Later on, the angriest may resign.
+    expect(membersOf(world, trade).length).toBeGreaterThanOrEqual(3)
     expect(world.closedRequests?.some(({ kind }) => kind === 'conflict') ?? false).toBe(false)
     runTo(simulation, STRIKE_DAY, at(12))
-    expect(membersOf(world, trade).length).toBeGreaterThanOrEqual(3)
     expect([isOnStrike(world, trade), world.staffing!.trades[trade].restUntil]).toEqual([false, 0])
   }
 

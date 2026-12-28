@@ -21,7 +21,8 @@ export function writeSnapshot(world: World, snapshot: Snapshot): void {
     if (isAtReception) inLine.push(person)
     const waited = state === PersonState.Waiting || isAtReception ? tick - people.waitStart[person] : 0
     const patience = waited > FURIOUS_AFTER_TICKS ? 2 : waited > IMPATIENT_AFTER_TICKS ? 1 : 0
-    snapshot.x[person] = people.x[person]
+    // The display lines people up itself: it needs their elevator, not their place in a queue that may reach another one.
+    snapshot.x[person] = state === PersonState.Waiting ? building.shafts[people.legLink[person * MAX_LEGS + people.legIndex[person]]].x * UNITS_PER_CELL : people.x[person]
     snapshot.y[person] = y
     snapshot.look[person] = packLook(state, kindOf(world, person), patience)
   }

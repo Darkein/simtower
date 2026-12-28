@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { SHAFTS } from '../../data/catalog.ts'
-import { DEMOLISH_TEXTS, floorName, formatCount, formatMoney } from '../../data/texts.ts'
+import { DEMOLISH_TEXTS, formatCount, formatMoney } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
 import { designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
@@ -103,7 +103,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
       </div>
     </template>
     <div v-if="isDemolishing" class="paper condemned">
-      <p class="title">{{ condemned ? `${condemned.name}, ${floorName(condemned.floor).toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
+      <p class="title">{{ condemned ? `${condemned.name}, ${condemned.place.toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
       <p class="second">{{ condemned ? placement!.text : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
     </div>
     <div v-else-if="isUnfolded" class="catalog" role="tabpanel" data-test="catalog" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">

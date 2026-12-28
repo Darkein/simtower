@@ -5,11 +5,11 @@ import { QUIET_DAYS, guideStepIndex } from '../data/guide.ts'
 import {
   ATTENDANCE_REWARD_PERCENT, CROWD_VISITORS, DEMANDS, DEMAND_DAYS, DESIRES, DESIRES_PER_CYCLE, DESIRE_DAYS, DESIRE_MIN_PEOPLE,
   DESIRE_REWARD_DAYS, DRAWN_INCIDENTS, GOALS, INCIDENTS, MAX_ACTIVE_REQUESTS, MOOD_REWARD, OPPORTUNITIES, REQUEST_COOLDOWN_DAYS, REQUEST_HOURS,
-  REQUEST_INTERVAL, REWARD_DAYS, STORY_DAYS, STORY_DELAY_DAYS, STORY_RETRY_DAYS, TROUBLE_MOOD, opportunity,
+  REQUEST_INTERVAL, REWARD_DAYS, STORY_DAYS, STORY_DELAY_DAYS, STORY_RETRY_DAYS, TROUBLE_MOOD, opportunity, roomsMeeting,
   type ConflictTemplate, type DemandTemplate, type DesireTemplate, type Goal, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
 } from '../data/requests.ts'
 import { RECEPTION, type Trade } from '../data/staff.ts'
-import type { Room } from './building.ts'
+import { isOnLevel, type Room } from './building.ts'
 import type { Target } from './commands.ts'
 import { isAttended } from './demand.ts'
 import { earn } from './economy.ts'
@@ -217,7 +217,7 @@ function succeed(world: World, request: Request): void {
 function answerOf(world: World, { template, room, shaft }: Request): Target | undefined {
   if (!isGoalTemplate(template)) return undefined
   const { goal }: { goal: Goal } = GOALS[template]
-  const types = goal.kind === 'near' ? [goal.wanted] : goal.kind === 'total' ? goal.rooms : 'room' in goal ? [goal.room] : []
+  const types = goal.kind === 'near' ? roomsMeeting(goal.wanted) : goal.kind === 'total' ? goal.rooms : 'room' in goal ? [goal.room] : []
   const answer = world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && isReachable)
   if (answer) return { kind: 'room', id: answer.id }
   if (room !== -1) return { kind: 'room', id: room }
@@ -271,7 +271,7 @@ export function openTrouble(world: World, traffic: Traffic, template: 'brokenCar
 
 /** Does this incident close this room? */
 function isClosedBy({ template, room: id, level }: Request, room: Room): boolean {
-  if (template === 'powerCut') return room.level === level && roomSpec(room.type).income > 0
+  if (template === 'powerCut') return isOnLevel(room, level) && roomSpec(room.type).income > 0
   return (template === 'waterLeak' || template === 'inspection' || template === 'lateDelivery') && room.id === id
 }
 

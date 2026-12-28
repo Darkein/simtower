@@ -255,7 +255,7 @@ for (const tab of ['service', 'move', 'client']) {
 }
 await capture('drawer')
 const order = await page.evaluate(() => [...document.querySelectorAll('[data-family="client"] button')].map((card) => card.getAttribute('data-test')))
-assert.deepEqual(order.slice(0, 3), ['build-cafe', 'build-shop', 'build-restaurant'], 'what is open comes first')
+assert.deepEqual(order.slice(0, 4), ['build-cafe', 'build-bakery', 'build-shop', 'build-restaurant'], 'what is open comes first')
 const left = () => part('rail').evaluate((rail) => rail.scrollLeft)
 await pull({ x: 300, y: row.y + 30 }, [0])
 await touch('touchMove', [{ x: 240, y: row.y + 30 }])

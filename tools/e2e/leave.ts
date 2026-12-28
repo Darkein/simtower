@@ -106,6 +106,22 @@ await page.locator('[data-test="load-previous"]').waitFor()
 assert.match(await page.locator('.saves').innerText(), new RegExp(`Partie précédente[^]*jour\\s${old.day + 1},`))
 await press('close-sheet')
 
+// The game left behind is saved once more while a new one starts: this is still the same tab.
+for (let delay = 0; delay <= 30; delay += 5) {
+  await page.evaluate(async (ms) => {
+    const { game } = window.testApi
+    const isStarted = game.newGame('city')
+    await new Promise((resolve) => setTimeout(resolve, ms))
+    await game.saveAuto()
+    await isStarted
+  }, delay)
+  await page.waitForTimeout(300)
+  await page.evaluate(() => window.testApi.game.command({ type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 5, cars: 2 }))
+  await page.waitForTimeout(100)
+  await page.evaluate(() => window.testApi.game.saveAuto())
+  assert.equal(await page.evaluate(() => window.testApi.game.ui.isElsewhere), false, 'nobody else plays')
+}
+
 // Two tabs: the last one opened plays, the other can do nothing until it takes the game back.
 const isReady = () => window.testApi?.view.loadProgress.value === 1 && window.testApi.game.status.value !== undefined
 const second = await page.context().newPage()

@@ -175,7 +175,8 @@ describe('the technicians', () => {
     const note = (name: string, isOver: boolean) => isOver && !ends.includes(name) && ends.push(name)
     runTo(simulation, 1, at(13), () => {
       note('leak', !requestOf(world, 'waterLeak'))
-      note('tap', !world.breakdowns!.length)
+      // The worn one may break down in the meantime.
+      note('tap', !world.breakdowns!.some(({ room }) => room === broken.id))
       note('wear', worn.wear === 0)
     })
     expect(ends).toEqual(['leak', 'tap', 'wear'])

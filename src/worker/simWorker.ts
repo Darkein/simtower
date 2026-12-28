@@ -26,7 +26,8 @@ let selected: Target | undefined
 let overlay: Overlay = 'none'
 let freeSnapshots: Snapshot[] = []
 let playNextHour: (() => void) | undefined
-let autoSavedAt: number | undefined
+/** The last automatic save that this tab knows. A later one comes from another tab. */
+let autoSavedAt = 0
 /** Saves are written one after the other. */
 let lastStore: Promise<void> = Promise.resolve()
 
@@ -35,7 +36,7 @@ const send = (message: FromWorker, transfer: Transferable[] = []) => postMessage
 onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case 'newGame':
-      autoSavedAt = data.autoSavedAt
+      noteAutoSave(data.autoSavedAt)
       start(Simulation.create({ ...defaultConfig(data.seed, data.place), hasTutorial: data.hasTutorial }), false)
       return
     case 'loadGame':
@@ -92,6 +93,11 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   }
 }
 
+/** The game left behind may have been saved once more since this date was read. */
+function noteAutoSave(savedAt = 0): void {
+  autoSavedAt = Math.max(autoSavedAt, savedAt)
+}
+
 /** A save that does not give back the exact same state is refused, and the current game goes on. */
 function loadGame({ data, checksum, autoSavedAt: replacedAt }: Extract<ToWorker, { type: 'loadGame' }>): void {
   try {
@@ -99,7 +105,7 @@ function loadGame({ data, checksum, autoSavedAt: replacedAt }: Extract<ToWorker,
     if (loaded.hash() !== checksum) throw new Error('damaged save')
     loaded.adopt()
     adoptGuide(loaded.world)
-    autoSavedAt = replacedAt
+    noteAutoSave(replacedAt)
     start(loaded, true)
   } catch {
     send({ type: 'loadFailed' })

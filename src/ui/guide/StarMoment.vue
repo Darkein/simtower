@@ -80,11 +80,12 @@ footer { display: flex; gap: var(--s-s); margin-top: var(--s-l); }
 footer .button { flex: 1; }
 .small:not(.low) footer { flex-direction: column-reverse; gap: var(--s-s); }
 .small:not(.low) footer .button { flex: none; }
-/* The four rooms of a star on one line. */
-.low .sheet { width: min(560px, calc(100% - 28px)); }
+/* The seven rooms of the second star on two lines. */
+.low .sheet { width: min(620px, calc(100% - 28px)); }
 .low .head { padding: var(--s-xs); margin-bottom: var(--s-xs); }
 .low .head :deep(svg) { width: 26px; height: 26px; }
 .low h2 { font-size: var(--t-title); }
 .low .lead, .low ul { margin: var(--s-xs) 0; }
+.small ul { gap: var(--s-xs) var(--s-m); font-size: var(--t-text); }
 .low footer { margin-top: var(--s-s); }
 </style>

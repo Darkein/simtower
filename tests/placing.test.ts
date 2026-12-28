@@ -125,7 +125,7 @@ describe('floors linked by inner stairs', () => {
 })
 
 describe('the interface and the simulation agree on random towers', () => {
-  const TYPES = ['cafe', 'office', 'janitor', 'apartment', 'garden', 'security'] as const
+  const TYPES = ['cafe', 'office', 'janitor', 'apartment', 'garden', 'security', 'duplex'] as const
   const COLUMNS = 24
   const TOP = 7
   const isReached = ({ world }: Simulation) => {
@@ -162,7 +162,7 @@ describe('the interface and the simulation agree on random towers', () => {
     const rng = new Rng(11)
     let warnings = 0
     let crossings = 0
-    for (let round = 0; round < 25; round++) {
+    for (let round = 0; round < 40; round++) {
       const simulation = randomTower(rng)
       const { building } = simulation.world
       const view = buildingView(simulation)
@@ -184,7 +184,7 @@ describe('the interface and the simulation agree on random towers', () => {
         const isAllowed = !building.check(flight(x, floor) as Parameters<typeof building.check>[0])
         expect(isFlightPlaceFree(view, x, floor), `round ${round}, flight at ${x} ${floor}`).toBe(isAllowed)
         crossings += Number(!isAllowed && isFlightPlaceFree({ ...view, innerStairs: [] }, x, floor))
-        for (const type of ['cafe', 'janitor'] as const) {
+        for (const type of ['cafe', 'janitor', 'duplex'] as const) {
           const quote = simulation.quote(room(type, x, floor))
           expect(isRoomPlaceFree(view, type, x, floor)).toBe(!quote.error)
           if (!quote.error) expect(isPlaceReached(view, type, x, building.toLevel(floor)), `round ${round}, ${type} at ${x} ${floor}`).toBe(quote.cutOffRooms === 0)
@@ -340,6 +340,38 @@ describe('what is under the pointer', () => {
     shift = 76
     pointer.placeGhost()
     expect(pointer.placement.value?.command).toEqual({ type: 'buildRoom', room: 'cafe', x: 74, floor: 2 })
+  })
+  it.each(['mouse', 'touch'])('takes a tall room by either of its floors (%s)', (type) => {
+    building.value = buildingView(newTower([room('office', 90, 1), room('duplex', 80, 1)], { star: 3 }))
+    for (const floor of [1, 2]) {
+      ui.selected = undefined
+      click(82, floor, type)
+      expect(ui.selected).toEqual({ kind: 'room', id: 2 })
+    }
+    click(82, 3, type)
+    expect(ui.selected).toBeUndefined()
+    ui.tool = { kind: 'demolish' }
+    click(82, 2, type)
+    expect(pointer.ghost).toMatchObject({ x: 80, bottomFloor: 1, topFloor: 2 })
+  })
+  it('proposes to a finger the next tall room beside the last one, on the floor that people reach', async () => {
+    const tower = newTower([flight(80, 0), room('duplex', 84, 1)], { star: 3 })
+    building.value = buildingView(tower)
+    ui.tool = { kind: 'room', room: 'duplex' }
+    pointer.placeGhost(82, 1, true)
+    await Promise.resolve()
+    expect(pointer.placement.value).toMatchObject({ bottomFloor: 1, topFloor: 2, text: 'Étages 1 et 2 : 0\u00a0€' })
+    await pointer.confirmGhost()
+    expect(pointer.placement.value?.command).toMatchObject({ type: 'buildRoom', room: 'duplex', floor: 1 })
+  })
+  it('puts a tall room pointed at the very top just under it, and slides it past what is on its upper floor', () => {
+    const { floors } = building.value.size
+    ui.tool = { kind: 'room', room: 'duplex' }
+    pointer.placeGhost(90, floors - 1, true)
+    expect(pointer.placement.value).toMatchObject({ bottomFloor: floors - 2, topFloor: floors - 1 })
+    // Its middle is on cell 78, and the office of floor 1 starts at 80.
+    pointer.placeGhost(79, 0, true)
+    expect(pointer.placement.value?.command).toMatchObject({ x: 76, floor: 0 })
   })
   it('says how the room would be linked, until the tool goes', async () => {
     ui.tool = { kind: 'room', room: 'cafe' }

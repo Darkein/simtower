@@ -161,6 +161,7 @@ export class Building {
       const rule = roomSpec(command.room).floors
       const isAllowed =
         rule === 'any' ||
+        (rule === 'ground' && command.floor >= 0) ||
         (rule === 'above' && command.floor > 0) ||
         (rule === 'basement' && command.floor < 0) ||
         (rule === 'hall' && command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0)
@@ -410,6 +411,10 @@ export class Building {
 export const isStaffRoom = (type: RoomType): boolean => STAFF_ROOMS.includes(type)
 
 export const heightOf = (type: RoomType) => roomSpec(type).height ?? 1
+
+/** A tall room counts on each of its floors: noise, power, dirt. People come in by the lowest one. */
+export const isOnLevel = ({ type, level: bottom }: Pick<Room, 'type' | 'level'>, level: number): boolean => level >= bottom && level < bottom + heightOf(type)
+export const levelsOf = ({ type, level }: Pick<Room, 'type' | 'level'>): number[] => Array.from({ length: heightOf(type) }, (_, step) => level + step)
 
 const markOf = (type: RoomType) => (heightOf(type) === 1 ? CROSSABLE : SOLID)
 const areaOfRoom = ({ type, x, level }: Room): Area => ({ x, width: ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1 })

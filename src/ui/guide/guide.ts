@@ -2,7 +2,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ROOMS, SHAFTS, STAIRS } from '../../data/catalog.ts'
 import { FIGURE_TEXTS, atFloor, formatCount, formatMoney } from '../../data/texts.ts'
 import { ADVISED_RESERVE, GUIDE_GOALS, GUIDE_STEPS, type GuideStep, type Sight } from '../../data/guide.ts'
-import { ADVISED_ROOM_NAMES, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
+import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
+import { heightOf } from '../../sim/building.ts'
 import type { Target } from '../../sim/commands.ts'
 import { worksPrice } from '../../sim/economy.ts'
 import type { BuildingView } from '../../worker/protocol.ts'
@@ -73,6 +74,8 @@ export function useGuide() {
     if (strandedFloor !== undefined) {
       todo = pick(STRANDED_TEXTS.todo, STRANDED_TEXTS.touchTodo)
       reminder = STRANDED_TEXTS.reminder
+    } else if (current === 'cafe' && game.building.value?.rooms.some(({ type }) => type === 'bakery')) {
+      ({ todo, reminder } = BAKERY_TEXTS)
     } else if (isWaiting.value && texts.waiting) {
       todo = pick(texts.waiting, texts.touchWaiting)
       reminder = texts.waitingReminder!
@@ -137,7 +140,7 @@ export function useGuideMark() {
     const spot = (x: number, width: number, bottom: number, top: number) => ({ x, width, bottomFloor: bottom - size.basements, topFloor: top - size.basements })
     if (kind === 'room') {
       const room = rooms.find((other) => other.id === id)
-      return room && spot(room.x, ROOMS[room.type].width, room.level, room.level)
+      return room && spot(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)
     }
     if (kind === 'shaft') {
       const shaft = shafts.find((other) => other.id === id)

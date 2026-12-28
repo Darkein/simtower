@@ -4,26 +4,24 @@ import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, entryText, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
-import { heightOf } from '../sim/building.ts'
+import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
 import { isOpenHour } from '../sim/shifts.ts'
-import type { Request } from '../sim/requestTypes.ts'
 import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
+import { isTallHome, placeName } from './building.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
 import { priceWarning } from './reach.ts'
-import { useRequests, type RequestCard } from './requests.ts'
+import { FLOOR_INCIDENTS, useRequests, type RequestCard } from './requests.ts'
 import { whenText } from './staff.ts'
 
 export const MOOD_LIMIT = ANGRY_MOOD
 export const PRICE_OPTIONS = (['low', 'normal', 'high'] as const satisfies Price[]).map((value) => ({ value, name: PRICE_NAMES[value], about: PRICE_ABOUT[value] }))
 /** With more of their time than this on trips, agents clean fewer rooms than their description says. */
 const LONG_TRAVEL_PERCENT = 65
-/** Incidents that spoil a whole floor. */
-const FLOOR_INCIDENTS: Request['template'][] = ['powerCut', 'noiseComplaint']
 
 export interface Fact {
   label: string
@@ -74,15 +72,11 @@ export function useRoom(detail: () => RoomDetail) {
     const text = `${occupants === 0 ? 'aucune place prise' : plural(occupants, 'place prise', 'places prises')} sur ${spec.value.capacity}`
     return audience ? `${PUBLIC_NAMES[audience]}, ${text}` : text.replace(/^./, (letter) => letter.toUpperCase())
   })
-  const place = computed(() => {
-    const { floor, type } = detail()
-    const top = floor + heightOf(type) - 1
-    return top > floor ? `Étages ${formatFloor(floor)} à ${formatFloor(top)}` : floorName(floor)
-  })
+  const place = computed(() => placeName(detail().type, detail().floor))
 
   const incident = computed(() => {
     const request = status.value.requests.find(({ kind, room, level: where, template }) =>
-      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (where === level.value && FLOOR_INCIDENTS.includes(template))))
+      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (isOnLevel({ type: detail().type, level: level.value }, where) && FLOOR_INCIDENTS.includes(template))))
     const card = request && cards.value.find(({ id }) => id === request.id)
     if (!card || request.room !== detail().id || FLOOR_INCIDENTS.includes(request.template)) return card && { ...card, sentence: card.body }
     const { title } = REQUEST_TEXTS[request.template]
@@ -230,7 +224,7 @@ export function useRoom(detail: () => RoomDetail) {
       const { type, floor } = detail()
       if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
       const { openings } = spec.value
-      return openings ? `${ROOM_TEXTS[type].about} ${openingsText(type, openings)}` : ROOM_TEXTS[type].about
+      return [ROOM_TEXTS[type].about, isTallHome(type) && entryText(floor), openings && openingsText(type, openings)].filter(Boolean).join(' ')
     }),
     linkedText: computed(() => (detail().linkedRooms > 0 ? linkedPriceText(detail().type, detail().linkedRooms) : undefined)),
     /** Under the name, at the top of the sheet. */
@@ -240,7 +234,12 @@ export function useRoom(detail: () => RoomDetail) {
       const work = crew && WORK_NAMES[crew.job]
       return work ? `${plural(crew.jobsToday, ...work)} aujourd’hui, ${formatCount(crew.jobsYesterday)} hier` : place.value
     }),
-    floorNumber: computed(() => formatFloor(detail().floor)),
+    place,
+    /** « 4 », or « 4-5 » for a tall room. */
+    floorNumber: computed(() => {
+      const { type, floor } = detail()
+      return heightOf(type) > 1 ? `${floor}-${floor + heightOf(type) - 1}` : formatFloor(floor)
+    }),
     /** What happens at the desk of a hall on the ground floor. */
     hallFacts: computed<Fact[]>(() => {
       const { reception } = detail()

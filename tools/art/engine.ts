@@ -23,6 +23,8 @@ export class Pixels implements Picture {
   readonly surfaces: Uint8Array
   /** What the next strokes are made of. */
   surface: Surface = Surface.Wall
+  /** Added to every y: each storey of a tall room is painted as if it were alone. */
+  top = 0
   /** The picture behind this one: it receives the shadows cast through the empty parts of this one. */
   private readonly behind: Pixels | undefined
 
@@ -40,7 +42,7 @@ export class Pixels implements Picture {
 
   dot(x: number, y: number, color: Color): this {
     x = Math.floor(x)
-    y = Math.floor(y)
+    y = Math.floor(y) + this.top
     if (!this.contains(x, y)) return this
     const index = y * this.width + x
     const i = index * 4
@@ -108,7 +110,7 @@ export class Pixels implements Picture {
 
   /** Empties an area, which becomes glass. */
   hole(x: number, y: number, width: number, height: number): this {
-    for (let row = y; row < y + height; row++) {
+    for (let row = y + this.top; row < y + this.top + height; row++) {
       for (let column = x; column < x + width; column++) {
         if (!this.contains(column, row)) continue
         this.data.fill(0, (row * this.width + column) * 4, (row * this.width + column) * 4 + 4)
@@ -119,8 +121,9 @@ export class Pixels implements Picture {
   }
 
   private darken(x: number, y: number, factor: number): void {
-    if (!this.contains(x, y)) return
-    const i = (y * this.width + x) * 4
+    const row = y + this.top
+    if (!this.contains(x, row)) return
+    const i = (row * this.width + x) * 4
     if (this.data[i + 3] === 0) {
       this.behind?.darken(x, y, factor)
       return
@@ -160,6 +163,7 @@ export class Pixels implements Picture {
   }
 
   draw(other: Pixels, x: number, y: number): this {
+    y += this.top
     for (let j = 0; j < other.height; j++) {
       for (let i = 0; i < other.width; i++) {
         const source = j * other.width + i

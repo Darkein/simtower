@@ -11,6 +11,9 @@ const AIM_MS = 900
 const SEEN_PX = 40
 /** Room taken by the arrows around the ghost. */
 const ARROWS_PX = 46
+/** Height of its label, under the arrows or above them. Where that is too high, its width beside them. */
+const LABEL_PX = 68
+const SIDE_LABEL_PX = 140
 /** With less room than this at both ends, a shaft only shows its top handle. */
 const HANDLE_SEEN_PX = 15
 /** A finger this near the edge asks for the floors beyond. */
@@ -107,7 +110,7 @@ export function createCovers(view: ViewApi) {
     if (step !== 0) view.centerOn(x, level + step)
   }
 
-  /** To call after a button has moved the ghost: it stays in sight with its arrows. */
+  /** To call after a button has moved the ghost: it stays in sight with its arrows and its label. */
   function followGhost(): void {
     const command = view.placement.value?.command
     const area = view.ghostRect()
@@ -118,13 +121,20 @@ export function createCovers(view: ViewApi) {
     const free = { left: insets.left + ARROWS_PX, right: window.innerWidth - insets.right - ARROWS_PX, top: top + margin, bottom: bottom - margin }
     const isAcross = area.x >= free.left && area.x + area.width <= free.right
     const isUpright = area.y >= free.top - 1 && (area.y + area.height <= free.bottom + 1 || area.height > free.bottom - free.top)
-    if (isAcross && isUpright) return
+    /** A shaft has its label beside it. A room has it under its arrows or above them, or beside when the screen is too low. */
+    const isShaft = command.type === 'buildShaft'
+    const canHoldLabel = area.height + 2 * ARROWS_PX + LABEL_PX <= bottom - top
+    const canHoldSideLabel = area.width + SIDE_LABEL_PX <= free.right - free.left
+    const hasRoom = Math.max(area.y - top, bottom - area.y - area.height) >= ARROWS_PX + LABEL_PX - 1
+    const hasSideRoom = Math.max(area.x - free.left, free.right - area.x - area.width) >= SIDE_LABEL_PX
+    if (isAcross && isUpright && (isShaft || (canHoldLabel ? hasRoom : hasSideRoom || !canHoldSideLabel))) return
     const cell = view.screenOf(1, 1)
     const origin = view.screenOf(0, 0)
     const level = (y: number) => (y - origin.y) / (cell.y - origin.y)
-    /** A shaft keeps room for its label at its right. */
-    const labelCells = command.type === 'buildShaft' ? 2.5 : 0
-    lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + Math.min(area.height, free.bottom - free.top) / 2)))
+    /** A label beside the ghost goes at its right. */
+    const labelCells = isShaft ? 2.5 : !canHoldLabel && canHoldSideLabel ? SIDE_LABEL_PX / 2 / (cell.x - origin.x) : 0
+    const labelRoom = !isShaft && canHoldLabel ? LABEL_PX : 0
+    lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + (Math.min(area.height, free.bottom - free.top) + labelRoom) / 2)))
   }
 
   return { vCover, holdInsets, lookAt, keepInSight, centerCell, freeHeight, freeWidth, scrollAtEdge, followGhost }

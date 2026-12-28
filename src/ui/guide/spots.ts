@@ -36,10 +36,10 @@ function isFree(blocks: Block[], x: number, width: number, bottom: number, top: 
 }
 
 /** Cafés and shops are heard a few cells away, and right above and below. */
-function isQuiet(blocks: Block[], x: number, width: number, level: number): boolean {
+function isQuiet(blocks: Block[], x: number, width: number, low: number, high: number): boolean {
   return blocks.every(({ isLoud, x: start, end, bottom, top }) => {
-    const margin = bottom <= level && top >= level ? NOISE_CELLS : 0
-    return !isLoud || bottom > level + 1 || top < level - 1 || start >= x + width + margin || end <= x - margin
+    const margin = bottom <= high && top >= low ? NOISE_CELLS : 0
+    return !isLoud || bottom > high + 1 || top < low - 1 || start >= x + width + margin || end <= x - margin
   })
 }
 
@@ -77,17 +77,19 @@ function spotForLift(building: BuildingView): Spot | undefined {
 function spotForRoom(building: BuildingView, room: RoomType, floors: number[], needsQuiet: boolean): Spot | undefined {
   const lift = tallestLift(building)
   if (!lift) return undefined
-  const { basements, width: ground } = building.size
+  const { basements, width: ground, floors: allFloors } = building.size
   const { width } = ROOMS[room]
+  const height = heightOf(room)
   const blocks = [...blocksOf(building), ...secondHallBlock(building)]
-  const served = floors.filter((floor) => lift.served[floor + basements])
+  const served = floors.filter((floor) => lift.served[floor + basements] && floor + height <= allFloors)
   for (const isStrict of needsQuiet ? [true, false] : [false]) {
     for (const floor of served) {
       const level = floor + basements
+      const top = level + height - 1
       for (let away = 0; away < FARTHEST_CELLS; away++) {
         for (const x of [lift.x - width - away, lift.x + SHAFTS[lift.kind].width + away]) {
           const isInside = x >= 0 && x + width <= ground
-          if (isInside && isFree(blocks, x, width, level, level) && (!isStrict || isQuiet(blocks, x, width, level))) return { x, width, bottomFloor: floor, topFloor: floor }
+          if (isInside && isFree(blocks, x, width, level, top) && (!isStrict || isQuiet(blocks, x, width, level, top))) return { x, width, bottomFloor: floor, topFloor: top - basements }
         }
       }
     }
@@ -109,7 +111,7 @@ export function spotForNew(room: RoomType, building: BuildingView): Spot | undef
 export const ROOM_OF_STEP: Partial<Record<GuideStep, RoomType>> = { tenants: 'office', cafe: 'cafe', janitor: 'janitor', hotel: 'hotelRoom' }
 
 /** Before the second star: rooms worth advising, all open from the start. */
-const ADVISED_ROOMS: RoomType[] = ['office', 'apartment', 'hotelRoom', 'shop', 'cafe', 'studio']
+const ADVISED_ROOMS: RoomType[] = ['office', 'apartment', 'hotelRoom', 'shop', 'cafe', 'bakery', 'studio']
 /** The population counts a quarter of the visitors. */
 const PEOPLE_PER_CLIENT = 1 / 4
 

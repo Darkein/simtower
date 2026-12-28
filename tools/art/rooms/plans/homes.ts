@@ -1,5 +1,5 @@
 import {
-  BURGUNDY, CELADON, COGNAC, GREEN, IVORY, OAK, OCHRE, PETROL, RED, SAGE, TERRACOTTA, WALNUT, tones,
+  BURGUNDY, CELADON, COGNAC, GREEN, IVORY, OAK, OCHRE, PETROL, RED, SAGE, TERRACOTTA, WALNUT, tones, type Color,
 } from '../../colors.ts'
 import { standInFront, type Designs } from '../design.ts'
 import {
@@ -12,7 +12,13 @@ import type { Scene } from '../scene.ts'
 import { cornice, paintWall, skirting, slabFloor, tiles, woodFloor } from '../surfaces.ts'
 import { bayWindow, casementWindow, studioWindow } from '../windows.ts'
 
-const WALLPAPERS = [
+interface Wallpaper {
+  wall: Color
+  pattern: Color
+  floor: Color
+}
+
+export const WALLPAPERS: readonly Wallpaper[] = [
   { wall: '#cf9a45', pattern: '#c08a35', floor: '#96602f' },
   { wall: '#c2694a', pattern: '#b15a3d', floor: '#a8743f' },
   { wall: '#b9a65c', pattern: '#a8954c', floor: '#8a5632' },
@@ -20,10 +26,9 @@ const WALLPAPERS = [
   { wall: '#c98a52', pattern: '#d99c62', floor: '#7d4c2c' },
 ]
 
-const pick = <T>(s: Scene, choices: readonly T[]): T => choices[s.seed % choices.length]
+export const pick = <T>(s: Scene, choices: readonly T[]): T => choices[s.seed % choices.length]
 
-function homeWalls(s: Scene): void {
-  const paper = pick(s, WALLPAPERS)
+export function homeWalls(s: Scene, paper = pick(s, WALLPAPERS)): void {
   paintWall(s, paper.wall)
   for (let x = 3; x < s.width; x += 7) s.pixels.rect(x, 3, 2, 42, paper.pattern)
   cornice(s, '#efe3c8')

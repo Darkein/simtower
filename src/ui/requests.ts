@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { MOOD, ratingFrom } from '../data/balance.ts'
 import { ROOMS, type RoomType } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
-import { GOALS, type Goal } from '../data/requests.ts'
+import { GOALS, roomsMeeting, type Goal } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, type Job } from '../data/staff.ts'
 import {
@@ -33,6 +33,8 @@ export const KIND_ICONS: Record<RequestKind, IconName> = { demand: 'requests', d
 /** Conflicts, then incidents, while nobody takes care of them: they cost something every hour. */
 const URGENCY: Partial<Record<RequestKind, number>> = { conflict: 2, incident: 1 }
 const urgencyOf = ({ kind, isPressing }: RequestCard) => (isPressing ? (URGENCY[kind] ?? 0) : 0)
+/** Incidents that spoil a whole floor. */
+export const FLOOR_INCIDENTS: Request['template'][] = ['powerCut', 'noiseComplaint']
 const LOW_RATING = 3
 const SHOWN_REVIEWS = 12
 const SHOWN_ROOM_REVIEWS = 3
@@ -115,10 +117,11 @@ export function useRequests() {
   const rooms = computed(() => new Map(game.building.value?.rooms.map((room) => [room.id, room])))
   const basements = computed(() => game.building.value?.size.basements ?? 0)
 
-  function placeOf({ id, room, shaft, level }: Request): { x: number; level: number } | undefined {
+  function placeOf({ id, template, room, shaft, level }: Request): { x: number; level: number } | undefined {
     /** The request of a broken car says which shaft: only the display knows where the car stopped. */
     const problem = [...view.problems.value.flatMap(({ problems }) => problems), ...view.repairs.value].find(({ incident }) => incident?.request === id)
-    if (problem) return { x: problem.x, level: problem.level }
+    // The sign may be on a tall room that starts lower.
+    if (problem) return { x: problem.x, level: FLOOR_INCIDENTS.includes(template) ? level : problem.level }
     const place = rooms.value.get(room)
     if (place) return { x: place.x + ROOMS[place.type].width / 2, level: place.level }
     const cage = game.building.value?.shafts.find(({ id }) => id === shaft)
@@ -223,7 +226,7 @@ export function quoteOf({ cause, variant, minutes, rating, regret }: Pick<Review
 function suits(goal: Goal, room: RoomType | undefined, floor: number, request: Request, basements: number): boolean {
   switch (goal.kind) {
     case 'near':
-      return goal.wanted === room && Math.abs(floor + basements - request.level) <= request.amount
+      return room !== undefined && roomsMeeting(goal.wanted).includes(room) && Math.abs(floor + basements - request.level) <= request.amount
     case 'floor':
       return goal.room === room && floor >= request.amount
     case 'more':

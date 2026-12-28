@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { ROOMS } from '../../data/catalog.ts'
+import { centerOf } from '../building.ts'
 import FoldedTicket from '../content/FoldedTicket.vue'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
@@ -43,11 +43,11 @@ function showRoom({ room, key }: ReviewCard): void {
   chosenReview.value = key
   isUnfolded.value = false
   void nextTick(revealChosen)
-  const place = game.building.value?.rooms.find(({ id }) => id === room)
+  const place = centerOf({ kind: 'room', id: room }, game.building.value!, 0)
   if (!place) return
   game.select({ kind: 'room', id: room })
   game.ui.panel = 'reviews'
-  lookAt(() => view.centerOn(place.x + ROOMS[place.type].width / 2, place.level))
+  lookAt(() => view.centerOn(place.x, place.level))
 }
 </script>
 

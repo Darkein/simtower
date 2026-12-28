@@ -258,3 +258,9 @@
 | Prix | Second appui seulement si des pièces ne seraient plus desservies | Une confirmation à chaque prix gênerait |
 | Fiche d'un local | Plus de message sur l'équipe attendue ni sur les locaux reliés dans la fiche courte. À la place, « Ouvert » ou « Fermé » au début de la ligne sous le nom (jamais dans le titre, qu'elle allongeait), et les heures d'ouverture dans la description | Demande du joueur : ces messages n'apportaient rien |
 | Serre | Ses petites lampes s'éteignent dès qu'un des deux jardins est fermé ou inaccessible | Relecture : elles brillaient dans un jardin noir |
+| Loyer du duplex | 4 000 € au lieu de 3 600 € | À 3 600 €, il rapportait moins qu'un appartement, par euro et par case |
+| Odette et la boulangerie | L'étape demande toujours un café ; avec une boulangerie seule, elle le dit | La suite parle de serveurs et de cartes |
+| Files devant les ascenseurs | Chacun attend devant la gaine qu'il va prendre | À une gaine seule, personne n'était dessiné ; dans une grande tour, la moitié seulement |
+| Durée de partie | Robot appliqué qui compte les salaires : fin au jour 147 en moyenne, de 133 à 161 | 27 parties ; inchangée par les trois locaux |
+| Note du duplex | Partagée avec les appartements, « Résidence » | Seul, chacun mettait des semaines à quitter sa note de départ |
+| « La partie continue dans un autre onglet » | Le jeu retient la plus récente de ses propres sauvegardes | Une sauvegarde faite pendant qu'une nouvelle partie démarrait passait pour celle d'un autre onglet |

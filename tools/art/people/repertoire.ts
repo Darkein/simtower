@@ -44,12 +44,14 @@ const RECEPTION: readonly Activity[] = ['till', 'openArms', 'happy']
 const WATCH: readonly Activity[] = ['type', 'openArms', 'happy']
 const SHOP: readonly Activity[] = ['serve', 'till', 'openArms']
 const KITCHEN: readonly Activity[] = ['cook', 'serve']
+const CARE: readonly Activity[] = ['readStanding', 'type']
 const ART: readonly Activity[] = ['paint', 'sketch', 'sculpt']
 const TRADES: Readonly<Record<string, readonly Activity[]>> = {
   waiter: WAITING, staff1: WAITING, barista: COUNTER, staff3: COUNTER, staff2: KITCHEN, staff8: KITCHEN,
   housekeeper: CLEANING, staff9: CLEANING, staff11: CLEANING, technician: REPAIRS, staff6: REPAIRS, staff7: REPAIRS,
   bellhop: RECEPTION, receptionist1: RECEPTION, receptionist2: RECEPTION, staff5: WATCH, staff10: WATCH,
   clerk1: SHOP, clerk2: SHOP, clerk3: SHOP, staff4: [...SHOP, 'sweep'],
+  baker1: COUNTER, baker2: COUNTER, baker3: COUNTER, carer1: CARE, carer2: CARE, carer3: CARE,
   odette: CLEANING, bruno: KITCHEN, nour: REPAIRS, salome: ART, painter: ART, leatherApron: ART, redStole: ART,
 }
 
@@ -59,6 +61,8 @@ const SPORTS: readonly Activity[] = ['exercise', 'liftWeights', 'slouch']
 function isUnsuited(look: Look, activity: Activity): boolean {
   if (activity === 'pullSuitcase') return look.holds?.shape !== 'suitcase'
   if (activity === 'wheel') return !look.usesWheelchair
+  // Those who go on strike or fetch a book wear the clothes of any clerk.
+  if (look.room && ['picket', 'browse'].includes(activity)) return true
   if (look.usesWheelchair) return SPORTS.includes(activity) || ['back', 'browse', 'lookAtArt', 'swim', 'bathe'].includes(activity)
   const hasSkirt = ['skirt', 'dress', 'gown'].includes(look.cut)
   if (hasSkirt && activity === 'exercise') return true

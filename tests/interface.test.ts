@@ -31,9 +31,9 @@ const building = buildingView(simulation)
 const STATUS: GameStatus = { ...gameStatus(simulation, undefined, 'none'), unlocked: ['breakRoom'], staff: STAFF }
 
 /** What a component shows with this status, as HTML. */
-function render(component: Component, props: object, status: Partial<GameStatus> = {}): Promise<string> {
+function render(component: Component, props: object, status: Partial<GameStatus> = {}, problems: object[] = []): Promise<string> {
   const game = { status: { value: { ...STATUS, ...status } }, building: { value: building }, ui: { newRequests: [] } } as unknown as Game
-  const view = { problems: { value: [] }, repairs: { value: [] } } as unknown as ViewApi
+  const view = { problems: { value: [{ problems }] }, repairs: { value: [] } } as unknown as ViewApi
   return renderToString(createSSRApp({
     setup() {
       provideUi({ game, view } as Parameters<typeof provideUi>[0])
@@ -76,7 +76,7 @@ describe('the hall sheet', () => {
   it('names every trade on strike', async () => {
     const html = await render(RoomProblems, { detail: HALL }, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'service'), strikeOf(2, 'sales')] })
     expect(html).toContain('Les serveurs ont cessé le travail.')
-    expect(html).toContain('Les vendeurs et hôtes sont en grève.')
+    expect(html).toContain('Les vendeurs, hôtes et soignants sont en grève.')
   })
 })
 
@@ -134,11 +134,11 @@ it('the price says that it is the one of the linked rooms', async () => {
 
 describe('where clients come', () => {
   const sheetOf = async (detail: RoomDetail, status: Partial<GameStatus>) => {
-    let sheet: { tag?: string; about: string } | undefined
+    let sheet: { tag?: string; about: string; floors: string } | undefined
     await render({
       setup() {
-        const { tag, about } = useRoom(() => detail)
-        sheet = { tag: tag.value?.text, about: about.value }
+        const { tag, about, floorNumber } = useRoom(() => detail)
+        sheet = { tag: tag.value?.text, about: about.value, floors: floorNumber.value }
         return () => ''
       },
     }, {}, status)
@@ -153,6 +153,7 @@ describe('where clients come', () => {
     expect(await tagAt(13, cafe, RoomFlag.Closed), 'nobody to serve').toBe('Fermé')
     expect(await tagAt(13, { ...cafe, isReachable: false })).toBe('Fermé')
     expect(await tagAt(12, { ...cafe, type: 'shop' })).toBe('Ouverte')
+    expect([await tagAt(7, { ...cafe, type: 'bakery' }), await tagAt(12, { ...cafe, type: 'clinic' }), await tagAt(17, { ...cafe, type: 'clinic' })]).toEqual(['Ouverte', 'Fermé', 'Ouvert'])
     expect(await tagAt(12, ROOM), 'an office has no doors to open').toBeUndefined()
     expect(await tagAt(12, HALL)).toBeUndefined()
   })
@@ -160,10 +161,30 @@ describe('where clients come', () => {
   it('and its hours in the description', async () => {
     const aboutOf = async (type: RoomType) => (await sheetOf({ ...ROOM, type }, { roomLooks: looks(0) })).about.replaceAll('\u00a0', ' ')
     expect(await aboutOf('cafe')).toMatch(/ Ouvert de 8 h à 10 h, de 12 h à 14 h et de 15 h à 18 h\.$/)
+    expect(await aboutOf('bakery')).toMatch(/ Ouverte de 7 h à 10 h, de 11 h à 14 h et de 16 h à 19 h\.$/)
     expect(await aboutOf('library')).toMatch(/ Ouverte de 9 h à 12 h et de 13 h à 18 h\.$/)
     expect(await aboutOf('skyBar')).toMatch(/ Ouvert de 17 h à 22 h\.$/)
     expect(await aboutOf('office')).not.toContain('Ouvert')
   })
+
+  it('a tall home names its two floors, and the one where people come in', async () => {
+    const at4 = await sheetOf({ ...ROOM, type: 'duplex', floor: 4 }, {})
+    expect(at4.floors).toBe('4-5')
+    expect(at4.about).toBe('5 habitants sur deux étages : une famille ou des retraités. On entre par l’étage 4 : c’est lui qu’il faut desservir.')
+    expect((await sheetOf({ ...ROOM, type: 'duplex', floor: 0 }, {})).about).toMatch(/ On entre par le rez-de-chaussée\.$/)
+    expect((await sheetOf({ ...ROOM, type: 'palace', floor: 76 }, {})).about, 'nobody comes to live there').not.toContain('On entre')
+  })
+})
+
+it('a power cut is told on its own floor, even when its sign is on a room that starts lower', () => {
+  const cut: RequestView = { ...INCIDENTS[2], level: building.size.basements + 5 }
+  const problem = { key: 'room/9', kind: 'breakdown', x: 12, level: cut.level - 1, floor: 4, incident: { template: 'powerCut', request: cut.id } }
+  return render({
+    setup() {
+      const { cards } = useRequests()
+      return () => `${cards.value[0].floor}, ${cards.value[0].from}`
+    },
+  }, {}, { requests: [cut] }, [problem]).then((html) => expect(html).toContain('5, Incident, étage 5'))
 })
 
 it('the last working car cannot be sold', async () => {
@@ -226,6 +247,17 @@ it('Odette keeps the place of a second hall on the ground floor', () => {
   expect(isInPlace).toBe(false)
 })
 
+it('Odette puts a tall room where its two floors are free', () => {
+  const { basements } = building.size
+  const lift = { id: 0, kind: 'standard', x: 30, bottom: basements, top: basements + 4, carCount: 1, served: building.slabs.map(() => true) } as const
+  const town: BuildingView = { ...building, shafts: [lift] }
+  const [flat, duplex] = [spotForNew('apartment', town)!, spotForNew('duplex', town)!]
+  expect(duplex).toEqual({ ...flat, topFloor: flat.bottomFloor + 1 })
+  const above = { id: 1, type: 'office', x: duplex.x, level: basements + duplex.topFloor, price: 'normal', isOpenLeft: false } as const
+  const other = spotForNew('duplex', { ...town, rooms: [...town.rooms, above] })!
+  expect(other.x === duplex.x && other.bottomFloor === duplex.bottomFloor).toBe(false)
+})
+
 describe('the list of the requests', () => {
   const NEW_MARK = 'data-test="new"'
   const List = defineComponent({
@@ -286,7 +318,7 @@ describe('the folded sheet of a room', () => {
 
   it('names every strike of a hall, and leads to the staff', async () => {
     const html = await glance(HALL, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'sales'), strikeOf(2, 'service')] })
-    expect(html).toContain('Grève\u00a0: vendeurs et hôtes. Les serveurs sont en grève.')
+    expect(html).toContain('Grève\u00a0: vendeurs, hôtes et soignants. Les serveurs sont en grève.')
     expect(html).toContain('Voir le personnel')
   })
 })

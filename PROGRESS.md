@@ -288,3 +288,21 @@ Limites connues :
 - Dans une tour de plus de 800 bureaux empilés, un jour simulé peut coûter jusqu'à deux fois plus.
 - À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique.
 - Aucun essai sur un vrai téléphone.
+
+## Septièmes retours, deuxième livraison : boulangerie, cabinet médical, duplex (28 décembre 2026)
+
+Mêmes documents. Règles, puis dessin, interface et équilibre en parallèle, puis trois relectures et une contre-vérification de chaque défaut : cinq confirmés, corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 493 réussis |
+| Parties dans Chrome | 14 essais réussis, avec le nouveau `tall.ts`. `touch.ts` passe maintenant sur une machine lente |
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage | Joueur appliqué, 27 parties : fin au jour 147 en moyenne (133 à 161). Style fondé sur les escaliers intérieurs, 9 parties : 145 (130 à 162) |
+| Anciennes parties | S'ouvrent toutes, aucune pièce ne perd son accès |
+
+Limites connues :
+
+- Un très petit téléphone couché (667 × 331) laisse 3 px entre le texte de l'aperçu d'un ascenseur et son bord.
+- Le robot appliqué ne vise pas les demandes de boulangerie et de cabinet médical : leurs récompenses ne sont pas vraiment éprouvées.
+- Aucun essai sur un vrai téléphone.

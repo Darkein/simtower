@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { LINKED_ROOMS, ROOMS, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
-import { TowerAtlas } from '../src/render/atlas/loadAtlas.ts'
+import { TowerAtlas, type Body } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Atlas } from '../src/render/atlas/types.ts'
 import { Layer } from '../src/render/layer.ts'
 import { Crowd, climbedShare } from '../src/render/people/crowd.ts'
+import { postureOf } from '../src/render/people/postures.ts'
 import { placeRooms } from '../src/render/placedRooms.ts'
+import { RoomsView } from '../src/render/roomsView.ts'
 import { StructureView } from '../src/render/structureView.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { PersonState } from '../src/sim/people.ts'
-import { Snapshot, lookState, type BuildingView } from '../src/worker/protocol.ts'
+import { RoomFlag, Snapshot, lookState, type BuildingView, type GameStatus } from '../src/worker/protocol.ts'
 import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
 import { buildingView } from '../src/worker/writeStatus.ts'
 import { newTower, room, runTo } from './towers.ts'
@@ -146,4 +148,60 @@ it.each([
   expect(seen.up.size).toBeGreaterThan(10)
   expect(seen.down.size).toBeGreaterThan(10)
   expect(children, 'a child follows its parent on the stairs').toBeGreaterThan(0)
+})
+
+it('no dirt floats over the stairs of a duplex', () => {
+  const view = buildingView(newTower([80, 84, 88].map((x) => room('duplex', x, 3)), { star: 3 }))
+  const rooms = placeRooms(view, atlas, []).filter(({ type }) => type === 'duplex')
+  const roomsView = new RoomsView(atlas)
+  roomsView.show(rooms, 'sea')
+  roomsView.showStatus({ roomLooks: Uint16Array.from({ length: 9 }, () => RoomFlag.Dirty) } as unknown as GameStatus)
+  const cover = vi.spyOn(roomsView.cover, 'addPicture').mockImplementation(() => {})
+  roomsView.draw(EVERYWHERE, 0)
+  for (const { x, y, width } of rooms) {
+    const fromTop = cover.mock.calls.filter(([, left]) => left >= x && left < x + width).map(([, , top]) => (top - y) / LEVEL_PX)
+    expect(fromTop.filter((storey) => storey === 1)).toHaveLength(ROOMS.duplex.width)
+    expect(fromTop.filter((storey) => storey === 0)).toHaveLength(ROOMS.duplex.width - 1)
+  }
+})
+
+it('people of a duplex are on one of its floors, day and night, and never on its stairs', () => {
+  const x = 80
+  const simulation = newTower([{ type: 'buildShaft', kind: 'standard', x: x - 2, bottom: 0, top: 4, cars: 1 }, room('duplex', x, 3), room('duplex', x + ROOMS.duplex.width, 3)], { star: 3 })
+  const { people } = simulation.world
+  runTo(simulation, 3, 0)
+  const view = buildingView(simulation)
+  const rooms = placeRooms(view, atlas, [])
+  const duplexes = rooms.filter(({ type }) => type === 'duplex')
+  const crowd = new Crowd(atlas)
+  crowd.showRooms(rooms, view)
+  const layer = { clear() {}, add() {}, addPicture() {}, addRectangle() {}, flush() {} } as unknown as Layer
+  const body = vi.spyOn(crowd as unknown as { drawBody(...args: unknown[]): void }, 'drawBody')
+  const seen = new Set<string>()
+  let previous: Snapshot | undefined
+  for (let tick = 0; tick < 1440; tick++) {
+    simulation.step()
+    const current = Snapshot.forCapacity(people.capacity)
+    writeSnapshot(simulation.world, current)
+    crowd.readTick(current, people.count, simulation.tick)
+    body.mockClear()
+    crowd.draw({
+      previous: previous ?? current, current, progress: 1, peopleCount: people.count, area: EVERYWHERE, visibleRooms: rooms, night: 0, elapsed: 250,
+      ticksPerSecond: 4, hasMotion: true, isReduced: false, planes: [layer, layer, layer, layer], marks: layer,
+    })
+    for (const { y, x: left, width, height, pictures } of duplexes) {
+      const upperXs = pictures!.art.spots.filter((spot) => spot.y < LEVEL_PX).map((spot) => left + spot.x)
+      for (const [, , drawn, activities, , personX, personY] of body.mock.calls as [unknown, number, Body, string[], number, number, number][]) {
+        if (personX < left || personX >= left + width || personY < y || personY >= y + height) continue
+        const [feet, posture] = [personY - y, postureOf(activities[0])]
+        const isUpper = feet < LEVEL_PX
+        const isBed = posture === 'lying'
+        expect(isUpper ? feet <= ROOM_PX : feet >= LEVEL_PX + (isBed ? 40 : 50), `${activities[0]} at ${feet}`).toBe(true)
+        if (isUpper) expect(personX >= Math.min(...upperXs) && personX <= Math.max(...upperXs), 'nobody comes in from the void').toBe(true)
+        seen.add(`${isUpper ? 'above' : 'below'}, ${drawn.art.isChild ? 'child' : isBed ? 'asleep' : 'awake'}`)
+      }
+    }
+    previous = current
+  }
+  expect([...seen].sort()).toEqual(['above, asleep', 'above, awake', 'above, child', 'below, asleep', 'below, awake', 'below, child'])
 })

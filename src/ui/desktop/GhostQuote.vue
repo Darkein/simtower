@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { requestAnsweredBy } from '../requests.ts'
-import { formatMoney, floorName } from '../../data/texts.ts'
+import { formatMoney } from '../../data/texts.ts'
 import { designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
@@ -51,14 +51,14 @@ const position = computed(() => {
   <div v-if="game.ui.tool && position && (game.ui.hint || view.placement.value)" class="paper quote" :style="position" data-test="quote" role="status">
     <template v-if="condemned">
       <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="s" /></p>
-      <p>{{ floorName(condemned.floor) }}</p>
+      <p>{{ condemned.place }}</p>
       <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.text }}</p>
     </template>
     <template v-else>
       <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="s" /></p>
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
-      <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" />{{ reachWarning }}</p>
+      <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" /><FineText :text="reachWarning" /></p>
       <p v-if="linkNote" class="link" data-test="link">{{ linkNote }}</p>
       <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>
     </template>

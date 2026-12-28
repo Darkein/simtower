@@ -1,5 +1,5 @@
 import type { Texture } from 'pixi.js'
-import { PUBLICS, SHAFTS, STAIRS, type Public } from '../../data/catalog.ts'
+import { PUBLICS, SHAFTS, STAIRS, type Public, type RoomType } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
 import { JOBS, TEAMS, type Job } from '../../data/staff.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
@@ -179,6 +179,8 @@ export class Crowd {
   private readonly children: Casting
   private readonly hasChildren: boolean
   private readonly bodiesOf: (group: string) => Body[]
+  /** The staff of a room, in the clothes of its trade when it has some. */
+  private readonly teamOf: (job: Job, room: RoomType) => Body[]
   private readonly decor: Body[]
   private readonly artists: Body[]
   private readonly musicians: Body[]
@@ -233,7 +235,7 @@ export class Crowd {
   private flags: Uint16Array = new Uint16Array(0)
 
   constructor({ bodies }: TowerAtlas) {
-    const adultsOf = (group: string) => bodies.filter(({ art }) => art.group === group && !art.isChild)
+    const adultsOf = (group: string) => bodies.filter(({ art }) => art.group === group && !art.isChild && !art.room)
     const children = bodies.filter(({ art }) => art.isChild)
     const bodiesFor = (group: string) => {
       const own = adultsOf(group)
@@ -245,6 +247,10 @@ export class Crowd {
     this.children = new Casting(bodies, [children], [])
     this.hasChildren = children.length > 0
     this.bodiesOf = adultsOf
+    this.teamOf = (job, room) => {
+      const own = bodies.filter(({ art }) => art.group === job && art.room === room)
+      return own.length > 0 ? own : adultsOf(job)
+    }
     this.decor = DECOR_JOBS.flatMap(adultsOf)
     this.artists = adultsOf('artist')
     this.musicians = bodies.filter(({ art }) => MUSICIANS.includes(art.id))
@@ -336,7 +342,10 @@ export class Crowd {
     }
   }
 
-  /** A queue stops at the next shaft, even one that does not serve the level, and at the upper levels of a tall room. */
+  /**
+   * A queue stops at the next shaft, even one that does not serve the level, and at the upper levels of a tall room.
+   * Two queues that face each other share the places between them.
+   */
   private placeQueues({ shafts, slabs }: BuildingView): void {
     const known = new Map(this.queuePlaces)
     this.queuePlaces.clear()
@@ -359,11 +368,14 @@ export class Crowd {
         const right = shaft.x + SHAFTS[shaft.kind].width
         if (here[index + 1]?.x === right) return
         const [left, key] = [group[0].x, `${level}/${group[0].x}`]
-        const placesFor = (freeCells: number) => Math.max(0, Math.min(QUEUE_PLACES_PER_SIDE, Math.floor((freeCells * CELL_PX - QUEUE_FIRST_PX) / QUEUE_STEP_PX)))
+        const placesFor = (freeCells: number) => Math.max(0, Math.floor((freeCells * CELL_PX - QUEUE_FIRST_PX) / QUEUE_STEP_PX))
         const freeFrom = Math.max(start, ...obstacles.filter(({ to }) => to <= left).map(({ to }) => to))
         const freeTo = Math.min(end, ...obstacles.filter(({ from }) => from >= right).map(({ from }) => from))
+        const [allLeft, allRight] = [placesFor(left - freeFrom), placesFor(freeTo - right)]
+        const placesLeft = here.some(({ x, kind }) => x + SHAFTS[kind].width === freeFrom) ? Math.floor(allLeft / 2) : allLeft
+        const placesRight = here.some(({ x }) => x === freeTo) ? Math.ceil(allRight / 2) : allRight
         const queue = known.get(key) ?? { key, level, left: 0, right: 0, taken: [], placesLeft: 0, placesRight: 0, extra: 0, freedAt: 0 }
-        Object.assign(queue, { freedAt: this.reading, left: left * CELL_PX, right: right * CELL_PX, placesLeft: placesFor(left - freeFrom), placesRight: placesFor(freeTo - right) })
+        Object.assign(queue, { freedAt: this.reading, left: left * CELL_PX, right: right * CELL_PX, placesLeft: Math.min(QUEUE_PLACES_PER_SIDE, placesLeft), placesRight: Math.min(QUEUE_PLACES_PER_SIDE, placesRight) })
         this.queuePlaces.set(key, queue)
         this.queueAt.fill(queue, this.cellIndex(left, level), this.cellIndex(right, level))
         group = []
@@ -539,10 +551,11 @@ export class Crowd {
     if (free.length === 0) return false
     const team = staff.map(({ body }) => body)
     const own = this.adults.of(person, kind)
-    const suited = free.find((spot) => isSkilled(own, spot))
+    const candidates = this.teamOf(JOBS[kind - STAFF_KIND], room.type)
+    const suited = candidates.includes(own) ? free.find((spot) => isSkilled(own, spot)) : undefined
     const spot = suited ?? free[0]
     const nearby = beside.flatMap((other) => other.staff.map(({ body }) => body))
-    const other = suited && !team.includes(own) ? undefined : chooseBody(spot, this.bodiesOf(JOBS[kind - STAFF_KIND]), team, nearby, person)
+    const other = suited && !team.includes(own) ? undefined : chooseBody(spot, candidates, team, nearby, person)
     const body = other && isSkilled(other, spot) && !team.includes(other) ? other : own
     this.adults.wear(person, kind, body)
     const member = { ...memberAt(spot, body, person), person }
@@ -819,7 +832,8 @@ export class Crowd {
     const spot = spots[index]
     const target = room.x + spot.x
     const distance = target - this.childX[person]
-    const isWalking = Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
+    const isUpstairs = room.height - spot.y > LEVEL_PX
+    const isWalking = !isUpstairs && Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
     this.childX[person] = isWalking ? this.childX[person] + Math.sign(distance) * step : target
     const color = this.light.inRoom(room, this.childX[person] - room.x)
     const activities = isWalking ? CHILD_WALK : spot.activities
@@ -959,7 +973,7 @@ export class Crowd {
       const inLine = this.lineExtras.get(id)
       if (inLine) addNumber(frame.marks, `+${inLine}`, x + LINE_NUMBER_PX, y)
       if (places.extra > 0 && !places.isAsleep) {
-        const everybody = [...this.peopleIn(id), ...places.staff.map((member) => member.x)]
+        const everybody = [...this.peopleOnTop(id), ...places.staff.map((member) => member.x)]
         const isLeftTaken = everybody.some((person) => person < NUMBER_ROOM_PX)
         addNumber(frame.marks, `+${places.extra}`, isLeftTaken ? x + width - 32 : x + 4, y + 4)
       }
@@ -1038,9 +1052,17 @@ export class Crowd {
   }
 
   peopleIn(room: number): number[] {
+    return this.takenSpots(room).map(({ x }) => x)
+  }
+
+  /** On the highest floor of the room, where signs and numbers are. */
+  peopleOnTop(room: number): number[] {
+    return this.takenSpots(room).filter(({ y }) => y < LEVEL_PX).map(({ x }) => x)
+  }
+
+  private takenSpots(room: number): Spot[] {
     const places = this.places.get(room)
-    if (!places) return []
-    return places.spots.filter((_, index) => places.taken[index] !== NOBODY).map(({ x }) => x)
+    return places?.spots.filter((_, index) => places.taken[index] !== NOBODY) ?? []
   }
 }
 

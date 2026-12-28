@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, floorName, floorsName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -48,6 +48,9 @@ export const familyOf = (type: RoomType): FamilyId => {
 /** What can be built comes first, then the nearest star. Otherwise the order stays. */
 export const sortItems = <Item extends Pick<BuildItem, 'lock' | 'star'>>(items: Item[]): Item[] =>
   items.toSorted((one, two) => Number(one.lock !== undefined) - Number(two.lock !== undefined) || one.star - two.star)
+
+/** People come in by its lower floor only. The great projects are works to look at. */
+export const isTallHome = (type: RoomType): boolean => heightOf(type) > 1 && roomSpec(type).use !== 'project'
 
 export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON.stringify(one) === JSON.stringify(two)
 
@@ -126,30 +129,33 @@ export function useBuildItems() {
 
 export interface Designation {
   name: string
-  floor: number
+  place: string
   refund: number
 }
 
-/** Name, floor and refund of what stands somewhere, before it is demolished. */
+/** Name, place and refund of what stands somewhere, before it is demolished. */
 export function designate({ kind, id }: Target, building: BuildingView): Designation | undefined {
   const { rooms, shafts, stairs, size } = building
   if (kind === 'room') {
     const room = rooms.find((other) => other.id === id)
-    return room && { name: ROOM_TEXTS[room.type].name, floor: room.level - size.basements, refund: refundFor(ROOMS[room.type].cost) }
+    return room && { name: ROOM_TEXTS[room.type].name, place: placeName(room.type, room.level - size.basements), refund: refundFor(ROOMS[room.type].cost) }
   }
   if (kind === 'stairs') {
     const flight = stairs.find((other) => other.id === id)
-    return flight && { name: STAIRS_TEXTS.name, floor: flight.bottom - size.basements, refund: refundFor(STAIRS.cost) }
+    return flight && { name: STAIRS_TEXTS.name, place: floorName(flight.bottom - size.basements), refund: refundFor(STAIRS.cost) }
   }
   const shaft = shafts.find((other) => other.id === id)
-  return shaft && { name: SHAFT_NAMES[shaft.kind], floor: shaft.bottom - size.basements, refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
+  return shaft && { name: SHAFT_NAMES[shaft.kind], place: floorName(shaft.bottom - size.basements), refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
 }
+
+/** « Étage 4 », or « Étages 4 et 5 » for a tall room. */
+export const placeName = (type: RoomType, floor: number): string => floorsName(floor, floor + heightOf(type) - 1)
 
 /** The middle of a room or stairs; for a shaft, the part of it nearest to the level looked at. */
 export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: BuildingView, lookedLevel: number): { x: number; level: number } | undefined {
   if (kind === 'room') {
     const room = rooms.find((other) => other.id === id)
-    return room && { x: room.x + ROOMS[room.type].width / 2, level: room.level }
+    return room && { x: room.x + ROOMS[room.type].width / 2, level: room.level + (heightOf(room.type) - 1) / 2 }
   }
   if (kind === 'stairs') {
     const flight = stairs.find((other) => other.id === id)

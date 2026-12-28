@@ -41,6 +41,8 @@ export const TEAMS: Partial<Record<RoomType, TeamSpec>> = {
   restaurant: { job: 'server', usual: 4 },
   skyBar: { job: 'server', usual: 4 },
   shop: { job: 'clerk', usual: 2 },
+  bakery: { job: 'clerk', usual: 2 },
+  clinic: { job: 'clerk', usual: 2 },
   coworking: { job: 'clerk', usual: 2 },
   spa: { job: 'clerk', usual: 3 },
   gallery: { job: 'clerk', usual: 2 },

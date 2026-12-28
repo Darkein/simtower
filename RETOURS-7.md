@@ -44,7 +44,7 @@ Chacune est complète, équilibrée, et ouvre les anciennes parties.
 |---|---|---|---|---|---|---|---|---|
 | Boulangerie | 1★ | 4 × 1 | 26 000 € | 450 € | 110 | 22 € | moyen | visiteurs dès 7 h, habitants dès 9 h |
 | Cabinet médical | 2★ | 5 × 1 | 45 000 € | 800 € | 50 | 75 € | faible | retraités, familles |
-| Duplex | 3★ | 4 × 2 | 52 000 € | 450 € | 5 habitants | loyer 3 600 € | faible | familles, retraités |
+| Duplex | 3★ | 4 × 2 | 52 000 € | 450 € | 5 habitants | loyer 4 000 € | faible | familles, retraités |
 | Cinéma | 3★ + exploit | 12 × 2 | 190 000 € | 3 400 € | 220 | 60 € | fort | étudiants, familles, le soir |
 | Piscine | 4★ + exploit | 12 × 2 | 230 000 € | 4 200 € | 200 | 75 € | moyen | familles, retraités |
 | Grand magasin | 4★ + exploit | 10 × 3 | 240 000 € | 4 000 € | 380 | 48 € | moyen | touristes, familles |

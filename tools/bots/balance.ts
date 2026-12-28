@@ -8,9 +8,10 @@ import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec, type RoomType } from '../../src/data/catalog.ts'
 import { PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
+import { heightOf } from '../../src/sim/building.ts'
 import { dayOf } from '../../src/sim/time.ts'
 import { playGame, type Period } from './game.ts'
-import { STYLES } from './planner.ts'
+import { LATEST_ROOMS, STYLES } from './planner.ts'
 
 const WRECK_DAYS = 60
 /** A tower that no longer grows has nothing more to show. */
@@ -67,8 +68,9 @@ function play(game: Game): Result {
   let total = 0
   for (const { type, isDemolished } of world.building.rooms) {
     if (isDemolished || roomSpec(type).income === 0) continue
-    cells[type] = (cells[type] ?? 0) + ROOMS[type].width
-    total += ROOMS[type].width
+    const size = ROOMS[type].width * heightOf(type)
+    cells[type] = (cells[type] ?? 0) + size
+    total += size
   }
   const [topRoom, topCells] = Object.entries(cells).sort(([, a], [, b]) => b - a)[0] ?? ['none', 0]
   return {
@@ -155,6 +157,7 @@ function report(results: Result[], places: readonly PlaceId[]): void {
   }
   const stackers = of('stacker')
   if (stackers.length > 0 && careful.length > 0) check('stacker: at most 10 % earlier', delaysOf('stacker').every((delay) => delay >= -10), delaysText('stacker'))
+  if (of('enthusiast').length > 0 && careful.length > 0) check('enthusiast: at most 10 % earlier', delaysOf('enthusiast').every((delay) => delay >= -10), delaysText('enthusiast'))
   const hesitant = of('hesitant')
   if (hesitant.length > 0) {
     check('hesitant: third star before day 90', hesitant.every(({ starDays }) => starDays[1] < 90), hesitant.map(({ starDays }) => starDays[1] ?? 'never').join(' '))
@@ -187,8 +190,8 @@ if (isMainThread) {
   const kinds = (process.argv[2] ?? KINDS.join()).split(',') as Kind[]
   const seeds = Array.from({ length: Number(process.argv[3] ?? 5) }, (_, index) => index + 1)
   const places = (process.argv[4]?.split(',') ?? PLACE_IDS) as PlaceId[]
-  /** The rooms of the first star that can feed a tower on their own. */
-  const basics = ROOM_TYPES.filter((type) => type in DEMAND && roomSpec(type).star === 1)
+  /** The rooms of the first star that can feed a tower on their own, then the latest ones. */
+  const basics = ROOM_TYPES.filter((type) => type in DEMAND && (roomSpec(type).star === 1 || LATEST_ROOMS.includes(type)))
   const games: Game[] = kinds.flatMap((kind) => places.flatMap((place): Game[] => kind === 'monoculture'
     ? basics.map((onlyRoom) => ({ kind, seed: 1, place, vocation: 'business', onlyRoom }))
     : VOCATIONS.flatMap((vocation) => seeds.map((seed) => ({ kind, seed, place, vocation })))))

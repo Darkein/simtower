@@ -1,4 +1,5 @@
 import type { RoomType } from '../../../src/data/catalog.ts'
+import { LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { Surface } from '../engine.ts'
 import type { LampColor, Scene } from './scene.ts'
 
@@ -27,4 +28,17 @@ export const mirrored = (plan: (s: Scene) => void) => (s: Scene): void => {
 export function standInFront(s: Scene): void {
   s.pixels = s.front
   s.pixels.surface = Surface.Wall
+}
+
+/** Paints one storey of a tall room as if it were a room of one floor: `y` starts under its own ceiling. The lowest storey is 0. */
+export function onStorey(s: Scene, storey: number, paint: (s: Scene) => void): void {
+  const { height, lamps, sunWindows } = s
+  const top = height - ROOM_PX - storey * LEVEL_PX
+  s.back.top = s.front.top = top
+  Object.assign(s, { height: ROOM_PX, lamps: [], sunWindows: [] })
+  paint(s)
+  s.back.top = s.front.top = 0
+  lamps.push(...s.lamps.map((lamp) => ({ ...lamp, y: lamp.y + top })))
+  sunWindows.push(...s.sunWindows.map((window) => ({ ...window, y: window.y + top })))
+  Object.assign(s, { height, lamps, sunWindows })
 }
