@@ -261,4 +261,6 @@
 | Loyer du duplex | 4 000 € au lieu de 3 600 € | À 3 600 €, il rapportait moins qu'un appartement, par euro et par case |
 | Odette et la boulangerie | L'étape demande toujours un café ; avec une boulangerie seule, elle le dit | La suite parle de serveurs et de cartes |
 | Files devant les ascenseurs | Chacun attend devant la gaine qu'il va prendre | À une gaine seule, personne n'était dessiné ; dans une grande tour, la moitié seulement |
-| Durée de partie | Robot appliqué qui compte les salaires : fin au jour 148,0 en moyenne (134 à 165) | Une seule partie sur 27 dépasse le jour 163, en ville avec la vocation tourisme, déjà la plus lente avant |
+| Durée de partie | Robot appliqué qui compte les salaires : fin au jour 147 en moyenne, de 133 à 161 | 27 parties ; inchangée par les trois locaux |
+| Note du duplex | Partagée avec les appartements, « Résidence » | Seul, chacun mettait des semaines à quitter sa note de départ |
+| « La partie continue dans un autre onglet » | Le jeu retient la plus récente de ses propres sauvegardes | Une sauvegarde faite pendant qu'une nouvelle partie démarrait passait pour celle d'un autre onglet |
