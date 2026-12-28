@@ -1,5 +1,5 @@
 import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
-import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { LINKED_ROOMS, PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { PLACES, type PlaceId } from '../data/places.ts'
 import { PAY_CHANGE_HOUR } from '../data/staff.ts'
@@ -13,6 +13,7 @@ import { settleFigures } from './figures.ts'
 import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
 import { isInLine, isNewcomer, joinLine, receive } from './hall.ts'
 import { hashBuffers } from './hash.ts'
+import { adoptPrice, linkedRooms } from './links.ts'
 import { maybeReview, moodFactors, moodFrom, waitPenalty, type MoodFactor } from './moods.ts'
 import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Phase, Role, isStaff } from './people.ts'
 import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
@@ -208,7 +209,9 @@ export class Simulation implements TrafficListener {
       case 'setPrice': {
         const room = building.rooms[command.room]
         if (!room || room.isDemolished || roomSpec(room.type).income === 0) return 'invalid-target'
-        room.price = command.price
+        for (const linked of linkedRooms(building.rooms).get(room) ?? [room]) linked.price = command.price
+        // The walls depend on the prices.
+        if (LINKED_ROOMS.includes(room.type)) building.version++
         return undefined
       }
       case 'takeLoan':
@@ -249,6 +252,7 @@ export class Simulation implements TrafficListener {
     const slabStart = building.slabStart.slice()
     const slabEnd = building.slabEnd.slice()
     const target = building.build(command, world.tick)
+    if (target.kind === 'room') adoptPrice(building.rooms, building.rooms[target.id])
     // The new room may be on a floor without power.
     for (const request of world.requests) if (request.template === 'powerCut') closeRooms(world, request)
     spend(world, 'construction', cost)

@@ -210,3 +210,15 @@
 | Réceptionnistes | Un seul au départ | Avec deux, le hall ne montrait son rôle qu'à la 2e étoile |
 | Prestataire | Son prix monte de moitié à chaque appel des 9 derniers jours, jusqu'à 10 fois | Sans plafond haut, payer restait plus simple que d'embaucher |
 | Rue | Ni bus ni camionnette | Ils cachaient la file et le piquet |
+
+## Retours 5 : escaliers, chambres, locaux reliés (règles dans RETOURS-5.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Escaliers | Devant les pièces, sans prendre de case, style ajouré | Demande du joueur ; des marches pleines cachaient les occupants |
+| Prix de l'escalier | Inchangé, 5 000 € | Mesuré sur 144 parties bâties autour des escaliers : fin au mieux 5 % plus tôt, et deux fois moins de cabines |
+| Contrepartie | Le bruit dans les pièces calmes traversées | Un escalier ne coûte plus de place : il fallait encore un choix à faire |
+| Limite de 3 volées par trajet | Gardée | Sans elle, les escaliers remplaceraient les ascenseurs |
+| Chambres | Familiale et auberge ; pas de chambre triple | Une triple serait la même chambre avec un autre chiffre |
+| Locaux reliés | À l'horizontale, 3 au plus, même type et même prix | À la verticale, les gens passeraient encore par l'ascenseur : l'image mentirait |
+| Essai d'un prix | Il relie aussitôt des voisins au même prix, et le groupe suit ensuite | La fiche l'annonce dès que le lien est fait ; une confirmation à chaque prix gênerait davantage |

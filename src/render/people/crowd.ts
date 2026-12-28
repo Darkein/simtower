@@ -1,15 +1,15 @@
 import type { Texture } from 'pixi.js'
-import { PUBLICS, SHAFTS, type Public } from '../../data/catalog.ts'
+import { PUBLICS, SHAFTS, STAIRS, type Public } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
 import { JOBS, TEAMS, type Job } from '../../data/staff.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
 import {
-  MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, STAFF_KIND, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
+  CHILD_KIND, MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, STAFF_KIND, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
 } from '../../worker/protocol.ts'
 import type { Body, Gesture, TowerAtlas } from '../atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Spot } from '../atlas/types.ts'
 import { hash } from '../hash.ts'
-import type { Layer } from '../layer.ts'
+import { colorFrom, type Layer } from '../layer.ts'
 import { addNumber } from '../marks/numbers.ts'
 import type { PlacedRoom } from '../placedRooms.ts'
 import { isAsleep, type VisibleArea } from '../roomsView.ts'
@@ -164,6 +164,12 @@ interface QueuePlaces {
   freedAt: number
 }
 
+/** In front of the rooms and of the steps, under the rail. */
+const STAIRS_PLANE = 3
+/** Dark copies around those who climb, or they melt into the people of the room behind. */
+const OUTLINE = [[-1, 0], [1, 0], [0, -1]] as const
+const OUTLINE_COLOR = colorFrom(0x150c07)
+
 /** Gives everybody a place, a gesture and a light. Decided from the snapshots only. */
 export class Crowd {
   visiblePeople = 0
@@ -227,10 +233,12 @@ export class Crowd {
   constructor({ bodies }: TowerAtlas) {
     const adultsOf = (group: string) => bodies.filter(({ art }) => art.group === group && !art.isChild)
     const children = bodies.filter(({ art }) => art.isChild)
-    const groups = [...PUBLICS, ...FIGURES, ...JOBS].map((group) => {
+    const bodiesFor = (group: string) => {
       const own = adultsOf(group)
       return own.length > 0 ? own : adultsOf('retiree')
-    })
+    }
+    // In the order of the kinds in protocol.ts.
+    const groups = [...[...PUBLICS, ...FIGURES].map(bodiesFor), adultsOf('family'), children, ...JOBS.map(bodiesFor)]
     this.adults = new Casting(bodies, groups, bodies.filter(({ art }) => !art.isChild && PUBLICS.includes(art.group as Public)))
     this.children = new Casting(bodies, [children], [])
     this.hasChildren = children.length > 0
@@ -428,8 +436,8 @@ export class Crowd {
 
   /** Gives somebody who comes in a look that nobody has nearby. While the player is watching, only twins in the room and beside it are worth a change. */
   private dress(person: number, kind: number, places: RoomPlaces): void {
-    const looksOf = (rooms: readonly RoomPlaces[]) => rooms.flatMap(({ taken, order, staff }) => [
-      ...order.filter((index) => taken[index] !== NOBODY && taken[index] !== person).map((index) => this.adults.current(taken[index])),
+    const looksOf = (rooms: readonly RoomPlaces[]) => rooms.flatMap(({ taken, order, childOrder, staff }) => [
+      ...[...order, ...childOrder].filter((index) => taken[index] !== NOBODY && taken[index] !== person).map((index) => this.adults.current(taken[index])),
       ...staff.map(({ body }) => this.adults.lookOf(body)),
     ])
     const room = new Set(looksOf([places]))
@@ -504,7 +512,7 @@ export class Crowd {
     if (!places) return
     this.versionOf[person] = places.version
     if (kind >= STAFF_KIND && this.takePost(person, kind, places)) return
-    const spot = this.freeSpot(places, this.adults.of(person, kind))
+    const spot = this.freeSpot(places, this.adults.of(person, kind), kind === CHILD_KIND)
     this.spotOf[person] = spot
     if (spot === NO_SPOT) {
       places.extra++
@@ -561,11 +569,12 @@ export class Crowd {
     this.children.recast(person, 0, room, new Set([...room, ...looksOf(places.beside)]))
   }
 
-  /** Awake, a spot where this body has something to do. Asleep, a bed. Away from the others if possible. */
-  private freeSpot(places: RoomPlaces, body: Body): number {
-    const { order, taken, spots, isAsleep } = places
+  /** Awake, a spot where this body has something to do. Asleep, a bed. The ones for children first, or else away from the others if possible. */
+  private freeSpot(places: RoomPlaces, body: Body, isChild: boolean): number {
+    const { order, childOrder, taken, spots, isAsleep } = places
     const suits = (index: number) => taken[index] === NOBODY && gesturesFor(body, spots[index].activities, isAsleep).length > 0
-    return order.find((index) => suits(index) && hasElbowRoom(places, index)) ?? order.find(suits) ?? NO_SPOT
+    const childSpot = isChild ? childOrder.find(suits) : undefined
+    return childSpot ?? order.find((index) => suits(index) && hasElbowRoom(places, index)) ?? order.find(suits) ?? NO_SPOT
   }
 
   private joinQueue(person: number, queue: QueuePlaces | undefined): void {
@@ -616,6 +625,12 @@ export class Crowd {
     const riders = this.riders.get(this.carOf[person])
     if (riders && riders[this.spotOf[person]] === person) riders[this.spotOf[person]] = NOBODY
     this.carOf[person] = NOWHERE
+  }
+
+  /** While nobody is drawn, people go on without being followed: they must not walk from where they were seen last. */
+  forgetPositions(): void {
+    this.shownX.fill(NaN)
+    this.childX.fill(NaN)
   }
 
   draw(frame: CrowdFrame): void {
@@ -700,10 +715,23 @@ export class Crowd {
       this.shownY[person] = floorY
       if (state === PersonState.Waiting) this.drawWaiting(person, body, child, lookPatience(look), floorY, frame, catchUpStep)
       else if (state === PersonState.Riding) this.drawRiding(person, body, child, floorY, frame)
-      else if (state === PersonState.Climbing) {
-        const climbed = level - Math.floor(level)
-        this.shownX[person] = x + climbed * CELL_PX * 2
-        this.drawBody(frame, 1, body, WALK, person, this.shownX[person], floorY, y >= yBefore ? 1 : -1, this.light.outside)
+      // The tick in which somebody reaches the next floor already says that they walk.
+      else if (state === PersonState.Climbing || (previousState === PersonState.Climbing && y !== yBefore)) {
+        const stairsX = (state === PersonState.Climbing ? currentX : previousX)[person] * UNIT_PX
+        const direction = this.moveTowards(person, stairsX + climbedShare(level) * STAIRS.width * CELL_PX, catchUpStep)
+        const bottom = Math.floor(Math.min(y, yBefore) / Y_UNITS_PER_LEVEL)
+        const goesRight = y >= yBefore === (bottom % 2 === 0)
+        const facing = direction || (goesRight ? 1 : -1)
+        this.drawBody(frame, STAIRS_PLANE, body, WALK, person, this.shownX[person], floorY, facing, this.light.outside)
+        if (child) {
+          const childX = this.shownX[person] - facing * CHILD_BEHIND_PX
+          const across = (place: number) => Math.max(0, Math.min(1, (place - stairsX) / (STAIRS.width * CELL_PX)))
+          // On a landing, about to leave, they are still at the same height.
+          const isOnLanding = y === yBefore && y % Y_UNITS_PER_LEVEL === 0
+          const slope = isOnLanding ? 0 : bottom % 2 === 0 ? 1 : -1
+          const childY = floorY - (across(childX) - across(this.shownX[person])) * slope * LEVEL_PX
+          this.drawBody(frame, STAIRS_PLANE, child, CHILD_WALK, person, childX, childY, facing, this.light.outside)
+        }
       } else {
         const direction = this.moveTowards(person, x, catchUpStep)
         const facing = direction !== 0 ? direction : hash(person, 3) % 2 === 0 ? 1 : -1
@@ -909,6 +937,7 @@ export class Crowd {
     const texture = facing < 0 ? picture.texture : picture.mirrored
     const left = Math.round(x) + (facing < 0 ? picture.offsetX - anchorX : anchorX - picture.offsetX - picture.width)
     const top = Math.round(y) - anchorY + picture.offsetY
+    if (plane === STAIRS_PLANE) for (const [aside, down] of OUTLINE) planes[plane].add(texture, left + aside, top + down, OUTLINE_COLOR)
     planes[plane].add(texture, left, top, color)
     if (isStill) {
       this.stillUntil[person] = this.clock + ACTIVITY_MS - ((this.clock + phaseOf(person, ACTIVITY_MS)) % ACTIVITY_MS)
@@ -1011,6 +1040,9 @@ export class Crowd {
     return places.spots.filter((_, index) => places.taken[index] !== NOBODY).map(({ x }) => x)
   }
 }
+
+/** How far across its stairwell somebody is: flights go right from even levels, left from the others, so that this never jumps. */
+export const climbedShare = (level: number) => 1 - Math.abs((level % 2) - 1)
 
 /** With a desk where newcomers are received. */
 const isEntrance = ({ type, floor }: PlacedRoom) => type === 'hall' && floor === 0

@@ -77,7 +77,9 @@ interface Area {
 }
 
 const FREE = 0
-const USED = 1
+/** A room of one floor: a flight of stairs may pass in front of it. */
+const CROSSABLE = 1
+const SOLID = 2
 
 export class Building {
   readonly size: WorldSize
@@ -91,6 +93,7 @@ export class Building {
   version = 0
   readonly slabStart: Int16Array
   readonly slabEnd: Int16Array
+  /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
   private readonly cells: Uint8Array
 
   constructor(size: WorldSize) {
@@ -146,7 +149,10 @@ export class Building {
       const span = command.top - command.bottom
       if (span < 1 || span > spec.maxSpan || command.cars < 1 || command.cars > spec.maxCars) return 'invalid-shaft'
     }
-    return this.checkArea(this.areaOf(command))
+    const area = this.areaOf(command)
+    if (command.type !== 'buildStairs') return this.checkArea(area, command.type === 'buildRoom' ? markOf(command.room) : SOLID)
+    if (!this.isInside(area)) return 'out-of-bounds'
+    return this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) ? 'occupied' : undefined
   }
 
   cost(command: BuildCommand): number {
@@ -156,14 +162,16 @@ export class Building {
   /** Builds a command already accepted by check(). */
   build(command: BuildCommand, tick: number): Target {
     const area = this.areaOf(command)
-    this.occupy(area, USED)
+    this.extendSlabs(area)
     this.version++
     if (command.type === 'buildRoom') {
+      this.mark(area, markOf(command.room))
       this.rooms.push(newRoom(this.rooms.length, command.room, area.x, area.bottom, tick))
       if (command.room === 'hall') this.serveNewHall(area.bottom)
       return { kind: 'room', id: this.rooms.length - 1 }
     }
     if (command.type === 'buildShaft') {
+      this.mark(area, SOLID)
       const shaft = new Shaft(this.shafts.length, command.kind, area.x, area.bottom, area.top, this.levels, command.cars)
       this.shafts.push(shaft)
       this.refreshServedLevels(shaft)
@@ -178,8 +186,8 @@ export class Building {
     if (top - bottom < 1 || top - bottom > maxSpan) return 'invalid-shaft'
     const { x } = shaft
     return (
-      this.checkArea({ x, width, bottom, top: Math.min(top, shaft.bottom - 1) }) ??
-      this.checkArea({ x, width, bottom: Math.max(bottom, shaft.top + 1), top })
+      this.checkArea({ x, width, bottom, top: Math.min(top, shaft.bottom - 1) }, SOLID) ??
+      this.checkArea({ x, width, bottom: Math.max(bottom, shaft.top + 1), top }, SOLID)
     )
   }
 
@@ -195,10 +203,11 @@ export class Building {
   }
 
   resize(shaft: Shaft, bottom: number, top: number): void {
-    const { width } = SHAFTS[shaft.kind]
     const isShorter = bottom > shaft.bottom || top < shaft.top
-    this.occupy({ x: shaft.x, width, bottom: shaft.bottom, top: shaft.top }, FREE)
-    this.occupy({ x: shaft.x, width, bottom, top }, USED)
+    const area = { x: shaft.x, width: SHAFTS[shaft.kind].width, bottom, top }
+    this.mark(areaOfShaft(shaft), FREE)
+    this.mark(area, SOLID)
+    this.extendSlabs(area)
     if (isShorter) this.dropBareSlabs()
     shaft.bottom = bottom
     shaft.top = top
@@ -209,7 +218,10 @@ export class Building {
 
   /** Above and under everything that stands, the slabs that only carried a shaft go with it. */
   private dropBareSlabs(): void {
-    const isBare = (level: number) => !this.cells.subarray(level * this.size.width, (level + 1) * this.size.width).includes(USED)
+    const isBare = (level: number) => {
+      const wholeLevel = { x: 0, width: this.size.width, bottom: level, top: level }
+      return !this.isFilled(wholeLevel, CROSSABLE) && !isCrossed(this.stairs, wholeLevel)
+    }
     const drop = (level: number) => {
       this.slabStart[level] = this.size.width
       this.slabEnd[level] = 0
@@ -231,20 +243,25 @@ export class Building {
     if (target.kind === 'room') {
       const room = this.rooms[target.id]
       room.isDemolished = true
-      this.occupy({ x: room.x, width: ROOMS[room.type].width, bottom: room.level, top: room.level + heightOf(room.type) - 1 }, FREE)
+      this.mark(areaOfRoom(room), FREE)
       if (room.type === 'hall') for (const shaft of this.shafts) this.refreshServedLevels(shaft)
     } else if (target.kind === 'stairs') {
-      const stairs = this.stairs[target.id]
-      stairs.isDemolished = true
-      this.occupy({ x: stairs.x, width: STAIRS.width, bottom: stairs.bottom, top: stairs.bottom + 1 }, FREE)
+      this.stairs[target.id].isDemolished = true
     } else {
       const shaft = this.shafts[target.id]
       shaft.isDemolished = true
       shaft.carCount = 0
       shaft.brokenCars = 0
       shaft.served.fill(0)
-      this.occupy({ x: shaft.x, width: SHAFTS[shaft.kind].width, bottom: shaft.bottom, top: shaft.top }, FREE)
+      this.mark(areaOfShaft(shaft), FREE)
     }
+  }
+
+  /** For a loaded game. */
+  markCells(): void {
+    this.cells.fill(FREE)
+    for (const room of this.rooms) if (!room.isDemolished) this.mark(areaOfRoom(room), markOf(room.type))
+    for (const shaft of this.shafts) if (!shaft.isDemolished) this.mark(areaOfShaft(shaft), SOLID)
   }
 
   refreshServedLevels(shaft: Shaft): void {
@@ -282,21 +299,33 @@ export class Building {
     }
   }
 
-  private checkArea({ x, width, bottom, top }: Area): CommandError | undefined {
-    if (x < 0 || x + width > this.size.width || bottom < 0 || top >= this.levels) return 'out-of-bounds'
-    for (let level = bottom; level <= top; level++) {
-      for (let cell = x; cell < x + width; cell++) {
-        if (this.cells[level * this.size.width + cell] !== FREE) return 'occupied'
-      }
-    }
-    return undefined
+  /** For a room or a shaft: what is SOLID cannot stand behind a flight. */
+  private checkArea(area: Area, mark: number): CommandError | undefined {
+    if (!this.isInside(area)) return 'out-of-bounds'
+    return this.isFilled(area, CROSSABLE) || (mark === SOLID && isCrossed(this.stairs, area)) ? 'occupied' : undefined
   }
 
-  private occupy({ x, width, bottom, top }: Area, value: number): void {
+  private isInside({ x, width, bottom, top }: Area): boolean {
+    return x >= 0 && x + width <= this.size.width && bottom >= 0 && top < this.levels
+  }
+
+  /** Is there something of this mark, or of a higher one? */
+  private isFilled({ x, width, bottom, top }: Area, lowestMark: number): boolean {
+    for (let level = bottom; level <= top; level++) {
+      for (let cell = x; cell < x + width; cell++) {
+        if (this.cells[level * this.size.width + cell] >= lowestMark) return true
+      }
+    }
+    return false
+  }
+
+  private mark({ x, width, bottom, top }: Area, value: number): void {
     for (let level = bottom; level <= top; level++) {
       this.cells.fill(value, level * this.size.width + x, level * this.size.width + x + width)
     }
-    if (value === FREE) return
+  }
+
+  private extendSlabs({ x, width, bottom, top }: Area): void {
     this.forEachSlabLevel(bottom, top, (level) => {
       this.slabStart[level] = Math.min(this.slabStart[level], x)
       this.slabEnd[level] = Math.max(this.slabEnd[level], x + width)
@@ -330,6 +359,23 @@ export class Building {
 export const isStaffRoom = (type: RoomType): boolean => STAFF_ROOMS.includes(type)
 
 export const heightOf = (type: RoomType) => roomSpec(type).height ?? 1
+
+const markOf = (type: RoomType) => (heightOf(type) === 1 ? CROSSABLE : SOLID)
+const areaOfRoom = ({ type, x, level }: Room): Area => ({ x, width: ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1 })
+const areaOfShaft = ({ kind, x, bottom, top }: Shaft): Area => ({ x, width: SHAFTS[kind].width, bottom, top })
+
+type Flight = Pick<Stairs, 'x' | 'bottom'> & { isDemolished?: boolean }
+
+export const hasFlight = (stairs: readonly Flight[], x: number, bottom: number): boolean =>
+  stairs.some((flight) => flight.x === x && flight.bottom === bottom && !flight.isDemolished)
+
+/** Does a flight pass there? It is seen on the two levels that it links. */
+export const isCrossed = (stairs: readonly Flight[], { x, width, bottom, top }: Area): boolean =>
+  stairs.some((flight) => !flight.isDemolished && flight.x < x + width && flight.x + STAIRS.width > x && flight.bottom <= top && flight.bottom + 1 >= bottom)
+
+/** Two flights only meet right above one another, on their common landing. */
+export const isStairwellFree = (stairs: readonly Flight[], x: number, bottom: number): boolean =>
+  !isCrossed(stairs.filter((flight) => flight.x !== x || flight.bottom === bottom), { x, width: STAIRS.width, bottom, top: bottom + 1 })
 
 export const shaftCost = (kind: Shaft['kind'], levels: number, cars: number) =>
   SHAFTS[kind].cost + levels * SHAFTS[kind].costPerFloor + cars * SHAFTS[kind].costPerCar

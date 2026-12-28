@@ -4,7 +4,7 @@ import {
   BREAK_MINUTES, CALM_DAYS, FIRST_ARRIVAL, HIRING_DAYS, MORALE, NORMAL_WORK, RESIGN_PERCENT, TRADE_OF_JOB, shiftsOf, type Job, type TeamSpec, type Trade,
 } from '../data/staff.ts'
 import type { Room } from './building.ts'
-import { cleaningMinutes, findRoomToClean, isCleanable } from './cleaning.ts'
+import { cleaningMinutes, cleaningsOf, findRoomToClean, isCleanable } from './cleaning.ts'
 import { openRoom } from './demand.ts'
 import { assignBreakRooms, reviewMorale } from './morale.ts'
 import { waitPenalty } from './moods.ts'
@@ -176,7 +176,7 @@ export function startTask(world: World, person: number, room: Room | undefined):
   if (people.phase[person] !== StaffPhase.OnTheWay) return
   // Somebody may have come in, or repaired it, in the meantime: there is nothing to do then.
   const job = jobOf(people.role[person])
-  const minutes = job !== 'cleaner' ? startRepair(world, job, people.destination[person]) : isCleanable(world, room!) ? cleaningMinutes(world) : 0
+  const minutes = job !== 'cleaner' ? startRepair(world, job, people.destination[person]) : isCleanable(world, room!) ? cleaningMinutes(world, room!) : 0
   changePhase(world, person, minutes > 0 ? StaffPhase.Working : StaffPhase.Idle)
   people.nextActionTick[person] += minutes
   workMinutes[0] += minutes
@@ -191,9 +191,13 @@ function openAwaited(world: World, room: Room): void {
 
 function finishTask(world: World, person: number, home: Room): void {
   const { people, building } = world
-  home.crew!.jobs[0]++
-  if (people.role[person] !== Role.Cleaner) return
-  building.rooms[people.destination[person]].dirt = 0
+  if (people.role[person] !== Role.Cleaner) {
+    home.crew!.jobs[0]++
+    return
+  }
+  const room = building.rooms[people.destination[person]]
+  home.crew!.jobs[0] += cleaningsOf(room)
+  room.dirt = 0
   people.moodDays[person]++
 }
 

@@ -9,6 +9,7 @@ import type { Room } from '../../src/sim/building.ts'
 import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
+import { linkedRooms } from '../../src/sim/links.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf, type ConditionName } from '../../src/sim/progress.ts'
 import { Role } from '../../src/sim/people.ts'
 import { helperOf, repairPlace, repairState } from '../../src/sim/repairs.ts'
@@ -44,6 +45,8 @@ const PROJECT_FLOORS = [ZONE_FLOORS + 1, ZONE_FLOORS + 2, ZONE_FLOORS + 3]
 const CASH_RESERVE = 25_000
 const CHEAPEST_WORKS = Math.min(...ROOM_TYPES.map((type) => ROOMS[type].cost))
 const MAX_WAIT_MINUTES = 2
+/** From this wait, another express comes before anything else. */
+const SAVING_WAIT_MINUTES = 3
 const MIN_BOARDINGS = 40
 const NOISE_MARGIN = 5
 const LACKING_PEOPLE = 40
@@ -70,6 +73,8 @@ const HESITANT_HOURS = [8, 12, 16, 20]
 /** Once the visitors of the day have come. */
 const STAFF_HOUR = 20
 
+type Attempt = 'built' | 'too-expensive' | 'refused'
+
 interface Wish {
   type: RoomType
   /** Floor of the people who miss it, and how far away it still counts. */
@@ -88,6 +93,7 @@ export class Bot {
   private readonly layout: Layout
   private elevatorsCheckedOn = -1
   private pricesSetOn = -1
+  private isSavingForShaft = false
   private reach: number
 
   constructor(simulation: Simulation, vocation: Vocation, style: Style = 'careful', onlyRoom?: RoomType) {
@@ -179,15 +185,18 @@ export class Bot {
     const target = goal + REPUTATION_MARGIN
     const isHeldBack = world.reputation < target
     const moods = world.star === 5 ? projectConditions(world).filter(({ name, isDone }) => name === 'mood' && !isDone).map((mood) => mood.public) : []
+    const isUnhappy = (room: Room) => moods.includes(room.audience) || (isHeldBack && world.ratingOf(room) < target)
+    const groups = linkedRooms(world.building.rooms)
     for (const room of world.building.rooms) {
       if (room.isDemolished || roomSpec(room.type).income === 0) continue
-      const isUnhappy = moods.includes(room.audience) || (isHeldBack && world.ratingOf(room) < target)
-      this.simulation.apply({ type: 'setPrice', room: room.id, price: isUnhappy ? 'low' : 'normal' })
+      const price = (groups.get(room) ?? [room]).some(isUnhappy) ? 'low' : 'normal'
+      if (room.price !== price) this.simulation.apply({ type: 'setPrice', room: room.id, price })
     }
   }
 
   private buildSomething(): boolean {
     if (!this.isNegligent && this.improveElevators()) return true
+    if (this.isSavingForShaft) return true
     if (this.serveStaff()) return true
     if (this.spendable < worksPrice(CHEAPEST_WORKS, this.world.star)) return false
     const project = projectType(this.world)
@@ -222,11 +231,13 @@ export class Bot {
     return this.tryToBuild({ type: 'buildRoom', room: 'hall', x, floor: 0 }) !== 'refused'
   }
 
-  /** Once a day, relieves every elevator with a long wait, the worst first. */
+  /** Once a day, or every hour while saving for an express, relieves every elevator with a long wait, the worst first. */
   private improveElevators(): boolean {
     const { building, tick } = this.world
-    if (this.elevatorsCheckedOn === dayOf(tick)) return false
+    if (this.elevatorsCheckedOn === dayOf(tick) && !this.isSavingForShaft) return false
     this.elevatorsCheckedOn = dayOf(tick)
+    const wasSaving = this.isSavingForShaft
+    this.isSavingForShaft = false
     for (const { id, priorities } of building.publicShafts) {
       if (priorities[0] !== 'up') this.simulation.apply({ type: 'configureShaft', shaft: id, priorities: ['up', 'balanced', 'balanced', 'balanced'] })
     }
@@ -234,20 +245,26 @@ export class Bot {
       .map((shaft) => ({ shaft, ...waitOf(shaft) }))
       .filter(({ minutes, boardings }) => boardings >= MIN_BOARDINGS && minutes > MAX_WAIT_MINUTES)
       .sort((a, b) => b.minutes * b.boardings - a.minutes * a.boardings)
-    for (const { shaft } of slow) {
+    for (const { shaft, minutes } of slow) {
+      if ((wasSaving || this.isSavingForShaft) && shaft.kind !== 'express') continue
       if (this.spendable < worksPrice(SHAFTS[shaft.kind].costPerCar, this.world.star)) break
-      if (this.simulation.apply({ type: 'configureShaft', shaft: shaft.id, cars: shaft.carCount + 1 })) this.addShaftBeside(shaft)
+      if (!this.simulation.apply({ type: 'configureShaft', shaft: shaft.id, cars: shaft.carCount + 1 })) continue
+      if (this.addShaftBeside(shaft) === 'too-expensive' && shaft.kind === 'express' && minutes > SAVING_WAIT_MINUTES) this.isSavingForShaft = true
     }
     return false
   }
 
-  private addShaftBeside(shaft: Shaft): boolean {
+  private addShaftBeside(shaft: Shaft): Attempt {
     const { building } = this.world
     const columns = shaft.kind === 'standard' ? this.layout.locals : this.layout.express
     const [bottom, top] = [building.toFloor(shaft.bottom), building.toFloor(shaft.top)]
-    const isBuilt = columns.some((x) => this.tryToBuild({ type: 'buildShaft', kind: shaft.kind, x, bottom, top, cars: 3 }) === 'built')
-    if (isBuilt && shaft.kind === 'express') this.keepForLowZones(building.shafts.at(-1)!)
-    return isBuilt
+    for (const x of columns) {
+      const attempt = this.tryToBuild({ type: 'buildShaft', kind: shaft.kind, x, bottom, top, cars: 3 })
+      if (attempt === 'refused') continue
+      if (attempt === 'built' && shaft.kind === 'express') this.keepForLowZones(building.shafts.at(-1)!)
+      return attempt
+    }
+    return 'refused'
   }
 
   /** One elevator for the staff, as high as it may go. */
@@ -421,7 +438,7 @@ export class Bot {
       !this.isReserved(type, x, floor) && !building.check({ type: 'buildRoom', room: type, x, floor })))
   }
 
-  private tryToBuild(command: BuildCommand): 'built' | 'too-expensive' | 'refused' {
+  private tryToBuild(command: BuildCommand): Attempt {
     const { cost, error } = this.simulation.quote(command)
     if (error && error !== 'not-enough-money') return 'refused'
     if (cost > this.spendable) return 'too-expensive'
@@ -465,11 +482,11 @@ export class Bot {
     })
   }
 
-  /** The business tower keeps its first floors, the fastest to reach, for the offices. */
+  /** The business tower keeps its first floors, the fastest to reach, for the offices and for the hostels, which no noise bothers. */
   private floorsFor(type: RoomType): number[] {
     const floors = this.usualFloors(type)
-    const isOffice = type === 'office' || type === 'headquarters'
-    if (this.vocation !== 'business' || this.top < ZONE_FLOORS || isOffice || roomSpec(type).income === 0) return floors
+    const isLow = type === 'office' || type === 'headquarters' || type === 'hostel'
+    if (this.vocation !== 'business' || this.top < ZONE_FLOORS || isLow || roomSpec(type).income === 0) return floors
     return [...floors.filter((floor) => floor >= ZONE_FLOORS || floor <= 0), ...floors.filter((floor) => floor > 0 && floor < ZONE_FLOORS && this.world.star === 5)]
   }
 
@@ -481,8 +498,9 @@ export class Bot {
     const below = this.vocation === 'business' && this.world.star >= 3 && use === 'client' ? [] : range(this.bottom, -1).reverse()
     const low = floors === 'above' ? [] : [0]
     if (floors === 'basement') return range(this.bottom, -1)
-    if (use === 'hotel' || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
-    const isHome = type === 'apartment' || type === 'studio'
+    if (type === 'hostel') return range(1, this.top)
+    const isHome = type === 'apartment' || type === 'studio' || type === 'familyRoom'
+    if ((use === 'hotel' && !isHome) || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
     if (isHome) return [...range(quietFrom, this.top).reverse(), ...range(1, quietFrom - 1)]
     if (floors === 'above' && noise === 'low') return [...range(quietFrom, this.top), ...range(1, quietFrom - 1)]
     if (floors === 'above') return range(1, this.top)

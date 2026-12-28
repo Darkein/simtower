@@ -24,6 +24,6 @@ Node 26 ou plus récent.
 - `npm run deploy:preview` : publie un aperçu sous `/apercu`
 - `npm run deploy` : met le jeu en ligne sur GitHub Pages
 
-[SPEC.md](SPEC.md) décrit le jeu, [SPEC-REFONTE.md](SPEC-REFONTE.md) son dessin et son interface, [RETOURS-1](RETOURS-1.md) à [4](RETOURS-4.md) les règles changées ensuite, qui l'emportent, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
+[SPEC.md](SPEC.md) décrit le jeu, [SPEC-REFONTE.md](SPEC-REFONTE.md) son dessin et son interface, [RETOURS-1](RETOURS-1.md) à [5](RETOURS-5.md) les règles changées ensuite, qui l'emportent, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
 
 Projet indépendant, sans lien avec les ayants droit de SimTower.

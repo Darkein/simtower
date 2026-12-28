@@ -8,7 +8,8 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
-import { NEW_SHAFT_CARS, isAreaFree } from './building.ts'
+import { NEW_SHAFT_CARS, alignFlight, isAreaFree, isFlightPlaceFree } from './building.ts'
+import { cutOffWarning, isFlightUseful, legsFromGround } from './reach.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
 
 const CLICK_TOLERANCE_PX = 5
@@ -22,7 +23,7 @@ const SNAP_OFFSETS = [0, -1, 1, -2, 2]
 const SEARCH_REACH = { cells: 14, floors: 8 }
 /** An elevator is of little use away from a hall: it rather goes to the side than up. */
 const SHAFT_FLOOR_WEIGHT = 15
-/** More than any distance searched: a floor that no elevator serves only comes last. */
+/** More than any distance searched: a floor that nobody can reach only comes last. */
 const OUT_OF_REACH_WEIGHT = 1000
 const KEY_MOVE_PX_PER_MS = 0.85
 /** Pulling something this near the edge of the free area asks for what is beyond. */
@@ -66,6 +67,8 @@ export class PointerControls {
   private quotedCommand = ''
   /** Clicked once with the demolition tool: a second click demolishes it. */
   private condemned: Target | undefined
+  /** The sheet that opens after a press moves the view: a second press at the same place still means the same cell. */
+  private lastChoice: (Point & { cell: Cell; target: Target }) | undefined
   private readonly heldKeys = new Set<string>()
 
   constructor(game: Game, camera: Camera, canvas: HTMLCanvasElement) {
@@ -99,6 +102,8 @@ export class PointerControls {
     window.addEventListener('keydown', (event) => this.pressKey(event))
     window.addEventListener('keyup', ({ code }) => this.heldKeys.delete(code))
     window.addEventListener('blur', () => this.heldKeys.clear())
+    // A button may move the view.
+    window.addEventListener('pointerdown', ({ target }) => target !== canvas && (this.lastChoice = undefined), { capture: true })
   }
 
   /** To call at every frame, for the keys and the edges that move the view. */
@@ -142,6 +147,7 @@ export class PointerControls {
   /** A press on the end of a lift only pulls it once it goes up or down: sideways, it moves the view. */
   private startMove(pressed: Press, x: number, y: number): void {
     pressed.hasMoved = true
+    this.lastChoice = undefined
     if (Math.abs(x - pressed.x) > Math.abs(y - pressed.y)) pressed.grabbed = undefined
   }
 
@@ -197,7 +203,7 @@ export class PointerControls {
   private hoverShaft(x: number, y: number): void {
     const { tool } = this.game.ui
     const grabbed = this.resizer.endAt(x, y, 'mouse')
-    const target = tool ? undefined : this.targetAt(this.camera.cellAt(x, y))
+    const target = tool ? undefined : this.targetsAt(this.camera.cellAt(x, y))[0]
     this.resizer.hover(grabbed?.shaft ?? (target?.kind === 'shaft' ? target.id : undefined), grabbed?.end)
     this.canvas.style.cursor = grabbed ? 'ns-resize' : ''
   }
@@ -221,11 +227,11 @@ export class PointerControls {
     if (!tool) {
       // The machinery above a lift, and the edge of its handles, are out of its floors.
       if (pressed.grabbed) game.select({ kind: 'shaft', id: pressed.grabbed.shaft })
-      else this.choose(cell)
+      else this.choose(offsetX, offsetY)
       return
     }
     if (tool.kind === 'demolish') {
-      await this.clickToDemolish(this.targetAt(cell), offsetX, offsetY)
+      await this.clickToDemolish(this.targetsAt(cell)[0], offsetX, offsetY)
       return
     }
     const command = this.commandAt(cell, pressed.cell)
@@ -247,15 +253,31 @@ export class PointerControls {
 
   private showDemolition(target: Target | undefined, x: number, y: number): void {
     this.ghost = target && this.ghostOf(target)
-    this.game.ui.hint = { text: target ? DEMOLISH_TEXTS.about : 'Choisis quoi démolir.', isError: false, x, y, target, isConfirming: this.condemned !== undefined }
+    const isConfirming = this.condemned !== undefined
+    const warning = target && cutOffWarning(this.game.building.value!, target)
+    const text = isConfirming ? [warning, 'Clique encore pour démolir.'].filter(Boolean).join(' ') : (warning ?? DEMOLISH_TEXTS.about)
+    this.game.ui.hint = { text: target ? text : 'Choisis quoi démolir.', isError: false, x, y, target, isConfirming }
   }
 
-  /** Selects what is there, and goes there when it is too small to be sure. */
-  private choose(cell: Cell): void {
-    this.game.select(this.targetAt(cell))
+  /** Selects the room, then the stairs in front of it, and goes there when it is too small to be sure. */
+  private choose(x: number, y: number): void {
+    const cell = this.keptCell(x, y) ?? this.camera.cellAt(x, y)
+    const target = nextOf(this.targetsAt(cell).reverse(), this.game.ui.selected)
+    this.game.select(target)
+    this.lastChoice = target && { x, y, cell, target }
     const { size } = this.game.building.value ?? {}
     const { farShare, zoom } = this.camera
-    if (size && (farShare > 0 || zoom * LEVEL_PX < AIMED_FLOOR_PX)) this.camera.centerOn(cell.x, cell.floor + size.basements)
+    if (!size || (farShare === 0 && zoom * LEVEL_PX >= AIMED_FLOOR_PX)) return
+    this.lastChoice = undefined
+    this.camera.centerOn(cell.x, cell.floor + size.basements)
+  }
+
+  /** The cell of the last press, when stairs and a room share it and this press is at the same place on screen. */
+  private keptCell(x: number, y: number): Cell | undefined {
+    const { lastChoice } = this
+    if (!lastChoice || !isSameTarget(lastChoice.target, this.game.ui.selected) || this.targetsAt(lastChoice.cell).length < 2) return undefined
+    const tolerance = this.input.value === 'touch' ? TAP_TOLERANCE_PX : CLICK_TOLERANCE_PX
+    return Math.hypot(x - lastChoice.x, y - lastChoice.y) <= tolerance ? lastChoice.cell : undefined
   }
 
   private selectNewestShaft(): void {
@@ -272,7 +294,7 @@ export class PointerControls {
     if (!game.building.value) return
     if (game.ui.hint) Object.assign(game.ui.hint, { x: screenX, y: screenY })
     if (game.ui.tool?.kind === 'demolish') {
-      const target = this.targetAt(cell)
+      const [target] = this.targetsAt(cell)
       if (!isSameTarget(target, this.condemned)) this.condemned = undefined
       this.showDemolition(target, screenX, screenY)
       return
@@ -304,6 +326,7 @@ export class PointerControls {
     }
     // A second finger: this is a pinch, never a tap nor a move of the ghost.
     if (this.pressed) Object.assign(this.pressed, { hasMoved: true, grip: undefined, grabbed: undefined })
+    this.lastChoice = undefined
     this.resizer.clear()
     this.camera.hold(true)
   }
@@ -341,8 +364,8 @@ export class PointerControls {
     if (!pressed || pressed.hasMoved || timeStamp - pressed.time > LONGEST_TAP_MS) return
     const cell = this.camera.cellAt(offsetX, offsetY)
     const { tool } = this.game.ui
-    if (!tool) this.choose(cell)
-    else if (tool.kind === 'demolish') this.markForDemolition(this.targetAt(cell))
+    if (!tool) this.choose(offsetX, offsetY)
+    else if (tool.kind === 'demolish') this.markForDemolition(nextOf(this.targetsAt(cell), this.placement.value?.target))
     else if (!pressed.grip) this.placeGhost(cell.x, cell.floor, true)
   }
 
@@ -430,9 +453,16 @@ export class PointerControls {
     return true
   }
 
-  /** The next one goes beside the one just built, still to be confirmed. */
+  /** The next one goes beside the one just built, or on top of a flight, still to be confirmed. */
   private proposeNext(command: Exclude<BuildCommand, { type: 'buildShaft' }>): void {
-    const next = this.freePlaceNear({ x: command.x + shapeOf(command).width * 1.5, floor: command.floor })
+    const view = this.game.building.value!
+    const above = { ...command, floor: command.floor + 1 }
+    const isStacking = command.type === 'buildStairs' && above.floor + 1 < view.size.floors && this.isPlaceFree(above)
+    const legs = legsFromGround(view, false)
+    const isUseful = ({ floor }: { floor: number }) => isFlightUseful(legs, floor + view.size.basements)
+    // The stack is as high as people climb: another flight would lead nowhere.
+    if (isStacking && isUseful(command) && !isUseful(above)) return
+    const next = isStacking ? above : this.freePlaceNear({ x: command.x + shapeOf(command).width * 1.5, floor: command.floor })
     if (!next) return
     void this.propose(next)
     this.reveal(next)
@@ -462,15 +492,14 @@ export class PointerControls {
     if (!ghost || !target) return
     this.ghost = ghost
     const { bottomFloor, topFloor } = ghost
-    this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: DEMOLISH_TEXTS.about, canConfirm: true }
+    this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: cutOffWarning(this.game.building.value!, target) ?? DEMOLISH_TEXTS.about, canConfirm: true }
   }
 
   /** The nearest free place that touches what is already built, on a floor where people can go if there is one. */
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
-    const { size, slabs, shafts } = this.game.building.value!
-    const isForStaff = tool?.kind === 'room' && isStaffRoom(tool.room)
-    const isServed = (level: number) => level === size.basements || shafts.some(({ kind, served }) => served[level] && (kind !== 'service' || isForStaff))
+    const { size, slabs } = this.game.building.value!
+    const legs = legsFromGround(this.game.building.value!, tool?.kind === 'room' && isStaffRoom(tool.room))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
     for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
@@ -478,12 +507,12 @@ export class PointerControls {
         const command = this.exactCommand({ x: Math.round(x) + shift, floor: floor + rise })
         if (!command) return undefined
         const { x: left, width, bottomFloor, topFloor } = shapeOf(command)
-        const reachesTop = tool?.kind === 'shaft' ? topFloor + 1 : topFloor
+        const floorsAbove = tool?.kind === 'shaft' ? 1 : 0
         const level = bottomFloor + size.basements
         const isPossible =
-          bottomFloor >= -size.basements && reachesTop < size.floors && followsFloorRule(command) &&
-          isAreaFree(this.game.building.value!, left, width, bottomFloor, reachesTop) && (isBuilt(level, left, width) || isBuilt(level - 1, left, width) || isBuilt(level + 1, left, width))
-        const isUseless = tool?.kind === 'room' && !isServed(level)
+          bottomFloor >= -size.basements && topFloor + floorsAbove < size.floors && followsFloorRule(command) &&
+          this.isPlaceFree(command, floorsAbove) && (isBuilt(level, left, width) || isBuilt(level - 1, left, width) || isBuilt(level + 1, left, width))
+        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : tool?.kind === 'room' && legs[level] === undefined
         const distance = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2) + (isUseless ? OUT_OF_REACH_WEIGHT : 0)
         if (isPossible && (!best || distance < best.distance)) best = { command, distance }
       }
@@ -497,8 +526,8 @@ export class PointerControls {
   private commandAt(cell: Cell, start: Cell = cell): BuildCommand | undefined {
     const command = this.exactCommand(cell, start)
     if (!command) return undefined
-    const { width, bottomFloor, topFloor } = shapeOf(command)
-    return { ...command, x: this.snap(command.x, width, bottomFloor, topFloor) }
+    const aligned = command.type === 'buildStairs' ? alignFlight(this.game.building.value!, command.x, command.floor) : undefined
+    return aligned ? { ...command, ...aligned } : { ...command, x: this.snap(command) }
   }
 
   private exactCommand(cell: Cell, start: Cell = cell): BuildCommand | undefined {
@@ -510,22 +539,32 @@ export class PointerControls {
   }
 
   /** Slides an item by a few cells when that is enough to find a free place. */
-  private snap(x: number, width: number, bottom: number, top: number): number {
-    const offset = SNAP_OFFSETS.find((candidate) => isAreaFree(this.game.building.value!, x + candidate, width, bottom, top))
-    return x + (offset ?? 0)
+  private snap(command: BuildCommand): number {
+    const offset = SNAP_OFFSETS.find((candidate) => this.isPlaceFree({ ...command, x: command.x + candidate }))
+    return command.x + (offset ?? 0)
   }
 
-  private targetAt({ x, floor }: Cell): Target | undefined {
+  private isPlaceFree(command: BuildCommand, floorsAbove = 0): boolean {
+    const view = this.game.building.value!
+    if (command.type === 'buildStairs') return isFlightPlaceFree(view, command.x, command.floor)
+    const { x, width, bottomFloor, topFloor } = shapeOf(command)
+    const isCrossable = command.type === 'buildRoom' && heightOf(command.room) === 1
+    return isAreaFree(isCrossable ? { ...view, stairs: [] } : view, x, width, bottomFloor, topFloor + floorsAbove)
+  }
+
+  /** What is there, from front to back: stairs may pass in front of a room. */
+  private targetsAt({ x, floor }: Cell): Target[] {
     const view = this.game.building.value
-    if (!view) return undefined
+    if (!view) return []
     const level = floor + view.size.basements
     const isInside = (left: number, width: number) => x >= left && x < left + width
+    const flights = view.stairs.filter((other) => isInside(other.x, STAIRS.width))
+    // A landing belongs to the flight that leaves from it: it is the one drawn there.
+    const flight = flights.find(({ bottom }) => bottom === level) ?? flights.find(({ bottom }) => bottom === level - 1)
     const room = view.rooms.find((other) => level >= other.level && level < other.level + heightOf(other.type) && isInside(other.x, ROOMS[other.type].width))
-    if (room) return { kind: 'room', id: room.id }
     const shaft = view.shafts.find((other) => level >= other.bottom && level <= other.top && isInside(other.x, SHAFTS[other.kind].width))
-    if (shaft) return { kind: 'shaft', id: shaft.id }
-    const flight = view.stairs.find((other) => level - other.bottom >= 0 && level - other.bottom <= 1 && isInside(other.x, STAIRS.width))
-    return flight && { kind: 'stairs', id: flight.id }
+    const target = (kind: Target['kind'], item: { id: number } | undefined): Target[] => (item ? [{ kind, id: item.id }] : [])
+    return [...target('stairs', flight), ...target('room', room), ...target('shaft', shaft)]
   }
 
   private ghostOf({ kind, id }: Target): Ghost | undefined {
@@ -550,6 +589,7 @@ export class PointerControls {
   /** A trackpad scrolls the view and pinches to zoom; a mouse wheel zooms. */
   private wheel(event: WheelEvent): void {
     event.preventDefault()
+    this.lastChoice = undefined
     const { deltaX, deltaY, deltaMode, ctrlKey, offsetX, offsetY, timeStamp } = event
     const isTrackpadScroll = !ctrlKey && deltaMode === 0 && (deltaX !== 0 || Math.abs(deltaY) < 50)
     if (isTrackpadScroll) {
@@ -564,6 +604,7 @@ export class PointerControls {
   private pressKey(event: KeyboardEvent): void {
     const { game } = this
     const { target, code, ctrlKey, metaKey, altKey, shiftKey } = event
+    this.lastChoice = undefined
     const isTyping = target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement
     if (event.defaultPrevented || isTyping || game.ui.dialog === 'title') return
     if (code === 'Escape') {
@@ -616,6 +657,10 @@ export class PointerControls {
 }
 
 const isSameTarget = (one: Target | undefined, two: Target | undefined) => one?.kind === two?.kind && one?.id === two?.id
+
+/** The first one, or the one after the current one when it is among them. */
+const nextOf = (targets: Target[], current: Target | undefined): Target | undefined =>
+  targets[(targets.findIndex((target) => isSameTarget(target, current)) + 1) % targets.length]
 
 function shapeOf(command: BuildCommand): Omit<Ghost, 'isAllowed'> {
   if (command.type === 'buildRoom') {

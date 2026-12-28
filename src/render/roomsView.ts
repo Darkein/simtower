@@ -1,8 +1,10 @@
 import { PROJECT_DAYS } from '../data/policies.ts'
 import { roomSpec, type RoomType } from '../data/catalog.ts'
+import type { PlaceId } from '../data/places.ts'
 import { at, timeOfDay } from '../sim/time.ts'
 import { RoomFlag, type GameStatus } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
+import { partName } from './atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, type LightState } from './atlas/types.ts'
 import { hash } from './hash.ts'
 import { Layer, WHITE, colorFrom, colorOf } from './layer.ts'
@@ -14,6 +16,7 @@ const LAMP_HOLD_MS = 1500
 const DIRT_PICTURES = 3
 const SITE_PICTURES = 3
 const SIGN_TOP_PX = 8
+const PARTITION_PX = 6
 const SLEEP = { from: at(22, 30), to: at(6) }
 /** Not everybody goes to bed and gets up at the same time. */
 const SLEEP_SPREAD_TICKS = 90
@@ -45,13 +48,18 @@ export class RoomsView {
   /** One layer per light state: the later ones are painted over the earlier ones. */
   readonly back = LIGHT_STATES.map(() => new Layer())
   readonly front = LIGHT_STATES.map(() => new Layer())
+  /** Walls between two rooms, behind the people. */
+  readonly partitions = new Layer()
   /** Dirt, shutters: laid over the furniture. */
   readonly cover = new Layer()
+  /** Over the flights, which would cut the word. */
+  readonly closedSigns = new Layer()
   visible: PlacedRoom[] = []
   private readonly atlas: TowerAtlas
   private rooms: readonly PlacedRoom[] = []
   private flags: Uint16Array = new Uint16Array(0)
   private readonly litUntil = new Map<number, number>()
+  private partition: (Picture | undefined)[] = []
   private site: { type: RoomType; stage: number } | undefined
 
   constructor(atlas: TowerAtlas) {
@@ -63,8 +71,9 @@ export class RoomsView {
     this.flags = new Uint16Array(0)
   }
 
-  show(rooms: readonly PlacedRoom[]): void {
+  show(rooms: readonly PlacedRoom[], place: PlaceId): void {
     this.rooms = rooms
+    this.partition = (['day', 'night'] as const).map((moment) => this.atlas.part(partName(this.atlas, place, 'partition', moment)))
   }
 
   showStatus({ roomLooks, project, isFinished }: GameStatus): void {
@@ -100,14 +109,15 @@ export class RoomsView {
   }
 
   draw(area: VisibleArea, night: number): void {
-    for (const layer of [...this.back, ...this.front, this.cover]) layer.clear()
+    const layers = [...this.back, this.partitions, ...this.front, this.cover, this.closedSigns]
+    for (const layer of layers) layer.clear()
     this.visible.length = 0
     for (const room of this.rooms) {
       if (!isVisible(room, area)) continue
       this.visible.push(room)
       this.drawRoom(room, night)
     }
-    for (const layer of [...this.back, ...this.front, this.cover]) layer.flush()
+    for (const layer of layers) layer.flush()
   }
 
   private drawRoom(room: PlacedRoom, night: number): void {
@@ -127,12 +137,13 @@ export class RoomsView {
       const channel = (shift: number) => (((PLAIN_ROOM >> shift) & 255) / 255) * shade
       this.back[0].addRectangle(x + 1, y, room.width - 2, room.height - 6, colorOf(channel(16), channel(8), channel(0)))
     }
+    if (room.hasPartition) layOver(this.partitions, this.partition, x - PARTITION_PX / 2, y + room.height - LEVEL_PX, night)
     if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => `dirt.${hash(room.id, cell) % DIRT_PICTURES}`)
     if (room.type === 'hall') this.coverWith(`hall.number.${room.floor}`, room.x, room.y, night)
     if (!this.hasFlag(room.id, RoomFlag.Closed)) return
     this.coverCells(room, night, () => 'closed')
     const sign = this.atlas.part('closed.sign.day')
-    if (sign) this.coverWith('closed.sign', room.x + Math.round((room.width - sign.width) / 2), room.y + room.height - LEVEL_PX + SIGN_TOP_PX, night)
+    if (sign) layOver(this.closedSigns, this.dayAndNight('closed.sign'), room.x + Math.round((room.width - sign.width) / 2), room.y + room.height - LEVEL_PX + SIGN_TOP_PX, night)
   }
 
   private drawSite({ type, x, y }: PlacedRoom, night: number): boolean {
@@ -149,14 +160,17 @@ export class RoomsView {
   }
 
   private coverWith(name: string, x: number, y: number, night: number): void {
-    const [day, dark] = this.dayAndNight(name)
-    if (day && night < 1) this.cover.addPicture(day, x, y, colorOf(1, 1, 1, dark ? 1 - night : 1))
-    if (dark && night > 0) this.cover.addPicture(dark, x, y, colorOf(1, 1, 1, night))
+    layOver(this.cover, this.dayAndNight(name), x, y, night)
   }
 
   private dayAndNight(name: string): [Picture | undefined, Picture | undefined] {
     return [this.atlas.part(`${name}.day`), this.atlas.part(`${name}.night`)]
   }
+}
+
+function layOver(layer: Layer, [day, dark]: readonly (Picture | undefined)[], x: number, y: number, night: number): void {
+  if (day && night < 1) layer.addPicture(day, x, y, colorOf(1, 1, 1, dark ? 1 - night : 1))
+  if (dark && night > 0) layer.addPicture(dark, x, y, colorOf(1, 1, 1, night))
 }
 
 /** The color of a room seen from far away. */

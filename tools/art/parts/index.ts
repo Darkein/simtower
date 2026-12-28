@@ -7,7 +7,7 @@ import { ROOF_ORNAMENTS, paintRoof, paintRoofEnd, paintShaftTop } from './roofs.
 import { paintCar, paintShaft } from './shafts.ts'
 import { SITE_STAGES, paintSite } from './sites.ts'
 import { paintStairRail, paintStairs } from './stairs.ts'
-import { paintFloor, paintWall } from './structure.ts'
+import { paintFloor, paintPartition, paintWall } from './structure.ts'
 
 const PROJECTS = ['worldSeat', 'palace', 'opera'] satisfies RoomType[]
 const SHAFT_KINDS = Object.keys(SHAFTS) as ShaftKind[]
@@ -41,6 +41,7 @@ export function paintParts(): Record<string, Picture> {
       add(`${prefix}shaft.${kind}.top`, darkenedBy((isNight) => paintShaftTop(kind, place, isNight)))
     }
     add(`${prefix}stairs`, (isNight) => paintStairs(place, isNight))
+    add(`${prefix}partition`, (isNight) => paintPartition(place, isNight))
   }
   add('stairs.rail', paintStairRail)
   for (const kind of SHAFT_KINDS) {

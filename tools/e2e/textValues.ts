@@ -119,7 +119,7 @@ export const poorFake = (troubled: Fake): Fake => ({
 /* ---------- sheets ---------- */
 
 export const ROOM: RoomDetail = {
-  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0,
+  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0,
   revenueToday: 123_456, revenueYesterday: 123_456, rating: 4.5, reviewCount: 1234, dirt: 1, mood: 38,
   factors: [{ cause: 'workspace', points: -12 }, { cause: 'restaurant', points: 12 }, { cause: 'noise', points: -8 }, { cause: 'wait', points: -15 }],
 }
@@ -134,8 +134,8 @@ const RECEPTION = { room: HALL_ID, waiting: 123, waitMinutes: 28.4, perMinute: 1
 export const HALL_WITH_QUEUE: Partial<RoomDetail> = { ...ROOM, ...crewOf({ job: 'receptionist', travelPercent: undefined }), id: HALL_ID, type: 'hall', floor: 0, reception: RECEPTION }
 /** One room of each use, with its longest name. */
 export const ROOMS_TO_OPEN: [RoomType, Partial<RoomDetail>][] = [
-  ['headquarters', {}], ['hotelRoom', { audience: 'tourist', occupants: 2, floor: 79 }], ['conference', {}],
-  ['theater', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 200, wear: 72 }], ['restaurant', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server', isOnStrike: true }), ...FULL, usualSeats: 200, seats: 0 }],
+  ['headquarters', {}], ['hotelRoom', { audience: 'tourist', occupants: 2, floor: 79 }], ['familyRoom', { audience: 'family', occupants: 4, floor: 79 }], ['hostel', { audience: 'student', occupants: 10, floor: 79 }], ['conference', {}],
+  ['theater', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 200, wear: 72 }], ['restaurant', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server', isOnStrike: true }), ...FULL, usualSeats: 200, seats: 0, linkedRooms: 2 }],
   ['janitor', crewOf({})], ['technical', crewOf({ job: 'technician' })],
   ['apartment', { wear: 72, breakdown: { kind: 'tap', repair: 'nobody', contractor: CONTRACTOR } }], ['studio', { wear: 12, breakdown: { kind: 'heating', repair: 'coming', contractor: CALLED } }],
   ['security', crewOf({ job: 'guard', limits: undefined, isAwaited: true })], ['breakRoom', WITHOUT_TENANTS],

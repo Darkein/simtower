@@ -11,6 +11,7 @@ import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
 import { contractorView } from '../sim/contractor.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
 import { guideView } from '../sim/guide.ts'
+import { linkedRooms } from '../sim/links.ts'
 import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
@@ -33,10 +34,14 @@ import {
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { size, rooms, stairs, shafts, slabStart, slabEnd } = world.building
+  const groups = linkedRooms(rooms)
   return {
     place: world.config.place.id,
     size,
-    rooms: rooms.filter(({ isDemolished }) => !isDemolished).map(({ id, type, x, level }) => ({ id, type, x, level })),
+    rooms: rooms.filter(({ isDemolished }) => !isDemolished).map((room) => {
+      const { id, type, x, level } = room
+      return { id, type, x, level, isOpenLeft: (groups.get(room)?.indexOf(room) ?? 0) > 0 }
+    }),
     stairs: stairs.map((flight, id) => ({ ...flight, id })).filter(({ isDemolished }) => !isDemolished),
     shafts: shafts.filter(({ isDemolished }) => !isDemolished).map(({ id, kind, x, bottom, top, carCount, served }) => ({
       id, kind, x, bottom, top, carCount, served: Array.from(served, (value) => value === 1),
@@ -206,6 +211,7 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     type: room.type,
     floor: world.building.toFloor(room.level),
     price: room.price,
+    linkedRooms: (linkedRooms(world.building.rooms).get(room)?.length ?? 1) - 1,
     isReachable: room.isReachable,
     closedMinutes: Math.max(0, room.closedUntil - world.tick),
     occupants: room.occupants,

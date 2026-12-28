@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
+import { SHAFTS } from '../src/data/catalog.ts'
 import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
 import { groundHalls } from '../src/sim/hall.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
+import type { Shaft } from '../src/sim/shaft.ts'
 import { Simulation } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import { playGame, type Period } from '../tools/bots/game.ts'
 import { Bot, type Style } from '../tools/bots/planner.ts'
+import { newTower, room } from './towers.ts'
 
 /** The whole table of the players is checked by tools/bots/balance.ts: this only catches what breaks it early. */
 const play = (style: Style, vocation: Vocation = 'business', seed = 1, lastDay = 60) => playGame({ seed, place: 'city', vocation, style, lastDay })
@@ -54,4 +57,36 @@ test('a careless player never gets past 2 stars, without going bankrupt', () => 
     expect(reputation).toBeLessThan(3)
     expect(money).toBeGreaterThan(0)
   }
+})
+
+test('while the player saves for another express, no other elevator is bought', () => {
+  const simulation = newTower([])
+  const { world } = simulation
+  const { building } = world
+  world.star = 3
+  for (const command of [
+    { type: 'buildShaft', kind: 'standard', x: 63, bottom: 0, top: 15, cars: SHAFTS.standard.maxCars },
+    room('hall', 65, 15),
+    { type: 'buildShaft', kind: 'express', x: 57, bottom: 0, top: 15, cars: SHAFTS.express.maxCars },
+  ] as const) expect(simulation.apply(command)).toBeUndefined()
+  const [standard, express] = building.shafts
+  const setWait = ({ slotWait, slotBoardings }: Shaft, minutes: number) => {
+    slotWait.fill(100 * minutes)
+    slotBoardings.fill(100)
+  }
+  const bot = new Bot(simulation, 'business')
+  const playAt = (hour: number) => {
+    world.tick = hour * 60
+    bot.play()
+    return building.shafts.map(({ kind }) => kind)
+  }
+  world.money = 400_000
+  setWait(standard, 1)
+  setWait(express, 5)
+  expect(playAt(10)).toEqual(['standard', 'express'])
+  setWait(standard, 9)
+  expect(playAt(11)).toEqual(['standard', 'express'])
+  expect(world.money).toBe(400_000)
+  world.money = 5_000_000
+  expect(playAt(12)).toEqual(['standard', 'express', 'express'])
 })

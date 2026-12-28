@@ -32,3 +32,14 @@ export function paintChild(child: Child, { body, legs, isHeadTurned = false }: C
   paintRows(picture, mapNamed(CHILD, `head.${child.head}.${body === 'walk' || isHeadTurned ? 'side' : 'quarter'}`).rows, left + 1, top - 8, palettes.head)
   return picture
 }
+
+/** In a bed seen from its foot, as wide as a small bed: the head on the pillow, the anchor on the edge of the sheet. */
+export function paintChildAsleep(child: Child, breath: 1 | 2): Pixels {
+  const picture = new Pixels(PICTURE_PX, PICTURE_PX)
+  const { head } = childPalettes(child)
+  const rise = breath === 2 ? 1 : 0
+  const look = child.head === 'cap' || child.head === 'hood' ? 'short' : child.head
+  paintRows(picture, mapNamed(CHILD, `head.${look}.quarter`).rows, ANCHOR_X - 6, ANCHOR_Y - 7, { ...head, e: head.s, G: head.G ?? head.H })
+  picture.rect(ANCHOR_X - 8, ANCHOR_Y - rise, 16, 1, '#fffdf4').rect(ANCHOR_X - 8, ANCHOR_Y + 1 - rise, 16, 2 + rise, child.top)
+  return picture
+}

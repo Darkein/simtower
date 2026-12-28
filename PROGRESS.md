@@ -222,7 +222,7 @@ Demandes et règles dans [RETOURS-4.md](RETOURS-4.md), décisions dans [DECISION
 | Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
 | Équilibrage, 423 parties de robots | Tous les critères tenus. Joueur appliqué : fin entre les jours 133 et 166, sans grève |
 | Payer pour tout régler | Fin 20 à 37 % plus tard, contre 5 à 8 % avant |
-| Paie basse pour tous | 12 à 26 grèves en 150 jours, jamais plus de 3★ |
+| Paie basse pour tous | 13 à 25 grèves en 150 jours, jamais plus de 3★ |
 | Tour 5★ réelle | 4,4 ms au plus sur ordinateur, 4,1 ms au plus au téléphone, processeur ralenti 4 fois (limite 8) |
 
 Limites connues :
@@ -231,4 +231,26 @@ Limites connues :
 - Une grande tour ancienne n'a qu'un hall : elle en demande un deuxième après 6 jours calmes, sinon la note baisse et l'accueil fait grève.
 - À la mer, la file du premier jour peut atteindre 31 minutes et faire repartir une dizaine de visiteurs.
 - Construire un local puis le démolir peut annuler un préavis, contre la moitié de son prix.
+- Aucun essai sur un vrai téléphone.
+
+## Cinquièmes retours : escaliers, chambres, locaux reliés (28 décembre 2026)
+
+Demandes et règles dans [RETOURS-5.md](RETOURS-5.md), décisions dans [DECISIONS.md](DECISIONS.md). Six lots de développement, puis quatre relectures (simulation, abus des escaliers, affichage, essai en joueur) et un contrôle indépendant des corrections.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 406 réussis |
+| Parties dans Chrome | Les 13 essais, sur ordinateur et téléphone simulé : réussis |
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage, 423 parties de robots | Tous les critères tenus. Joueur appliqué : fin entre les jours 133 et 163, sans grève |
+| Escaliers partout, 144 parties | Aucune ne finit plus de 5 % plus tôt ; avec des ascenseurs qui sautent des étages, deux fois moins de cabines |
+| Nouvelles chambres en masse | Fin 4 à 6 jours plus tard en moyenne : aucune ne domine |
+| Tour 5★ réelle | 4,9 ms au plus sur ordinateur, 3,8 ms au plus au téléphone, processeur ralenti 4 fois (limite 8) |
+| Anciennes parties | S'ouvrent toutes ; sans escalier, elles se déroulent comme avant |
+
+Limites connues :
+
+- Depuis la vue de toute la tour, le premier appui rapproche la vue : le second ne donne pas l'escalier.
+- La fiche d'un ascenseur ne prévient pas des pièces coupées avant démolition, seul l'outil Démolir le fait. Une démolition ne se défait pas.
+- Les robots d'équilibrage n'utilisent pas les escaliers.
 - Aucun essai sur un vrai téléphone.

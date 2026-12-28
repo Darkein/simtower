@@ -25,6 +25,8 @@ export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly nu
   studio: { artist: [10, 40, 110, 220, 380] },
   hotelRoom: { tourist: [28, 100, 230, 380, 610] },
   suite: { tourist: [0, 0, 60, 120, 200] },
+  familyRoom: { family: [0, 30, 70, 120, 190] },
+  hostel: { student: [0, 0, 100, 180, 300] },
   cafe: {
     executive: [40, 110, 220, 400, 650], tourist: [50, 110, 230, 400, 650], retiree: [30, 60, 110, 200, 330],
     student: [20, 50, 110, 200, 330], family: [10, 30, 60, 110, 180], artist: [10, 40, 90, 160, 260],

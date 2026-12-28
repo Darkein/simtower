@@ -104,7 +104,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
     </template>
     <div v-if="isDemolishing" class="paper condemned">
       <p class="title">{{ condemned ? `${condemned.name}, ${floorName(condemned.floor).toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
-      <p class="second">{{ condemned ? DEMOLISH_TEXTS.about : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
+      <p class="second">{{ condemned ? placement!.text : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
     </div>
     <div v-else-if="isUnfolded" class="catalog" role="tabpanel" data-test="catalog" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
       <section v-for="{ id, name, items } in families" :key="id" :data-family="id">

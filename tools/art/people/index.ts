@@ -1,6 +1,6 @@
 import type { PaintedPerson, Picture } from '../painted.ts'
 import { paintSleeper, paintSleeperFromFront, paintSleeperOnFloor } from './bed.ts'
-import { paintChild, type ChildFrame } from './childPainter.ts'
+import { paintChild, paintChildAsleep, type ChildFrame } from './childPainter.ts'
 import { GESTURES } from './gestures.ts'
 import type { Child, Look } from './look.ts'
 import { ANCHOR_X, ANCHOR_Y } from './grid.ts'
@@ -62,7 +62,7 @@ function paintSmallChild(id: string, child: Child): PaintedPerson {
   const activities = Object.fromEntries(
     Object.entries(CHILD_GESTURES).map(([name, frames]) => [name, painted(frames.map((frame) => paintChild(child, frame)), frames.map(({ ms }) => ms))]),
   )
-  return { id, group: child.group, isChild: true, activities: { ...activities, idle: activities.wait, calm: activities.wait, walk: activities.trot } }
+  return { id, group: child.group, isChild: true, activities: { ...activities, sleepFront: painted([paintChildAsleep(child, 1), paintChildAsleep(child, 2)], [BREATH_MS, BREATH_MS]), idle: activities.wait, calm: activities.wait, walk: activities.trot } }
 }
 
 export function paintPeople(): PaintedPerson[] {

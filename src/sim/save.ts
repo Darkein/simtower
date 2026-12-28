@@ -20,7 +20,7 @@ export interface SaveData {
 
 const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn']
 const BUILDING_PLAIN = ['rooms', 'stairs', 'version']
-const BUILDING_ARRAYS = ['slabStart', 'slabEnd', 'cells']
+const BUILDING_ARRAYS = ['slabStart', 'slabEnd']
 
 const pickFields = (owner: object, keep: (key: string) => boolean): Fields =>
   Object.fromEntries(Object.entries(owner).filter(([key]) => keep(key)))
@@ -69,6 +69,7 @@ export function loadWorld(data: SaveData): World {
     restore(shaft, fields)
     return shaft
   })
+  world.building.markCells()
   world.rng.state[0] = saved.rng
   countComing(world)
   countStaff(world)

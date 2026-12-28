@@ -58,7 +58,7 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
 
   filmShoot: { title: 'Tournage de film', body: "Une équipe veut tourner un jour {atFloor}. Elle paie bien, mais fait du bruit.", accept: 'Accepter', decline: 'Refuser' },
   congress: { title: 'Congrès', body: "{amount} cadres viendraient demain matin {atFloor}, le plus haut occupé. Attention aux ascenseurs.", accept: 'Accepter', decline: 'Refuser' },
-  sportsTeam: { title: 'Équipe en stage', body: 'Une équipe de rugby veut dormir ici. L’hôtel et les restaurants se rempliront, {theFloor} ne dormira pas.', accept: 'Accepter', decline: 'Refuser' },
+  sportsTeam: { title: 'Équipe en stage', body: 'Une équipe de rugby veut dormir ici. Les chambres et les restaurants se rempliront, {theFloor} ne dormira pas.', accept: 'Accepter', decline: 'Refuser' },
   exhibition: { title: 'Exposition itinérante', body: "{amount} artistes viendraient demain matin accrocher leurs œuvres {atFloor}. Les cafés en profiteront.", accept: 'Accepter', decline: 'Refuser' },
   schoolTrip: { title: 'Sortie scolaire', body: "{amount} élèves visiteraient {theFloor} demain matin, tous à la fois.", accept: 'Accepter', decline: 'Refuser' },
   fashionShow: { title: 'Défilé de mode', body: "Un créateur veut défiler {atFloor}. Les boutiques seront pleines, les voisins un peu moins ravis.", accept: 'Accepter', decline: 'Refuser' },

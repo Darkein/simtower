@@ -55,6 +55,6 @@ The spots of the rooms use these names. No body knows them all: the display repl
 | Seated | `watchTv`, `slouch` | apartment, hotel |
 | Seated | `watchShow` | theater, opera, conference |
 | Seated | `sauna` (bare, with a towel) | spa |
-| Lying | `sleep` (bed from the side, anchor on the mattress), `sleepFront` (bed from its foot, anchor on the edge of the sheet) | hotel, suite, apartment |
+| Lying | `sleep` (bed from the side, anchor on the mattress), `sleepFront` (bed from its foot, anchor on the edge of the sheet; children too) | hotel, family room, hostel, suite, apartment |
 | Lying | `sleepOnFloor` (with its spare mattress, anchor on the floor) | apartment, studio |
 | In water | `swim`, `bathe` (anchor on the surface) | spa, suite |

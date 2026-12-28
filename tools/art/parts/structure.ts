@@ -1,7 +1,7 @@
 import type { PlaceId } from '../../../src/data/places.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { mix, seeThrough, tones, type Color } from '../colors.ts'
-import { Pixels } from '../engine.ts'
+import { Pixels, atNight } from '../engine.ts'
 
 export type FloorKind = 'plain' | 'hall' | 'basement'
 
@@ -35,14 +35,14 @@ const WINDOW = { top: 14, height: 26 }
 export const finishOf = (place: PlaceId, isNight: boolean): Finish => FINISHES[place][isNight ? 'night' : 'day']
 
 /** The slab under a floor, in the last six rows of a level. */
-export function paintSlab(pixels: Pixels, x: number, width: number, place: PlaceId, isNight: boolean, isHall: boolean): void {
+function paintSlab(pixels: Pixels, place: PlaceId, isNight: boolean, isHall: boolean): void {
   const { slab, slabTop, slabUnder } = finishOf(place, isNight)
   const thickness = LEVEL_PX - ROOM_PX
-  pixels.rect(x, ROOM_PX, width, thickness, slab).rect(x, ROOM_PX, width, 1, slabTop).rect(x, LEVEL_PX - 1, width, 1, slabUnder)
-  if (place === 'mountain') for (let i = 14; i < width; i += 32) pixels.rect(x + i, ROOM_PX + 1, 1, thickness - 2, slabUnder)
+  pixels.rect(0, ROOM_PX, FLOOR_PX, thickness, slab).rect(0, ROOM_PX, FLOOR_PX, 1, slabTop).rect(0, LEVEL_PX - 1, FLOOR_PX, 1, slabUnder)
+  if (place === 'mountain') for (let x = 14; x < FLOOR_PX; x += 32) pixels.rect(x, ROOM_PX + 1, 1, thickness - 2, slabUnder)
   if (!isHall) return
   const { base, top } = HALL_SLAB[isNight ? 'night' : 'day']
-  pixels.rect(x, ROOM_PX, width, 3, base).rect(x, ROOM_PX, width, 1, top)
+  pixels.rect(0, ROOM_PX, FLOOR_PX, 3, base).rect(0, ROOM_PX, FLOOR_PX, 1, top)
 }
 
 /** A bare floor, the darkest and simplest thing in the tower: a column every two cells, an opening on the city. */
@@ -63,7 +63,7 @@ export function paintFloor(place: PlaceId, kind: FloorKind, isNight: boolean): P
     pixels.rect(34, WINDOW.top, 1, WINDOW.height, mix(base, '#000000', 0.3))
   }
   pixels.rect(0, 3, 5, 45, column).rect(4, 3, 1, 45, mix(base, '#000000', 0.4))
-  paintSlab(pixels, 0, FLOOR_PX, place, isNight, kind === 'hall')
+  paintSlab(pixels, place, isNight, kind === 'hall')
   return pixels
 }
 
@@ -91,4 +91,16 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
   if (place === 'mountain') for (let y = 6; y < 54; y += 8) pixels.rect(12, y, 2, 1, frame.deep)
   pixels.rect(0, ROOM_PX, WALL_PX, 6, slab).rect(0, ROOM_PX, WALL_PX, 1, slabTop).rect(0, LEVEL_PX - 1, WALL_PX, 1, slabUnder).rect(0, ROOM_PX, 1, 6, slabTop)
   return pixels
+}
+
+const PARTITION_PX = 6
+const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e' }
+
+/** The edge of the wall between two rooms, laid over the line where they meet. */
+export function paintPartition(place: PlaceId, isNight: boolean): Pixels {
+  const pixels = new Pixels(PARTITION_PX, ROOM_PX)
+  const wall = tones(PARTITIONS[place])
+  pixels.rect(0, 0, PARTITION_PX, ROOM_PX, wall.deep).rect(1, 0, 4, ROOM_PX, wall.base).rect(1, 0, 1, ROOM_PX, wall.rim).rect(4, 0, 1, ROOM_PX, wall.dark)
+  pixels.rect(0, 0, PARTITION_PX, 3, wall.deep).rect(1, 48, 4, 10, wall.dark).rect(1, 48, 1, 10, wall.light)
+  return isNight ? atNight(pixels, [0.4, 0.38, 0.36]) : pixels
 }

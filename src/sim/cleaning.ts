@@ -21,9 +21,14 @@ const mayEnterClosed = ({ requests }: World, { id, level }: Room) =>
 
 const isOffLimits = (world: World, room: Room) => room.isDemolished || (room.closedUntil > world.tick && !mayEnterClosed(world, room))
 
-/** Rooms that wait for a cleaner. */
+/** How many usual rooms its cleaning is worth. */
+export const cleaningsOf = ({ type }: Room): number => roomSpec(type).cleanings ?? 1
+
+/** Cleanings that wait for somebody. */
 export const countDirty = (world: World): number =>
-  world.building.rooms.filter((room) => room.isReachable && room.dirt >= DIRTY_FROM && !isOffLimits(world, room)).length
+  world.building.rooms
+    .filter((room) => room.isReachable && room.dirt >= DIRTY_FROM && !isOffLimits(world, room))
+    .reduce((sum, room) => sum + cleaningsOf(room), 0)
 
 /** Dirty, and nobody there to disturb. */
 export function isCleanable(world: World, room: Room): boolean {
@@ -37,8 +42,8 @@ export function isCleanable(world: World, room: Room): boolean {
 }
 
 /** Odette knows how to sweep faster. */
-export const cleaningMinutes = ({ bonuses }: World): number =>
-  Math.round((CLEANING_MINUTES * 100) / (bonuses.includes('odette') ? 100 + FIGURE_BONUS.cleaningPercent : 100))
+export const cleaningMinutes = ({ bonuses }: World, room: Room): number =>
+  Math.round((CLEANING_MINUTES * cleaningsOf(room) * 100) / (bonuses.includes('odette') ? 100 + FIGURE_BONUS.cleaningPercent : 100))
 
 /** The best room for a cleaner to go to now. Nobody cleans without being paid. */
 export function findRoomToClean(world: World, { router }: Traffic, person: number): number | undefined {

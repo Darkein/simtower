@@ -238,6 +238,8 @@ const SHARED_ESTABLISHMENTS: Partial<Record<RoomType, string>> = {
   apartment: 'residence',
   hotelRoom: 'hotel',
   suite: 'hotel',
+  familyRoom: 'hotel',
+  hostel: 'hostel',
   studio: 'studios',
 }
 

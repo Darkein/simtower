@@ -25,6 +25,12 @@ export interface RoomSpec {
   /** Full rent per day, or price per guest or client. */
   income: number
   policy?: PolicyId
+  /** Hotels: demand on a weekend night, in percent. 100 when missing. */
+  weekendPercent?: number
+  /** Hotels: the guests of a room come in together. */
+  isGroup?: boolean
+  /** How many usual rooms its cleaning is worth. 1 when missing. */
+  cleanings?: number
   isFood?: boolean
   /** Opening periods in hours, picked with equal chances. */
   openings?: readonly (readonly [number, number])[]
@@ -48,6 +54,8 @@ export const ROOMS = {
   studio: { use: 'rental', floors: 'above', noise: 'medium', width: 4, cost: 19_000, upkeep: 150, star: 1, capacity: 2, income: 1_450 },
   hotelRoom: { use: 'hotel', floors: 'above', noise: 'low', width: 3, cost: 18_000, upkeep: 350, star: 1, capacity: 2, income: 800 },
   suite: { use: 'hotel', floors: 'above', noise: 'low', width: 5, cost: 42_000, upkeep: 600, star: 3, capacity: 2, income: 1_850, policy: 'grandStanding' },
+  familyRoom: { use: 'hotel', floors: 'above', noise: 'low', width: 4, cost: 26_000, upkeep: 450, star: 2, capacity: 4, income: 520, weekendPercent: 250, isGroup: true },
+  hostel: { use: 'hotel', floors: 'above', noise: 'medium', width: 7, cost: 36_000, upkeep: 600, star: 3, capacity: 10, income: 290, isGroup: true, cleanings: 3 },
   cafe: {
     use: 'client', floors: 'any', noise: 'medium', width: 4, cost: 28_000, upkeep: 500, star: 1, capacity: 80, seats: 18, income: 30,
     isFood: true, openings: [[8, 10], [12, 14], [15, 18]], stayMinutes: [15, 35],
@@ -105,7 +113,13 @@ export const OCCUPANTS: Partial<Record<RoomType, readonly Public[]>> = {
   studio: ['artist'],
   hotelRoom: ['tourist'],
   suite: ['tourist'],
+  familyRoom: ['family'],
+  hostel: ['student'],
 }
+
+/** Side by side on a floor and at the same price, they have no wall between them. */
+export const LINKED_ROOMS: readonly RoomType[] = ['cafe', 'restaurant', 'shop', 'office', 'gallery']
+export const MAX_LINKED_ROOMS = 3
 
 export interface ShaftSpec {
   width: number

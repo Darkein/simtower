@@ -37,9 +37,10 @@ export function prepareBrowser(): void {
 
 /** Every status that comes from the simulation is completed by the fake one, until the next fake. */
 export function installFakes(): void {
-  const game = window.testApi.game as unknown as { receive(message: { type: string; status: GameStatus }): void }
+  const game = window.testApi.game as unknown as { receive(message: { type: string; status: GameStatus }): void; status: { value: GameStatus | undefined } }
   const receive = game.receive.bind(game)
-  let real: GameStatus | undefined
+  // A paused game may send nothing more.
+  let real = game.status.value
   let shown: Fake = {}
   const show = (events: GameEvent[]) => {
     const { detail, ...fake } = shown

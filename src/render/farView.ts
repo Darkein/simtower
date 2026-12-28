@@ -13,6 +13,7 @@ type Color = readonly [number, number, number]
 
 const WALLS: { day: Color; night: Color } = { day: [0.85, 0.81, 0.71], night: [0.102, 0.075, 0.063] }
 const SHAFT: { day: Color; night: Color } = { day: [0.36, 0.34, 0.28], night: [0.047, 0.031, 0.024] }
+const FLIGHT: { day: Color; night: Color } = { day: [0.97, 0.94, 0.86], night: [0.5, 0.42, 0.33] }
 const CAR: { day: Color; night: Color } = { day: [0.9, 0.83, 0.66], night: [0.73, 0.55, 0.31] }
 const HALL_LINE: { day: Color; night: Color } = { day: [0.65, 0.49, 0.22], night: [0.9, 0.76, 0.47] }
 const FLOOR_LINE: { day: Color; night: Color } = { day: [0.62, 0.57, 0.47], night: [0.2, 0.14, 0.1] }
@@ -32,6 +33,8 @@ const WALL_PX = 12
 const OUTLINE_PX = 8
 const FLOOR_LINE_PX = 4
 const HALL_LINE_PX = 6
+const FLIGHT_STEPS = 8
+const FLIGHT_STEP_PX = LEVEL_PX / FLIGHT_STEPS
 
 interface FarFrame {
   view: BuildingView
@@ -67,6 +70,7 @@ export class FarView {
     const hallColor = colorOf(...lit(between(HALL_LINE, night), air))
     const floorColor = colorOf(...lit(between(FLOOR_LINE, night), air))
     const shaftColor = colorOf(...lit(between(SHAFT, night), air))
+    const flightColor = colorOf(...lit(between(FLIGHT, night), air))
     const outlineColor = colorOf(...OUTLINE)
     this.walls.clear()
     this.rooms.clear()
@@ -87,6 +91,12 @@ export class FarView {
       this.walls.addRectangle(x * CELL_PX, topOf(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
     }
     for (const room of rooms) if (isVisible(room, area)) this.drawRoom(room, night, lamps, wall, air)
+    for (const { x, bottom } of view.stairs) {
+      for (let step = 0; step < FLIGHT_STEPS; step++) {
+        const across = bottom % 2 === 0 ? step : FLIGHT_STEPS - 1 - step
+        this.rooms.addRectangle(x * CELL_PX + across * FLIGHT_STEP_PX, topOf(bottom) + LEVEL_PX - (step + 1) * FLIGHT_STEP_PX, FLIGHT_STEP_PX, FLIGHT_STEP_PX, flightColor)
+      }
+    }
     if (snapshot) this.drawCars(view, snapshot, topOf, colorOf(...lit(between(CAR, night), air)))
     this.walls.flush()
     this.rooms.flush()

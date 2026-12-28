@@ -45,7 +45,7 @@ export class People {
   readonly role: Uint8Array
   /** For the staff, the shift: its rank in shiftsOf(). */
   readonly public: Uint8Array
-  /** 0 for the crowd, otherwise 1 + index of the named figure. */
+  /** 0 for the crowd, otherwise 1 + index of the named figure, or of the role in a family room after them. */
   readonly figure: Uint8Array
   readonly phase: Uint8Array
   readonly level: Int16Array

@@ -17,6 +17,7 @@ import { Simulation } from '../src/sim/simulation.ts'
 import { NO_MOOD, RoomFlag, Snapshot, Y_UNITS_PER_LEVEL, kindOfJob, packLook, type BuildingView, type GameStatus } from '../src/worker/protocol.ts'
 import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
 import { buildingView } from '../src/worker/writeStatus.ts'
+import { LIFT, newTower, room, runTo } from './towers.ts'
 
 // Numbers are painted on a canvas, which only a browser has.
 vi.mock('../src/render/marks/numbers.ts', () => ({ addNumber: () => {} }))
@@ -106,7 +107,7 @@ describe('casting', () => {
 
 /** What the display keeps for itself. */
 interface Inside {
-  places: Map<number, { staff: StaffMember[] }>
+  places: Map<number, { staff: StaffMember[]; taken: Int32Array }>
   adults: Casting
   lineExtras: Map<number, number>
 }
@@ -262,6 +263,39 @@ describe('cleaners and technicians', () => {
   })
 })
 
+describe('family rooms', () => {
+  it('have two parents and two different children, each in their own places, awake then asleep', () => {
+    const family = newTower([LIFT, ...[66, 70, 74].map((x) => room('familyRoom', x, 1))], { star: 3 })
+    const { world } = family
+    const familyRooms = placeRooms(buildingView(family), atlas, []).filter(({ type }) => type === 'familyRoom')
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(familyRooms, buildingView(family))
+    let fullRooms = 0
+    runTo(family, 1, 21 * 60)
+    for (const [day, hour, isInBed] of [[1, 22, false], [2, 3, true]] as const) {
+      runTo(family, day, hour * 60, () => {
+        const snapshot = Snapshot.forCapacity(world.people.capacity)
+        writeSnapshot(world, snapshot)
+        crowd.readTick(snapshot, world.people.count, world.tick)
+      })
+      for (const { id, pictures } of familyRooms) {
+        const { taken } = inside(crowd).places.get(id)!
+        const guests = [...taken].flatMap((person, index) => (person < 0 ? [] : [{ spot: pictures!.art.spots[index], body: atlas.bodies[inside(crowd).adults.current(person)] }]))
+        if (guests.length < 4) continue
+        fullRooms++
+        const children = guests.filter(({ body }) => body.art.isChild)
+        expect(guests.length).toBe(4)
+        expect(new Set(children.map(({ body }) => body)).size).toBe(2)
+        for (const { spot, body } of guests) {
+          expect(spot.name.startsWith('child')).toBe(body.art.isChild)
+          expect(spot.activities.some(isLying)).toBe(isInBed)
+        }
+      }
+    }
+    expect(fullRooms).toBeGreaterThan(3)
+  })
+})
+
 describe('a day in the tower', () => {
   it.each([['out of sight', false], ['under the eyes of the player', true]])('shows nobody twice in a room, beside it or in a car, %s', (_, isWatched) => {
     const crowd = new Crowd(atlas)
@@ -295,6 +329,32 @@ describe('a day in the tower', () => {
     expect(changed).toBeGreaterThan(5)
     expect(changed).toBeLessThan(inhabited * 0.7)
     expect(after.map(({ length }) => length)).toEqual(before.map(({ length }) => length))
+  })
+
+  it('shows everybody at their place after the far view, even while paused', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(rooms, view)
+    const show = (elapsed: number) => {
+      const snapshot = takeSnapshot()
+      crowd.readTick(snapshot, simulation.world.people.count, simulation.world.tick)
+      drawAll(crowd, snapshot, elapsed)
+    }
+    while (simulation.world.tick % 1440 !== 21 * 60) simulation.step()
+    show(100)
+    while (simulation.world.tick % 1440 !== 3 * 60) simulation.step()
+    crowd.forgetPositions()
+    show(0)
+    const { shownX } = crowd as unknown as { shownX: Float32Array }
+    let settled = 0
+    for (const { id, x, pictures } of rooms) {
+      inside(crowd).places.get(id)!.taken.forEach((person, index) => {
+        const { name, x: spotX } = pictures!.art.spots[index]
+        if (person < 0 || name.startsWith('child')) return
+        expect(shownX[person], `${name} ${id}`).toBe(x + spotX)
+        settled++
+      })
+    }
+    expect(settled).toBeGreaterThan(100)
   })
 
   it('shows the same people at the reduced step, where those who sit or stand are not drawn anew', () => {
@@ -370,7 +430,7 @@ describe('a day in the tower', () => {
     crowd.readTick(takeSnapshot(), simulation.world.people.count, simulation.world.tick)
     const isBed = ({ activities }: Spot) => activities.some(isLying)
     let sleepers = 0
-    for (const { id, type, pictures } of rooms.filter(({ type }) => ['hotelRoom', 'suite', 'apartment', 'studio'].includes(type))) {
+    for (const { id, type, pictures } of rooms.filter(({ type }) => ['hotelRoom', 'suite', 'familyRoom', 'hostel', 'apartment', 'studio'].includes(type))) {
       for (const x of crowd.peopleIn(id)) {
         expect(pictures!.art.spots.some((spot) => spot.x === x && isBed(spot)), type).toBe(true)
         sleepers++

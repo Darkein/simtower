@@ -1,7 +1,7 @@
 import { GARDEN_FLOORS, NOISE_CELLS } from '../data/balance.ts'
 import { ROOMS, roomSpec, type Noise } from '../data/catalog.ts'
 import { AMENITIES, AMENITY_NAMES } from '../data/tastes.ts'
-import type { Room } from './building.ts'
+import { isCrossed, type Room } from './building.ts'
 import type { Router } from './routing.ts'
 import type { World } from './world.ts'
 
@@ -26,12 +26,16 @@ export function surveyRooms(world: World, router: Router): void {
   }
 }
 
-/** Loudest neighbour, one step lower when a garden is near. Only quiet rooms suffer from noise. */
+/** Loudest neighbour, the street or the stairs in front, one step lower when a garden is near. Only quiet rooms suffer from noise. */
 function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear: boolean): Noise {
   if (roomSpec(room.type).noise !== 'low') return 'low'
-  const floor = world.building.toFloor(room.level)
-  let loudest = floor >= 1 && floor <= world.config.place.streetNoiseUpTo ? 1 : 0
-  const end = room.x + ROOMS[room.type].width
+  const { building, config } = world
+  const floor = building.toFloor(room.level)
+  const { width } = ROOMS[room.type]
+  const hasStreet = floor >= 1 && floor <= config.place.streetNoiseUpTo
+  const hasStairs = isCrossed(building.stairs, { x: room.x, width, bottom: room.level, top: room.level })
+  let loudest = hasStreet || hasStairs ? 1 : 0
+  const end = room.x + width
   for (const level of [room.level - 1, room.level, room.level + 1]) {
     const margin = level === room.level ? NOISE_CELLS : 0
     for (const other of byLevel[level] ?? []) {

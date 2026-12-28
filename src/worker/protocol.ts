@@ -1,7 +1,7 @@
 import type { StressOptions } from '../data/scenes.ts'
 import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
-import { FIGURES, type FigureName } from '../data/figures.ts'
+import { FAMILY_ROLES, FIGURES, type FigureName } from '../data/figures.ts'
 import type { PlaceId } from '../data/places.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
@@ -55,6 +55,8 @@ export interface RoomView {
   type: RoomType
   x: number
   level: number
+  /** No wall between it and the room on its left. */
+  isOpenLeft: boolean
 }
 
 export interface ShaftView {
@@ -174,6 +176,8 @@ export interface RoomDetail {
   type: RoomType
   floor: number
   price: Price
+  /** How many others share its price, without a wall between them. 0 when alone. */
+  linkedRooms: number
   isReachable: boolean
   closedMinutes: number
   occupants: number
@@ -331,8 +335,9 @@ export class Snapshot {
   }
 }
 
-/** The kind is the public, then one value for each named figure, then one for each job of the staff. */
-export const STAFF_KIND = PUBLICS.length + FIGURES.length
+/** The kind is the public, then one value for each named figure, for each role in a family room, and for each job of the staff. */
+export const CHILD_KIND = PUBLICS.length + FIGURES.length + FAMILY_ROLES.indexOf('child')
+export const STAFF_KIND = PUBLICS.length + FIGURES.length + FAMILY_ROLES.length
 export const kindOfJob = (job: Job) => STAFF_KIND + JOBS.indexOf(job)
 export const packLook = (state: number, kind: number, patience: number) => state | (kind << 3) | (patience << 8)
 export const lookState = (look: number) => look & 7

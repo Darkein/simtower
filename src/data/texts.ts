@@ -29,6 +29,8 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   studio: { name: 'Atelier d’artiste', plural: 'Ateliers d’artistes', about: '2 artistes. Ils font un peu de bruit et fuient les loyers élevés.' },
   hotelRoom: { name: 'Chambre d’hôtel', plural: 'Chambres d’hôtel', about: '2 touristes par nuit. Ils aiment les étages 10 et plus.' },
   suite: { name: 'Suite', plural: 'Suites', about: '2 touristes fortunés par nuit. Compte dans la note de l’hôtel.' },
+  familyRoom: { name: 'Chambre familiale', plural: 'Chambres familiales', about: '4 personnes, surtout le week-end. Les familles veulent du calme, un jardin, une boutique et un parking.' },
+  hostel: { name: 'Auberge de jeunesse', plural: 'Auberges de jeunesse', about: '10 étudiants, qui arrivent en groupe : garde un réceptionniste le soir. Bruyante, longue à nettoyer.' },
   cafe: { name: 'Café', plural: 'Cafés', about: 'Repas rapides. Plaît aux cadres, étudiants et artistes à 10 étages au plus.' },
   restaurant: { name: 'Restaurant', plural: 'Restaurants', about: 'Très bruyant, mais les touristes en raffolent.' },
   shop: { name: 'Boutique', plural: 'Boutiques', about: 'Attire surtout touristes et familles.' },
@@ -69,11 +71,16 @@ export const SHAFT_ABOUT: Record<ShaftKind, Record<'mouse' | 'touch', string>> =
   },
   service: { mouse: SERVICE_ABOUT, touch: SERVICE_ABOUT },
 }
-export const STAIRS_TEXTS = { name: 'Escalier', about: 'Relie deux étages. On en prend 3 au plus par trajet.' }
-export const OUT_OF_REACH = 'Aucun ascenseur ne dessert cet étage.'
+export const STAIRS_TEXTS = {
+  name: 'Escalier',
+  about: 'Ni attente ni panne, 3 volées au plus par trajet. Se pose devant les pièces : son bruit gêne bureaux, appartements et chambres.',
+  /** In its sheet only. */
+  tip: 'Astuce : un ascenseur qui saute des étages fait moins attendre, si un escalier les dessert.',
+}
+export const OUT_OF_REACH = 'Il faut un ascenseur, ou 3 volées d’escalier au plus.'
 export const UNREACHABLE_TEXTS = {
-  nothing: 'Personne ne peut venir ici : il manque un ascenseur ou un escalier.',
-  staffOnly: 'L’ascenseur de service est réservé au personnel : il manque un ascenseur ou un escalier.',
+  nothing: 'Personne ne peut venir ici : il faut un ascenseur, ou 3 volées d’escalier au plus.',
+  staffOnly: 'L’ascenseur de service est réservé au personnel : il faut un ascenseur, ou 3 volées d’escalier au plus.',
 }
 /** A service elevator never replaces the others: said for a room, then for the elevator itself. */
 export const STAFF_ONLY_REACH = { room: 'Ascenseur de service seul : personne ne viendra.', shaft: 'Réservé au personnel : il faut aussi un ascenseur.' }
@@ -88,6 +95,12 @@ export const PRICE_ABOUT: Record<Price, string> = {
   low: 'Fréquentation +40 %, revenu −30 %, humeur +8',
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
+}
+/** « Même prix pour les 3 cafés reliés. » `others` are linked to the room. */
+export function linkedPriceText(room: RoomType, others: number): string {
+  const { name, plural: many } = ROOM_TEXTS[room]
+  const isFeminine = room === 'shop' || room === 'gallery'
+  return `Même prix pour les ${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${isFeminine ? 'reliées' : 'reliés'}.`
 }
 /** Small breakdowns: the room stays open. */
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
@@ -233,7 +246,7 @@ export const LEDGER_NAMES: Record<LedgerLine, string> = {
   rents: 'Loyers', hotel: 'Hôtel', clients: 'Clients', rewards: 'Récompenses', loan: 'Prêt', wages: 'Salaires', upkeep: 'Charges et réparations',
   construction: 'Travaux', repayment: 'Remboursement du prêt',
 }
-export const ESTABLISHMENT_NAMES: Record<string, string> = { offices: 'Bureaux', residence: 'Résidence', hotel: 'Hôtel', studios: 'Ateliers' }
+export const ESTABLISHMENT_NAMES: Record<string, string> = { offices: 'Bureaux', residence: 'Résidence', hotel: 'Hôtel', hostel: 'Auberge', studios: 'Ateliers' }
 
 export const ERROR_TEXTS: Record<CommandError, string> = {
   'out-of-bounds': 'Hors du terrain.',
@@ -265,7 +278,7 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   wait: ['{minutes} minutes devant l’ascenseur. J’ai eu le temps de lire un roman.', '{minutes} minutes d’attente, on aurait pu monter à pied.', 'L’ascenseur ? {minutes} minutes. Plus jamais.'],
   walk: ['Trop de couloirs, j’ai fait mon sport du mois.', 'Il faut traverser tout le bâtiment à chaque fois.'],
   dirt: ['La poussière avait l’air plus installée que moi.', 'Personne ne passe donc le balai ici ?', 'C’était sale, et on ne pouvait pas le rater.'],
-  noise: ["Le bruit des voisins fait partie du décor, hélas.", 'Impossible de s’entendre penser.', 'Prévoyez des bouchons pour les oreilles.'],
+  noise: ['Ici, on entend vivre toute la tour, hélas.', 'Impossible de s’entendre penser.', 'Prévoyez des bouchons pour les oreilles.'],
   highPrice: ['Correct, mais on paie surtout la façade.', 'À ce tarif, j’attendais des dorures.'],
   lowPrice: ['Une vraie bonne affaire !', 'À ce prix-là, je reviens les yeux fermés.'],
   shortTrips: ['Tout est à deux minutes, un bonheur.', 'Jamais loin, jamais longtemps. J’adore.'],
@@ -349,7 +362,7 @@ export function conditionText({ name, value, goal, isDone, public: audience, roo
     case 'hotelGuests':
       return { label: 'Clients d’hôtel', ...quantity(), about: 'Nuits d’hôtel vendues sur les 3 derniers jours' }
     case 'hotelRating':
-      return { label: 'Note de l’hôtel', ...threshold(formatRating), about: 'Chambres et suites réunies' }
+      return { label: 'Note de l’hôtel', ...threshold(formatRating), about: 'Toutes les chambres, sauf les auberges' }
     case 'room':
       return { label: ROOM_TEXTS[room!].name, ...presence, about: 'Une pièce débloquée par tes politiques, à construire au moins une fois' }
   }

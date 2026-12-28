@@ -101,7 +101,8 @@ export function maybeReview(world: World, person: number, room: Room, mood: numb
   if (!rng.chance(mood < ANGRY_MOOD ? ANGRY_REVIEW_PERCENT : REVIEW_PERCENT)) return
   const rating = ratingFrom(mood)
   const establishment = world.establishmentOf(room)
-  const isCritic = people.figure[person] === FIGURES.indexOf('viktor') + 1 && rating > START_RATING && world.bonuses.includes('viktor')
+  const figure = people.figure[person]
+  const isCritic = figure === FIGURES.indexOf('viktor') + 1 && rating > START_RATING && world.bonuses.includes('viktor')
   establishment.rating += RATING_WEIGHT * (isCritic ? FIGURE_BONUS.criticWeight : 1) * (rating - establishment.rating)
   establishment.reviewCount++
 
@@ -111,7 +112,7 @@ export function maybeReview(world: World, person: number, room: Room, mood: numb
     { cause: 'neutral', points: 0 },
   ).cause
   world.reviews.unshift({
-    tick: world.tick, room: room.id, public: PUBLICS[people.public[person]], figure: people.figure[person],
+    tick: world.tick, room: room.id, public: PUBLICS[people.public[person]], figure: figure <= FIGURES.length ? figure : 0,
     rating, cause, minutes: people.longestWait[person], variant: rng.next() % 1000,
   })
   world.reviews.length = Math.min(world.reviews.length, MAX_REVIEWS)

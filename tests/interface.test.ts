@@ -8,6 +8,7 @@ import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import type { Game } from '../src/game.ts'
 import type { ViewApi } from '../src/render/viewApi.ts'
 import CrewBlock from '../src/ui/content/CrewBlock.vue'
+import PriceChoice from '../src/ui/content/PriceChoice.vue'
 import RoomProblems from '../src/ui/content/RoomProblems.vue'
 import ShaftCars from '../src/ui/content/ShaftCars.vue'
 import StaffPanel from '../src/ui/content/StaffPanel.vue'
@@ -127,6 +128,13 @@ it('a team cannot get smaller while the pay of its trade is locked', async () =>
   expect(locked).toContain(`Moral passé sous ${MORALE.angry}\u00a0: aucun retrait avant 11\u00a0jours.`)
 })
 
+it('the price says that it is the one of the linked rooms', async () => {
+  const cafe: RoomDetail = { ...ROOM, type: 'cafe', linkedRooms: 2 }
+  expect(await render(PriceChoice, { detail: cafe })).toContain('Même prix pour les 3\u00a0cafés reliés.')
+  expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'also in the short sheet of a phone').toContain('Même prix')
+  expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 0 } })).not.toContain('Même prix')
+})
+
 it('the last working car cannot be sold', async () => {
   const shaft = { kind: 'shaft', id: 0, shaftKind: 'standard', cars: 2, brokenCars: 0, ...LONG_SHAFT } as ShaftDetail
   expect(isDisabled(await render(ShaftCars, { detail: shaft }), 'remove-car')).toBe(false)
@@ -138,7 +146,7 @@ it('before anybody is hired, each pay shows what the posts will cost', async () 
   const trades = STAFF.trades.map((trade) => ({ ...trade, hired: 0, posts: 3, wages: { low: 0, normal: 0, high: 0 } }))
   const html = await render(StaffPanel, {}, { staff: { ...STAFF, trades } })
   for (const job of ['receptionist', 'cleaner', 'technician', 'server', 'clerk'] as const) for (const pay of PAYS) expect(html).toContain(formatMoney(3 * wageOf(job, 1, pay)))
-  building.rooms.push({ id: 1, type: 'security', x: 0, level: building.size.basements + 1 })
+  building.rooms.push({ id: 1, type: 'security', x: 0, level: building.size.basements + 1, isOpenLeft: false })
   expect(await render(StaffPanel, {}, { staff: { ...STAFF, trades } })).toContain(formatMoney(2 * wageOf('guard', 1, 'normal') + wageOf('receptionist', 1, 'normal')))
   building.rooms.pop()
 })
@@ -179,7 +187,7 @@ it('Odette keeps the place of a second hall on the ground floor', () => {
   const town: BuildingView = { ...building, shafts: [lift] }
   for (let id = 1; id < 8; id++) {
     const spot = spotForNew('cafe', town)!
-    town.rooms = [...town.rooms, { id, type: 'cafe', x: spot.x, level: basements + spot.bottomFloor }]
+    town.rooms = [...town.rooms, { id, type: 'cafe', x: spot.x, level: basements + spot.bottomFloor, isOpenLeft: false }]
   }
   const place = { from: hall.x + ROOMS.hall.width, to: hall.x + 2 * ROOMS.hall.width }
   const isInPlace = town.rooms.some(({ id, level, x }) => id !== HALL_ID && level === basements && x < place.to && x + ROOMS.cafe.width > place.from)

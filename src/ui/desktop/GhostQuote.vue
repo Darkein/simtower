@@ -52,7 +52,7 @@ const position = computed(() => {
     <template v-if="condemned">
       <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="s" /></p>
       <p>{{ floorName(condemned.floor) }}</p>
-      <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.isConfirming ? 'Clique encore pour démolir.' : game.ui.hint?.text }}</p>
+      <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.text }}</p>
     </template>
     <template v-else>
       <p class="row"><b class="title">{{ toolName(game.ui.tool) }}</b><DigitText v-if="parts.isPrice" :text="parts.amount" size="s" /></p>

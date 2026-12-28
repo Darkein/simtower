@@ -158,7 +158,26 @@ export class Router {
       if (legs === MAX_LEGS && hasShorterRoute) break
       this.extend(linksAt, routes, from, to, [], [], legs, false)
     }
-    return routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES)
+    return [...routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES), ...this.climbs(linksAt, from, to)]
+  }
+
+  /** On foot all the way, from each flight of this level: with many elevators, the routes kept above would never hold these. */
+  private climbs(linksAt: number[][], from: number, to: number): Route[] {
+    if (Math.abs(to - from) > MAX_LEGS) return []
+    const rise = Math.sign(to - from)
+    const flightsAt = (level: number) => linksAt[level].filter((link) => link < 0 && this.serves(link, level + rise))
+    return flightsAt(from).flatMap((first) => {
+      const links = [first]
+      const exits = [from + rise]
+      while (exits.at(-1) !== to) {
+        const x = this.linkX(links.at(-1)!)
+        const [next] = flightsAt(exits.at(-1)!).sort((one, two) => Math.abs(this.linkX(one) - x) - Math.abs(this.linkX(two) - x))
+        if (next === undefined) return []
+        links.push(next)
+        exits.push(exits.at(-1)! + rise)
+      }
+      return [this.makeRoute(from, links, exits)]
+    })
   }
 
   private extend(

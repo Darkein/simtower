@@ -4,7 +4,7 @@ import { PROJECTS, VOCATIONS } from '../data/policies.ts'
 import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
-import { heightOf, shaftCost } from '../sim/building.ts'
+import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
@@ -168,6 +168,24 @@ export function isAreaFree({ rooms, shafts, stairs, size }: BuildingView, x: num
     shafts.every((shaft) => isClear(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) &&
     stairs.every((flight) => isClear(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))
   )
+}
+
+/** A flight passes in front of the rooms of one floor, never of a taller one nor of a shaft. */
+export function isFlightPlaceFree(view: BuildingView, x: number, floor: number): boolean {
+  const tallRooms = view.rooms.filter(({ type }) => heightOf(type) > 1)
+  return isStairwellFree(view.stairs, x, floor + view.size.basements) && isAreaFree({ ...view, rooms: tallRooms, stairs: [] }, x, STAIRS.width, floor, floor + 1)
+}
+
+/** Where a flight goes when it is pointed almost in line with others: it starts or ends on their landing. */
+export function alignFlight(view: BuildingView, x: number, floor: number): { x: number; floor: number } | undefined {
+  const level = floor + view.size.basements
+  const isAt = (cell: number, bottom: number) => hasFlight(view.stairs, cell, bottom)
+  const columns = [x, x - 1, x + 1]
+  const beside = columns.find((cell) => (isAt(cell, level - 1) || isAt(cell, level + 1)) && isFlightPlaceFree(view, cell, floor))
+  if (beside !== undefined) return { x: beside, floor }
+  // Just above the last landing: a gap there would lead nowhere.
+  const above = columns.find((cell) => isAt(cell, level - 2) && isFlightPlaceFree(view, cell, floor - 1))
+  return above === undefined ? undefined : { x: above, floor: floor - 1 }
 }
 
 export const shaftRefund = (kind: ShaftKind, floors: number, cars: number) => refundFor(shaftCost(kind, floors, cars))

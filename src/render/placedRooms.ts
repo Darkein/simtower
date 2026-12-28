@@ -26,6 +26,8 @@ export interface PlacedRoom {
   y: number
   width: number
   height: number
+  /** A wall stands between this room and the one that touches it on the left. */
+  hasPartition: boolean
   /** How bright the lamps are now, from 0 to 1. The display makes it go up and down. */
   lamp: number
 }
@@ -51,13 +53,14 @@ export function placeRooms(view: BuildingView, atlas: TowerAtlas, previous: read
       id: room.id, type: room.type, cell: room.x, cells, level: room.level, levels, floor: room.level - view.size.basements,
       x: room.x * CELL_PX, y: (topLevel - room.level - levels + 1) * LEVEL_PX, width: cells * CELL_PX, height: levels * LEVEL_PX,
       pictures: known.get(room.id)?.pictures ?? chooseFurniture(room, room.level - view.size.basements, view.place, atlas, beside, aboveAndBelow),
-      lamp: known.get(room.id)?.lamp ?? 0,
+      lamp: known.get(room.id)?.lamp ?? 0, hasPartition: false,
     }
     chosen.set(room.id, placed)
     for (let cell = room.x; cell < room.x + cells; cell++) {
       for (let level = room.level; level < room.level + levels; level++) roomAt.set(placeKey(cell, level), placed)
     }
   }
+  for (const { id, x, level, isOpenLeft } of view.rooms) chosen.get(id)!.hasPartition = !isOpenLeft && x > 0 && roomAt.has(placeKey(x - 1, level))
   return [...chosen.values()]
 }
 

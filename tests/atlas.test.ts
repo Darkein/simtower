@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ROOM_TYPES, roomSpec, type RoomType } from '../src/data/catalog.ts'
+import { ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
+import { PLACE_IDS } from '../src/data/places.ts'
 import { JOBS, TEAMS } from '../src/data/staff.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
 import { POSTURES } from '../tools/art/people/postures.ts'
@@ -64,6 +65,34 @@ describe('atlas', () => {
         const adults = room.spots.filter(({ name }) => !name.startsWith('child'))
         expect(adults.length, `${type} ${room.plan}`).toBeGreaterThanOrEqual(roomSpec(type).capacity)
       }
+    }
+  })
+
+  it('has a bed and a place awake for every guest who arrives in a group, children apart', () => {
+    for (const [type, adults, children] of [['familyRoom', 2, 2], ['hostel', 10, 0]] as const) {
+      for (const { plan, spots } of atlas.rooms.filter((room) => room.type === type)) {
+        for (const isAsleep of [true, false]) {
+          const places = spots.filter(({ activities: [first] }) => first.startsWith('sleep') === isAsleep)
+          const childPlaces = places.filter(({ name }) => name.startsWith('child'))
+          expect(childPlaces.length, `${type} ${plan}`).toBe(children)
+          expect(places.length - childPlaces.length, `${type} ${plan}`).toBeGreaterThanOrEqual(adults)
+        }
+      }
+    }
+  })
+
+  it('puts every child to bed', () => {
+    for (const { id, activities: known } of atlas.people.filter(({ isChild }) => isChild)) expect(Object.keys(known), id).toContain('sleepFront')
+  })
+
+  it('has an open flight and a partition for each place, and one rail', () => {
+    const prefixes = PLACE_IDS.map((place) => (place === 'city' ? '' : `${place}.`))
+    const names = ['stairs.rail', ...prefixes.flatMap((prefix) => [`${prefix}stairs`, `${prefix}partition`])]
+    for (const name of names.flatMap((name) => [`${name}.day`, `${name}.night`])) {
+      const { w, h, offsetX, offsetY } = atlas.parts[name]
+      const isPartition = name.includes('partition')
+      expect(offsetX + w, name).toBe(isPartition ? 6 : STAIRS.width * CELL_PX)
+      expect(offsetY + h, name).toBeLessThanOrEqual(isPartition ? ROOM_PX : 2 * LEVEL_PX)
     }
   })
 

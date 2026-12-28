@@ -1,6 +1,6 @@
 import { DEMAND, PRICES, RATING_DEMAND, REPUTATION_DEMAND, VISITORS_FOOD_PERCENT, WEEKEND_VISITORS_PERCENT } from '../data/balance.ts'
 import { OCCUPANTS, PUBLICS, ROOM_TYPES, roomSpec, type Public, type RoomType } from '../data/catalog.ts'
-import { FIGURE_BONUS, FIGURE_SPECS } from '../data/figures.ts'
+import { FAMILY_ROLES, FIGURES, FIGURE_BONUS, FIGURE_SPECS } from '../data/figures.ts'
 import { STORM_VISITORS_PERCENT } from '../data/places.ts'
 import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS } from '../data/policies.ts'
 import { TEAMS, TRADE_OF_JOB } from '../data/staff.ts'
@@ -16,6 +16,8 @@ import type { World } from './world.ts'
 const LAST_MOVE_IN = at(17)
 /** Farther than any floor. */
 const FULL_ROOM_DISTANCE = 1000
+/** The first guests of a family room. The others are their children. */
+const PARENTS = 2
 /** Figures who bring more people of their own public once their story is over. */
 const AMBASSADORS = ['ines', 'tanaka', 'lopes', 'colette'] as const
 
@@ -99,14 +101,15 @@ export function openRoom(world: World, room: Room): void {
 
 /** Occupants wanted in each room; what one room cannot hold is lost, fractions go to the next one. */
 function wantedOccupants(world: World, type: RoomType): Map<Room, number> {
-  const { capacity } = roomSpec(type)
+  const { capacity, weekendPercent = 100 } = roomSpec(type)
+  const weekPercent = isWeekend(dayOf(world.tick)) ? weekendPercent : 100
   const wanted = new Map<Room, number>()
   const { reputation } = world
   for (const audience of OCCUPANTS[type]!) {
     const rooms = usableRooms(world, type).filter((room) => room.audience === audience)
     let carried = 0
     for (const room of rooms) {
-      const share = demandFor(world, room, audience, rooms.length, reputation) + carried
+      const share = demandFor(world, room, audience, rooms.length, reputation) * (weekPercent / 100) + carried
       carried = share - Math.floor(share)
       wanted.set(room, Math.min(capacity, Math.floor(share)))
     }
@@ -189,15 +192,18 @@ export function sendAway(world: World, person: number): void {
 
 function planGuests(world: World, type: RoomType, only?: Room): void {
   const { rng, tick, people } = world
+  const { isGroup } = roomSpec(type)
   const dayStart = dayOf(tick) * TICKS_PER_DAY
   const earliest = Math.max(at(15), timeOfDay(tick) + 5)
   for (const [room, wanted] of wantedOccupants(world, type)) {
     if (only && room !== only) continue
+    const groupTime = isGroup ? rng.between(earliest, at(20)) : undefined
     for (let booked = room.bookedToday; booked < wanted; booked++) {
       const person = world.addPerson(Role.Guest, PUBLICS.indexOf(room.audience!), room.id)
       if (person === NOBODY) return
       room.bookedToday++
-      people.nextActionTick[person] = dayStart + rng.between(earliest, at(20))
+      people.nextActionTick[person] = dayStart + (groupTime ?? rng.between(earliest, at(20)))
+      if (type === 'familyRoom') people.figure[person] = FIGURES.length + 1 + FAMILY_ROLES.indexOf(booked < PARENTS ? 'parent' : 'child')
     }
   }
 }

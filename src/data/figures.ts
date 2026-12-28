@@ -3,6 +3,8 @@ import type { Public } from './catalog.ts'
 export const FIGURES = ['odette', 'malik', 'ines', 'bruno', 'tanaka', 'salome', 'lopes', 'viktor', 'colette', 'nour'] as const
 export type FigureName = (typeof FIGURES)[number]
 export const STORY_STEPS = 3
+/** Guests of a family room, numbered after the named figures. */
+export const FAMILY_ROLES = ['parent', 'child'] as const
 
 /** Whom they belong to, and when their story may start. */
 export const FIGURE_SPECS: Record<FigureName, { public: Public; star: number; day: number }> = {

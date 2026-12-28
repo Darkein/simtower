@@ -4,6 +4,7 @@ import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import { RoomFlag } from '../worker/protocol.ts'
 import { useUi } from './context.ts'
+import { isFlightUseful, legsFromGround } from './reach.ts'
 
 /** Where the ghost is on screen, on which floors, and why nobody would come. */
 export function useGhostPlace() {
@@ -31,6 +32,7 @@ export function useGhostPlace() {
       const isStranded = ({ id, type, level }: (typeof rooms)[number]) => level >= bottom && level <= top && !isStaffRoom(type) && (game.status.value!.roomLooks[id] & RoomFlag.Unreachable) > 0
       return shafts.every(({ kind }) => kind === 'service') || rooms.some(isStranded) ? STAFF_ONLY_REACH.shaft : undefined
     }
+    if (tool.kind === 'stairs') return [false, true].some((isForStaff) => isFlightUseful(legsFromGround(building, isForStaff), bottom)) ? undefined : OUT_OF_REACH
     if (!(view.placement.value ?? hint)?.isOutOfReach) return undefined
     return shafts.some(({ kind, served }) => kind === 'service' && served[bottom]) ? STAFF_ONLY_REACH.room : OUT_OF_REACH
   })

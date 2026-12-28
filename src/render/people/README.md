@@ -23,6 +23,8 @@ export class Crowd {
   readTick(snapshot: Snapshot, peopleCount: number, tick: number): void
   /** Once per frame, never in the far view. */
   draw(frame: CrowdFrame): void
+  /** In the far view, instead of `draw`. */
+  forgetPositions(): void
   /** People drawn in the last frame. */
   visiblePeople: number
   /** Queues with their place, their size and their longest wait: the problems and their frames come from here. */
@@ -39,8 +41,9 @@ export class Crowd {
 | Layer | Drawn |
 |---|---|
 | `planes[0]` | behind the front furniture of the rooms |
-| `planes[1]` | in front of it; riders of the cars and people on stairs too |
-| `planes[2]` | closest to us: queues, lines at the desk, people who walk past rooms |
+| `planes[1]` | in front of it; riders of the cars too |
+| `planes[2]` | queues, lines at the desk, people who walk past rooms |
+| `planes[3]` | closest to us: people on stairs, between the steps and the rail, with a dark outline |
 | `marks` | "+n", with `addNumber` |
 
 ## Rules
@@ -55,7 +58,8 @@ export class Crowd {
 - Cleaners, technicians and guards `InRoom` in a room that is neither theirs nor a break room are at work there: they stand in front of the furniture and take nobody's place.
 - Visitors `InRoom` in a hall of the ground floor wait at the desk, one behind the other where the simulation puts them. Six are drawn, the others become "+n". The queues of the elevators stop before them.
 - Spots that start with `picket` are for strikers, in the first hall of the ground floor. Nobody is there in the simulation.
-- Spots that start with `child` are for the children who come with seven family members out of ten. A child is drawn beside the parent elsewhere, is not counted, and is not shown asleep.
+- Spots that start with `child` are for the children who come with seven family members out of ten. A child is drawn beside the parent elsewhere, is not counted, and is not shown asleep. In a family room, two of the guests are children: they have a kind of their own (`CHILD_KIND`), take these spots first, and sleep there.
+- On stairs, where somebody is across the stairwell depends on their height only (`climbedShare`), as flights go right from even levels and left from odd ones.
 - About once a minute, everybody awake may go to another free spot of the same storey and plane: 45 % do when standing, 15 % when seated.
 - In a room with a mood of 80 or more, or under 40, about a third of the people show it.
 - Nobody moves at the same time: every person has their own phase. Nobody changes place while the tower is paused.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ROOMS, ROOM_TYPES } from '../src/data/catalog.ts'
+import { ROOMS, ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
 import { TowerAtlas } from '../src/render/atlas/loadAtlas.ts'
 import type { Atlas, Frame, LightState, Spot } from '../src/render/atlas/types.ts'
 import { LIGHT_STATES } from '../src/render/atlas/types.ts'
@@ -56,8 +56,23 @@ describe('furniture', () => {
 
   it('stays the same when something is built', () => {
     const next = Math.max(...rooms.map(({ id }) => id)) + 1
-    const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80 }] }, atlas, rooms)
+    const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80, isOpenLeft: false }] }, atlas, rooms)
     for (const room of rooms) expect(later.find(({ id }) => id === room.id)!.pictures).toBe(room.pictures)
+  })
+})
+
+describe('walls between rooms', () => {
+  const wallsOf = (...built: [type: RoomType, x: number, level: number, isOpenLeft?: boolean][]) =>
+    placeRooms({ ...view, rooms: built.map(([type, x, level, isOpenLeft = false], id) => ({ id, type, x, level, isOpenLeft })) }, atlas, []).map(({ hasPartition }) => hasPartition)
+
+  it('stand where two rooms touch, unless they are linked', () => {
+    expect(wallsOf(['cafe', 20, 80], ['cafe', 24, 80, true], ['office', 28, 80])).toEqual([false, false, true])
+    expect(wallsOf(['office', 28, 80], ['cafe', 24, 80])).toEqual([true, false])
+    expect(wallsOf(['cafe', 20, 80], ['office', 25, 80])).toEqual([false, false])
+  })
+
+  it('are not made by a room at the other end of the floor below', () => {
+    expect(wallsOf(['office', view.size.width - ROOMS.office.width, 80], ['office', 0, 81])).toEqual([false, false])
   })
 })
 

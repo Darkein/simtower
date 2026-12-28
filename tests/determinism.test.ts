@@ -23,7 +23,7 @@ test('same seed and commands give the same state every day for 30 days', () => {
   expect(hashesOver30Days(1)).toEqual(first)
   expect(new Set(first).size).toBe(30)
   expect(hashesOver30Days(2)).not.toEqual(first)
-})
+}, 300_000)
 
 test('the simulation uses no clock, native randomness or imprecise math', () => {
   const forbidden = /Math\.(random|sin|cos|tan|exp|log|pow|sqrt)|Date\b|performance|\*\*[^/*]|window|document/

@@ -67,7 +67,7 @@ export class TowerView {
   private readonly crowd: Crowd
   private readonly far = new FarView()
   private readonly cars = new Layer()
-  private readonly planes = [new Layer(), new Layer(), new Layer()]
+  private readonly planes = [new Layer(), new Layer(), new Layer(), new Layer()]
   private readonly numbers = new Layer()
   private readonly floorNumbers = new FloorNumbers()
   private readonly ghostRoom = new Sprite()
@@ -88,8 +88,9 @@ export class TowerView {
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
       this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.floorNumbers.inShafts.container, this.cars.container,
-      ...containers(this.roomsView.back), this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
-      this.planes[1].container, this.structure.railDay.container, this.structure.railNight.container, this.planes[2].container,
+      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      this.planes[1].container, this.planes[2].container,
+      this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
     )
     this.world.addChild(this.near, this.far.container)
     this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, this.ghostRoom, this.marks.container)
@@ -114,7 +115,7 @@ export class TowerView {
     this.view = view
     this.rooms = placeRooms(view, this.atlas, this.rooms)
     this.structure.show(view)
-    this.roomsView.show(this.rooms)
+    this.roomsView.show(this.rooms, view.place)
     this.crowd.showRooms(this.rooms, view)
     this.lastSnapshot = undefined
     this.marksVersion++
@@ -158,6 +159,7 @@ export class TowerView {
     this.roomsView.updateLamps(tick, now, elapsed)
     if (farShare > 0) this.far.draw({ view, rooms: this.rooms, area, tick, night, sky: frame.sky, snapshot: current })
     if (farShare < 1) this.drawNear(view, frame, area)
+    else this.crowd.forgetPositions()
     this.showMarks(camera)
     this.marks.showGlow(now, camera.zoom, this.hasMotion)
   }

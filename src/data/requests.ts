@@ -132,12 +132,12 @@ interface Opportunity {
 export const OPPORTUNITIES = {
   filmShoot: { money: 12_000, isLoud: true },
   congress: { money: 8_000, visitors: 60, public: 'executive', rooms: ['cafe', 'restaurant', 'hotelRoom', 'suite'], percent: 50 },
-  sportsTeam: { money: 10_000, rooms: ['hotelRoom', 'suite', 'restaurant'], percent: 40, isLoud: true },
+  sportsTeam: { money: 10_000, rooms: ['hotelRoom', 'suite', 'hostel', 'restaurant'], percent: 40, isLoud: true },
   exhibition: { money: 6_000, visitors: 50, public: 'artist', rooms: ['gallery', 'shop', 'cafe'], percent: 40 },
   schoolTrip: { money: 9_000, visitors: 70, public: 'student' },
   fashionShow: { money: 14_000, rooms: ['shop'], percent: 60, isLoud: true },
   tasting: { money: 5_000, visitors: 40, public: 'tourist', rooms: ['restaurant', 'cafe'], percent: 40 },
-  familyDay: { money: 7_000, visitors: 60, public: 'family', rooms: ['shop', 'cafe'], percent: 30 },
+  familyDay: { money: 7_000, visitors: 60, public: 'family', rooms: ['shop', 'cafe', 'familyRoom'], percent: 30 },
 } as const satisfies Record<string, Opportunity>
 
 export const opportunity = (template: OpportunityTemplate): Opportunity => OPPORTUNITIES[template]

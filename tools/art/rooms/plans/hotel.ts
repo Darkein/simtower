@@ -1,15 +1,16 @@
 import {
-  BRASS, BURGUNDY, COGNAC, GREEN, IVORY, MARBLE, OAK, OCHRE, OLIVE, PETROL, PLUM, SAGE, STONE, TERRACOTTA, WALNUT, mix, tones,
+  BRASS, BURGUNDY, COGNAC, GREEN, IVORY, MARBLE, OAK, OCHRE, OLIVE, PETROL, PLUM, SAGE, STONE, TERRACOTTA, WALNUT, mix, tones, type Tones,
 } from '../../colors.ts'
 import { standInFront, type Designs } from '../design.ts'
 import {
-  armchair, bathtub, bedFromFront, bedFromSide, bookcase, cabinet, chair, cushion, foldingScreen, nightstand, painting, rug, sofa, suitcase, table,
+  armchair, asFurniture, bathtub, bedFromFront, bedFromSide, bookcase, cabinet, chair, cushion, foldingScreen, nightstand, painting, rug, sofa, suitcase, table,
   television, wardrobe, wineGlass,
 } from '../furniture.ts'
 import { floorLamp, paperLantern, tableLamp, wallLamp } from '../lamps.ts'
 import type { HotelScheme, Scene } from '../scene.ts'
 import { brassLine, carpet, cornice, mouldedPanels, tiles } from '../surfaces.ts'
 import { frenchWindow } from '../windows.ts'
+import { bunkFromFront } from './hostel.ts'
 
 export const HOTEL_SCHEMES: readonly HotelScheme[] = [
   { // walnut and burgundy
@@ -162,6 +163,67 @@ function wardrobeAndBed(s: Scene): void {
   bedFromSide(s, 50, 55, 36, { head: 'right', frame: s.hotel.headboard, throwColor: throwOf(s) })
 }
 
+/* ---------- family rooms ---------- */
+
+/** For a child, seen from the foot. */
+function smallBed(s: Scene, x: number, y: number, frame: Tones, blanket: Tones): void {
+  const width = 20
+  asFurniture(s, (pixels) => {
+    pixels.shade(x + 1, y, width + 1, 2, 0.6)
+    pixels.rect(x, y - 23, width, 22, frame.base).rect(x, y - 23, width, 1, frame.rim).rect(x + width - 1, y - 22, 1, 21, frame.dark).rect(x + 8, y - 21, 4, 2, frame.dark)
+    pixels.rect(x + 3, y - 17, width - 6, 5, IVORY.light).rect(x + 3, y - 17, width - 6, 1, IVORY.rim)
+    pixels.rect(x + 1, y - 12, width - 2, 11, IVORY.base).rect(x + 1, y - 12, width - 2, 1, IVORY.rim)
+    pixels.rect(x + 1, y - 9, width - 2, 7, blanket.base).rect(x + 1, y - 9, width - 2, 1, blanket.rim).rect(x + width - 5, y - 8, 1, 6, blanket.dark)
+    for (let i = 4; i < width - 6; i += 4) pixels.dot(x + i, y - 5, blanket.rim)
+    pixels.rect(x, y - 2, width, 2, frame.dark)
+  })
+}
+
+/** A bear and a ball, left out when somebody is there. */
+function toys(s: Scene, x: number, y: number): void {
+  if (s.isEmpty) return
+  asFurniture(s, (pixels) => {
+    pixels.map(x, y - 8, ['c...c', 'ccccc', 'cecec', 'cclcc', '.ccc.', 'cclcc', 'cclcc', 'cc.cc'], { c: COGNAC.base, l: COGNAC.rim, e: COGNAC.deep })
+    pixels.ellipse(x + 11, y - 2.5, 2.5, 2.5, OCHRE.base).rect(x + 9, y - 3, 5, 1, TERRACOTTA.base).dot(x + 10, y - 4, OCHRE.rim)
+  })
+}
+
+function twoSmallBeds(s: Scene): void {
+  const { hotel } = s
+  fabricWalls(s)
+  mouldedPanels(s, 0, 14, 60, 32, hotel.wainscot, 15)
+  frenchWindow(s, 64, 16)
+  painting(s, 21, 6, 18, 12, s.seed + 3)
+  painting(s, 99, 11, 14, 11, s.seed + 6)
+  bedsideLamp(s, 3, 52, 8)
+  bedsideLamp(s, 51, 52, 7)
+  bedFromFront(s, 12, 54, 36, hotel.headboard, throwOf(s))
+  smallBed(s, 84, 54, hotel.wood, hotel.throws[(s.seed + 1) % 3])
+  smallBed(s, 107, 54, hotel.wood, hotel.throws[(s.seed + 2) % 3])
+  wallLamp(s, 105, 25)
+  rug(s, 62, 22, tones(hotel.carpetLine))
+  standInFront(s)
+  toys(s, 71, 57)
+}
+
+/** The children sleep one above the other. */
+function childrenBunk(s: Scene): void {
+  const { hotel } = s
+  woodWalls(s)
+  frenchWindow(s, 36, 16)
+  mouldedPanels(s, 72, 14, 56, 32, hotel.wainscot, 14)
+  painting(s, 92, 6, 18, 12, s.seed + 1)
+  bunkFromFront(s, 2, 0, hotel.wood)
+  wallLamp(s, 29, 20)
+  armchair(s, 63, 56, -1, hotel.seat)
+  bedsideLamp(s, 75, 52, 7)
+  bedsideLamp(s, 120, 52, 7)
+  bedFromFront(s, 83, 54, 36, hotel.headboard, throwOf(s))
+  rug(s, 28, 26, tones(hotel.carpetLine))
+  standInFront(s)
+  toys(s, 38, 57)
+}
+
 /* ---------- suites ---------- */
 
 function stoneCorner({ pixels }: Scene, width: number): void {
@@ -262,5 +324,6 @@ export const HOTEL: Designs = {
       readingInBed, bedBetweenLamps, armchairByTheWindow, televisionEvening, writingDesk, twinBeds, bedBetweenWindows, wardrobeAndBed,
     ],
   },
+  familyRoom: { lampColor: AMBER, schemes: 2, levels: 'above', plans: [twoSmallBeds, childrenBunk] },
   suite: { lampColor: AMBER, schemes: 4, levels: 'above', plans: [openBathroom, sofaBeforeTheCity, readingCorner, livingRoom, bathByTheWindow] },
 }

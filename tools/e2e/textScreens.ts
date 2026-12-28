@@ -170,7 +170,7 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
     await show(`build-${family}`)
   }
   await fake({ ...poor, ...starFake(1), unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'shop'] })
-  for (const family of ['move', 'client', 'project']) {
+  for (const family of ['move', 'rental', 'client', 'project']) {
     await press(`tab-${family}`)
     await show(`build-${family}-locked`)
   }
@@ -216,7 +216,8 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
   await show('place-refused', true)
   await press('build-restaurant')
   await place('move', 'standard', 'place-lift')
-  await press('build-standard')
+  await place('move', 'stairs', 'place-stairs')
+  await press('build-stairs')
   await fake({ ...RICH, roomLooks: troubled.roomLooks!.map((look) => look | RoomFlag.Unreachable) })
   await place('move', 'service', 'place-service-refused')
   await page.evaluate(() => {
