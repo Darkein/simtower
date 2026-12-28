@@ -19,6 +19,8 @@ export interface Item {
 export interface Look {
   group: PersonArt['group']
   isChild?: boolean
+  /** The staff of these rooms has clothes that suit no other. */
+  room?: PersonArt['room']
   /** One of many: they only learn the gestures of the places where they are seen. */
   isExtra?: boolean
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { REQUEST_TEXTS, requestBody } from '../src/data/requestTexts.ts'
-import { CONTRACTOR_TEXTS, HALL_ABOUT, conditionText, formatHour, newPayText, peaceText, resignedText } from '../src/data/texts.ts'
+import { CONTRACTOR_TEXTS, HALL_ABOUT, conditionText, entryText, floorsName, formatHour, newPayText, peaceText, resignedText } from '../src/data/texts.ts'
 import type { RequestTemplate } from '../src/sim/requestTypes.ts'
 
 const details = { floor: 12, amount: '1', rating: '4,2', room: 'café', public: 'touristes', people: 'serveurs', when: 'après-demain à 6 h', stopped: 'Cafés, restaurants et bars fermés.' }
@@ -9,7 +9,13 @@ test('a quantity of one is followed by a singular', () => {
   expect(requestBody('moreShops', details)).toContain('Il faudrait 1 boutique en tout.')
   expect(requestBody('retireeShow', details)).toContain('1 salle de spectacle en tout.')
   expect(requestBody('cafeNearOffices', details)).toBe('Les bureaux de l’étage 12 veulent un café à 1 étage au plus.')
+  expect(requestBody('moreCare', details)).toContain('Il faudrait 1 cabinet de médecin en tout.')
   expect(requestBody('moreShops', { ...details, amount: '21' })).toContain('21 boutiques')
+})
+
+test('the floors of a tall room are named together', () => {
+  expect([floorsName(4, 4), floorsName(4, 5), floorsName(0, 1), floorsName(70, 72), floorsName(-2, -1)]).toEqual(['Étage 4', 'Étages 4 et 5', 'Rez-de-chaussée et étage 1', 'Étages 70 à 72', 'Sous-sol 2'])
+  expect(entryText(4)).toBe('On entre par l’étage 4 : c’est lui qu’il faut desservir.')
 })
 
 test('the ground floor and the basements have their own words', () => {

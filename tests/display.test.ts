@@ -55,6 +55,11 @@ describe('furniture', () => {
     for (const [room, other] of besides) expect(other.pictures!.art.plan).not.toBe(room.pictures!.art.plan)
   })
 
+  it('of a duplex differs from the one beside its upper floor', () => {
+    const built = placeRooms(buildingView(newTower([room('duplex', 80, 3), room('duplex', 84, 4)], { star: 3 })), atlas, []).filter(({ type }) => type === 'duplex')
+    expect(built[0].pictures!.art.plan).not.toBe(built[1].pictures!.art.plan)
+  })
+
   it('stays the same when something is built', () => {
     const next = Math.max(...rooms.map(({ id }) => id)) + 1
     const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80, price: 'normal', isOpenLeft: false }] }, atlas, rooms)
@@ -76,6 +81,14 @@ describe('walls between rooms', () => {
     const cafes = [1, 2].flatMap((floor) => [0, 1, 2, 3].map((column) => room('cafe', 80 + column * ROOMS.cafe.width, floor)))
     const built = placeRooms(buildingView(newTower([...cafes, room('office', 80 + 4 * ROOMS.cafe.width, 1)])), atlas, []).filter(({ type }) => type !== 'hall')
     expect(built.map(({ partitions }) => partitions.length > 0)).toEqual([...[1, 2].flatMap(() => [false, false, false, true]), true])
+  })
+
+  it('stand on each floor of a tall room where something touches it', () => {
+    const partitionsOf = (...built: Parameters<typeof newTower>[0]) =>
+      placeRooms(buildingView(newTower([room('duplex', 84, 3), ...built], { star: 3 })), atlas, []).filter(({ type }) => type !== 'hall').map(({ partitions }) => partitions)
+    expect(partitionsOf(room('office', 80, 4))).toEqual([[1], []])
+    expect(partitionsOf(room('office', 80, 3), room('office', 80, 4))).toEqual([[0, 1], [], []])
+    expect(partitionsOf(room('duplex', 80, 2), room('office', 88, 4))).toEqual([[0], [], [0]])
   })
 
   it('are not made by a room at the other end of the floor below', () => {

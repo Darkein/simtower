@@ -66,7 +66,7 @@ function drawAll(crowd: Crowd, snapshot: Snapshot, elapsed: number, isReduced = 
   return layers.slice(1)
 }
 
-const picturesOf = (group: string, names: string[]) => new Set(atlas.bodies.filter(({ art }) => art.group === group)
+const picturesOf = (group: string, names: string[]) => new Set(atlas.bodies.filter(({ art }) => art.group === group && !art.room)
   .flatMap(({ gestures }) => names.flatMap((name) => gestures.get(name)!.pictures.flatMap(({ texture, mirrored }): unknown[] => [texture, mirrored]))))
 
 describe('gestures', () => {
@@ -396,6 +396,27 @@ describe('a day in the tower', () => {
       }
     }
     expect(queues).toBeGreaterThan(50)
+  })
+
+  it('shows everybody who waits for an elevator, at a lone one too', () => {
+    const lone = newTower([LIFT, ...[1, 2, 3, 4].flatMap((floor) => [80, 84, 88].map((x) => room('office', x, floor)))])
+    for (const tower of [simulation, lone]) {
+      const [building, { people }] = [buildingView(tower), tower.world]
+      const crowd = new Crowd(atlas)
+      crowd.showRooms(placeRooms(building, atlas, []), building)
+      let everybody = 0
+      for (let tick = 0; tick < 2 * 1440; tick++) {
+        tower.step()
+        const waiting = Array.from({ length: people.count }, (_, person) => person).filter((person) => people.state[person] === PersonState.Waiting).length
+        if (waiting === 0 || tick % 15 !== 0) continue
+        const snapshot = Snapshot.forCapacity(people.capacity)
+        writeSnapshot(tower.world, snapshot)
+        crowd.readTick(snapshot, people.count, tower.world.tick)
+        expect(crowd.queues().reduce((sum, queue) => sum + queue.people, 0)).toBe(waiting)
+        everybody += waiting
+      }
+      expect(everybody).toBeGreaterThan(5)
+    }
   })
 
   it('hides the people of closed rooms', () => {

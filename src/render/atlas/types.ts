@@ -59,6 +59,8 @@ export interface PersonArt {
   /** Who this body can stand for. */
   group: Public | Job | FigureName
   isChild: boolean
+  /** Dressed for the rooms of this kind only. */
+  room?: RoomType
   /** Every picture faces left. The anchor is the middle of the feet, or of the seat. */
   activities: Record<string, { frames: Frame[]; durations: number[]; anchorX: number; anchorY: number }>
 }

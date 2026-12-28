@@ -61,7 +61,7 @@ describe('atlas', () => {
   })
 
   it('has enough places for those who live, work or sleep in a room', () => {
-    for (const type of ['office', 'apartment', 'studio', 'hotelRoom', 'suite'] as const) {
+    for (const type of ['office', 'apartment', 'duplex', 'studio', 'hotelRoom', 'suite'] as const) {
       for (const room of atlas.rooms.filter((other) => other.type === type)) {
         const adults = room.spots.filter(({ name }) => !name.startsWith('child'))
         expect(adults.length, `${type} ${room.plan}`).toBeGreaterThanOrEqual(roomSpec(type).capacity)
@@ -78,6 +78,42 @@ describe('atlas', () => {
           expect(childPlaces.length, `${type} ${plan}`).toBe(children)
           expect(places.length - childPlaces.length, `${type} ${plan}`).toBeGreaterThanOrEqual(adults)
         }
+      }
+    }
+  })
+
+  it('lets people live on both floors of a duplex, with a bed for each', () => {
+    const { capacity } = roomSpec('duplex')
+    const duplexes = atlas.rooms.filter(({ type }) => type === 'duplex')
+    expect(new Set(duplexes.map(({ plan }) => plan)).size).toBeGreaterThanOrEqual(3)
+    for (const { plan, spots } of duplexes) {
+      // On the slab of the upper floor, or on the lowest one.
+      for (const { name, y } of spots) expect(y <= ROOM_PX || y > ROOM_PX + LEVEL_PX - 20, `${plan} ${name}`).toBe(true)
+      const isBed = ({ activities: [first] }: (typeof spots)[number]) => first.startsWith('sleep')
+      const awake = spots.filter((spot) => !isBed(spot) && !spot.name.startsWith('child'))
+      expect(spots.filter(isBed), `beds of ${plan}`).toHaveLength(capacity)
+      expect(awake.length, `${plan}`).toBeGreaterThanOrEqual(capacity)
+      for (const isUpper of [true, false]) expect(awake.filter(({ y }) => y < LEVEL_PX === isUpper).length, `${plan}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('has places for the queue of a bakery and for the patients of a surgery', () => {
+    for (const [type, least] of [['bakery', 12], ['clinic', 7]] as const) {
+      for (const { plan, spots } of atlas.rooms.filter((room) => room.type === type)) {
+        expect(spots.filter(({ name }) => !/^(staff|child)/.test(name)).length, `${type} ${plan}`).toBeGreaterThanOrEqual(least)
+      }
+    }
+  })
+
+  it('has clothes for the whole team of the rooms with their own uniform', () => {
+    for (const type of ['bakery', 'clinic'] as const) {
+      const { job, usual } = TEAMS[type]!
+      const team = atlas.people.filter(({ room }) => room === type)
+      expect(team.length, type).toBeGreaterThanOrEqual(usual)
+      const known = team.map(({ activities: each }) => Object.keys(each))
+      for (const { group } of team) expect(group).toBe(job)
+      for (const { spots } of atlas.rooms.filter((room) => room.type === type)) {
+        for (const { name, activities: [first] } of spots.filter((spot) => spot.name.startsWith('staff'))) for (const each of known) expect(each, name).toContain(first)
       }
     }
   })
@@ -126,7 +162,7 @@ describe('atlas', () => {
 
   it('dresses every job in at least two ways, for work, breaks and strikes', () => {
     for (const job of JOBS) {
-      const bodies = atlas.people.filter(({ group }) => group === job)
+      const bodies = atlas.people.filter(({ group, room }) => group === job && !room)
       expect(bodies.length, job).toBeGreaterThanOrEqual(2)
       for (const { id, activities: known } of bodies) expect(Object.keys(known), id).toEqual(expect.arrayContaining(['walk', 'sit', 'picket']))
     }

@@ -212,7 +212,7 @@ export class TowerView {
     this.marksKey = key
     this.marks.showProblems({
       problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), isTinted: this.status !== undefined && TINTED_OVERLAYS.includes(this.status.overlay), rooms: this.rooms, slabs: this.view?.slabs ?? [],
-      peopleIn: (room) => this.crowd.peopleIn(room), zoom, farShare,
+      peopleIn: (room) => this.crowd.peopleOnTop(room), zoom, farShare,
     })
   }
 

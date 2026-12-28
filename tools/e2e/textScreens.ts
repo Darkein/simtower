@@ -92,6 +92,12 @@ async function visitGuide({ page, isPhone, show, press, fake, clear, openPanel, 
     }
   })
   for (const [index, { name }] of GUIDE_STEPS.entries()) if (name !== 'lift') await showGuide(`guide-${index + 1}-${name}`, guideFake(name))
+  await page.evaluate(() => {
+    const { game } = window.testApi
+    const { rooms } = game.building.value!
+    game.building.value = { ...game.building.value!, rooms: rooms.map((room) => (room.type === 'cafe' ? { ...room, type: 'bakery' } : room)) }
+  })
+  await showGuide('guide-4-bakery', guideFake('cafe'))
   await showGuide('guide-stranded', guideFake('tenants', { strandedFloor: 12 }))
   for (const note of NOVELTIES) await showGuide(`guide-note-${note}`, noteFake(note))
   await fake(guideFake('star'))
@@ -169,7 +175,7 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
     await press(`tab-${family}`)
     await show(`build-${family}`)
   }
-  await fake({ ...poor, ...starFake(1), unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'shop'] })
+  await fake({ ...poor, ...starFake(1), unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'bakery', 'shop'] })
   for (const family of ['move', 'rental', 'client', 'project']) {
     await press(`tab-${family}`)
     await show(`build-${family}-locked`)
@@ -225,6 +231,15 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
   }
   await show('place-refused', true)
   await press('build-restaurant')
+  await place('rental', 'duplex', 'place-tall')
+  await page.evaluate(() => {
+    const { game, view } = window.testApi
+    const text = 'Étages 78 et 79 : 1 234 000 €'
+    if (view.placement.value) view.placement.value = { ...view.placement.value, error: undefined, canConfirm: true, isOutOfReach: true, text }
+    if (game.ui.hint) Object.assign(game.ui.hint, { isError: false, isOutOfReach: true, text })
+  })
+  await show('place-tall-out-of-reach', true)
+  await press('build-duplex')
   await place('move', 'standard', 'place-lift')
   await place('move', 'stairs', 'place-stairs')
   await press('build-stairs')

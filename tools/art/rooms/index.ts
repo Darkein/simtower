@@ -4,7 +4,10 @@ import { Pixels, averageColor, brightness, lampLight, light, mute, random, sunli
 import type { Packer } from '../pack.ts'
 import { spotsOf } from '../people/spots.ts'
 import type { Designs, RoomDesign } from './design.ts'
+import { BAKERY } from './plans/bakery.ts'
+import { CLINIC } from './plans/clinic.ts'
 import { CULTURE } from './plans/culture.ts'
+import { DUPLEX } from './plans/duplex.ts'
 import { FOOD } from './plans/food.ts'
 import { OFFICES } from './plans/work.ts'
 import { PALACE } from './plans/great.ts'
@@ -22,7 +25,7 @@ const PROJECTS: Designs = {
   worldSeat: { lampColor: [1, 0.9, 0.7], levels: 'above', plans: [worldSeat] },
   opera: { lampColor: [1, 0.8, 0.5], levels: 'above', plans: [opera] },
 }
-const DESIGNS: Designs = { ...HALL, ...HOTEL, ...HOSTEL, ...HOMES, ...OFFICES, ...CULTURE, ...FOOD, ...LEISURE, ...SERVICES, ...PALACE, ...PROJECTS }
+const DESIGNS: Designs = { ...HALL, ...HOTEL, ...HOSTEL, ...HOMES, ...DUPLEX, ...OFFICES, ...CULTURE, ...FOOD, ...BAKERY, ...LEISURE, ...CLINIC, ...SERVICES, ...PALACE, ...PROJECTS }
 
 const GLASS_FLOOR_HEIGHT = 10
 /** Lamp strength that gives people their full light. */

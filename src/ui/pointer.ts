@@ -8,7 +8,7 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
-import { NEW_SHAFT_CARS, alignFlight, alignRoom, isAreaFree, isFlightPlaceFree, isRoomPlaceFree } from './building.ts'
+import { NEW_SHAFT_CARS, alignFlight, alignRoom, isAreaFree, isFlightPlaceFree, isRoomPlaceFree, placeName } from './building.ts'
 import { hasTwinBeside } from './links.ts'
 import { cutOffWarning, isFlightUseful, isPlaceReached, legsFromGround } from './reach.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
@@ -525,9 +525,11 @@ export class PointerControls {
         const { x: left, width, bottomFloor, topFloor } = shapeOf(command)
         const floorsAbove = tool?.kind === 'shaft' ? 1 : 0
         const level = bottomFloor + size.basements
+        /** The floors of a room, with the ones just under and just above. */
+        const beside = Array.from({ length: (command.type === 'buildRoom' ? topFloor - bottomFloor : 0) + 3 }, (_, index) => level - 1 + index)
         const isPossible =
           bottomFloor >= -size.basements && topFloor + floorsAbove < size.floors && followsFloorRule(command) &&
-          this.isPlaceFree(command, floorsAbove) && (isBuilt(level, left, width) || isBuilt(level - 1, left, width) || isBuilt(level + 1, left, width))
+          this.isPlaceFree(command, floorsAbove) && beside.some((other) => isBuilt(other, left, width))
         const nearness = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
         if (!isPossible || (best && nearness >= best.distance)) continue
         const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
@@ -559,7 +561,12 @@ export class PointerControls {
 
   private exactCommand(cell: Cell, start: Cell = cell): BuildCommand | undefined {
     const { tool } = this.game.ui
-    if (tool?.kind === 'room') return { type: 'buildRoom', room: tool.room, x: cell.x - Math.floor(ROOMS[tool.room].width / 2), floor: cell.floor }
+    if (tool?.kind === 'room') {
+      const { floors } = this.game.building.value!.size
+      // Pointed too near the top of the ground, a tall room goes just under it.
+      const floor = cell.floor < floors ? Math.min(cell.floor, floors - heightOf(tool.room)) : cell.floor
+      return { type: 'buildRoom', room: tool.room, x: cell.x - Math.floor(ROOMS[tool.room].width / 2), floor }
+    }
     if (tool?.kind === 'stairs') return { type: 'buildStairs', x: cell.x - 1, floor: cell.floor }
     if (tool?.kind !== 'shaft') return undefined
     return { type: 'buildShaft', kind: tool.shaft, x: start.x, cars: NEW_SHAFT_CARS, bottom: Math.min(start.floor, cell.floor), top: Math.max(start.floor, cell.floor) }
@@ -706,7 +713,7 @@ function followsFloorRule(command: BuildCommand): boolean {
 }
 
 function sentence(command: BuildCommand, cost: number, error: CommandError | undefined): string {
-  const place = command.type === 'buildShaft' ? `${floorName(command.bottom)} à ${floorName(command.top).toLowerCase()}` : floorName(command.floor)
+  const place = command.type === 'buildShaft' ? `${floorName(command.bottom)} à ${floorName(command.top).toLowerCase()}` : command.type === 'buildRoom' ? placeName(command.room, command.floor) : floorName(command.floor)
   return `${place} : ${error ? explain(error, command) : formatMoney(cost)}`
 }
 

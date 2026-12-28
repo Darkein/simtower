@@ -12,6 +12,7 @@ export interface PaintedPerson {
   id: string
   group: PersonArt['group']
   isChild: boolean
+  room?: PersonArt['room']
   /** Every picture faces left. The anchor is counted in the untrimmed picture. */
   activities: Record<string, { pictures: Picture[]; durations: number[]; anchorX: number; anchorY: number }>
 }

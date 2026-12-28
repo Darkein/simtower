@@ -1,11 +1,11 @@
 import { GARDEN_FLOORS, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
-import { HALL_LEVEL_STEP, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
+import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
 import type { PlaceId } from '../../src/data/places.ts'
 import { POLICIES, PROJECTS, PROJECT_PEOPLE, type Vocation } from '../../src/data/policies.ts'
 import { GOALS } from '../../src/data/requests.ts'
-import { BREAK_ROOM } from '../../src/data/staff.ts'
+import { BREAK_ROOM, TEAMS, wageOf } from '../../src/data/staff.ts'
 import { AMENITIES, TASTES, type Amenity } from '../../src/data/tastes.ts'
-import type { Room } from '../../src/sim/building.ts'
+import { heightOf, type Room } from '../../src/sim/building.ts'
 import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
@@ -62,6 +62,7 @@ const REPUTATION_MARGIN = 0.15
  * careful: does everything well.
  * stacker: the same, and lives off the stairs inside the linked rooms. In a wide place, starts without any elevator. Then builds in pairs, one room
  * right above the other, has the elevators skip the floors that these stairs serve, and opens the second zone through a block, before the express.
+ * enthusiast: as careful, and builds the latest rooms before the others, as long as somebody still asks for them.
  * hesitant: as careful, but only looks at the tower four times a day.
  * passive: builds well, and leaves alone the requests, the pay, the teams, the break rooms and the second hall.
  * payer: has the contractor repair everything, until technical rooms are all that a star still asks for.
@@ -71,8 +72,9 @@ const REPUTATION_MARGIN = 0.15
  * careless: never cleans nor improves the elevators.
  * wrecker: the same, with the highest prices and a single car for each elevator.
  */
-export const STYLES = ['careful', 'stacker', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker'] as const
+export const STYLES = ['careful', 'stacker', 'enthusiast', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker'] as const
 export type Style = (typeof STYLES)[number]
+export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex']
 const HESITANT_HOURS = [8, 12, 16, 20]
 /** Once the visitors of the day have come. */
 const STAFF_HOUR = 20
@@ -92,7 +94,7 @@ export class Bot {
   private readonly simulation: Simulation
   private readonly vocation: Vocation
   private readonly style: Style
-  /** The only room built, besides the infrastructure. */
+  /** The only room built once it is unlocked, besides the infrastructure. */
   private readonly onlyRoom: RoomType | undefined
   private readonly layout: Layout
   private elevatorsCheckedOn = -1
@@ -111,6 +113,10 @@ export class Bot {
 
   private get world() {
     return this.simulation.world
+  }
+
+  private get isLimited(): boolean {
+    return this.onlyRoom !== undefined && isUnlocked(this.world, this.onlyRoom)
   }
 
   private get isNegligent(): boolean {
@@ -224,16 +230,17 @@ export class Bot {
     if (service) return (service === 'janitor' && this.place(service, this.busiestZone(roomsPerJanitor))) || this.place(service) || this.grow()
     const tired = this.needsBreakRooms ? floorWithoutBreakRoom(this.world) : undefined
     if (tired !== undefined && this.place('breakRoom', { floor: tired, floors: BREAK_ROOM.floors })) return true
-    const lacking = this.onlyRoom ? undefined : this.lackingAmenity()
+    const lacking = this.isLimited ? undefined : this.lackingAmenity()
     if (lacking && this.place(lacking.type, lacking.near)) return true
-    const noisyFloor = this.onlyRoom ? undefined : this.noisiestFloor()
+    const noisyFloor = this.isLimited ? undefined : this.noisiestFloor()
     if (noisyFloor !== undefined && this.place('garden', { floor: noisyFloor, floors: 2 })) return true
     const zone = this.busiestZone(peoplePerTableRoom)
-    const isHungry = !this.onlyRoom && this.world.star >= 3 && zone.load > PEOPLE_PER_TABLE_ROOM
-    if (isHungry && this.place('cafe', zone)) return true
+    const isHungry = !this.isLimited && this.world.star >= 3 && zone.load > PEOPLE_PER_TABLE_ROOM
+    if (isHungry && this.place(this.tableRoomFor(zone.rooms), zone)) return true
     const wanted = this.nextRooms()
     if (wanted.length === 0) return false
-    const near = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar' ? zone : undefined
+    const isNearPeople = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar'
+    const near = wanted[0] === 'bakery' ? this.busiestZone(residentsPerBakery) : isNearPeople ? zone : undefined
     return (near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.grow() || wanted.some((type) => this.place(type, undefined, false))
   }
 
@@ -319,13 +326,18 @@ export class Bot {
   }
 
   /** The zone that most needs another café or janitor, so that nobody crosses the tower for lunch or with a broom. */
-  private busiestZone(loadOf: (rooms: Room[]) => number): Wish['near'] & { load: number } {
+  private busiestZone(loadOf: (rooms: Room[]) => number): Wish['near'] & { load: number; rooms: Room[] } {
     const { building } = this.world
     const zones = range(0, Math.floor(this.top / ZONE_FLOORS)).map((zone) => {
       const rooms = building.rooms.filter((room) => !room.isDemolished && Math.max(0, Math.floor(building.toFloor(room.level) / ZONE_FLOORS)) === zone)
-      return { floor: zone * ZONE_FLOORS + 7, floors: 8, load: loadOf(rooms) }
+      return { floor: zone * ZONE_FLOORS + 7, floors: 8, load: loadOf(rooms), rooms }
     })
     return zones.sort((a, b) => b.load - a.load)[0]
+  }
+
+  /** A bakery where most people live, a café where they work or sleep: both please those who like to have a café. */
+  private tableRoomFor(rooms: Room[]): RoomType {
+    return residentsIn(rooms) * 2 > peopleIn(rooms) ? 'bakery' : 'cafe'
   }
 
   private count(type: RoomType): number {
@@ -365,7 +377,7 @@ export class Bot {
   /** The best room first, then the ones to fall back on when the tower is full. */
   private nextRooms(): RoomType[] {
     const { world } = this
-    if (this.onlyRoom) return [this.onlyRoom]
+    if (this.isLimited) return [this.onlyRoom!]
     const drivers = tenantsOf(world, 'executive') * (this.vocation === 'business' ? 0.9 : 0.2)
     if (world.star >= 2 && this.count('parking') * PARKING_PLACES < drivers && this.hasPlaceFor('parking')) return ['parking']
     const hasEnoughPeople = world.star === 5 || (world.star === 4 && world.population > STAR_RULES[5].population * 1.05)
@@ -377,22 +389,23 @@ export class Bot {
   /** The amenity missed by the most people, near the floor where they are. */
   private lackingAmenity(): Wish | undefined {
     const { world } = this
-    const missing = new Map<Amenity, { people: number; levels: number }>()
+    const missing = new Map<Amenity, { people: number; levels: number; rooms: Room[] }>()
     for (const room of world.building.rooms) {
       if (room.isDemolished || !room.audience || room.occupants === 0) continue
       for (const sought of TASTES[room.audience].seeks) {
         if (!(sought in AMENITIES) || room.amenities.includes(sought as Amenity)) continue
-        const entry = missing.get(sought as Amenity) ?? { people: 0, levels: 0 }
+        const entry = missing.get(sought as Amenity) ?? { people: 0, levels: 0, rooms: [] }
         entry.people += room.occupants
         entry.levels += room.occupants * room.level
+        entry.rooms.push(room)
         missing.set(sought as Amenity, entry)
       }
     }
     const [worst] = [...missing].sort(([, a], [, b]) => b.people - a.people)
       .filter(([name, { people }]) => people >= LACKING_PEOPLE && AMENITIES[name].rooms.some((type) => isUnlocked(world, type)))
     if (!worst) return undefined
-    const [name, { people, levels }] = worst
-    const type = AMENITIES[name].rooms.find((candidate) => isUnlocked(world, candidate))!
+    const [name, { people, levels, rooms }] = worst
+    const type = name === 'cafe' ? this.tableRoomFor(rooms) : AMENITIES[name].rooms.find((candidate) => isUnlocked(world, candidate))!
     return { type, near: { floor: world.building.toFloor(Math.round(levels / people)), floors: AMENITIES[name].floors } }
   }
 
@@ -406,11 +419,14 @@ export class Bot {
       if (income === 0 || !isUnlocked(world, type)) continue
       const { wanted, offered } = demandBalance(world, type)
       const extra = Math.min(capacity, wanted - offered)
-      if (extra < capacity / 2) continue
+      const isLoved = this.style === 'enthusiast' && LATEST_ROOMS.includes(type)
+      if (extra < (isLoved ? 1 : capacity / 2)) continue
       const revenue = use === 'rental' ? (income * extra) / capacity : income * extra
       const isNeeded = OCCUPANTS[type]?.some((audience) => needed.includes(audience))
-      const gain = ((revenue - upkeep) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
-      if (gain > 0) gains.push({ type, gain })
+      const team = TEAMS[type]
+      const wages = team ? team.usual * wageOf(team.job, world.star, 'normal') : 0
+      const gain = ((revenue - upkeep - wages) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
+      if (gain > 0 || isLoved) gains.push({ type, gain: isLoved ? gain + 1 : gain })
     }
     return gains.sort((a, b) => b.gain - a.gain).map(({ type }) => type)
   }
@@ -502,7 +518,7 @@ export class Bot {
     const { hallX } = this.world.config.place
     const { width } = ROOMS[type]
     const overlaps = (from: number, size: number) => x < from + size && from < x + width
-    const levels = range(floor, floor + (roomSpec(type).height ?? 1) - 1)
+    const levels = range(floor, floor + heightOf(type) - 1)
     const isProject = roomSpec(type).use === 'project'
     const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
     const isBlockFloor = this.style === 'stacker' && (levels.includes(ZONE_FLOORS - 1) || levels.includes(ZONE_FLOORS))
@@ -518,7 +534,8 @@ export class Bot {
     const { width } = ROOMS[type]
     const suffers = (quiet: RoomType) => roomSpec(quiet).income > 0
     return building.rooms.some((other: Room) => {
-      const distance = Math.abs(building.toFloor(other.level) - floor)
+      const otherFloor = building.toFloor(other.level)
+      const distance = Math.max(0, otherFloor - (floor + heightOf(type) - 1), floor - (otherFloor + heightOf(other.type) - 1))
       if (other.isDemolished || distance > 1 || (roomSpec(other.type).noise === 'low') === isQuiet) return false
       if (!suffers(isQuiet ? type : other.type)) return false
       const margin = distance === 0 ? NOISE_MARGIN : 0
@@ -543,9 +560,11 @@ export class Bot {
     const low = floors === 'above' ? [] : [0]
     if (floors === 'basement') return range(this.bottom, -1)
     if (type === 'hostel') return range(1, this.top)
-    const isHome = type === 'apartment' || type === 'studio' || type === 'familyRoom'
+    const isHome = HOMES.includes(type) || type === 'familyRoom'
     if ((use === 'hotel' && !isHome) || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
     if (isHome) return [...range(quietFrom, this.top).reverse(), ...range(1, quietFrom - 1)]
+    // Patients climb over the noise of the street.
+    if (type === 'clinic') return [0, ...range(quietFrom, this.top), ...below, ...range(1, quietFrom - 1)]
     if (floors === 'above' && noise === 'low') return [...range(quietFrom, this.top), ...range(1, quietFrom - 1)]
     if (floors === 'above') return range(1, this.top)
     if (use === 'service' && type !== 'garden') return [...below.reverse(), 0, ...range(1, this.top)]
@@ -626,8 +645,12 @@ export function blockers(world: World): string {
     `${name}${audience ?? room ?? ''} ${value.toFixed(1)}/${goal}`).join(', ')
 }
 
+const peopleIn = (rooms: Room[]) => rooms.reduce((sum, { occupants }) => sum + occupants, 0)
+const residentsIn = (rooms: Room[]) => peopleIn(rooms.filter(({ type }) => HOMES.includes(type)))
+const residentsPerBakery = (rooms: Room[]) => residentsIn(rooms) / (1 + rooms.filter(({ type }) => type === 'bakery').length)
+
 const peoplePerTableRoom = (rooms: Room[]) =>
-  rooms.reduce((sum, { occupants }) => sum + occupants, 0) / (1 + rooms.filter(({ type }) => roomSpec(type).isFood).length)
+  peopleIn(rooms) / (1 + rooms.filter(({ type }) => roomSpec(type).isFood).length)
 
 const roomsPerJanitor = (rooms: Room[]) => rooms.filter(({ type }) => roomSpec(type).income > 0).length / (1 + rooms.filter(({ type }) => type === 'janitor').length)
 

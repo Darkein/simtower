@@ -55,7 +55,7 @@ function teenActivities(look: Look): PaintedPerson['activities'] {
 function paintGrownUp(id: string, look: Look, index: number): PaintedPerson {
   const activities = Object.fromEntries(repertoireOf(id, look).map((activity) => [activity, paintActivity(look, activity, index)]))
   if (look.usesWheelchair) activities.walk = activities.wheel
-  return { id, group: look.group, isChild: look.isChild ?? false, activities: { ...activities, ...(look.isChild && teenActivities(look)) } }
+  return { id, group: look.group, isChild: look.isChild ?? false, room: look.room, activities: { ...activities, ...(look.isChild && teenActivities(look)) } }
 }
 
 function paintSmallChild(id: string, child: Child): PaintedPerson {

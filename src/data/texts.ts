@@ -28,14 +28,14 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   office: { name: 'Bureau', plural: 'Bureaux', about: '6 cadres. Ils détestent l’attente et le bruit.' },
   apartment: { name: 'Appartement', plural: 'Appartements', about: '3 habitants : retraités, étudiants ou famille, selon la demande.' },
   headquarters: { name: 'Siège d’entreprise', plural: 'Sièges d’entreprise', about: '40 cadres au même étage. Prévois les ascenseurs.' },
-  duplex: { name: 'Duplex', plural: 'Duplex', about: '5 habitants sur deux étages : une famille ou des retraités. On y entre par l’étage du bas.' },
+  duplex: { name: 'Duplex', plural: 'Duplex', about: '5 habitants sur deux étages : une famille ou des retraités.' },
   studio: { name: 'Atelier d’artiste', plural: 'Ateliers d’artistes', about: '2 artistes. Ils font un peu de bruit et fuient les loyers élevés.' },
   hotelRoom: { name: 'Chambre d’hôtel', plural: 'Chambres d’hôtel', about: '2 touristes par nuit. Ils aiment les étages 10 et plus.' },
   suite: { name: 'Suite', plural: 'Suites', about: '2 touristes fortunés par nuit. Compte dans la note de l’hôtel.' },
   familyRoom: { name: 'Chambre familiale', plural: 'Chambres familiales', about: '4 personnes, surtout le week-end. Les familles veulent du calme, un jardin, une boutique et un parking.' },
   hostel: { name: 'Auberge de jeunesse', plural: 'Auberges de jeunesse', about: '10 étudiants, qui arrivent en groupe : garde un réceptionniste le soir. Bruyante, longue à nettoyer.' },
   cafe: { name: 'Café', plural: 'Cafés', about: 'Repas rapides. Plaît aux cadres, étudiants et artistes à 10 étages au plus.' },
-  bakery: { name: 'Boulangerie', plural: 'Boulangeries', about: 'Ouvre avant tout le monde. Vaut un café pour qui en cherche un. Plaît aux familles et aux retraités.' },
+  bakery: { name: 'Boulangerie', plural: 'Boulangeries', about: 'Attire surtout familles et retraités. Vaut un café pour ceux qui en cherchent un, à 10 étages au plus.' },
   restaurant: { name: 'Restaurant', plural: 'Restaurants', about: 'Très bruyant, mais les touristes en raffolent.' },
   shop: { name: 'Boutique', plural: 'Boutiques', about: 'Attire surtout touristes et familles.' },
   clinic: { name: 'Cabinet médical', plural: 'Cabinets médicaux', about: 'Soigne les retraités et les familles. Un voisin bruyant le gêne.' },
@@ -82,6 +82,9 @@ export const STAIRS_TEXTS = {
   /** In its sheet only. */
   tip: 'Astuce : un ascenseur qui saute des étages fait moins attendre, si un escalier les dessert.',
 }
+/** A tall room that people live in: on its card, then in its preview and its sheet. */
+export const TALL_ROOM_ENTRY = 'On y entre par l’étage du bas.'
+export const entryText = (floor: number) => (floor > 0 ? `On entre par ${theFloor(floor)} : c’est lui qu’il faut desservir.` : `On entre par ${theFloor(floor)}.`)
 export const OUT_OF_REACH = 'Il faut un ascenseur, ou 3 volées d’escalier au plus.'
 export const UNREACHABLE_TEXTS = {
   nothing: 'Personne ne peut venir ici : il faut un ascenseur, ou 3 volées d’escalier au plus.',
@@ -172,7 +175,7 @@ export const TRADE_TEXTS: Record<Trade, { name: string; worker: [string, string]
   cleaning: { name: 'Entretien', worker: ['agent d’entretien', 'agents d’entretien'], stopped: 'Plus de ménage.' },
   technical: { name: 'Technique', worker: ['technicien', 'techniciens'], stopped: 'Plus d’entretien ni de réparations.' },
   service: { name: 'Service', worker: ['serveur', 'serveurs'], stopped: 'Cafés, restaurants et bars fermés.' },
-  sales: { name: 'Vente', worker: ['vendeur ou hôte', 'vendeurs et hôtes'], stopped: 'Boutiques et lieux de visite fermés.' },
+  sales: { name: 'Vente et soins', worker: ['vendeur, hôte ou soignant', 'vendeurs, hôtes et soignants'], stopped: 'Boutiques, boulangeries, cabinets médicaux et lieux de visite fermés.' },
 }
 export const PAY_NAMES: Record<Pay, string> = { low: 'Basse', normal: 'Normale', high: 'Haute' }
 export const newPayText = (isTomorrow: boolean) => `Dès ${isTomorrow ? 'demain à ' : ''}${formatHour(PAY_CHANGE_HOUR)}`
@@ -296,7 +299,7 @@ export const GROUND_RULE = 'Jamais en sous-sol.'
 
 export const CAUSE_NAMES: Record<MoodCause, string> = {
   wait: 'Attente à l’ascenseur', walk: 'Trop de marche', dirt: 'Saleté', noise: 'Bruit', highPrice: 'Prix élevé', lowPrice: 'Petit prix',
-  shortTrips: 'Trajets courts', cafe: 'Café proche', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
+  shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique accessible',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
   seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
@@ -311,13 +314,13 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   highPrice: ['Correct, mais on paie surtout la façade.', 'À ce tarif, j’attendais des dorures.'],
   lowPrice: ['Une vraie bonne affaire !', 'À ce prix-là, je reviens les yeux fermés.'],
   shortTrips: ['Tout est à deux minutes, un bonheur.', 'Jamais loin, jamais longtemps. J’adore.'],
-  cafe: ['Le café juste à côté change la vie.', 'Un expresso à deux étages, que demander de plus ?'],
+  cafe: ['Un café chaud juste à côté, ça change la vie.', 'Un expresso à deux étages, que demander de plus ?'],
   parking: ['Ma place de parking au sous-sol : le luxe.', 'Garé en deux minutes, là-haut en cinq.'],
   highRoom: ['Quelle vue ! On voit toute la ville.', 'Réveil au-dessus des toits, magique.'],
   restaurant: ['Dîner sans sortir de l’immeuble, parfait.', 'Le restaurant à lui seul vaut le détour.'],
   calm: ['Un calme incroyable pour une tour aussi vivante.', 'On n’entend que les oiseaux. Enfin, presque.'],
   garden: ['Le jardin est mon coin préféré.', "Un jardin dans une tour, il fallait y penser."],
-  shop: ['Tout ce qu’il faut en bas de chez soi.', "Je descends pour du pain, je remonte avec trois sacs."],
+  shop: ['Tout ce qu’il faut en bas de chez soi.', "Je descends pour une ampoule, je remonte avec trois sacs."],
   workspace: ['Une table, une prise, du silence : mes partiels sont sauvés.', 'Enfin un endroit où travailler sans mon colocataire.'],
   gallery: ['Une galerie dans l’immeuble, et je crée deux fois plus.', 'Je croise des tableaux en allant chercher mon courrier.'],
   skyBar: ['Un verre là-haut au coucher du soleil, et tout va mieux.', 'Le bar vaut le voyage à lui seul.'],
@@ -440,6 +443,12 @@ export const formatRating = (rating: number) => rating.toFixed(1).replace('.', '
 export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
 export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)
+/** Of a room: « Étages 4 et 5 », « Rez-de-chaussée et étage 1 », « Étages 70 à 72 ». */
+export function floorsName(bottom: number, top: number): string {
+  if (top <= bottom || bottom < 0) return floorName(bottom)
+  if (top === bottom + 1) return bottom === 0 ? 'Rez-de-chaussée et étage 1' : `Étages ${bottom} et ${top}`
+  return `${bottom === 0 ? 'Rez-de-chaussée à étage' : `Étages ${bottom} à`} ${top}`
+}
 /** « l’étage 5 », « le rez-de-chaussée », « le sous-sol 2 », then the same after « à » and « de ». */
 export const theFloor = (floor: number) => (floor > 0 ? `l’étage ${floor}` : `le ${floorName(floor).toLowerCase()}`)
 export const atFloor = (floor: number) => (floor > 0 ? `à l’étage ${floor}` : `au ${floorName(floor).toLowerCase()}`)

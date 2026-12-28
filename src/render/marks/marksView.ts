@@ -41,6 +41,7 @@ interface Marks {
   isTinted: boolean
   rooms: readonly PlacedRoom[]
   slabs: BuildingView['slabs']
+  /** Where they stand on the highest floor of the room. */
   peopleIn: (room: number) => number[]
   zoom: number
   /** How present the far view is, from 0 to 1. */

@@ -21,7 +21,7 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
   betterHotel: { title: 'Un hôtel à la hauteur', body: 'On viendrait plus souvent si l’hôtel atteignait {rating} de moyenne.' },
   gardenNearHomes: { title: 'Un peu de verdure', body: "Un jardin à {amount} étages au plus {ofFloor} ferait des heureux." },
   oneMoreGallery: { title: 'On a déjà tout vu', body: 'Trois fois la même exposition, ça suffit. Il faudrait {amount} galeries en tout.' },
-  moreCare: { title: 'Prendre rendez-vous', body: 'Le docteur le plus proche est à trois bus d’ici. Il faudrait {amount} cabinets médicaux en tout.' },
+  moreCare: { title: 'Prendre rendez-vous', body: 'Quinze jours d’attente pour une ordonnance ! Il faudrait {amount} cabinets de médecin en tout.' },
   cleanTower: { title: 'Grand ménage', body: 'Il reste des pièces sales. On aimerait n’en voir plus aucune.' },
   cheapFlat: { title: 'Fin de mois difficile', body: 'Un loyer bas jusqu’à demain pour l’appartement {ofFloor}, et on tient bon.' },
   cafeNearFlats: { title: 'Réviser au café', body: 'Un café à {amount} étages au plus {ofFloor}. Notre plante verte n’aide pas à réviser.' },

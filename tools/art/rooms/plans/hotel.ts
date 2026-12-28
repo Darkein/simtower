@@ -166,7 +166,7 @@ function wardrobeAndBed(s: Scene): void {
 /* ---------- family rooms ---------- */
 
 /** For a child, seen from the foot. */
-function smallBed(s: Scene, x: number, y: number, frame: Tones, blanket: Tones): void {
+export function smallBed(s: Scene, x: number, y: number, frame: Tones, blanket: Tones): void {
   const width = 20
   asFurniture(s, (pixels) => {
     pixels.shade(x + 1, y, width + 1, 2, 0.6)
@@ -180,7 +180,7 @@ function smallBed(s: Scene, x: number, y: number, frame: Tones, blanket: Tones):
 }
 
 /** A bear and a ball, left out when somebody is there. */
-function toys(s: Scene, x: number, y: number): void {
+export function toys(s: Scene, x: number, y: number): void {
   if (s.isEmpty) return
   asFurniture(s, (pixels) => {
     pixels.map(x, y - 8, ['c...c', 'ccccc', 'cecec', 'cclcc', '.ccc.', 'cclcc', 'cclcc', 'cc.cc'], { c: COGNAC.base, l: COGNAC.rim, e: COGNAC.deep })

@@ -94,3 +94,13 @@ test('a surgery suffers from its neighbours', () => {
   const noiseBeside = (type: 'restaurant' | 'office') => roomOf(surveyed([LIFT, room('clinic', X, 20), room(type, X + ROOMS.clinic.width, 20)], { star: 2 }).world, 'clinic').noise
   expect([noiseBeside('restaurant'), noiseBeside('office')]).toEqual(['high', 'low'])
 })
+
+test('a bakery that answers a request for a café is the one celebrated', () => {
+  const simulation = newTower([LIFT, room('cafe', X, 30), room('apartment', X, 4)], { star: 2 })
+  const { world } = simulation
+  world.requests = [{ id: 1, template: 'cafeNearFlats', kind: 'demand', public: 'student', level: world.building.toLevel(4), amount: 2, room: roomOf(world, 'apartment').id, shaft: -1, startedAt: 0, expiresAt: 1e6 } as unknown as Request]
+  simulation.apply(room('bakery', X, 3))
+  world.events = []
+  run(simulation, 10)
+  expect(world.events).toContainEqual(expect.objectContaining({ type: 'success', target: { kind: 'room', id: roomOf(world, 'bakery').id } }))
+})

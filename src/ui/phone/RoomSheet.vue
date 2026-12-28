@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { floorName, formatMoney } from '../../data/texts.ts'
+import { formatMoney } from '../../data/texts.ts'
 import type { RoomDetail } from '../../worker/protocol.ts'
 import CrewBlock from '../content/CrewBlock.vue'
 import DemolishRow from '../content/DemolishRow.vue'
@@ -24,7 +24,7 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
-const { spec, name, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
+const { spec, name, place, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
 const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
@@ -38,7 +38,7 @@ function showNoise(): void {
 </script>
 
 <template>
-  <BottomSheet v-model:unfolded="isUnfolded" is-still :label="`${name}, ${floorName(detail.floor).toLowerCase()}`" @close="game.select(undefined)">
+  <BottomSheet v-model:unfolded="isUnfolded" is-still :label="`${name}, ${place.toLowerCase()}`" @close="game.select(undefined)">
     <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :tag="tag" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
     <div class="stack">
       <template v-if="isUnfolded">

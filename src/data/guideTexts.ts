@@ -77,7 +77,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
     title: 'Ce qu’on dit de toi',
     todo: 'Clique sur ta note, en haut, et lis le premier avis.',
     touchTodo: 'Touche ta note, en haut, et lis le premier avis.',
-    waiting: 'Laisse passer le temps : le premier avis arrive après une visite au café.',
+    waiting: 'Laisse passer le temps : tes premiers clients donneront leur avis.',
     waitingReminder: 'Un avis arrive : laisse passer le temps.',
     why: 'Les avis font ta réputation, et la réputation fait venir les gens. Chacun dit pourquoi il est content, ou non.',
     reminder: 'Lis un avis.',
@@ -121,7 +121,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   },
   price: {
     title: 'Le juste prix',
-    todo: 'Ouvre la fiche du café et change son prix.',
+    todo: 'Ouvre la fiche de la pièce encadrée et change son prix.',
     why: 'Bas, il attire du monde et fait plaisir. Élevé, il rapporte plus, mais on vient moins et on râle.',
     reminder: 'Change le prix d’une pièce.',
     done: 'On verra demain ce qu’ils en disent.',
@@ -168,8 +168,10 @@ export const STRANDED_TEXTS = {
   touchTodo: 'Personne ne peut entrer dans cette pièce : touche l’ascenseur, puis tire sa poignée jusqu’{floor}.',
   reminder: 'Étire l’ascenseur jusqu’{floor}.',
 }
+/** The café has not come yet, and a bakery has. */
+export const BAKERY_TEXTS = { todo: 'Une boulangerie, bonne idée ! Construis aussi un café au rez-de-chaussée.', reminder: 'Un café aussi, au rez-de-chaussée.' }
 export const ADVISED_ROOM_NAMES: Partial<Record<string, string>> = {
-  office: 'un bureau', apartment: 'un appartement', hotelRoom: 'une chambre d’hôtel', shop: 'une boutique', cafe: 'un café', studio: 'un atelier',
+  office: 'un bureau', apartment: 'un appartement', hotelRoom: 'une chambre d’hôtel', shop: 'une boutique', cafe: 'un café', bakery: 'une boulangerie', studio: 'un atelier',
 }
 
 /** `line` is what a folded card says. */

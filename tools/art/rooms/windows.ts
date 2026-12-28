@@ -183,6 +183,24 @@ export function bayWindow(s: Scene, x: number, width: number, seat: Tones = GREE
   letDaylightIn(s, x + cheek, y, width - 2 * cheek, height, 2, 3)
 }
 
+/** Duplex: narrow panes over two floors, with a crossbar where the upper floor is. */
+export function highWindow(s: Scene, x: number, width: number, { y, height, crossbar }: { y: number; height: number; crossbar: number }): void {
+  const { pixels } = s
+  const frame = tones('#f3e8cf')
+  const columns = Math.round(width / 10)
+  pixels.rect(x - 3, y - 3, width + 6, height + 6, frame.base).rect(x - 3, y - 3, width + 6, 1, frame.rim)
+  pixels.rect(x + width + 2, y - 2, 1, height + 4, frame.dark).rect(x - 1, y - 1, width + 2, height + 2, frame.dark)
+  glass(s, x, y, width, height)
+  reflection(s, x, y, width, crossbar - y)
+  reflection(s, x, crossbar, width, y + height - crossbar)
+  for (let i = 1; i < columns; i++) pixels.rect(x + (i * width) / columns, y, 1, height, frame.base)
+  for (let bar = crossbar - 16; bar > y + 4; bar -= 16) pixels.rect(x, bar, width, 1, frame.base)
+  for (let bar = crossbar + 18; bar < y + height - 4; bar += 16) pixels.rect(x, bar, width, 1, frame.base)
+  pixels.rect(x, crossbar, width, 3, frame.base).rect(x, crossbar, width, 1, frame.rim).rect(x, crossbar + 2, width, 1, frame.dark)
+  pixels.rect(x - 5, y + height + 2, width + 10, 2, frame.light).rect(x - 5, y + height + 4, width + 10, 1, frame.deep)
+  letDaylightIn(s, x, y, width, height, columns, Math.round(height / 16))
+}
+
 /** Studios: a wall of small panes in black steel. */
 export function studioWindow(s: Scene, x: number, width: number): void {
   const { pixels, isNight } = s
@@ -202,12 +220,12 @@ export function studioWindow(s: Scene, x: number, width: number): void {
 
 const HALF_CURTAIN_FOLDS = ['light', 'base', 'dark', 'base'] as const
 
-/** Shops and cafés: red frame, and a half curtain on a brass rod when `halfCurtain` is not 0. */
-export function shopWindow(s: Scene, x: number, width: number, { bottom = 41, halfCurtain = 9 } = {}): void {
+/** Shops and cafés: red frame unless told otherwise, and a half curtain on a brass rod when `halfCurtain` is not 0. */
+export function shopWindow(s: Scene, x: number, width: number, { bottom = 41, halfCurtain = 9, color = '#a63128' } = {}): void {
   const { pixels } = s
   const y = 5
   const height = bottom - y
-  const frame = tones('#a63128')
+  const frame = tones(color)
   const linen = tones('#8c7a58')
   const middle = x + (width >> 1) - 1
   pixels.rect(x - 3, y - 3, width + 6, height + 6, frame.base).rect(x - 3, y - 3, width + 6, 1, frame.rim)

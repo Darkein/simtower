@@ -82,10 +82,14 @@ async function drag(from: Point[], to: Point[], steps = 12): Promise<void> {
   await page.waitForTimeout(600)
 }
 
-async function press(point: Point, durationMs = 60): Promise<void> {
-  await touch('touchStart', [point])
-  await page.waitForTimeout(durationMs)
-  await touch('touchEnd', [])
+/** Without a duration, both ends of the tap are sent together: on a slow machine, any wait between them makes it too long. */
+async function press(point: Point, durationMs = 0): Promise<void> {
+  if (durationMs === 0) await page.touchscreen.tap(point.x, point.y)
+  else {
+    await touch('touchStart', [point])
+    await page.waitForTimeout(durationMs)
+    await touch('touchEnd', [])
+  }
   await page.waitForTimeout(400)
 }
 

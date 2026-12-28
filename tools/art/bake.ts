@@ -15,8 +15,8 @@ const PAGE_FOLDER = join(PROJECT, 'public/art')
 const ATLAS_FILE = join(PROJECT, 'src/render/atlas/atlas.json')
 
 function packPeople(people: readonly PaintedPerson[], packer: Packer): PersonArt[] {
-  return people.map(({ id, group, isChild, activities }) => ({
-    id, group, isChild,
+  return people.map(({ id, group, isChild, room, activities }) => ({
+    id, group, isChild, ...(room && { room }),
     activities: Object.fromEntries(Object.entries(activities).map(([name, { pictures, durations, anchorX, anchorY }]) => [
       name, { frames: pictures.map((picture) => packer.addNonEmpty(picture)), durations, anchorX, anchorY },
     ])),

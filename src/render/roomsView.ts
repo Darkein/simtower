@@ -138,7 +138,7 @@ export class RoomsView {
       this.back[0].addRectangle(x + 1, y, room.width - 2, room.height - 6, colorOf(channel(16), channel(8), channel(0)))
     }
     for (const step of room.partitions) layOver(this.partitions, this.partition, x - PARTITION_PX / 2, y + room.height - (step + 1) * LEVEL_PX, night)
-    if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => `dirt.${hash(room.id, cell) % DIRT_PICTURES}`)
+    if (this.hasFlag(room.id, RoomFlag.Dirty)) this.coverCells(room, night, (cell) => (hasFloor(room, cell) ? `dirt.${hash(room.id, cell) % DIRT_PICTURES}` : undefined))
     if (room.type === 'hall') this.coverWith(`hall.number.${room.floor}`, room.x, room.y, night)
     if (!this.hasFlag(room.id, RoomFlag.Closed)) return
     this.coverCells(room, night, () => 'closed')
@@ -154,9 +154,12 @@ export class RoomsView {
     return true
   }
 
-  /** On each floor of the room. */
-  private coverCells({ x, y, cells, levels }: PlacedRoom, night: number, nameOf: (cell: number) => string): void {
-    for (let index = 0; index < cells * levels; index++) this.coverWith(nameOf(index), x + (index % cells) * CELL_PX, y + (levels - 1 - Math.floor(index / cells)) * LEVEL_PX, night)
+  /** On each floor of the room: cells count from the left of the lowest one, then go on from the left of the next. */
+  private coverCells({ x, y, cells, levels }: PlacedRoom, night: number, nameOf: (cell: number) => string | undefined): void {
+    for (let cell = 0; cell < cells * levels; cell++) {
+      const name = nameOf(cell)
+      if (name) this.coverWith(name, x + (cell % cells) * CELL_PX, y + (levels - 1 - Math.floor(cell / cells)) * LEVEL_PX, night)
+    }
   }
 
   private coverWith(name: string, x: number, y: number, night: number): void {
@@ -166,6 +169,12 @@ export class RoomsView {
   private dayAndNight(name: string): [Picture | undefined, Picture | undefined] {
     return [this.atlas.part(`${name}.day`), this.atlas.part(`${name}.night`)]
   }
+}
+
+/** Above the lowest floor, only where people have places: there is a void around the stairs. */
+function hasFloor({ cells, height, pictures }: PlacedRoom, cell: number): boolean {
+  if (cell < cells) return true
+  return pictures?.art.spots.some(({ x, y }) => Math.floor(x / CELL_PX) + Math.floor((height - y) / LEVEL_PX) * cells === cell) ?? false
 }
 
 function layOver(layer: Layer, [day, dark]: readonly (Picture | undefined)[], x: number, y: number, night: number): void {

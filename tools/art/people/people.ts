@@ -477,6 +477,30 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     collar: '#fff8ee', apron: '#fff8ee', cut: 'trousers', bottom: '#2f5468', shoes: '#1b161c', gloves: '#e8b93a', isSlim: true,
     holds: { shape: 'broom' },
   },
+  baker1: {
+    group: 'clerk', room: 'bakery', isExtra: true, hair: 'topBun', hairColor: 'honey', skin: 2, hat: { shape: 'kerchief', color: '#d8572e', band: '#fff0cf' },
+    top: '#fff6ea', hasShortSleeves: true, bib: '#d79b2f', apron: '#d79b2f', cut: 'skirt', bottom: '#8a5630', legs: '#5a4038', shoes: '#3a2822', isSlim: true,
+  },
+  baker2: {
+    group: 'clerk', room: 'bakery', isExtra: true, hair: 'short', hairColor: 'black', skin: 5, beard: 'moustache', hat: { shape: 'beret', color: '#fffaf0' },
+    top: '#fff6ea', bib: '#d79b2f', apron: '#d79b2f', cut: 'trousers', bottom: '#8a7a64', shoes: '#3a2822', extraWidth: 1,
+  },
+  baker3: {
+    group: 'clerk', room: 'bakery', isExtra: true, hair: 'curls', hairColor: 'brown', skin: 3, glasses: '#c8804a', hat: { shape: 'bandana', color: '#fffaf0' },
+    top: '#fff6ea', bib: '#d8572e', apron: '#d8572e', cut: 'trousers', bottom: '#5a4a44', shoes: '#3a2822',
+  },
+  carer1: {
+    group: 'clerk', room: 'clinic', isExtra: true, hair: 'lowBun', hairColor: 'black', skin: 4, glasses: '#e0b050', top: '#fffaf0', cuffs: '#e6e2d4',
+    open: { shirt: '#5fae92', rows: 5 }, cut: 'coat', bottom: '#4a5a54', shoes: '#fff6e6', isSlim: true,
+  },
+  carer2: {
+    group: 'clerk', room: 'clinic', isExtra: true, hair: 'receding', hairColor: 'grey', skin: 1, beard: 'short', top: '#fffaf0', cuffs: '#e6e2d4',
+    open: { shirt: '#fff3de', tie: '#2f7d5e', rows: 5 }, cut: 'coat', bottom: '#4a4a44', shoes: '#4a281c',
+  },
+  carer3: {
+    group: 'clerk', room: 'clinic', isExtra: true, hair: 'quiff', hairColor: 'chestnut', skin: 3, top: '#8fd0b0', collar: '#fffaf0', hasShortSleeves: true,
+    cut: 'trousers', bottom: '#fffaf0', shoes: '#fff6e6',
+  },
 }
 
 export const CHILDREN: Readonly<Record<string, Child>> = {

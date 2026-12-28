@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { GUIDE_STEPS, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
-import { GUIDE_TEXTS } from '../src/data/guideTexts.ts'
+import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS } from '../src/data/guideTexts.ts'
+import { ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { adoptGuide, guideView } from '../src/sim/guide.ts'
@@ -9,7 +10,7 @@ import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import type { World } from '../src/sim/world.ts'
-import { spotFor } from '../src/ui/guide/spots.ts'
+import { roomToAdvise, spotFor } from '../src/ui/guide/spots.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { GuidePlayer, totalGain } from './guidePlayer.ts'
 
@@ -272,4 +273,22 @@ test('every step says what to do and why, in one short line too', () => {
     for (const line of [reminder, touchReminder, waitingReminder]) expect(line.length, name).toBeLessThanOrEqual(46)
     expect(todo.length * why.length, name).toBeGreaterThan(0)
   }
+  expect(BAKERY_TEXTS.reminder.length).toBeLessThanOrEqual(46)
+})
+
+test('every room that Odette may advise has a name', () => {
+  const demand = (type: RoomType) => [{ type, wanted: 100, offered: 0 }]
+  for (const type of ROOM_TYPES) if (roomToAdvise(demand(type))) expect(ADVISED_ROOM_NAMES[type], type).toBeDefined()
+  expect(roomToAdvise(demand('bakery'))).toBe('bakery')
+})
+
+test('a bakery does not end the step of the café, which can be skipped', () => {
+  const player = new GuidePlayer('city')
+  while (player.step !== 'cafe') player.playStep()
+  const { simulation } = player
+  const { x, bottomFloor } = spotFor('cafe', buildingView(simulation))!
+  expect(simulation.apply({ type: 'buildRoom', room: 'bakery', x, floor: bottomFloor })).toBeUndefined()
+  expect(stepOf(simulation)).toBe('cafe')
+  expect(simulation.apply({ type: 'guide', action: 'skip' })).toBeUndefined()
+  expect(stepOf(simulation)).toBe('janitor')
 })

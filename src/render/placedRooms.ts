@@ -46,7 +46,7 @@ export function placeRooms(view: BuildingView, atlas: TowerAtlas, previous: read
   for (const room of view.rooms) {
     const cells = ROOMS[room.type].width
     const levels = heightOf(room.type)
-    const beside = [roomAt.get(placeKey(room.x - 1, room.level)), roomAt.get(placeKey(room.x + cells, room.level))]
+    const beside = Array.from({ length: levels }, (_, step) => [room.x - 1, room.x + cells].map((cell) => roomAt.get(placeKey(cell, room.level + step)))).flat()
     const aboveAndBelow: (PlacedRoom | undefined)[] = []
     for (let cell = room.x; cell < room.x + cells; cell++) aboveAndBelow.push(roomAt.get(placeKey(cell, room.level - 1)), roomAt.get(placeKey(cell, room.level + levels)))
     const placed: PlacedRoom = {

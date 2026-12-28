@@ -1,8 +1,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { OUT_OF_REACH, STAFF_ONLY_REACH, linkText } from '../data/texts.ts'
+import { OUT_OF_REACH, STAFF_ONLY_REACH, entryText, linkText } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import { RoomFlag } from '../worker/protocol.ts'
+import { isTallHome } from './building.ts'
 import { useUi } from './context.ts'
 import { isFlightUseful, legsFromGround } from './reach.ts'
 
@@ -34,7 +35,8 @@ export function useGhostPlace() {
     }
     if (tool.kind === 'stairs') return [false, true].some((isForStaff) => isFlightUseful(legsFromGround(building, isForStaff), bottom)) ? undefined : OUT_OF_REACH
     if (!(view.placement.value ?? hint)?.isOutOfReach) return undefined
-    return shafts.some(({ kind, served }) => kind === 'service' && served[bottom]) ? STAFF_ONLY_REACH.room : OUT_OF_REACH
+    if (shafts.some(({ kind, served }) => kind === 'service' && served[bottom])) return STAFF_ONLY_REACH.room
+    return tool.kind === 'room' && isTallHome(tool.room) ? entryText(floors.value.bottom) : OUT_OF_REACH
   })
   /** What the room would share with its neighbours, once it can be built. */
   const linkNote = computed(() => {

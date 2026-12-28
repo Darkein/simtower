@@ -53,7 +53,7 @@ export const ROOMS = {
   apartment: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 22_000, upkeep: 200, star: 1, capacity: 3, income: 1_650 },
   headquarters: { use: 'rental', floors: 'above', noise: 'low', width: 12, cost: 160_000, upkeep: 2_000, star: 4, capacity: 40, income: 15_500, policy: 'businessDistrict' },
   /** Entered by its lower floor. */
-  duplex: { use: 'rental', floors: 'ground', noise: 'low', width: 4, height: 2, cost: 52_000, upkeep: 450, star: 3, capacity: 5, income: 3_600 },
+  duplex: { use: 'rental', floors: 'ground', noise: 'low', width: 4, height: 2, cost: 52_000, upkeep: 450, star: 3, capacity: 5, income: 4_000 },
   studio: { use: 'rental', floors: 'above', noise: 'medium', width: 4, cost: 19_000, upkeep: 150, star: 1, capacity: 2, income: 1_450 },
   hotelRoom: { use: 'hotel', floors: 'above', noise: 'low', width: 3, cost: 18_000, upkeep: 350, star: 1, capacity: 2, income: 800 },
   suite: { use: 'hotel', floors: 'above', noise: 'low', width: 5, cost: 42_000, upkeep: 600, star: 3, capacity: 2, income: 1_850, policy: 'grandStanding' },

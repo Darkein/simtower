@@ -1,3 +1,4 @@
+import type { RoomType } from '../../src/data/catalog.ts'
 import { PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
 import { TRADES } from '../../src/data/staff.ts'
@@ -11,8 +12,8 @@ import { TICKS_PER_DAY, dayOf } from '../../src/sim/time.ts'
 import { playGame } from './game.ts'
 import { STYLES, blockers, type Style } from './planner.ts'
 
-/** One game with its log: node tools/bots/run.ts <seed> <days> <vocation> <place> [days between two logs] [style]. */
-const [seed = '1', days = '300', vocation = VOCATIONS[0], place = PLACE_IDS[0], interval = '10', style = STYLES[0]] = process.argv.slice(2)
+/** One game with its log: node tools/bots/run.ts <seed> <days> <vocation> <place> [days between two logs] [style] [only room]. */
+const [seed = '1', days = '300', vocation = VOCATIONS[0], place = PLACE_IDS[0], interval = '10', style = STYLES[0], onlyRoom] = process.argv.slice(2)
 
 const thousands = (value: number) => `${Math.round(value / 1000)}k`
 
@@ -43,7 +44,7 @@ function logDay({ world }: Simulation): void {
 }
 
 const { simulation: { world }, starDays, periods } = playGame({
-  seed: Number(seed), place: place as PlaceId, vocation: vocation as Vocation, style: style as Style, lastDay: Number(days), onHour: logDay,
+  seed: Number(seed), place: place as PlaceId, vocation: vocation as Vocation, style: style as Style, onlyRoom: onlyRoom as RoomType | undefined, lastDay: Number(days), onHour: logDay,
 })
 console.log({ seed, vocation, place, style, starDays, day: dayOf(world.tick), finished: world.finishedAt !== -1, money: world.money, population: world.population, projectDays: world.projectDays, bonuses: world.bonuses })
 periods.forEach(({ days: length, revenue, wages, troubles }, index) => {
