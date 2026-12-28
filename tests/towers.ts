@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
 import type { RoomType } from '../src/data/catalog.ts'
-import type { Command } from '../src/sim/commands.ts'
+import type { BuildCommand, Command } from '../src/sim/commands.ts'
 import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { employees } from '../src/sim/tasks.ts'
@@ -9,7 +9,7 @@ import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import type { World, WorldConfig } from '../src/sim/world.ts'
 
 export const LIFT: Command = { type: 'buildShaft', kind: 'standard', x: 63, bottom: -1, top: 20, cars: 4 }
-export const room = (type: RoomType, x: number, floor: number): Command => ({ type: 'buildRoom', room: type, x, floor })
+export const room = (type: RoomType, x: number, floor: number): BuildCommand => ({ type: 'buildRoom', room: type, x, floor })
 export const OFFICES = [1, 2, 3, 4].flatMap((floor) => [51, 55, 59, 65, 69].map((x) => room('office', x, floor)))
 
 export function newTower(commands: Command[], options: Partial<WorldConfig> = {}): Simulation {

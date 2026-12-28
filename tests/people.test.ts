@@ -57,7 +57,7 @@ class DrawnLayer {
 const EVERYWHERE = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
 
 function drawAll(crowd: Crowd, snapshot: Snapshot, elapsed: number, isReduced = false): DrawnLayer[] {
-  const layers = [0, 1, 2, 3].map(() => new DrawnLayer())
+  const layers = [0, 1, 2, 3, 4].map(() => new DrawnLayer())
   const [marks, ...planes] = layers as unknown as Layer[]
   crowd.draw({
     previous: snapshot, current: snapshot, progress: 1, peopleCount: simulation.world.people.count, area: EVERYWHERE, visibleRooms: rooms, night: 0,

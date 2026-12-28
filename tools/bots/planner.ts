@@ -9,7 +9,6 @@ import type { Room } from '../../src/sim/building.ts'
 import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
-import { linkedRooms } from '../../src/sim/links.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf, type ConditionName } from '../../src/sim/progress.ts'
 import { Role } from '../../src/sim/people.ts'
 import { helperOf, repairPlace, repairState } from '../../src/sim/repairs.ts'
@@ -186,10 +185,9 @@ export class Bot {
     const isHeldBack = world.reputation < target
     const moods = world.star === 5 ? projectConditions(world).filter(({ name, isDone }) => name === 'mood' && !isDone).map((mood) => mood.public) : []
     const isUnhappy = (room: Room) => moods.includes(room.audience) || (isHeldBack && world.ratingOf(room) < target)
-    const groups = linkedRooms(world.building.rooms)
     for (const room of world.building.rooms) {
       if (room.isDemolished || roomSpec(room.type).income === 0) continue
-      const price = (groups.get(room) ?? [room]).some(isUnhappy) ? 'low' : 'normal'
+      const price = world.building.blockOf(room).flat().some(isUnhappy) ? 'low' : 'normal'
       if (room.price !== price) this.simulation.apply({ type: 'setPrice', room: room.id, price })
     }
   }

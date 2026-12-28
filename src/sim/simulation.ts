@@ -1,5 +1,5 @@
 import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
-import { LINKED_ROOMS, PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
 import { PLACES, type PlaceId } from '../data/places.ts'
 import { PAY_CHANGE_HOUR } from '../data/staff.ts'
@@ -13,7 +13,6 @@ import { settleFigures } from './figures.ts'
 import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
 import { isInLine, isNewcomer, joinLine, receive } from './hall.ts'
 import { hashBuffers } from './hash.ts'
-import { adoptPrice, linkedRooms } from './links.ts'
 import { maybeReview, moodFactors, moodFrom, waitPenalty, type MoodFactor } from './moods.ts'
 import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Phase, Role, isStaff } from './people.ts'
 import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
@@ -146,11 +145,16 @@ export class Simulation implements TrafficListener {
   quote(command: BuildCommand | ResizeCommand): Quote {
     if (command.type === 'resizeShaft') return this.quoteResize(command)
     const { building } = this.world
-    const error = this.isLocked(command) ? 'locked' : building.check(command)
-    if (error) return { cost: 0, error, cutOffRooms: 0 }
+    const refusal = this.isLocked(command) ? 'locked' : building.check(command)
+    if (refusal) return { cost: 0, error: refusal, cutOffRooms: 0 }
     const cost = worksPrice(building.cost(command), this.world.star)
-    const isOutOfReach = command.type === 'buildRoom' && !this.traffic.router.isReachable({ type: command.room, level: building.toLevel(command.floor) })
-    return { cost, error: cost > this.world.money ? 'not-enough-money' : undefined, cutOffRooms: isOutOfReach ? 1 : 0 }
+    const error = cost > this.world.money ? 'not-enough-money' : undefined
+    if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0 }
+    const { router } = this.traffic
+    // The stairs of its block may be the only way to it.
+    const { link, answer: isReachable } = building.tryRoom(command.room, command.x, building.toLevel(command.floor), (room) =>
+      router.isReachable(room) || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
+    return { cost, error, cutOffRooms: isReachable ? 0 : 1, link }
   }
 
   private quoteResize({ shaft: id, bottom: bottomFloor, top: topFloor }: ResizeCommand): Quote {
@@ -209,9 +213,9 @@ export class Simulation implements TrafficListener {
       case 'setPrice': {
         const room = building.rooms[command.room]
         if (!room || room.isDemolished || roomSpec(room.type).income === 0) return 'invalid-target'
-        for (const linked of linkedRooms(building.rooms).get(room) ?? [room]) linked.price = command.price
-        // The walls depend on the prices.
-        if (LINKED_ROOMS.includes(room.type)) building.version++
+        // The walls and the stairs of a block depend on the prices.
+        building.setPrice(room, command.price)
+        this.traffic.refreshRoutes()
         return undefined
       }
       case 'takeLoan':
@@ -252,7 +256,6 @@ export class Simulation implements TrafficListener {
     const slabStart = building.slabStart.slice()
     const slabEnd = building.slabEnd.slice()
     const target = building.build(command, world.tick)
-    if (target.kind === 'room') adoptPrice(building.rooms, building.rooms[target.id])
     // The new room may be on a floor without power.
     for (const request of world.requests) if (request.template === 'powerCut') closeRooms(world, request)
     spend(world, 'construction', cost)

@@ -11,7 +11,7 @@ import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
 import { contractorView } from '../sim/contractor.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
 import { guideView } from '../sim/guide.ts'
-import { linkedRooms } from '../sim/links.ts'
+import { linkSide } from '../sim/links.ts'
 import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
@@ -33,15 +33,17 @@ import {
 } from './protocol.ts'
 
 export function buildingView({ world }: Simulation): BuildingView {
-  const { size, rooms, stairs, shafts, slabStart, slabEnd } = world.building
-  const groups = linkedRooms(rooms)
+  const { building } = world
+  const { size, rooms, stairs, shafts, slabStart, slabEnd } = building
   return {
     place: world.config.place.id,
     size,
     rooms: rooms.filter(({ isDemolished }) => !isDemolished).map((room) => {
-      const { id, type, x, level } = room
-      return { id, type, x, level, isOpenLeft: (groups.get(room)?.indexOf(room) ?? 0) > 0 }
+      const { id, type, x, level, price } = room
+      return { id, type, x, level, price, isOpenLeft: building.blockOf(room).some((row) => row.indexOf(room) > 0) }
     }),
+    innerStairs: [...building.innerStairs.values()],
+    greenhouses: building.activeRooms('garden').filter((garden) => linkSide(building.blockOf(garden), garden) === 'above').map(({ x, level }) => ({ x, bottom: level })),
     stairs: stairs.map((flight, id) => ({ ...flight, id })).filter(({ isDemolished }) => !isDemolished),
     shafts: shafts.filter(({ isDemolished }) => !isDemolished).map(({ id, kind, x, bottom, top, carCount, served }) => ({
       id, kind, x, bottom, top, carCount, served: Array.from(served, (value) => value === 1),
@@ -205,13 +207,15 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
   const factors = Array.from(totals, ([cause, points]) => ({ cause, points: Math.round(points / users) }))
   const breakdown = breakdownOf(world, room.id)
   const { seats } = roomSpec(room.type)
+  const linked = world.building.blockOf(room)
   return {
     kind: 'room',
     id: room.id,
     type: room.type,
     floor: world.building.toFloor(room.level),
     price: room.price,
-    linkedRooms: (linkedRooms(world.building.rooms).get(room)?.length ?? 1) - 1,
+    linkedRooms: linked.flat().length - 1,
+    linkedFloors: linked.length > 1 ? [world.building.toFloor(linked[0][0].level), world.building.toFloor(linked[1][0].level)] : undefined,
     isReachable: room.isReachable,
     closedMinutes: Math.max(0, room.closedUntil - world.tick),
     occupants: room.occupants,

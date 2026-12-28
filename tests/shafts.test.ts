@@ -227,7 +227,7 @@ test('no sequence of stretching, shortening and undoing ever earns money', () =>
 })
 
 test('the quote counts the rooms that would be cut off, and changes nothing', () => {
-  const rooms = [4, 5, 6, 6].map((floor, index): Command => ({ type: 'buildRoom', room: 'office', x: 19 + (index === 3 ? 4 : 0), floor }))
+  const rooms = [4, 5, 6, 6].map((floor, index): Command => ({ type: 'buildRoom', room: 'apartment', x: 19 + (index === 3 ? 4 : 0), floor }))
   const simulation = newTower([LIFT, ...rooms])
   const before = simulation.hash()
   const cutOff = (top: number, bottom = 0) => simulation.quote({ type: 'resizeShaft', shaft: 0, bottom, top }).cutOffRooms

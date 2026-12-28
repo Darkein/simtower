@@ -56,14 +56,14 @@ describe('furniture', () => {
 
   it('stays the same when something is built', () => {
     const next = Math.max(...rooms.map(({ id }) => id)) + 1
-    const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80, isOpenLeft: false }] }, atlas, rooms)
+    const later = placeRooms({ ...view, rooms: [...view.rooms, { id: next, type: 'office', x: 0, level: 80, price: 'normal', isOpenLeft: false }] }, atlas, rooms)
     for (const room of rooms) expect(later.find(({ id }) => id === room.id)!.pictures).toBe(room.pictures)
   })
 })
 
 describe('walls between rooms', () => {
   const wallsOf = (...built: [type: RoomType, x: number, level: number, isOpenLeft?: boolean][]) =>
-    placeRooms({ ...view, rooms: built.map(([type, x, level, isOpenLeft = false], id) => ({ id, type, x, level, isOpenLeft })) }, atlas, []).map(({ hasPartition }) => hasPartition)
+    placeRooms({ ...view, rooms: built.map(([type, x, level, isOpenLeft = false], id) => ({ id, type, x, level, price: 'normal', isOpenLeft })) }, atlas, []).map(({ hasPartition }) => hasPartition)
 
   it('stand where two rooms touch, unless they are linked', () => {
     expect(wallsOf(['cafe', 20, 80], ['cafe', 24, 80, true], ['office', 28, 80])).toEqual([false, false, true])

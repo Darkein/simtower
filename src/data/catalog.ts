@@ -117,9 +117,14 @@ export const OCCUPANTS: Partial<Record<RoomType, readonly Public[]>> = {
   hostel: ['student'],
 }
 
-/** Side by side on a floor and at the same price, they have no wall between them. */
-export const LINKED_ROOMS: readonly RoomType[] = ['cafe', 'restaurant', 'shop', 'office', 'gallery']
+/** Side by side at the same price, they have no wall between them. One right above another, they link their two floors. */
+export const LINKED_ROOMS: readonly RoomType[] = [
+  'cafe', 'restaurant', 'shop', 'office', 'gallery', 'spa', 'coworking', 'library', 'skyBar', 'garden', 'parking', 'janitor', 'technical', 'security', 'breakRoom',
+]
+/** On one floor. */
 export const MAX_LINKED_ROOMS = 3
+/** From the left of the room, where the stairs of a block hide the least. They go elsewhere when a flight is in the way. */
+export const INNER_STAIRS_PLACE: Partial<Record<RoomType, number>> = {}
 
 export interface ShaftSpec {
   width: number

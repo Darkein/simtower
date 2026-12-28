@@ -1,5 +1,6 @@
 import { STAIRS } from '../data/catalog.ts'
-import { isStaffRoom, type Building, type Room } from './building.ts'
+import { isStaffRoom, type Building, type Flight, type Room } from './building.ts'
+import { isForStaffOnly, type InnerStairs } from './links.ts'
 import { MAX_LEGS, UNITS_PER_CELL, isStaff, type People } from './people.ts'
 import type { Shaft } from './shaft.ts'
 
@@ -20,14 +21,15 @@ interface Network {
   cache: (Route[] | undefined)[]
 }
 
-/** A link is a shaft (id >= 0) or stairs (id < 0, encoded as -1 - index). */
-export const stairsLink = (index: number) => -1 - index
-export const stairsIndex = (link: number) => -1 - link
+/** A link is a shaft (id >= 0), a flight (from -1 down, by its index) or the inner stairs of a block (from here down, by the room at their foot). It fits in 16 bits. */
+const FIRST_INNER_LINK = -20_480
+const stairsLink = (index: number) => -1 - index
+const innerLink = (room: number) => FIRST_INNER_LINK - room
 
 export class Router {
   private readonly building: Building
   private publicNetwork!: Network
-  /** With the service elevators; the same as the public one when there are none. */
+  /** With the service elevators and the stairs of the staff; the same as the public one when there are none. */
   private staffNetwork!: Network
   private hallLevels: boolean[] = []
 
@@ -39,11 +41,14 @@ export class Router {
   reset(): void {
     const { levels, shafts, publicShafts } = this.building
     this.hallLevels = Array.from({ length: levels }, (_, level) => this.building.isHallLevel(level))
-    this.publicNetwork = this.connect(publicShafts)
-    this.staffNetwork = publicShafts.length === shafts.length ? this.publicNetwork : this.connect(shafts)
+    const inner = [...this.building.innerStairs.values()]
+    const forAll = inner.filter((flight) => !isForStaffOnly(flight))
+    this.publicNetwork = this.connect(publicShafts, forAll)
+    const isShared = publicShafts.length === shafts.length && forAll.length === inner.length
+    this.staffNetwork = isShared ? this.publicNetwork : this.connect(shafts, inner)
   }
 
-  private connect(shafts: Shaft[]): Network {
+  private connect(shafts: Shaft[], innerStairs: InnerStairs[]): Network {
     const { levels, stairs } = this.building
     const linksAt: number[][] = Array.from({ length: levels }, () => [])
     for (const shaft of shafts) {
@@ -51,23 +56,31 @@ export class Router {
         if (shaft.served[level]) linksAt[level].push(shaft.id)
       }
     }
-    stairs.forEach((flight, index) => {
-      if (flight.isDemolished) return
-      linksAt[flight.bottom].push(stairsLink(index))
-      linksAt[flight.bottom + 1].push(stairsLink(index))
+    const addFlight = (link: number, bottom: number) => {
+      linksAt[bottom].push(link)
+      linksAt[bottom + 1].push(link)
+    }
+    stairs.forEach(({ bottom, isDemolished }, index) => {
+      if (!isDemolished) addFlight(stairsLink(index), bottom)
     })
+    for (const { room, bottom } of innerStairs) addFlight(innerLink(room), bottom)
     return { linksAt, cache: new Array(levels * levels) }
   }
 
+  /** Nothing when a change of the block has taken its stairs away. */
+  private flightOf(link: number): Flight | undefined {
+    return link <= FIRST_INNER_LINK ? this.building.innerStairs.get(FIRST_INNER_LINK - link) : this.building.stairs[-1 - link]
+  }
+
   linkX(link: number): number {
-    const { x } = link >= 0 ? this.building.shafts[link] : this.building.stairs[stairsIndex(link)]
+    const { x } = link >= 0 ? this.building.shafts[link] : this.flightOf(link)!
     return x * UNITS_PER_CELL
   }
 
   serves(link: number, level: number): boolean {
     if (link >= 0) return this.building.shafts[link].served[level] === 1
-    const { bottom, isDemolished } = this.building.stairs[stairsIndex(link)]
-    return !isDemolished && (level === bottom || level === bottom + 1)
+    const flight = this.flightOf(link)
+    return flight !== undefined && !flight.isDemolished && (level === flight.bottom || level === flight.bottom + 1)
   }
 
   /** From the entrance, by those who use the room: only the staff goes to its own rooms. */
@@ -107,8 +120,10 @@ export class Router {
     const network = isStaff(people.role[person]) ? this.staffNetwork : this.publicNetwork
     let best: Route | undefined
     let bestCost = Infinity
-    for (const route of this.routesBetween(network, fromLevel, toLevel)) {
-      if (route.links.length > maxLegs) continue
+    const isShortEnough = ({ links }: Route) => links.length <= maxLegs
+    const routes = this.routesBetween(network, fromLevel, toLevel).filter(isShortEnough)
+    // Quicker routes with one more change may have left no room for the one that this person had planned.
+    for (const route of routes.length > 0 ? routes : this.search(network, fromLevel, toLevel, maxLegs)) {
       const cost = this.currentCost(route, fromLevel, people.x[person], toX)
       if (cost < bestCost) {
         best = route
@@ -151,14 +166,37 @@ export class Router {
     return (network.cache[key] ??= this.findRoutes(network, from, to))
   }
 
-  private findRoutes({ linksAt }: Network, from: number, to: number): Route[] {
+  private findRoutes(network: Network, from: number, to: number): Route[] {
+    const routes = this.dropSameTrips(this.search(network, from, to, MAX_LEGS))
+    return [...routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES), ...this.climbs(network.linksAt, from, to)]
+  }
+
+  private search({ linksAt }: Network, from: number, to: number, maxLegs: number): Route[] {
     const routes: Route[] = []
-    for (let legs = 1; legs <= MAX_LEGS; legs++) {
+    for (let legs = 1; legs <= maxLegs; legs++) {
       const hasShorterRoute = routes.length > 0
       if (legs === MAX_LEGS && hasShorterRoute) break
       this.extend(linksAt, routes, from, to, [], [], legs, false)
     }
-    return [...routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES), ...this.climbs(linksAt, from, to)]
+    return routes
+  }
+
+  /**
+   * A floor may have many inner stairs. The same elevators with other stairs are the same trip:
+   * only the shortest walk is kept, otherwise they would leave no room for the other elevators.
+   */
+  private dropSameTrips(routes: Route[]): Route[] {
+    const isInner = (link: number) => link <= FIRST_INNER_LINK
+    if (!routes.some(({ links }) => links.some(isInner))) return routes
+    const walkOf = ({ links }: Route) => links.slice(1).reduce((sum, link, leg) => sum + Math.abs(this.linkX(link) - this.linkX(links[leg])), 0)
+    const best = new Map<string, Route>()
+    for (const route of routes) {
+      const trip = [...route.links.map((link) => Math.max(link, -1)), ...route.exits].join()
+      const other = best.get(trip)
+      if (!other || walkOf(route) < walkOf(other)) best.set(trip, route)
+    }
+    const kept = new Set(best.values())
+    return routes.filter((route) => kept.has(route) || !route.links.some(isInner))
   }
 
   /** On foot all the way, from each flight of this level: with many elevators, the routes kept above would never hold these. */

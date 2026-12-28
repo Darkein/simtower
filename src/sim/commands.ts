@@ -3,6 +3,7 @@ import type { RoomType, ShaftKind } from '../data/catalog.ts'
 import type { Sight } from '../data/guide.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
+import type { LinkSide } from './links.ts'
 
 export type Priority = 'up' | 'down' | 'balanced'
 export type Priorities = [Priority, Priority, Priority, Priority]
@@ -56,6 +57,8 @@ export interface Quote {
   error: CommandError | undefined
   /** Rooms that nobody could reach: the one to build, or those that a shorter elevator would leave. */
   cutOffRooms: number
+  /** For a room that would be linked to another: where that one is, and the price that they would share. */
+  link?: { side: LinkSide; price: Price }
 }
 
 export interface WorldSize {

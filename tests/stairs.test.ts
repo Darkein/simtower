@@ -25,7 +25,7 @@ const STACK_X = 30
 
 const stackedTower = () => newTower([
   ...[0, 1, 2].map((floor) => ({ type: 'buildStairs' as const, x: STACK_X, floor })),
-  ...[1, 2, 3].flatMap((floor) => [room('office', 34, floor), room('office', 24, floor), room('apartment', 60, floor), room('apartment', 64, floor)]), room('cafe', 40, 1), room('restaurant', 50, 2),
+  ...[1, 2, 3].flatMap((floor) => [room('studio', 34, floor), room('studio', 24, floor), room('apartment', 60, floor), room('apartment', 64, floor)]), room('cafe', 40, 1), room('restaurant', 50, 2),
 ], { star: 5 })
 
 it('every other flight is mirrored in its stairwell, and people go the same way', () => {
