@@ -306,3 +306,23 @@ Limites connues :
 - Un très petit téléphone couché (667 × 331) laisse 3 px entre le texte de l'aperçu d'un ascenseur et son bord.
 - Le robot appliqué ne vise pas les demandes de boulangerie et de cabinet médical : leurs récompenses ne sont pas vraiment éprouvées.
 - Aucun essai sur un vrai téléphone.
+
+## Septièmes retours, troisième livraison : exploits et quatre grands lieux (28 décembre 2026)
+
+Mêmes documents. Règles, puis dessin, interface et équilibre en parallèle, puis quatre relectures et une contre-vérification de chaque défaut : tous confirmés, corrigés.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 530 réussis |
+| Parties dans Chrome | 15 essais réussis, avec le nouveau `feats.ts` |
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage | Joueur appliqué, 27 parties : fin au jour 145 en moyenne (133 à 159). Style fondé sur les escaliers intérieurs, 9 parties : 144 (132 à 163) |
+| Exploits, 27 parties | Cinéma 5 à 20 jours après l'étoile, piscine 4 à 29, grand magasin 8 à 33, musée 14 à 30 |
+| Anciennes parties | S'ouvrent toutes, aucune pièce ne perd son accès |
+
+Limites connues :
+
+- Un exploit déjà atteint dans une ancienne partie est fêté au premier minuit. Pour le musée, elle repart de zéro demande.
+- Avec douze grands lieux dans une très grande tour, une image prend 2 à 5 ms de plus, mesuré sans carte graphique.
+- Sur un téléphone très petit couché (568 × 320), l'aperçu d'un grand lieu est serré.
+- Aucun essai sur un vrai téléphone.
