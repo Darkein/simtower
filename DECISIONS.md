@@ -38,6 +38,7 @@
 |---|---|---|
 | Arrêt 1 | Levé | Le propriétaire a demandé de continuer en autonomie |
 | Mise en ligne | Dépôt public `Darkein/simtower` et GitHub Pages | Demande du propriétaire, prioritaire sur la règle « ne rien publier » de la spec |
+| Mise en ligne automatique | À chaque changement de `main`, après les tests, avec le même script que la mise en ligne à la main | La branche `gh-pages` et l'aperçu restent comme avant, sans réglage à changer sur GitHub |
 | Largeur du centre-ville | 56 cases au lieu de 48 | À 48, la tour pleine plafonnait à 2 374 personnes, sous les 2 500 de la 5e étoile |
 | Prix des travaux | +25 %, +80 %, +155 %, +200 % de la 2e à la 5e étoile | Sans cela, les parties finissaient vers le jour 90, et l'argent débordait dès la 4e étoile |
 | Vocation de prédilection | Les pièces d'une vocation rapportent 25 % de plus dans « son » lieu : affaires en ville, tourisme à la mer, culture à la montagne | La vocation la plus rapide ne changeait de lieu en lieu que par hasard |
