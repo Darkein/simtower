@@ -253,7 +253,7 @@
 | Escalier intérieur | Déduit des locaux et des volées, jamais enregistré | Les anciennes parties s'ouvrent sans conversion |
 | Volée payante à la même place | L'escalier intérieur s'écarte ; refus seulement s'il n'a plus aucune place | Refuser chaque fois aurait condamné des façades entières |
 | Trajets | Deux réseaux, public et personnel ; les trajets identiques ne comptent qu'une fois | Les escaliers du personnel ne servent qu'à lui ; les volées parallèles cachaient parfois le bon ascenseur |
-| Équilibre | Blocs de 6 locaux gardés | 27 parties appliquées et 27 parties fondées sur les escaliers intérieurs : fin aux jours 151,4 et 151,7 en moyenne |
+| Équilibre | Blocs de 6 locaux gardés | 27 parties appliquées et 27 fondées sur les escaliers intérieurs : fin aux jours 147,4 et 146,4 en moyenne, contre 147,8 sans locaux reliés |
 | Pose | Un local pointé à une case d'une place qui le relie s'y range | L'alignement exact était difficile à viser. À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique |
 | Prix | Second appui seulement si des pièces ne seraient plus desservies | Une confirmation à chaque prix gênerait |
 | Fiche d'un local | Plus de message sur l'équipe attendue ni sur les locaux reliés dans la fiche courte. À la place, « Ouvert » ou « Fermé » au début de la ligne sous le nom (jamais dans le titre, qu'elle allongeait), et les heures d'ouverture dans la description | Demande du joueur : ces messages n'apportaient rien |
