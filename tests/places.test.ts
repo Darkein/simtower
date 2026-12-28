@@ -112,6 +112,16 @@ it('keeps the street lamps on after midnight', () => {
   expect(lampLevel('lamps', at(12))).toBe(0)
 })
 
+it('keeps the whole wall behind the tower at every zoom', () => {
+  const wallWidth = new ListBrush('city').sizeOf('backWall').width
+  const pieces = (PLACES.city.width * 32) / wallWidth
+  for (let zoom = 0.2; zoom < WIDTH / (PLACES.city.width * 32); zoom += 0.0013) {
+    const brush = new ListBrush('city')
+    SCENES.city.drawBackdrop(brush, momentOf('city', zoom, 3, at(12)))
+    expect(brush.drawn.filter(({ name }) => name === 'backWall'), `zoom ${zoom}`).toHaveLength(pieces)
+  }
+})
+
 it('lets rain and snow fall outside the building only', () => {
   const { floors, basements, width } = PLACES.city
   const outline = Array.from({ length: floors + basements }, (_, level) => (level < basements + 6 ? { start: 20, end: 36 } : { start: 0, end: 0 }))
