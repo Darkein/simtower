@@ -278,6 +278,7 @@ Règles dans [RETOURS-7.md](RETOURS-7.md), décisions dans [DECISIONS.md](DECISI
 |---|---|
 | Tests | 463 réussis |
 | Parties dans Chrome | 12 essais sur 13 réussis. `touch.ts` échoue sur cette machine lente, comme avant ces changements : l'appui simulé dépasse la demi-seconde du jeu |
+| Textes, 9 tailles d'écran | Une phrase d'aide trop longue sur ordinateur, raccourcie puis remesurée ; rien d'autre |
 | Équilibrage, 27 parties par ligne | Joueur appliqué : fin au jour 147,4 en moyenne (132 à 154), contre 147,8 sans les locaux reliés. Style fondé sur les escaliers intérieurs : 146,4 (132 à 160) |
 | Tours au hasard, environ 870 | Aucun plantage, aucun accès perdu, l'aperçu dit toujours vrai |
 | Anciennes parties | S'ouvrent toutes, aucune pièce ne perd son accès |

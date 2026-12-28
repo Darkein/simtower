@@ -127,7 +127,7 @@ export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
 export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
 /** While no card is chosen, for the families that have such rooms. */
 export const LINK_RULES = {
-  client: 'Côte à côte ou superposées, la plupart des pièces identiques et au même prix se relient.',
+  client: 'Au même prix, deux cafés voisins ou superposés se relient.',
   service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
 }
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
