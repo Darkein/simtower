@@ -25,6 +25,8 @@ export class Viewpoint {
   readonly scale: number
   /** Screen position of the ground line. */
   readonly ground: number
+  /** Width of the ground, in art pixels. Worked out from its two ends on screen, it would change a little with the zoom. */
+  readonly lotWidth: number
   readonly lotLeft: number
   readonly lotRight: number
   private readonly restGround: number
@@ -40,8 +42,9 @@ export class Viewpoint {
     this.worldLeft = Math.round(-camera.x * camera.zoom * density) / density
     this.ground = Math.round(-camera.y * camera.zoom * density) / density + size.floors * LEVEL_PX * camera.zoom
     this.restGround = Math.min(height, Math.max(height - groundFromBottom, this.ground))
+    this.lotWidth = size.width * CELL_PX
     this.lotLeft = this.worldLeft
-    this.lotRight = this.worldLeft + size.width * CELL_PX * camera.zoom
+    this.lotRight = this.worldLeft + this.lotWidth * camera.zoom
     this.sideways = width / 2 - (this.lotLeft + this.lotRight) / 2
   }
 

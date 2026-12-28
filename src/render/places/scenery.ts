@@ -229,8 +229,7 @@ const SUNK_NEIGHBOURS = { from: 0.55, to: 0.35, px: 1200 }
 export function drawNeighbours(brush: Brush, view: Viewpoint, left: readonly Neighbour[], right: readonly Neighbour[]): void {
   const sunk = Math.min(1, Math.max(0, (SUNK_NEIGHBOURS.from - view.zoom) / (SUNK_NEIGHBOURS.from - SUNK_NEIGHBOURS.to))) * SUNK_NEIGHBOURS.px
   if (sunk === SUNK_NEIGHBOURS.px) return
-  const lotWidth = (view.lotRight - view.lotLeft) / view.zoom
-  for (const [neighbours, direction, start] of [[left, -1, 0], [right, 1, lotWidth]] as const) {
+  for (const [neighbours, direction, start] of [[left, -1, 0], [right, 1, view.lotWidth]] as const) {
     let x = start
     for (let index = 0; ; index++) {
       const { gap, width, draw } = neighbours[index % neighbours.length]

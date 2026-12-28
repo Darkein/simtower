@@ -63,7 +63,7 @@ export const CITY_SCENE: PlaceScene = {
     drawLandscape(brush, moment, 'skyline/mid', 0.22, { ink: 'haze1', top: 0, bottom: 0.5 })
     drawClouds(brush, moment, { depth: 0.26, lowest: 1080, highest: 2000, step: 560, speed: 4.5, shapes: [1, 3, 4] })
     drawLandscape(brush, moment, 'skyline/near', 0.42, { ink: 'haze2', top: 0, bottom: 0.4 })
-    drawStrip(brush, view, 'backWall', 44, 0, (view.lotRight - view.lotLeft) / view.zoom)
+    drawStrip(brush, view, 'backWall', 44, 0, view.lotWidth)
     drawNeighbours(brush, view, LEFT, RIGHT)
     drawEarth(brush, view)
     const [first, last] = view.worldSlots(VAULT_STEP, 0, 200)
