@@ -1,4 +1,5 @@
 /* Served with the game, like their OFL licences, in public/fonts. */
-@font-face { font-family: 'Libre Caslon Display'; src: url('../fonts/libre-caslon-display.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+/* The two fonts of the loading screen are waited for: with `swap`, the title would show in Georgia, then change under the eyes. */
+@font-face { font-family: 'Libre Caslon Display'; src: url('../fonts/libre-caslon-display.ttf') format('truetype'); font-weight: 400; font-display: block; }
 @font-face { font-family: 'Libre Caslon Condensed'; src: url('../fonts/libre-caslon-condensed.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: Cabin; src: url('../fonts/cabin.ttf') format('truetype'); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; }
+@font-face { font-family: Cabin; src: url('../fonts/cabin.ttf') format('truetype'); font-weight: 400 700; font-stretch: 75% 100%; font-display: block; }
