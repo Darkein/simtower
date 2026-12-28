@@ -2,7 +2,7 @@ import {
   BRASS, COGNAC, COPPER, GREEN, GREY, IVORY, MARBLE, RED, STEEL, VELVET, WALNUT, ZINC, tones,
 } from '../../colors.ts'
 import { Surface } from '../../engine.ts'
-import { standInFront, type Designs } from '../design.ts'
+import { mirrored, standInFront, type Designs } from '../design.ts'
 import { grandPiano } from '../equipment.ts'
 import {
   armchair, asFurniture, barShelves, bottles, chair, coffeeMachine, cup, plate, rug, sofa, stool, table, wallBench, wineGlass, zincCounter,
@@ -178,5 +178,5 @@ const COPPER_LIGHT = [1, 0.78, 0.48] as const
 export const FOOD: Designs = {
   cafe: { lampColor: COPPER_LIGHT, levels: 'both', plans: [counterOnTheLeft, counterOnTheRight] },
   restaurant: { lampColor: COPPER_LIGHT, levels: 'both', plans: [kitchenOnTheLeft, kitchenOnTheRight] },
-  skyBar: { lampColor: [1, 0.74, 0.46], levels: 'above', plans: [skyBar] },
+  skyBar: { lampColor: [1, 0.74, 0.46], levels: 'above', plans: [skyBar, mirrored(skyBar)] },
 }

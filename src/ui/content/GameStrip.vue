@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { STAFF_NEWS } from '../../data/texts.ts'
+import { LINK_NEWS, STAFF_NEWS } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
+import { centerOf } from '../building.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import type { IconName } from '../icons.ts'
@@ -10,7 +11,7 @@ import { useSummary } from '../summary.ts'
 import { applyUpdate, isUpdateReady } from '../updates.ts'
 
 /** One line above the tower for what concerns the whole game: opened again, out of date, or changed since the last time. */
-const { game } = useUi()
+const { game, view, lookAt } = useUi()
 const { day, clock } = useSummary()
 const { open: openStaff } = useStaff()
 const isUpdatePostponed = ref(false)
@@ -25,11 +26,24 @@ interface Strip {
   close?: () => void
 }
 const forgetNews = () => (settings.isStaffPayNewsRead = true)
+const forgetLinks = () => (settings.isLinkNewsRead = true)
+/** Its sheet says which floors are linked. */
+function showLinks(id: number): void {
+  forgetLinks()
+  const building = game.building.value!
+  const place = centerOf({ kind: 'room', id }, building, 0)
+  if (!place) return
+  game.openPanel(undefined)
+  lookAt(() => view.centerOn(place.x, place.level))
+  game.select({ kind: 'room', id })
+}
 const strip = computed((): Strip | undefined => {
   const isPlaying = game.ui.dialog !== 'title'
   if (isPlaying && game.ui.isBack) return { name: 'back', text: `Jour ${day.value}, ${clock.value}.`, action: 'Reprendre', icon: 'play', run: () => game.togglePause(), close: () => (game.ui.isBack = false) }
   if (isUpdateReady.value && !isUpdatePostponed.value) return { name: 'update', text: 'Nouvelle version.', action: 'Mettre à jour', run: applyUpdate, close: () => (isUpdatePostponed.value = true) }
   if (isPlaying && !settings.isStaffPayNewsRead) return { name: 'news', text: STAFF_NEWS, action: 'Voir', run: () => (forgetNews(), openStaff()), close: forgetNews }
+  const { linkedRoom } = game.ui
+  if (isPlaying && !settings.isLinkNewsRead && linkedRoom !== undefined) return { name: 'links', text: LINK_NEWS, action: 'Voir', run: () => showLinks(linkedRoom), close: forgetLinks }
   return undefined
 })
 </script>

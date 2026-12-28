@@ -4,12 +4,12 @@ import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { CHROME, IVORY, OAK, RED, STEEL, tones, type Tones } from '../colors.ts'
 import { Pixels, atNight } from '../engine.ts'
 
-const WIDTH = STAIRS.width * CELL_PX
-const HEIGHT = LEVEL_PX * 2
-const STEPS = 8
-const STEP = { width: WIDTH / STEPS, height: LEVEL_PX / STEPS }
-const FOOT_Y = LEVEL_PX + ROOM_PX
-const POST_HEIGHT = 14
+export const WIDTH = STAIRS.width * CELL_PX
+export const HEIGHT = LEVEL_PX * 2
+export const STEPS = 8
+export const STEP = { width: WIDTH / STEPS, height: LEVEL_PX / STEPS }
+export const FOOT_Y = LEVEL_PX + ROOM_PX
+export const POST_HEIGHT = 14
 /** Lighter than the walls outside: the flight stands out from a dark room, and dark from a lit one. */
 const STEPS_NIGHT = [0.6, 0.56, 0.52] as const
 const RAIL_NIGHT = [0.62, 0.55, 0.5] as const
@@ -21,7 +21,7 @@ const MATERIALS: Record<PlaceId, { tread: Tones; stringer: Tones }> = {
 }
 
 /** Steps go from the lower floor, on the left, to the edge of the upper one, on the right. */
-const treadY = (step: number) => FOOT_Y - (step + 1) * STEP.height
+export const treadY = (step: number) => FOOT_Y - (step + 1) * STEP.height
 
 /** An open flight over two floors, laid over the rooms. It goes up to the right: the display mirrors every other level. */
 export function paintStairs(place: PlaceId, isNight: boolean): Pixels {

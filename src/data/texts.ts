@@ -1,11 +1,12 @@
 import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
+import type { LinkSide } from '../sim/links.ts'
 import type { RepairState } from '../sim/repairs.ts'
 import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
 import type { Price } from './balance.ts'
-import type { Public, RoomType, ShaftKind } from './catalog.ts'
+import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
@@ -85,6 +86,8 @@ export const UNREACHABLE_TEXTS = {
 /** A service elevator never replaces the others: said for a room, then for the elevator itself. */
 export const STAFF_ONLY_REACH = { room: 'Ascenseur de service seul : personne ne viendra.', shaft: 'Réservé au personnel : il faut aussi un ascenseur.' }
 export const cutOffText = (rooms: number) => (rooms < 2 ? '1 pièce ne serait plus desservie.' : `${plural(rooms, 'pièce')} ne seraient plus desservies.`)
+/** Under the prices, after the one above. */
+export const priceDoubtText = (price: Price, input: 'mouse' | 'touch') => `${input === 'mouse' ? 'Clique' : 'Touche'} encore « ${PRICE_NAMES[price]} » pour confirmer.`
 export const DEMOLISH_TEXTS = { name: 'Démolir', about: 'Rembourse la moitié du prix de base.' }
 
 export const PUBLIC_NAMES: Record<Public, string> = { 
@@ -96,17 +99,29 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
-/** « Même prix pour les 3 cafés reliés. » `others` are linked to the room. */
-export function linkedPriceText(room: RoomType, others: number): string {
+const FEMININE_ROOMS: RoomType[] = ['shop', 'gallery', 'library', 'breakRoom']
+const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
+/** « Relié au café du dessous, prix élevé », before the room is built. */
+export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
+  const name = `${FEMININE_ROOMS.includes(room) ? 'Reliée à la' : 'Relié au'} ${ROOM_TEXTS[room].name.toLowerCase()} ${LINK_PLACES[side]}`
+  return price === 'normal' ? name : `${name}, prix${NO_BREAK_SPACE}${PRICE_NAMES[price].toLowerCase()}`
+}
+/** « Même prix pour les 3 cafés reliés. », or « 6 cafés reliés, étages 3 et 4 : même prix. » `others` are linked to the room, `floors` are the two that they link. */
+export function linkedRoomsText(room: RoomType, others: number, floors?: [number, number]): string {
   const { name, plural: many } = ROOM_TEXTS[room]
-  const isFeminine = room === 'shop' || room === 'gallery'
-  return `Même prix pour les ${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${isFeminine ? 'reliées' : 'reliés'}.`
+  const hasPrice = ROOMS[room].income > 0
+  const linked = `${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${FEMININE_ROOMS.includes(room) ? 'reliées' : 'reliés'}`
+  if (!floors) return hasPrice ? `Même prix pour les ${linked}.` : `${linked}.`
+  return `${linked}, ${twoFloors(floors)}${hasPrice ? ' : même prix' : ''}.`
 }
 /** Small breakdowns: the room stays open. */
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
   tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
 }
 export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
+export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
+/** While no card is chosen, for the families that have such rooms. */
+export const LINK_RULE = 'Côte à côte ou superposées, deux pièces identiques se relient.'
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
 export const workerName = (job: Job, room: RoomType) => (room === 'shop' ? 'vendeur' : WORKER_NAMES[job])
 /** What they have done in a day, for those who are counted. */
@@ -393,6 +408,11 @@ export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : 
 export const theFloor = (floor: number) => (floor > 0 ? `l’étage ${floor}` : `le ${floorName(floor).toLowerCase()}`)
 export const atFloor = (floor: number) => (floor > 0 ? `à l’étage ${floor}` : `au ${floorName(floor).toLowerCase()}`)
 export const ofFloor = (floor: number) => (floor > 0 ? `de l’étage ${floor}` : `du ${floorName(floor).toLowerCase()}`)
+/** « étages 3 et 4 », « sous-sols 1 et 2 », « rez-de-chaussée et étage 1 ». */
+function twoFloors([lower, upper]: [number, number]): string {
+  if (lower > 0) return `étages ${lower} et ${upper}`
+  return upper < 0 ? `sous-sols ${-upper} et ${-lower}` : `${floorName(lower)} et ${floorName(upper)}`.toLowerCase()
+}
 /** « 5 h 30 », from 5.5. */
 export function formatHour(hour: number): string {
   const minutes = Math.round((hour % 1) * 60)

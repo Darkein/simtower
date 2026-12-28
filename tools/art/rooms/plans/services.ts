@@ -1,6 +1,6 @@
 import { BRASS, COGNAC, GREEN, IVORY, LINEN, OAK, SAGE, STEEL, TERRACOTTA, YELLOW } from '../../colors.ts'
 import { writeDots } from '../../engine.ts'
-import { standInFront, type Designs } from '../design.ts'
+import { mirrored, standInFront, type Designs } from '../design.ts'
 import {
   electricCabinet, linen, linenTrolley, lockers, parkedCar, pipe, screenWall, shelves, tank, washingMachine,
 } from '../equipment.ts'
@@ -190,6 +190,6 @@ export const SERVICES: Designs = {
   parking: { lampColor: COLD_WHITE, schemes: 3, levels: 'basement', plans: [parkingWithAFreeBay, parkingLeftFree] },
   janitor: { lampColor: COLD_WHITE, levels: 'both', plans: [linenRoom, broomCupboard] },
   technical: { lampColor: COLD_WHITE, levels: 'both', plans: [boilerRoom, liftMachinery] },
-  breakRoom: { lampColor: [1, 0.88, 0.64], levels: 'both', plans: [breakRoom] },
+  breakRoom: { lampColor: [1, 0.88, 0.64], levels: 'both', plans: [breakRoom, mirrored(breakRoom)] },
   security: { lampColor: COLD_WHITE, levels: 'both', plans: [screensAndLockers, longDesk] },
 }

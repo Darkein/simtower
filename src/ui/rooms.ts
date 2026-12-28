@@ -1,10 +1,10 @@
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ANGRY_MOOD, DIRTY_FROM, type Price } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, longTravelText, plural, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, linkedRoomsText, longTravelText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
@@ -13,6 +13,7 @@ import type { Request } from '../sim/requestTypes.ts'
 import { RoomFlag, type RoomDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
+import { priceWarning } from './reach.ts'
 import { useRequests } from './requests.ts'
 
 export const MOOD_LIMIT = ANGRY_MOOD
@@ -59,6 +60,11 @@ export function useRoom(detail: () => RoomDetail) {
     const { floor, type } = detail()
     const top = floor + heightOf(type) - 1
     return top > floor ? `Étages ${formatFloor(floor)} à ${formatFloor(top)}` : floorName(floor)
+  })
+
+  const linkedText = computed(() => {
+    const { type, linkedRooms, linkedFloors } = detail()
+    return linkedRooms > 0 ? linkedRoomsText(type, linkedRooms, linkedFloors) : undefined
   })
 
   const incident = computed(() => {
@@ -140,7 +146,13 @@ export function useRoom(detail: () => RoomDetail) {
       return breakdown && breakdown.repair !== 'repairing' && !incident.value ? breakdown.contractor : undefined
     }),
     name: computed(() => ROOM_TEXTS[detail().type].name),
-    about: computed(() => (detail().type === 'hall' ? HALL_ABOUT[detail().floor === 0 ? 'ground' : 'upper'] : ROOM_TEXTS[detail().type].about)),
+    /** Rooms without a price say here that they are linked. */
+    about: computed(() => {
+      const { type, floor } = detail()
+      if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
+      return [ROOM_TEXTS[type].about, spec.value.income === 0 && linkedText.value].filter(Boolean).join(' ')
+    }),
+    linkedText,
     /** Under the name, at the top of the sheet. */
     subtitle: computed(() => {
       if (spec.value.income > 0) return occupancy.value
@@ -180,6 +192,24 @@ export function useRoom(detail: () => RoomDetail) {
     isFinished: computed(() => status.value.isFinished),
     /** The entrance hall stays. */
     refund: computed(() => (detail().id === 0 ? undefined : refundFor(spec.value.cost))),
-    setPrice: (price: Price) => game.command({ type: 'setPrice', room: detail().id, price }),
+  }
+}
+
+/** A price is chosen at once, unless rooms would no longer be reached: the same one must then be pressed again. */
+export function usePrice(detail: () => RoomDetail) {
+  const { game, view } = useUi()
+  const doubtful = ref<Price>()
+  watch(() => `${detail().id}-${detail().price}`, () => (doubtful.value = undefined))
+  const warningFor = (price: Price) => priceWarning(game.building.value!, detail().id, price)
+  return {
+    doubt: computed(() => {
+      const warning = doubtful.value && warningFor(doubtful.value)
+      return warning && `${warning} ${priceDoubtText(doubtful.value!, view.input.value)}`
+    }),
+    setPrice(price: Price): void {
+      const isConfirmed = price === doubtful.value
+      doubtful.value = !isConfirmed && warningFor(price) ? price : undefined
+      if (!doubtful.value) void game.command({ type: 'setPrice', room: detail().id, price })
+    },
   }
 }

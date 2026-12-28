@@ -11,6 +11,8 @@ const DEFAULTS = {
   hasTutorial: true,
   /** The pay and the morale of the staff, told once to those who come back to an older game. */
   isStaffPayNewsRead: false,
+  /** The same for the rooms that link two floors. */
+  isLinkNewsRead: false,
   /** Kept from one game to the next. */
   isRequestBoardOpen: false,
   isPlanOpen: true,

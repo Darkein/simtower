@@ -2,7 +2,7 @@ import { Rectangle, Texture } from 'pixi.js'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import type { BuildingView } from '../worker/protocol.ts'
-import { partName } from './atlas/parts.ts'
+import { innerStairsStyle, partName } from './atlas/parts.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
 import { hash } from './hash.ts'
@@ -25,13 +25,16 @@ interface Cuts {
 
 type Moment = 'day' | 'night'
 
-/** Everything that only changes when something is built: floors, outer walls, roofs, shafts, stairs. */
+/** Everything that only changes when something is built: floors, outer walls, roofs, shafts, stairs, greenhouses. */
 export class StructureView {
   readonly day = new Layer(true)
   readonly night = new Layer(true)
   /** Walls and roofs, in the light of the sky. */
   readonly outsideDay = new Layer(true)
   readonly outsideNight = new Layer(true)
+  /** On two gardens linked one above the other, behind everybody in them. */
+  readonly greenhousesDay = new Layer(true)
+  readonly greenhousesNight = new Layer(true)
   /** Flights, in front of the rooms and of everybody in them. */
   readonly stairsDay = new Layer(true)
   readonly stairsNight = new Layer(true)
@@ -47,8 +50,8 @@ export class StructureView {
 
   /** The night is painted over the day. */
   setLight(night: number, sky: number): void {
-    for (const { container } of [this.day, this.outsideDay, this.stairsDay, this.railDay]) container.visible = night < 1
-    for (const { container } of [this.night, this.outsideNight, this.stairsNight, this.railNight]) {
+    for (const { container } of [this.day, this.outsideDay, this.greenhousesDay, this.stairsDay, this.railDay]) container.visible = night < 1
+    for (const { container } of [this.night, this.outsideNight, this.greenhousesNight, this.stairsNight, this.railNight]) {
       container.visible = night > 0
       container.alpha = night
     }
@@ -58,10 +61,12 @@ export class StructureView {
   show(view: BuildingView): void {
     this.paint(this.day, this.outsideDay, view, 'day')
     this.paint(this.night, this.outsideNight, view, 'night')
-    this.paintStairs(this.stairsDay, 'stairs', view, 'day')
-    this.paintStairs(this.stairsNight, 'stairs', view, 'night')
-    this.paintStairs(this.railDay, 'stairs.rail', view, 'day')
-    this.paintStairs(this.railNight, 'stairs.rail', view, 'night')
+    this.paintGreenhouses(this.greenhousesDay, view, 'day')
+    this.paintGreenhouses(this.greenhousesNight, view, 'night')
+    this.paintStairs(this.stairsDay, '', view, 'day')
+    this.paintStairs(this.stairsNight, '', view, 'night')
+    this.paintStairs(this.railDay, '.rail', view, 'day')
+    this.paintStairs(this.railNight, '.rail', view, 'night')
   }
 
   private paint(layer: Layer, outside: Layer, view: BuildingView, moment: Moment): void {
@@ -104,16 +109,24 @@ export class StructureView {
     outside.flush()
   }
 
-  /** Every other flight is mirrored: people leave one where the next starts. */
-  private paintStairs(layer: Layer, name: string, { size, stairs, place }: BuildingView, moment: Moment): void {
-    const picture = this.atlas.part(partName(this.atlas, place, name, moment))
+  /** `piece`: nothing for the steps, or `.rail`. Every other flight is mirrored: people leave one where the next starts. */
+  private paintStairs(layer: Layer, piece: string, { size, stairs, innerStairs, place }: BuildingView, moment: Moment): void {
+    const flights = [...stairs.map((flight) => ({ ...flight, name: 'stairs' })), ...innerStairs.map((flight) => ({ ...flight, name: `stairs.inner.${innerStairsStyle(flight.type)}` }))]
     layer.clear()
-    if (!picture) return
-    for (const { x, bottom } of stairs) {
-      const y = (size.floors + size.basements - 2 - bottom) * LEVEL_PX
+    for (const { name, x, bottom } of flights) {
+      const picture = this.atlas.part(partName(this.atlas, place, name + piece, moment))
+      if (!picture) continue
+      const y = topOfPair(size, bottom)
       if (bottom % 2 === 0) layer.addPicture(picture, x * CELL_PX, y)
       else layer.addMirrored(picture, x * CELL_PX, y, STAIRS.width * CELL_PX)
     }
+    layer.flush()
+  }
+
+  private paintGreenhouses(layer: Layer, { size, greenhouses }: BuildingView, moment: Moment): void {
+    const picture = this.atlas.part(`greenhouse.${moment}`)
+    layer.clear()
+    if (picture) for (const { x, bottom } of greenhouses) layer.addPicture(picture, x * CELL_PX, topOfPair(size, bottom))
     layer.flush()
   }
 
@@ -177,6 +190,9 @@ export class StructureView {
     }
   }
 }
+
+/** The top of what covers a level and the one above it. */
+const topOfPair = ({ floors, basements }: BuildingView['size'], bottom: number) => (floors + basements - 2 - bottom) * LEVEL_PX
 
 /** For each level, what stands on each cell. */
 function coversOf({ rooms, slabs, size }: BuildingView): Uint8Array[] {

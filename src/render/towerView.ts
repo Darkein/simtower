@@ -88,7 +88,7 @@ export class TowerView {
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
       this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.floorNumbers.inShafts.container, this.cars.container,
-      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
       this.planes[1].container, this.planes[2].container,
       this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
     )

@@ -149,6 +149,16 @@ export class Pixels implements Picture {
     return this
   }
 
+  /** Left and right change places. */
+  mirror(): this {
+    const words = new Uint32Array(this.data.buffer)
+    for (let start = 0; start < words.length; start += this.width) {
+      words.subarray(start, start + this.width).reverse()
+      this.surfaces.subarray(start, start + this.width).reverse()
+    }
+    return this
+  }
+
   draw(other: Pixels, x: number, y: number): this {
     for (let j = 0; j < other.height; j++) {
       for (let i = 0; i < other.width; i++) {

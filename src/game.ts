@@ -15,6 +15,7 @@ import { Sound } from './audio/sound.ts'
 import { Playback } from './render/playback.ts'
 import { celebrate, forgetCelebrations, openStarMoment, settleGains } from './ui/guide/celebrations.ts'
 import { ROOM_OF_STEP } from './ui/guide/spots.ts'
+import { roomOnTwoFloors } from './ui/links.ts'
 import { settings } from './storage/settings.ts'
 import { readSave, setAutoSaveAside, writeSave, type SaveSlot, type SavedGame, type SavedView } from './storage/saves.ts'
 import { storageName } from './storage/storageName.ts'
@@ -66,6 +67,8 @@ export class Game {
     staffTrade: undefined as Trade | undefined,
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
+    /** How the room about to be built would be linked to another. */
+    link: undefined as Quote['link'],
     toasts: [] as Notice[],
     /** Arrived and not unfolded yet, by their id. */
     newRequests: [] as number[],
@@ -77,6 +80,8 @@ export class Game {
     isAdvising: false,
     /** A game that has just been opened, or was out of sight, waits for the player. */
     isBack: false,
+    /** A room that already linked two floors when the game was opened: they are told once to those who knew the game without them. */
+    linkedRoom: undefined as number | undefined,
     /** Another tab plays: this one no longer saves. */
     isElsewhere: false,
     /** The last game could not be opened. */
@@ -408,6 +413,7 @@ export class Game {
         break
       case 'building':
         this.building.value = message.view
+        if (this.isStarting) this.ui.linkedRoom = roomOnTwoFloors(message.view)
         break
       case 'tick': {
         const { tick, peopleCount } = message

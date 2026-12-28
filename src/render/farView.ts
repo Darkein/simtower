@@ -14,6 +14,7 @@ type Color = readonly [number, number, number]
 const WALLS: { day: Color; night: Color } = { day: [0.85, 0.81, 0.71], night: [0.102, 0.075, 0.063] }
 const SHAFT: { day: Color; night: Color } = { day: [0.36, 0.34, 0.28], night: [0.047, 0.031, 0.024] }
 const FLIGHT: { day: Color; night: Color } = { day: [0.97, 0.94, 0.86], night: [0.5, 0.42, 0.33] }
+const INNER_FLIGHT: { day: Color; night: Color } = { day: [0.63, 0.5, 0.33], night: [0.4, 0.3, 0.2] }
 const CAR: { day: Color; night: Color } = { day: [0.9, 0.83, 0.66], night: [0.73, 0.55, 0.31] }
 const HALL_LINE: { day: Color; night: Color } = { day: [0.65, 0.49, 0.22], night: [0.9, 0.76, 0.47] }
 const FLOOR_LINE: { day: Color; night: Color } = { day: [0.62, 0.57, 0.47], night: [0.2, 0.14, 0.1] }
@@ -70,7 +71,6 @@ export class FarView {
     const hallColor = colorOf(...lit(between(HALL_LINE, night), air))
     const floorColor = colorOf(...lit(between(FLOOR_LINE, night), air))
     const shaftColor = colorOf(...lit(between(SHAFT, night), air))
-    const flightColor = colorOf(...lit(between(FLIGHT, night), air))
     const outlineColor = colorOf(...OUTLINE)
     this.walls.clear()
     this.rooms.clear()
@@ -91,12 +91,8 @@ export class FarView {
       this.walls.addRectangle(x * CELL_PX, topOf(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
     }
     for (const room of rooms) if (isVisible(room, area)) this.drawRoom(room, night, lamps, wall, air)
-    for (const { x, bottom } of view.stairs) {
-      for (let step = 0; step < FLIGHT_STEPS; step++) {
-        const across = bottom % 2 === 0 ? step : FLIGHT_STEPS - 1 - step
-        this.rooms.addRectangle(x * CELL_PX + across * FLIGHT_STEP_PX, topOf(bottom) + LEVEL_PX - (step + 1) * FLIGHT_STEP_PX, FLIGHT_STEP_PX, FLIGHT_STEP_PX, flightColor)
-      }
-    }
+    this.drawFlights(view.innerStairs, topOf, colorOf(...lit(between(INNER_FLIGHT, night), air)))
+    this.drawFlights(view.stairs, topOf, colorOf(...lit(between(FLIGHT, night), air)))
     if (snapshot) this.drawCars(view, snapshot, topOf, colorOf(...lit(between(CAR, night), air)))
     this.walls.flush()
     this.rooms.flush()
@@ -119,6 +115,15 @@ export class FarView {
         const luck = hash(id * 8 + level, index) % 100
         if (light < 0.05 || luck > 62) continue
         this.rooms.addRectangle(x + left, top, WINDOW_PX.width, WINDOW_PX.height, colorOf(...WINDOW, light * (0.65 + luck / 180)))
+      }
+    }
+  }
+
+  private drawFlights(flights: readonly { x: number; bottom: number }[], topOf: (level: number) => number, color: number): void {
+    for (const { x, bottom } of flights) {
+      for (let step = 0; step < FLIGHT_STEPS; step++) {
+        const across = bottom % 2 === 0 ? step : FLIGHT_STEPS - 1 - step
+        this.rooms.addRectangle(x * CELL_PX + across * FLIGHT_STEP_PX, topOf(bottom) + LEVEL_PX - (step + 1) * FLIGHT_STEP_PX, FLIGHT_STEP_PX, FLIGHT_STEP_PX, color)
       }
     }
   }

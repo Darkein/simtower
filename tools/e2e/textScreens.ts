@@ -199,6 +199,16 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
     await show(name, true)
   }
   await place('client', 'restaurant', 'place-price')
+  await page.evaluate(() => (window.testApi.game.ui.link = { side: 'below', price: 'high' }))
+  await show('place-linked', true)
+  const [, wish] = WISHES
+  await page.evaluate(([base, request]) => {
+    const { game, view } = window.testApi
+    const floor = view.placement.value?.bottomFloor ?? Number(/\d+/.exec(game.ui.hint!.text)![0])
+    window.showStatus({ ...base, requests: [{ ...request, level: floor + game.building.value!.size.basements }] })
+  }, [RICH, wish] as const)
+  await show('place-linked-answer', true)
+  await fake(RICH)
   await page.evaluate(() => {
     const { game, view } = window.testApi
     if (view.placement.value) view.placement.value = { ...view.placement.value, isOutOfReach: true }
@@ -249,6 +259,21 @@ async function addServiceLift(page: Stage['page']): Promise<() => Promise<void>>
   })
 }
 
+/** Only in what the interface sees: at the price of its neighbour, the room of the sheets would no longer lead to the floor above, where all the others are. */
+async function leaveOneWayUp(page: Stage['page'], id: number): Promise<() => Promise<void>> {
+  const real = await page.evaluateHandle(() => window.testApi.game.building.value!)
+  await page.evaluate((lone) => {
+    const { building } = window.testApi.game
+    const { rooms, size: { basements } } = building.value!
+    const office = (index: number, column: number, floor: number, price: 'normal' | 'high') => ({ id: index, type: 'office' as const, x: column * 4, level: basements + floor, price, isOpenLeft: false })
+    const [below, beside, own, above] = [office(1, 1, 0, 'high'), office(2, 1, 1, 'high'), office(lone, 2, 1, 'normal'), office(lone + 1, 2, 2, 'normal')]
+    const others = rooms.filter(({ id: other }) => other > lone + 1).map((room) => ({ ...room, type: 'apartment' as const, level: basements + 2 }))
+    const stairs = [below, own].map(({ id: room, x, level }) => ({ room, x, bottom: level, type: 'office' as const }))
+    building.value = { ...building.value!, shafts: [], stairs: [], rooms: [below, beside, own, above, ...others], innerStairs: stairs }
+  }, id)
+  return () => page.evaluate((view) => void (window.testApi.game.building.value = view), real)
+}
+
 /** What is selected in the tower. */
 async function visitSheets({ page, isPhone, settle, show, press, fake, clear, select }: Stage, { troubled, poor }: Trouble): Promise<void> {
   async function showSheet(name: string, kind: 'room' | 'shaft', id: number, status: Fake): Promise<void> {
@@ -266,6 +291,18 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
   await showSheet('room-incident', 'room', ROOM.id, { ...poor, detail: { ...ROOM, isReachable: false, closedMinutes: 700 } })
   await press('demolish-selected')
   await show('room-demolish')
+  const giveTowerBack = await leaveOneWayUp(page, ROOM.id)
+  await showSheet('room-linked', 'room', ROOM.id, { ...RICH, detail: { ...ROOM, linkedRooms: 5, linkedFloors: [0, 1] } })
+  await press('choose-high')
+  await show('room-price-doubt')
+  await press('demolish-selected')
+  await show('room-demolish-cut-off')
+  if (isPhone) {
+    await press('fold')
+    await press('choose-high')
+    await show('room-price-doubt-short')
+  }
+  await giveTowerBack()
   await showSheet('room-technician', 'room', ROOM.id, { ...RICH, requests: [REPAIRS[1]], detail: { ...ROOM, closedMinutes: 90 } })
   const takeServiceLift = await addServiceLift(page)
   await showSheet('room-staff-only', 'room', ROOM.id, { ...RICH, detail: { ...ROOM, isReachable: false } })
@@ -504,4 +541,6 @@ async function visitNews({ page, show, press }: Stage): Promise<void> {
   await page.waitForFunction(() => window.testApi.game.status.value !== undefined)
   await page.evaluate(() => (window.testApi.game.ui.isBack = false))
   await show('news')
+  await press('strip-close')
+  await show('news-links')
 }

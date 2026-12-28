@@ -16,7 +16,7 @@ import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { spec, name, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
-const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
+const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 </script>
 
 <template>
@@ -30,7 +30,7 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: deta
     <PriceChoice v-if="spec.income > 0" :detail="detail" />
     <RoomFacts :detail="detail" />
     <RoomReviews :room="detail.id" />
-    <template v-if="refund !== undefined" #foot><DemolishRow :refund="refund" :is-confirming="isConfirming" @demolish="demolish" /></template>
+    <template v-if="refund !== undefined" #foot><DemolishRow :refund="refund" :is-confirming="isConfirming" :warning="warning" @demolish="demolish" /></template>
   </SideSheet>
 </template>
 

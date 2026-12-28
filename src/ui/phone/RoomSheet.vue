@@ -24,9 +24,11 @@ import SheetHead from './SheetHead.vue'
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
 const { spec, name, about, subtitle, floorNumber, incident, hasProblem, notes, hasNothingToDo, contractor, project, refund } = useRoom(() => detail)
-const { isConfirming, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
+const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
+/** The warning is at the end of the unfolded sheet. */
+watch(isUnfolded, () => (isConfirming.value = false))
 /** Short, the sheet shows one thing to do: repair, or else the team or the price. The noise is a matter of mood, and a full room rather one of price. */
 const note = computed(() => notes.value[0]?.name)
 const isMoodShown = computed(() => (hasProblem.value ? incident.value?.sign === 'noise' : note.value !== 'full' && !contractor.value))
@@ -64,6 +66,7 @@ function showNoise(): void {
           <HallFacts :detail="detail" />
         </template>
       </template>
+      <p v-if="warning" class="loss warning" role="alert" data-test="cut-off">{{ warning }}</p>
     </div>
     <template v-if="isConfirming && refund !== undefined" #foot>
       <DecisionFoot cancel-label="Annuler" @cancel="isConfirming = false"><button class="button destructive" data-test="demolish-confirm" @click="demolish"><AppIcon name="demolish" />Démolir<DigitText :text="`+${formatMoney(refund)}`" /></button></DecisionFoot>
@@ -84,4 +87,5 @@ function showNoise(): void {
 .short .stack :deep(.technician) { font-stretch: var(--w-snug); }
 @media (max-width: 339px) { .short .stack :deep(:is(.lacking, .incident .rules)) { display: none; } }
 .link { justify-self: start; }
+.warning { font-weight: 600; line-height: var(--lh-label); }
 </style>

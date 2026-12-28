@@ -124,7 +124,9 @@ export const LINKED_ROOMS: readonly RoomType[] = [
 /** On one floor. */
 export const MAX_LINKED_ROOMS = 3
 /** From the left of the room, where the stairs of a block hide the least. They go elsewhere when a flight is in the way. */
-export const INNER_STAIRS_PLACE: Partial<Record<RoomType, number>> = {}
+export const INNER_STAIRS_PLACE: Partial<Record<RoomType, number>> = {
+  restaurant: 3, shop: 2, office: 1, gallery: 4, coworking: 4, library: 8, parking: 2, janitor: 2, technical: 1, breakRoom: 1,
+}
 
 export interface ShaftSpec {
   width: number

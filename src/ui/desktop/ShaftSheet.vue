@@ -14,7 +14,7 @@ import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: ShaftDetail }>()
 const { isForStaff, name, span, waiting, demolitionRefund } = useShaft(() => detail)
-const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
+const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'shaft', id: detail.id }))
 </script>
 
 <template>
@@ -32,7 +32,7 @@ const { isConfirming, demolish } = useDemolition(() => ({ kind: 'shaft', id: det
         <ShaftAdvice v-if="!isForStaff" :detail="detail" />
       </div>
     </div>
-    <template #foot><DemolishRow :refund="demolitionRefund" :is-confirming="isConfirming" @demolish="demolish" /></template>
+    <template #foot><DemolishRow :refund="demolitionRefund" :is-confirming="isConfirming" :warning="warning" @demolish="demolish" /></template>
   </SideSheet>
 </template>
 

@@ -1,5 +1,5 @@
-import type { RoomType } from '../../../src/data/catalog.ts'
-import type { Plane, Spot } from '../../../src/render/atlas/types.ts'
+import { ROOMS, type RoomType } from '../../../src/data/catalog.ts'
+import { CELL_PX, type Plane, type Spot } from '../../../src/render/atlas/types.ts'
 
 /*
  * Where people stand, sit and sleep, for every plan painted by tools/art/rooms. Names of activities: see README.md.
@@ -46,6 +46,10 @@ function spot(name: string, x: number, y: number, facing: Spot['facing'], activi
   return { name, x, y, facing, plane, activities: [...activities] }
 }
 
+/** For furniture painted the other way round. The names keep the sides of the first plan. */
+const mirrored = (type: RoomType, spots: readonly Spot[]): Spot[] =>
+  spots.map((each) => ({ ...each, x: ROOMS[type].width * CELL_PX - each.x, facing: each.facing === LEFT ? RIGHT : LEFT }))
+
 const times = <T>(count: number, make: (index: number) => T): T[] => Array.from({ length: count }, (_, index) => make(index))
 
 function conferenceRows(seats: number): Spot[] {
@@ -86,6 +90,48 @@ const THEATER = [
   spot('actor 4', 156, 49, LEFT, STAGE, 0),
   spot('foyer 1', 584, 55, RIGHT, STAND),
   spot('foyer 2', 600, 57, RIGHT, ['order'], 2),
+]
+
+const BREAK_ROOM = [
+  spot('sofa, left', 38, 53, RIGHT, ['sit', 'drink', 'sitTired']),
+  spot('sofa, right', 60, 53, LEFT, ['sitTired', 'drink', 'sit']),
+  spot('table, left', 77, 54, RIGHT, ['drink', 'sit']),
+  spot('table, right', 102, 54, LEFT, ['drink', 'sit']),
+  spot('coffee machine', 115, 57, RIGHT, ['talk', 'idle', 'calm'], 2),
+  spot('lockers', 13, 56, LEFT, ['calm', 'idleFront', 'tired']),
+]
+
+const SPA = [
+  spot('staff, massage table', 24, 56, RIGHT, ['serve']),
+  spot('staff, by the deck chair', 157, 55, LEFT, ON_THE_FLOOR),
+  spot('staff, end of the massage table', 48, 56, LEFT, ON_THE_FLOOR),
+  spot('sauna, left', 210, 50, RIGHT, ['sauna'], 0),
+  spot('sauna, right', 235, 50, LEFT, ['sauna'], 0),
+  spot('deck chair', 172, 54, RIGHT, ARMCHAIR),
+  spot('poolside', 187, 56, LEFT, ['drinkStanding', 'idle']),
+  spot('by the plant', 139, 57, LEFT, TALK, 2),
+  spot('by the pool', 62, 57, RIGHT, STAND, 2),
+  spot('in the pool, left', 86, 39, LEFT, ['swim']),
+  spot('in the pool, right', 116, 39, RIGHT, ['swim']),
+]
+
+const SKY_BAR = [
+  spot('staff, left of the bar', 36, 53, RIGHT, ['serve'], 0),
+  spot('staff, right of the bar', 78, 53, LEFT, ['serve'], 0),
+  spot('staff, with a tray', 136, 57, RIGHT, ['presentTray'], 2),
+  spot('staff, middle of the bar', 57, 53, RIGHT, TILL, 0),
+  spot('sofa, left', 150, 53, RIGHT, ['chat', 'drink', 'watchShow']),
+  spot('sofa, right', 174, 53, LEFT, ['sitHappy', 'watchShow']),
+  spot('left armchair', 205, 55, LEFT, ['chat', 'watchShow']),
+  spot('right armchair', 233, 55, RIGHT, ['watchShow', 'drink']),
+  spot('end of the bar', 121, 55, LEFT, ['drinkStanding', 'talk']),
+  spot('by the piano', 306, 55, LEFT, ['applaud', 'drinkStanding']),
+  spot('view, left', 196, 50, RIGHT, WINDOW, 0),
+  spot('view, right', 246, 50, LEFT, WINDOW, 0),
+  spot('pianist', 262, 56, RIGHT, STAND),
+  spot('bar stool 1', 32, 51, RIGHT, ['drink'], 2),
+  spot('bar stool 2', 62, 51, LEFT, BAR, 2),
+  spot('bar stool 3', 92, 51, LEFT, ['drink', 'chat'], 2),
 ]
 
 const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
@@ -139,14 +185,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('staff, desk', 74, 54, RIGHT, DESK),
     spot('staff, standing guard', 34, 56, RIGHT, GUARD),
   ],
-  'breakRoom.0': [
-    spot('sofa, left', 38, 53, RIGHT, ['sit', 'drink', 'sitTired']),
-    spot('sofa, right', 60, 53, LEFT, ['sitTired', 'drink', 'sit']),
-    spot('table, left', 77, 54, RIGHT, ['drink', 'sit']),
-    spot('table, right', 102, 54, LEFT, ['drink', 'sit']),
-    spot('coffee machine', 115, 57, RIGHT, ['talk', 'idle', 'calm'], 2),
-    spot('lockers', 13, 56, LEFT, ['calm', 'idleFront', 'tired']),
-  ],
+  'breakRoom.0': BREAK_ROOM,
+  'breakRoom.1': mirrored('breakRoom', BREAK_ROOM),
   'garden.0': [
     spot('bench, left', 58, 53, RIGHT, ['read', 'readPaper', 'chat']),
     spot('bench, right', 78, 53, LEFT, ['doze', 'chat', 'sulk']),
@@ -573,19 +613,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('at the board', 196, 53, LEFT, TALK, 0),
     spot('by the booths', 69, 57, LEFT, WAIT, 2),
   ],
-  'spa.0': [
-    spot('staff, massage table', 24, 56, RIGHT, ['serve']),
-    spot('staff, by the deck chair', 157, 55, LEFT, ON_THE_FLOOR),
-    spot('staff, end of the massage table', 48, 56, LEFT, ON_THE_FLOOR),
-    spot('sauna, left', 210, 50, RIGHT, ['sauna'], 0),
-    spot('sauna, right', 235, 50, LEFT, ['sauna'], 0),
-    spot('deck chair', 172, 54, RIGHT, ARMCHAIR),
-    spot('poolside', 187, 56, LEFT, ['drinkStanding', 'idle']),
-    spot('by the plant', 139, 57, LEFT, TALK, 2),
-    spot('by the pool', 62, 57, RIGHT, STAND, 2),
-    spot('in the pool, left', 86, 39, LEFT, ['swim']),
-    spot('in the pool, right', 116, 39, RIGHT, ['swim']),
-  ],
+  'spa.0': SPA,
+  'spa.1': mirrored('spa', SPA),
   'gallery.0': [
     spot('staff, welcome desk', 246, 54, LEFT, TILL, 0),
     spot('staff, guide', 113, 56, RIGHT, ON_THE_FLOOR),
@@ -686,24 +715,8 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('child 2', 298, 57, LEFT, PLAY, 2),
     spot('aisle', 48, 57, RIGHT, STAND, 2),
   ],
-  'skyBar.0': [
-    spot('staff, left of the bar', 36, 53, RIGHT, ['serve'], 0),
-    spot('staff, right of the bar', 78, 53, LEFT, ['serve'], 0),
-    spot('staff, with a tray', 136, 57, RIGHT, ['presentTray'], 2),
-    spot('staff, middle of the bar', 57, 53, RIGHT, TILL, 0),
-    spot('sofa, left', 150, 53, RIGHT, ['chat', 'drink', 'watchShow']),
-    spot('sofa, right', 174, 53, LEFT, ['sitHappy', 'watchShow']),
-    spot('left armchair', 205, 55, LEFT, ['chat', 'watchShow']),
-    spot('right armchair', 233, 55, RIGHT, ['watchShow', 'drink']),
-    spot('end of the bar', 121, 55, LEFT, ['drinkStanding', 'talk']),
-    spot('by the piano', 306, 55, LEFT, ['applaud', 'drinkStanding']),
-    spot('view, left', 196, 50, RIGHT, WINDOW, 0),
-    spot('view, right', 246, 50, LEFT, WINDOW, 0),
-    spot('pianist', 262, 56, RIGHT, STAND),
-    spot('bar stool 1', 32, 51, RIGHT, ['drink'], 2),
-    spot('bar stool 2', 62, 51, LEFT, BAR, 2),
-    spot('bar stool 3', 92, 51, LEFT, ['drink', 'chat'], 2),
-  ],
+  'skyBar.0': SKY_BAR,
+  'skyBar.1': mirrored('skyBar', SKY_BAR),
   'theater.0': THEATER,
   'theater.1': THEATER,
   'worldSeat.0': [

@@ -136,6 +136,21 @@ it('the price says that it is the one of the linked rooms', async () => {
   expect(await render(PriceChoice, { detail: cafe })).toContain('Même prix pour les 3\u00a0cafés reliés.')
   expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'also in the short sheet of a phone').toContain('Même prix')
   expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 0 } })).not.toContain('Même prix')
+  expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 5, linkedFloors: [3, 4] } })).toContain('6\u00a0cafés reliés, étages\u00a03 et 4\u00a0: même prix.')
+})
+
+it('a room without a price says that it is linked in its description, the others never', async () => {
+  const aboutOf = (detail: RoomDetail) => render({
+    setup() {
+      const { about } = useRoom(() => detail)
+      return () => about.value
+    },
+  }, {})
+  const garden: RoomDetail = { ...ROOM, type: 'garden', linkedRooms: 1, linkedFloors: [2, 3] }
+  expect(await aboutOf(garden)).toMatch(/artistes\. 2\u00a0jardins intérieurs reliés, étages 2 et 3\.$/)
+  expect(await aboutOf({ ...garden, linkedRooms: 0, linkedFloors: undefined })).not.toContain('relié')
+  expect(await aboutOf({ ...garden, type: 'cafe' })).not.toContain('relié')
+  expect(await aboutOf(HALL)).not.toContain('relié')
 })
 
 it('the last working car cannot be sold', async () => {

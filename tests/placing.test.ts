@@ -2,14 +2,19 @@ import { afterAll, beforeEach, describe, expect, it, test, vi } from 'vitest'
 import type { Game } from '../src/game.ts'
 import { CELL_PX, LEVEL_PX } from '../src/render/atlas/types.ts'
 import type { Camera } from '../src/render/camera.ts'
-import type { Command, Target } from '../src/sim/commands.ts'
-import { alignFlight, isFlightPlaceFree } from '../src/ui/building.ts'
+import type { Command, Quote, Target } from '../src/sim/commands.ts'
+import { alignFlight, alignRoom, isFlightPlaceFree, isRoomPlaceFree } from '../src/ui/building.ts'
 import { spotForNew } from '../src/ui/guide/spots.ts'
 import { PointerControls } from '../src/ui/pointer.ts'
-import { cutOffWarning, legsFromGround } from '../src/ui/reach.ts'
+import { cutOffWarning, isPlaceReached, legsFromGround, priceWarning } from '../src/ui/reach.ts'
 import { buildingView } from '../src/worker/writeStatus.ts'
+import type { Price } from '../src/data/balance.ts'
+import { ROOMS, type RoomType } from '../src/data/catalog.ts'
+import { cutOffText } from '../src/data/texts.ts'
+import { Rng } from '../src/sim/rng.ts'
 import { Router } from '../src/sim/routing.ts'
-import { LIFT, newTower, room } from './towers.ts'
+import type { Simulation } from '../src/sim/simulation.ts'
+import { LIFT, copyOf, newTower, room } from './towers.ts'
 
 const flight = (x: number, floor: number): Command => ({ type: 'buildStairs', x, floor })
 
@@ -61,12 +66,134 @@ test('the interface and the simulation agree on the levels that can be reached',
 })
 
 test('demolishing warns about the rooms that nobody could reach any more', () => {
-  const view = buildingView(newTower([...[0, 1, 2].map((floor) => flight(80, floor)), room('office', 84, 1), room('office', 84, 2), room('office', 84, 3), room('office', 84, 6)]))
+  const view = buildingView(newTower([...[0, 1, 2].map((floor) => flight(80, floor)), room('apartment', 84, 1), room('apartment', 84, 2), room('apartment', 84, 3), room('apartment', 84, 6)]))
   const warnings = view.stairs.map(({ id }) => cutOffWarning(view, { kind: 'stairs', id }))
   expect(warnings).toEqual(['3\u00a0pièces ne seraient plus desservies.', '2\u00a0pièces ne seraient plus desservies.', '1 pièce ne serait plus desservie.'])
   const withLift = buildingView(newTower([LIFT, flight(80, 0), room('office', 84, 1)]))
   expect(cutOffWarning(withLift, { kind: 'stairs', id: 0 })).toBeUndefined()
   expect(cutOffWarning(withLift, { kind: 'shaft', id: 0 }), 'the stairs still lead there').toBeUndefined()
+})
+
+describe('floors linked by inner stairs', () => {
+  const [FLOOR, CAFE] = [2, ROOMS.cafe.width]
+
+  it('a demolition warns about the rooms that they serve, wherever they are', () => {
+    const view = buildingView(newTower([flight(80, 0), room('cafe', 90, 1), room('cafe', 90, 2), room('apartment', 70, 2), room('apartment', 70, 3)]))
+    expect(cutOffWarning(view, { kind: 'room', id: 1 })).toBe(cutOffText(2))
+    expect(cutOffWarning(view, { kind: 'room', id: 2 }), 'the room to demolish does not count').toBe(cutOffText(1))
+    expect(cutOffWarning(view, { kind: 'room', id: 3 })).toBeUndefined()
+  })
+
+  /** Three cafés at a high price hold floors 0 and 1, and two others floors 1 and 2. Without the first one, there is room between them for a link. */
+  function neighbours(): Simulation {
+    const row = [0, 1, 2].map((column) => room('cafe', 80 + column * CAFE, 1))
+    const simulation = newTower([...row, room('cafe', 80 + CAFE, 0), { type: 'setPrice', room: 1, price: 'high' }, room('cafe', 80 + 3 * CAFE, 1), room('cafe', 80 + 3 * CAFE, 2), room('apartment', 70, 2)])
+    expect(simulation.apply({ type: 'demolish', target: { kind: 'room', id: 1 } })).toBeUndefined()
+    return simulation
+  }
+
+  it('a price warns when it links a floor to another one instead', () => {
+    const view = buildingView(neighbours())
+    expect(view.innerStairs.map(({ room: id }) => id)).toEqual([4, 5])
+    expect(priceWarning(view, 5, 'high')).toBe(cutOffText(2))
+    expect(priceWarning(view, 6, 'high'), 'the same from the other floor').toBe(cutOffText(2))
+    expect([priceWarning(view, 5, 'low'), priceWarning(view, 5, 'normal'), priceWarning(view, 2, 'low')]).toEqual([undefined, undefined, undefined])
+  })
+
+  it('without the paid flight in front of them, they come back', () => {
+    const view = buildingView(newTower([flight(80, 0), room('cafe', 90, 1), flight(90, 1), room('cafe', 90, 2), room('apartment', 70, 2)]))
+    expect(view.innerStairs).toEqual([])
+    expect(cutOffWarning(view, { kind: 'stairs', id: 1 })).toBeUndefined()
+    expect(cutOffWarning(view, { kind: 'stairs', id: 0 })).toBe(cutOffText(3))
+  })
+
+  it('without its hall, an express no longer stops', () => {
+    const express: Command = { type: 'buildShaft', kind: 'express', x: 58, bottom: 0, top: 15, cars: 2 }
+    const view = buildingView(newTower([express, room('hall', 70, 15), room('cafe', 90, 15)], { star: 5 }))
+    expect(cutOffWarning(view, { kind: 'room', id: 1 })).toBe(cutOffText(1))
+  })
+
+  it('a room pointed one cell beside its twin goes right above, below or beside it', () => {
+    const view = buildingView(newTower([room('cafe', 90, FLOOR), room('hotelRoom', 100, FLOOR)]))
+    const at = (x: number, floor: number, type: RoomType = 'cafe') => alignRoom(view, type, x, floor)
+    for (const floor of [FLOOR - 1, FLOOR + 1]) expect([88, 89, 90, 91, 92].map((x) => at(x, floor))).toEqual([undefined, 90, 90, 90, undefined])
+    expect([90 - CAFE - 2, 90 - CAFE - 1, 90 + CAFE, 90 + CAFE + 1, 90 + CAFE + 2].map((x) => at(x, FLOOR))).toEqual([undefined, 90 - CAFE, 90 + CAFE, 90 + CAFE, undefined])
+    expect([at(91, FLOOR + 1, 'shop'), at(101, FLOOR + 1, 'hotelRoom'), at(91, FLOOR + 2)]).toEqual([undefined, undefined, undefined])
+    const crowded = buildingView(newTower([room('cafe', 90, FLOOR), room('shop', 86, FLOOR + 1)]))
+    expect(alignRoom(crowded, 'cafe', 91, FLOOR + 1), 'the exact place is taken').toBeUndefined()
+  })
+})
+
+describe('the interface and the simulation agree on random towers', () => {
+  const TYPES = ['cafe', 'office', 'janitor', 'apartment', 'garden', 'security'] as const
+  const COLUMNS = 24
+  const TOP = 7
+  const isReached = ({ world }: Simulation) => {
+    const router = new Router(world.building)
+    return new Set(world.building.rooms.filter((each) => !each.isDemolished && router.isReachable(each)).map(({ id }) => id))
+  }
+  /** Rooms that lose their way when a command goes through. */
+  function lostBy(simulation: Simulation, command: Command): number {
+    const [before, after] = [isReached(simulation), copyOf(simulation)]
+    expect(after.apply(command)).toBeUndefined()
+    const still = isReached(after)
+    return [...before].filter((id) => !still.has(id) && !after.world.building.rooms[id].isDemolished).length
+  }
+  const warningFor = (lost: number) => (lost > 0 ? cutOffText(lost) : undefined)
+  function randomTower(rng: Rng): Simulation {
+    const simulation = newTower([], { star: 5 })
+    const type = () => TYPES[rng.between(0, TYPES.length - 1)]
+    const x = () => 80 + rng.between(0, COLUMNS)
+    if (rng.between(0, 1) === 0) simulation.apply({ type: 'buildShaft', kind: rng.between(0, 1) === 0 ? 'service' : 'standard', x: 76, bottom: 0, top: rng.between(1, 3), cars: 1 })
+    for (let step = 0; step < 60; step++) {
+      const floor = rng.between(0, TOP)
+      const chance = rng.between(0, 9)
+      const { rooms } = simulation.world.building
+      const twin = rooms[rng.between(0, rooms.length - 1)]
+      if (chance < 2) simulation.apply(flight(x(), floor))
+      else if (chance < 5 && twin.id > 0) simulation.apply(room(twin.type, twin.x, simulation.world.building.toFloor(twin.level) + (rng.between(0, 1) === 0 ? 1 : -1)))
+      else if (chance === 5 && twin.id > 0) simulation.apply({ type: 'setPrice', room: twin.id, price: 'high' })
+      else simulation.apply(room(type(), x(), floor))
+    }
+    return simulation
+  }
+
+  it('about what can be reached, what would be cut off, and where flights and rooms fit', () => {
+    const rng = new Rng(11)
+    let warnings = 0
+    let crossings = 0
+    for (let round = 0; round < 25; round++) {
+      const simulation = randomTower(rng)
+      const { building } = simulation.world
+      const view = buildingView(simulation)
+      const router = new Router(building)
+      for (const type of ['office', 'janitor'] as const) {
+        const legs = legsFromGround(view, type === 'janitor')
+        for (let level = 0; level < view.slabs.length; level++) expect(legs[level] !== undefined, `round ${round}, ${type}, level ${level}`).toBe(router.isReachable({ type, level }))
+      }
+      for (const { id, type } of view.rooms.slice(1)) {
+        const target = { kind: 'room', id } as const
+        const lost = lostBy(simulation, { type: 'demolish', target })
+        warnings += Math.min(lost, 1)
+        expect(cutOffWarning(view, target), `round ${round}, room ${id}`).toBe(warningFor(lost))
+        if (ROOMS[type].income === 0) continue
+        for (const price of ['normal', 'high'] satisfies Price[]) expect(priceWarning(view, id, price), `round ${round}, room ${id}, ${price}`).toBe(warningFor(lostBy(simulation, { type: 'setPrice', room: id, price })))
+      }
+      for (const { id } of view.stairs) expect(cutOffWarning(view, { kind: 'stairs', id }), `round ${round}, flight ${id}`).toBe(warningFor(lostBy(simulation, { type: 'demolish', target: { kind: 'stairs', id } })))
+      for (let floor = 0; floor <= TOP + 1; floor++) for (let x = 78; x < 82 + COLUMNS; x++) {
+        const isAllowed = !building.check(flight(x, floor) as Parameters<typeof building.check>[0])
+        expect(isFlightPlaceFree(view, x, floor), `round ${round}, flight at ${x} ${floor}`).toBe(isAllowed)
+        crossings += Number(!isAllowed && isFlightPlaceFree({ ...view, innerStairs: [] }, x, floor))
+        for (const type of ['cafe', 'janitor'] as const) {
+          const quote = simulation.quote(room(type, x, floor))
+          expect(isRoomPlaceFree(view, type, x, floor)).toBe(!quote.error)
+          if (!quote.error) expect(isPlaceReached(view, type, x, building.toLevel(floor)), `round ${round}, ${type} at ${x} ${floor}`).toBe(quote.cutOffRooms === 0)
+        }
+      }
+    }
+    expect(warnings, 'some demolitions cut rooms off').toBeGreaterThan(20)
+    expect(crossings, 'some flights would take the only place of inner stairs').toBeGreaterThan(0)
+  })
 })
 
 describe('what is under the pointer', () => {
@@ -87,6 +214,7 @@ describe('what is under the pointer', () => {
   /** How far a sheet has moved the view. */
   let shift: number
   let building: { value: ReturnType<typeof buildingView> }
+  let link: Quote['link']
   /** As on screen, a cell is 32 pixels wide and a floor 64 pixels high. */
   const at = (type: string, x: number, floor: number, pointerType: string) =>
     canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType, offsetX: x * CELL_PX, offsetY: floor * LEVEL_PX, button: 0, buttons: 0 }))
@@ -97,10 +225,11 @@ describe('what is under the pointer', () => {
     demolished = []
     command = (one) => void (one.type === 'demolish' && demolished.push(one.target))
     shift = 0
+    link = undefined
     building = { value: buildingView(simulation) }
     const game = {
       ui, building, status: { value: undefined },
-      quote: async () => ({ cost: 0, error: undefined, cutOffRooms: 0 }),
+      quote: async () => ({ cost: 0, error: undefined, cutOffRooms: 0, link }),
       select: (target?: Target) => (ui.selected = target),
       command: async (one: Command) => command(one),
     } as unknown as Game
@@ -190,6 +319,39 @@ describe('what is under the pointer', () => {
     await Promise.resolve()
     await pointer.confirmGhost()
     expect(pointer.placement.value?.command).toMatchObject({ type: 'buildRoom', floor: 1 })
+  })
+  it('selects the room behind inner stairs, never them', () => {
+    building.value = buildingView(newTower([room('cafe', 80, 1), room('cafe', 80, 2)]))
+    const [{ x }] = building.value.innerStairs
+    ui.tool = undefined
+    for (const [floor, id] of [[1, 1], [2, 2], [1, 1]]) {
+      for (const cell of [x, x + 1]) {
+        click(cell, floor)
+        expect(ui.selected).toEqual({ kind: 'room', id })
+      }
+    }
+  })
+  it('proposes to a finger a floor that only the new room would link', () => {
+    // Floor 1 is reached on foot, but full near the middle of the view.
+    const offices = [-3, -2, -1, 1, 2, 3].map((column) => room('office', 74 + column * ROOMS.office.width, 1))
+    building.value = buildingView(newTower([flight(70, 0), room('cafe', 74, 1), ...offices]))
+    ui.tool = { kind: 'room', room: 'cafe' }
+    camera.freeArea.y = 4 * LEVEL_PX
+    shift = 76
+    pointer.placeGhost()
+    expect(pointer.placement.value?.command).toEqual({ type: 'buildRoom', room: 'cafe', x: 74, floor: 2 })
+  })
+  it('says how the room would be linked, until the tool goes', async () => {
+    ui.tool = { kind: 'room', room: 'cafe' }
+    link = { side: 'below', price: 'high' }
+    at('pointermove', 90, 1, 'mouse')
+    await Promise.resolve()
+    expect(ui.link).toEqual(link)
+    pointer.changeTool()
+    expect(ui.link).toBeUndefined()
+    pointer.placeGhost(90, 1, true)
+    await Promise.resolve()
+    expect(ui.link).toEqual(link)
   })
   it('leaves a room where it is pointed when only stairs are there', () => {
     ui.tool = { kind: 'room', room: 'office' }

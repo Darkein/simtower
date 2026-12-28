@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs'
-import { expect, it, vi } from 'vitest'
-import { STAIRS } from '../src/data/catalog.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { LINKED_ROOMS, ROOMS, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
 import { TowerAtlas } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Atlas } from '../src/render/atlas/types.ts'
 import { Layer } from '../src/render/layer.ts'
 import { Crowd, climbedShare } from '../src/render/people/crowd.ts'
 import { placeRooms } from '../src/render/placedRooms.ts'
 import { StructureView } from '../src/render/structureView.ts'
+import type { Command } from '../src/sim/commands.ts'
 import { PersonState } from '../src/sim/people.ts'
-import { Snapshot, lookState } from '../src/worker/protocol.ts'
+import { Snapshot, lookState, type BuildingView } from '../src/worker/protocol.ts'
 import { writeSnapshot } from '../src/worker/writeSnapshot.ts'
 import { buildingView } from '../src/worker/writeStatus.ts'
 import { newTower, room, runTo } from './towers.ts'
@@ -23,28 +24,74 @@ const FRAMES_PER_TICK = 15
 const LONGEST_STEP_PX = 200 / FRAMES_PER_TICK + 0.5
 const STACK_X = 30
 
-const stackedTower = () => newTower([
-  ...[0, 1, 2].map((floor) => ({ type: 'buildStairs' as const, x: STACK_X, floor })),
-  ...[1, 2, 3].flatMap((floor) => [room('studio', 34, floor), room('studio', 24, floor), room('apartment', 60, floor), room('apartment', 64, floor)]), room('cafe', 40, 1), room('restaurant', 50, 2),
+const flight = (floor: number): Command => ({ type: 'buildStairs', x: STACK_X, floor })
+const cafe = (floor: number) => room('cafe', STACK_X, floor)
+const stackedTower = (stack: Command[]) => newTower([
+  ...stack, ...[1, 2, 3].flatMap((floor) => [room('studio', 34, floor), room('studio', 24, floor), room('apartment', 60, floor), room('apartment', 64, floor)]), room('cafe', 40, 1), room('restaurant', 50, 2),
 ], { star: 5 })
+const FLIGHTS = [flight(0), flight(1), flight(2)]
+
+/** Where one part is drawn, and whether it is mirrored. */
+function drawnParts(view: BuildingView, name: string): { x: number; y: number; isMirrored: boolean }[] {
+  const { texture, mirrored, offsetX, offsetY, width } = atlas.part(`${name}.day`)!
+  const add = vi.spyOn(Layer.prototype, 'add').mockImplementation(() => {})
+  new StructureView(atlas).show(view)
+  const drawn = add.mock.calls.filter(([picture]) => picture === texture || picture === mirrored).map(([picture, x, y]) => {
+    const isMirrored = picture === mirrored
+    return { x: x - (isMirrored ? STAIRS.width * CELL_PX - offsetX - width : offsetX), y: y - offsetY, isMirrored }
+  })
+  add.mockRestore()
+  return drawn
+}
+const placeOf = ({ size }: BuildingView, { x, bottom }: { x: number; bottom: number }) => ({ x: x * CELL_PX, y: (size.floors + size.basements - 2 - bottom) * LEVEL_PX })
 
 it('every other flight is mirrored in its stairwell, and people go the same way', () => {
   expect([0, 0.5, 1, 1.5, 2].map(climbedShare)).toEqual([0, 0.5, 1, 0.5, 0])
-  const view = buildingView(stackedTower())
-  const structure = new StructureView(atlas)
-  const add = vi.spyOn(Layer.prototype, 'add').mockImplementation(() => {})
-  structure.show(view)
-  const { texture, mirrored, offsetX, width } = atlas.part('sea.stairs.day')!
-  const left = STACK_X * CELL_PX
-  const drawn = add.mock.calls.filter(([picture]) => picture === texture || picture === mirrored).map(([picture, x]) => ({ picture, x }))
-  add.mockRestore()
-  expect(drawn).toEqual(view.stairs.map(({ bottom }) => (bottom % 2 === 0
-    ? { picture: texture, x: left + offsetX }
-    : { picture: mirrored, x: left + STAIRS.width * CELL_PX - offsetX - width })))
+  const view = buildingView(stackedTower(FLIGHTS))
+  expect(view.stairs.map(({ bottom }) => bottom % 2)).toEqual([0, 1, 0])
+  for (const name of ['sea.stairs', 'stairs.rail']) expect(drawnParts(view, name)).toEqual(view.stairs.map((each) => ({ ...placeOf(view, each), isMirrored: each.bottom % 2 === 1 })))
 })
 
-it('people climb and go down stacked flights without a jump, and never beside them', () => {
-  const simulation = stackedTower()
+describe('two linked floors', () => {
+  const pair = (type: RoomType, floor: number, x = 80) => [room(type, x, floor), room(type, x, floor + 1)]
+
+  it('have stairs that nobody takes for a flight to buy, mirrored in the same way', () => {
+    const styles: [name: string, type: RoomType][] = [['wood', 'cafe'], ['glass', 'shop'], ['concrete', 'janitor']]
+    for (const [style, type] of styles) {
+      const view = buildingView(newTower([...pair(type, 1), ...pair(type, 4, 80 + ROOMS[type].width)]))
+      expect(view.innerStairs).toHaveLength(2)
+      expect(new Set(view.innerStairs.map(({ bottom }) => bottom % 2)).size).toBe(2)
+      for (const name of [`stairs.inner.${style}`, `stairs.inner.${style}.rail`]) expect(drawnParts(view, name)).toEqual(view.innerStairs.map((each) => ({ ...placeOf(view, each), isMirrored: each.bottom % 2 === 1 })))
+      for (const name of ['sea.stairs', 'stairs.rail', 'greenhouse']) expect(drawnParts(view, name)).toEqual([])
+    }
+  })
+
+  it('never show the same furniture twice side by side', () => {
+    const empty = buildingView(newTower([]))
+    for (const type of LINKED_ROOMS) {
+      const cells = ROOMS[type].width
+      const bottom = empty.size.basements + (roomSpec(type).floors === 'basement' ? -2 : 1)
+      const rooms = [0, 1, 2, 3, 4, 5].map((id) => ({ id, type, x: 40 + (id % 3) * cells, level: bottom + Math.floor(id / 3), price: 'normal' as const, isOpenLeft: id % 3 > 0 }))
+      const placed = placeRooms({ ...empty, rooms }, atlas, [])
+      for (const { cell, level, pictures } of placed) {
+        const beside = placed.find((other) => other.level === level && other.cell === cell + cells)
+        if (beside) expect(beside.pictures!.art.plan, type).not.toBe(pictures!.art.plan)
+      }
+    }
+  })
+
+  it('of gardens look like one greenhouse, without stairs', () => {
+    const view = buildingView(newTower([...pair('garden', 1), ...pair('garden', 1, 80 + ROOMS.garden.width), room('garden', 80, 4)]))
+    expect(drawnParts(view, 'greenhouse')).toEqual([80, 80 + ROOMS.garden.width].map((x) => ({ ...placeOf(view, { x, bottom: view.size.basements + 1 }), isMirrored: false })))
+    for (const style of ['wood', 'glass', 'concrete']) expect(drawnParts(view, `stairs.inner.${style}`)).toEqual([])
+  })
+})
+
+it.each([
+  ['stacked flights', FLIGHTS],
+  ['the stairs of linked rooms, with a flight between them', [cafe(0), cafe(1), flight(1), cafe(2), cafe(3)]],
+])('people climb and go down %s without a jump, and never beside them', (_, stack) => {
+  const simulation = stackedTower(stack)
   const { people } = simulation.world
   const view = buildingView(simulation)
   const rooms = placeRooms(view, atlas, [])
