@@ -85,9 +85,10 @@ watch(isPaused, (paused, _, onCleanup) => {
   onCleanup(() => clearTimeout(timer))
 }, { immediate: true })
 
-function showRequest({ id, x, level }: RequestCard): void {
+function showRequest({ id, x, level, subject }: RequestCard): void {
   game.ui.askedRequest = id
   if (x !== undefined && level !== undefined) showPlace(x, level)
+  if (subject) view.pointAt(subject)
 }
 onMounted(() => (view.hasFloorNumbers = true))
 onBeforeUnmount(() => (view.hasFloorNumbers = false))

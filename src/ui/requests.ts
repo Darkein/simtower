@@ -2,14 +2,14 @@ import { computed } from 'vue'
 import { MOOD, ratingFrom } from '../data/balance.ts'
 import { ROOMS, type RoomType } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
-import { GOALS, roomsMeeting, type Goal } from '../data/requests.ts'
+import { GOALS, opportunity, roomsMeeting, type Goal, type OpportunityTemplate } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, type Job } from '../data/staff.ts'
 import {
   FIGURE_TEXTS, GOOD_SERVICE_TEXTS, NOTHING_TO_PAY, PUBLIC_NAMES, REGRET_TEXTS, REVIEW_TEXTS, ROOM_TEXTS, TRADE_TEXTS, floorName, formatMoney, formatRating, neededRoomText, plural, repairText, reviewerName, workerName,
 } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
-import type { ProblemKind } from '../render/viewApi.ts'
+import type { Place, ProblemKind } from '../render/viewApi.ts'
 import type { Target } from '../sim/commands.ts'
 import type { RepairState } from '../sim/repairs.ts'
 import type { ClosedRequest, Request, RequestKind } from '../sim/requestTypes.ts'
@@ -35,6 +35,8 @@ const URGENCY: Partial<Record<RequestKind, number>> = { conflict: 2, incident: 1
 const urgencyOf = ({ kind, isPressing }: RequestCard) => (isPressing ? (URGENCY[kind] ?? 0) : 0)
 /** Incidents that spoil a whole floor. */
 export const FLOOR_INCIDENTS: Request['template'][] = ['powerCut', 'noiseComplaint']
+/** Without visitors, an opportunity takes place on a whole floor: no room in particular. */
+const isAboutFloor = ({ kind, template }: Request) => FLOOR_INCIDENTS.includes(template) || (kind === 'opportunity' && !opportunity(template as OpportunityTemplate).visitors)
 const LOW_RATING = 3
 const SHOWN_REVIEWS = 12
 const SHOWN_ROOM_REVIEWS = 3
@@ -68,6 +70,8 @@ export interface RequestCard {
   level?: number
   floor?: number
   x?: number
+  /** What is framed when the player asks to see it. */
+  subject?: Place
 }
 
 export interface ReviewCard {
@@ -130,6 +134,14 @@ export function useRequests() {
     return slab && { x: (slab.start + slab.end) / 2, level }
   }
 
+  /** The room or the shaft that the request is about, or else its floor. */
+  function subjectOf(request: Request): Place | undefined {
+    const { room, shaft, level } = request
+    if (!isAboutFloor(request) && rooms.value.has(room)) return { kind: 'room', id: room }
+    if (game.building.value?.shafts.some(({ id }) => id === shaft)) return { kind: 'shaft', id: shaft }
+    return level > 0 ? { kind: 'floor', level } : undefined
+  }
+
   function toCard(request: RequestView): RequestCard {
     const { id, kind, template, amount, public: audience, isAccepted, repair, contractor, trade } = request
     const { title, accept, decline } = REQUEST_TEXTS[template]
@@ -167,7 +179,7 @@ export function useRequests() {
       reward: rewardOf(request),
       offer: kind === 'opportunity' && accept && decline ? { accept, decline } : undefined,
       canIgnore: kind === 'demand' || kind === 'desire',
-      x: place?.x, level: place?.level, floor,
+      x: place?.x, level: place?.level, floor, subject: subjectOf(request),
     }
   }
 

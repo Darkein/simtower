@@ -38,5 +38,5 @@ L’étape « étirer » réussit dès qu’un ascenseur atteint l’étage dema
 
 ## Marques communes
 
-`view.glow(target)` fait briller une pièce ou un ascenseur 2,6 s. `<StampMark word="Réussi" />` est le tampon ; `is-late` pour une demande expirée, `is-small` dans une liste.
+`view.glow(target)` fait briller une pièce ou un ascenseur 2,6 s après une réussite. `view.pointAt(place)` encadre 4 s une pièce, un ascenseur ou tout un étage, pour dire duquel on parle : le bouton « Voir » d’une demande s’en sert. `<StampMark word="Réussi" />` est le tampon ; `is-late` pour une demande expirée, `is-small` dans une liste.
 Les réussites se lisent dans `game.ts` (`react`) : `success`, `expired` et `guideStep` passent par `celebrate()`, une étoile par `openStarMoment()`.

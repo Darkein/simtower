@@ -247,6 +247,13 @@ export class TowerView {
     return this.view && { x: x * CELL_PX, y: (this.view.size.floors - 1 - topFloor) * LEVEL_PX, width: width * CELL_PX, height: (topFloor - bottomFloor + 1) * LEVEL_PX }
   }
 
+  /** What is built of a floor, in art pixels. */
+  areaOfFloor(level: number): ScreenRect | undefined {
+    const slab = this.view?.slabs[level]
+    if (!this.view || !slab || slab.end <= slab.start) return undefined
+    return { x: slab.start * CELL_PX, y: (this.view.slabs.length - 1 - level) * LEVEL_PX, width: (slab.end - slab.start) * CELL_PX, height: LEVEL_PX }
+  }
+
   /** The area of an item, in art pixels. */
   areaOf({ kind, id }: Target): ScreenRect | undefined {
     if (!this.view) return undefined
