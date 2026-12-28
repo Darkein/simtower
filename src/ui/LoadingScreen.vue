@@ -22,6 +22,7 @@ const percent = computed(() => Math.round(view.loadProgress.value * 100))
 </template>
 
 <style scoped>
+/* Same look as #splash in index.html, which it replaces: change both. */
 .loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: var(--s-l); padding: var(--s-xl); text-align: center; background: #0b0805; }
 h1 { font: 400 var(--t-display)/var(--lh-title) var(--title); }
 p { font-size: var(--t-strong); color: var(--soft); }
