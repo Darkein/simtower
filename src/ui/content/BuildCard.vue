@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatCount, formatMoney } from '../../data/texts.ts'
-import { paintTool, type BuildItem } from '../building.ts'
+import { paintTool, pictureScale, type BuildItem } from '../building.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -10,7 +10,7 @@ import PaintedCanvas from '../parts/PaintedCanvas.vue'
 import { isNight } from '../theme.ts'
 
 /** One thing to build: its picture, its price, who wants it. Closed ones say why. */
-const { item, isChosen, scale } = defineProps<{ item: BuildItem; isChosen: boolean; scale: number }>()
+const { item, isChosen } = defineProps<{ item: BuildItem; isChosen: boolean }>()
 const emit = defineEmits<{ choose: [] }>()
 const { view } = useUi()
 const subject = computed(() => `${item.id}-${isNight.value}`)
@@ -19,7 +19,7 @@ const subject = computed(() => `${item.id}-${isNight.value}`)
 <template>
   <button v-if="item.lock" class="closed" aria-disabled="true" :title="item.about" :data-test="`build-${item.id}`"><AppIcon name="key" :size="28" /><span class="title">{{ item.name }}</span><span><template v-for="(line, index) in item.lock" :key="line"><br v-if="index > 0" /><FineText :text="line" /></template></span></button>
   <button v-else class="paper card" :aria-pressed="isChosen" :aria-disabled="item.isTooExpensive || undefined" :title="item.about" :data-test="`build-${item.id}`" @click="!item.isTooExpensive && emit('choose')">
-    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="scale" /><span v-if="item.isTooExpensive" class="missing">Trop cher</span></span>
+    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="pictureScale(item.tool)" /><span v-if="item.isTooExpensive" class="missing">Trop cher</span></span>
     <span class="name">{{ item.name }}</span>
     <DigitText :text="formatMoney(item.price)" class="price" />
     <span v-if="item.demand" class="pair"><span>Demande <b>{{ formatCount(item.demand.wanted) }}</b></span><span>Places <b>{{ formatCount(item.demand.offered) }}</b></span></span>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatCount, formatMoney } from '../../data/texts.ts'
-import { paintTool, type BuildItem } from '../building.ts'
+import { paintTool, pictureScale, type BuildItem } from '../building.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -19,7 +19,7 @@ const isDisabled = computed(() => item.isTooExpensive || item.lock !== undefined
 
 <template>
   <button :class="item.lock ? 'closed' : 'paper'" :aria-pressed="item.lock ? undefined : isChosen" :aria-disabled="isDisabled || undefined" :data-test="`build-${item.id}`" @click="!isDisabled && emit('choose')">
-    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" /><span v-if="item.lock" class="lock"><AppIcon name="key" :size="30" /></span><span v-else-if="item.isTooExpensive" class="missing">Trop cher</span></span>
+    <span class="window"><PaintedCanvas :subject="subject" :paint="(canvas) => paintTool(view, canvas, item.tool, isNight)" :scale="pictureScale(item.tool)" /><span v-if="item.lock" class="lock"><AppIcon name="key" :size="30" /></span><span v-else-if="item.isTooExpensive" class="missing">Trop cher</span></span>
     <span class="name"><FineText :text="item.name" /></span>
     <span v-if="item.lock" class="reason"><template v-for="(line, index) in item.lock" :key="line"><br v-if="index > 0" /><FineText :text="line" /></template></span>
     <template v-else>

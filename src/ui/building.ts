@@ -1,7 +1,7 @@
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, featProgressText, featText, floorName, floorsName } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, FEAT_DONE, featProgressText, featText, floorName, floorsName } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -49,8 +49,8 @@ export const familyOf = (type: RoomType): FamilyId => {
 export const sortItems = <Item extends Pick<BuildItem, 'lock' | 'star'>>(items: Item[]): Item[] =>
   items.toSorted((one, two) => Number(one.lock !== undefined) - Number(two.lock !== undefined) || one.star - two.star)
 
-/** People come in by its lower floor only. The great projects are works to look at. */
-export const isTallHome = (type: RoomType): boolean => heightOf(type) > 1 && roomSpec(type).use !== 'project'
+/** A tall room that people come into, by its lower floor only. The great projects are works to look at. */
+export const hasEntranceFloor = (type: RoomType): boolean => heightOf(type) > 1 && roomSpec(type).use !== 'project'
 
 export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON.stringify(one) === JSON.stringify(two)
 
@@ -72,9 +72,9 @@ export function useBuildItems() {
 
   function lockReason(type: RoomType): string[] {
     const { policy, use, star } = roomSpec(type)
-    const feat = featOfRoom(type)
-    if (feat) return [...(lockBefore(star) ?? []), feat.isDone ? 'Exploit réussi' : featProgressText(feat)]
     const starLock = lockBefore(star)
+    const feat = featOfRoom(type)
+    if (feat) return [...(starLock ?? []), feat.isDone ? FEAT_DONE : featProgressText(feat)]
     if (starLock) return starLock
     if (policy) return ['Politique', POLICY_TEXTS[policy].name]
     if (use !== 'project') return []
@@ -85,7 +85,8 @@ export function useBuildItems() {
   function roomItem(type: RoomType): BuildItem {
     const { star, cost } = roomSpec(type)
     const price = priceOf(cost)
-    const about = [ROOM_TEXTS[type].about, featOfRoom(type)?.isDone === false && featText(type), teamText(type, status.value)].filter(Boolean).join(' ')
+    const feat = featOfRoom(type)
+    const about = [ROOM_TEXTS[type].about, feat && !feat.isDone && featText(feat.room), teamText(type, status.value)].filter(Boolean).join(' ')
     return {
       id: type, tool: { kind: 'room', room: type }, name: ROOM_TEXTS[type].name, about, price, star,
       demand: status.value.demand.find((other) => other.type === type),
@@ -129,6 +130,13 @@ export function useBuildItems() {
       return family.value === 'client' || family.value === 'service' ? LINK_RULES[family.value] : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
     }),
     choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
+    /** Opens the tray on these rooms, of the same family. A single one is ready to be placed, if there is enough money. */
+    offer([type, ...others]: RoomType[]): void {
+      family.value = familyOf(type)
+      if (others.length === 0 && !roomItem(type).isTooExpensive) game.setTool({ kind: 'room', room: type })
+      else game.openPanel('build')
+      void nextTick(() => document.querySelector(`[data-test="build-${type}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }))
+    },
   }
 }
 
@@ -214,6 +222,9 @@ export function alignFlight(view: BuildingView, x: number, floor: number): { x: 
 }
 
 export const shaftRefund = (kind: ShaftKind, floors: number, cars: number) => refundFor(shaftCost(kind, floors, cars))
+
+/** In the low window of a card, a tall room shows all its floors. */
+export const pictureScale = (tool: Tool): number => (tool.kind === 'room' ? 1 / heightOf(tool.room) : 1)
 
 /** The picture of what a card builds. */
 export function paintTool(view: ViewApi, canvas: HTMLCanvasElement, tool: Tool, isNight: boolean): void {

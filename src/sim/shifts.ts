@@ -28,8 +28,10 @@ export function serviceOn(type: RoomType, shift: number, person: number, tick: n
   const { from, to } = shiftsOf(type)[shift]
   const midnight = dayOf(tick) * TICKS_PER_DAY
   const start = midnight + at(from) - (person % ARRIVAL_SPREAD)
-  const [first, second] = roomSpec(type).openings ?? []
-  const gap = second && midnight + at(first[1])
+  const { openings, showMinutes = 0 } = roomSpec(type)
+  const [first, second] = openings ?? []
+  // Never during a show.
+  const gap = second && midnight + at(first[1]) + showMinutes
   return { start, end: midnight + at(to), breakAt: first ? gap : start + at(BREAK_AFTER_HOURS) }
 }
 

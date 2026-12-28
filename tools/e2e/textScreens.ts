@@ -1,10 +1,13 @@
 /** How to reach each screen of the game, chapter by chapter. Each `show` measures one. */
+import { ROOMS } from '../../src/data/catalog.ts'
+import { FEAT_ROOMS } from '../../src/data/feats.ts'
 import { GUIDE_STEPS, NOVELTIES } from '../../src/data/guide.ts'
+import { TICKS_PER_DAY, at } from '../../src/sim/time.ts'
 import type { GameEvent } from '../../src/sim/world.ts'
 import { RoomFlag } from '../../src/worker/protocol.ts'
 import type { Stage } from './textStage.ts'
 import {
-  ANGRY_STAFF, CONFLICTS, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
+  ANGRY_STAFF, CONFLICTS, FEATS_UNDER_WAY, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
 } from './textValues.ts'
 
 /** The same tower, with everything wrong, then without money either. */
@@ -175,7 +178,9 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
     await press(`tab-${family}`)
     await show(`build-${family}`)
   }
-  await fake({ ...poor, ...starFake(1), unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'bakery', 'shop'] })
+  const unlocked = await page.evaluate(() => window.testApi.game.status.value!.unlocked)
+  const withoutFeats: Fake = { ...RICH, star: 4, feats: FEATS_UNDER_WAY, unlocked: unlocked.filter((type) => !FEAT_ROOMS.some((room) => room === type)) }
+  await fake({ ...poor, ...starFake(1), feats: FEATS_UNDER_WAY, unlocked: ['hall', 'janitor', 'garden', 'office', 'apartment', 'studio', 'hotelRoom', 'cafe', 'bakery', 'shop'] })
   for (const family of ['move', 'rental', 'client', 'project']) {
     await press(`tab-${family}`)
     await show(`build-${family}-locked`)
@@ -185,8 +190,14 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
     await show('build-large-locked')
     await fake(RICH)
     await show('build-large')
+    await press('tab-client')
+    await fake(withoutFeats)
+    await show('build-large-feats')
     await press('fold')
   }
+  await press('tab-client')
+  await fake(withoutFeats)
+  await show('build-client-feats')
   await fake(RICH)
 
   /** A finger moves a ghost with the arrows; a mouse shows it where it is. */
@@ -240,6 +251,10 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
   })
   await show('place-tall-out-of-reach', true)
   await press('build-duplex')
+  for (const type of FEAT_ROOMS) {
+    await place('client', type, `place-${type}`)
+    await press(`build-${type}`)
+  }
   await place('move', 'standard', 'place-lift')
   await place('move', 'stairs', 'place-stairs')
   await press('build-stairs')
@@ -303,6 +318,8 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
     await show(`${name}-unfolded`)
   }
   for (const [type, details] of ROOMS_TO_OPEN) await showSheet(`room-${type}`, 'room', ROOM.id, { ...RICH, detail: { ...ROOM, type, ...details } })
+  const day = Math.floor((await page.evaluate(() => window.testApi.state())).tick / TICKS_PER_DAY)
+  await showSheet('room-cinema-show', 'room', ROOM.id, { ...RICH, tick: day * TICKS_PER_DAY + at(ROOMS.cinema.openings[0][1]), detail: { ...ROOM, type: 'cinema', floor: 0, mood: undefined, factors: [], missing: [], audience: undefined, seats: 110, usualSeats: 110, takenSeats: 98 } })
   await showSheet('room-reception', 'room', HALL_ID, { ...RICH, detail: HALL_WITH_QUEUE })
   await showSheet('room-reception-strikes', 'room', HALL_ID, { ...RICH, staff: ANGRY_STAFF, requests: STRIKES, detail: HALL_WITH_QUEUE })
   await showSheet('room-incident', 'room', ROOM.id, { ...poor, detail: { ...ROOM, isReachable: false, closedMinutes: 700 } })
@@ -532,6 +549,9 @@ async function visitCelebrations({ page, show, fake, clear }: Stage, { poor }: T
   await celebrate('step-passed-alone', stepPassed)
   await celebrate('star', { type: 'star', star: 2, moreWages: 1_234 }, { ...poor, ...starFake(2) })
   await celebrate('star-express', { type: 'star', star: 3, moreWages: 12_345 }, { ...RICH, ...starFake(3) })
+  await celebrate('star-great-places', { type: 'star', star: 4, moreWages: 12_345 }, { ...poor, ...starFake(4) })
+  for (const room of FEAT_ROOMS) await celebrate(`feat-${room}`, { type: 'feat', rooms: [room] })
+  await celebrate('feat-all', { type: 'feat', rooms: [...FEAT_ROOMS] })
   await celebrate('finished', { type: 'finished' }, { ...RICH, bonuses: ['odette', 'malik', 'ines', 'bruno', 'tanaka', 'salome', 'lopes', 'viktor', 'colette', 'nour'], isFinished: true })
   await clear()
 }

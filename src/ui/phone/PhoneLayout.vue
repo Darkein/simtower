@@ -7,7 +7,7 @@ import { useStatus, useUi } from '../context.ts'
 import FloorRuler from '../FloorRuler.vue'
 import { useGuide } from '../guide/guide.ts'
 import GuideCard from '../guide/GuideCard.vue'
-import { starMoment } from '../guide/celebrations.ts'
+import { moment } from '../guide/celebrations.ts'
 import GuideMarks from '../guide/GuideMarks.vue'
 import { LANDSCAPE, layout } from '../layout.ts'
 import { useOffers } from '../offers.ts'
@@ -64,8 +64,8 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
       <WholeTowerPanel v-if="isWhole" />
       <ViewPicker v-if="panel === 'views'" />
       <template v-else>
-        <DecisionStrip v-if="starMoment === undefined" />
-        <div v-show="starMoment === undefined" class="low" :class="{ raised: canChoosePolicy || canTakeLoan, whole: isWhole }">
+        <DecisionStrip v-if="moment === undefined" />
+        <div v-show="moment === undefined" class="low" :class="{ raised: canChoosePolicy || canTakeLoan, whole: isWhole }">
           <NoticeList class="wide" :notices="game.ui.toasts" />
           <ArrivalNotice class="wide arrival-place" @show="(id) => game.openRequest(id)" />
           <template v-if="!isWhole"><UndoButton class="undo" /><PlanButton class="plan" /></template>

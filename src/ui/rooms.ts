@@ -1,17 +1,17 @@
 import { computed, ref, watch } from 'vue'
 import { ANGRY_MOOD, DIRTY_FROM, MOOD, type Price } from '../data/balance.ts'
-import { roomSpec } from '../data/catalog.ts'
+import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, entryText, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, UNREACHABLE_TEXTS, WORK_NAMES, entryText, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
-import { isOpenHour } from '../sim/shifts.ts'
+import { isOpenHour, showEnd } from '../sim/shifts.ts'
 import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
-import { isTallHome, placeName } from './building.ts'
+import { hasEntranceFloor, placeName } from './building.ts'
 import { useStatus, useUi } from './context.ts'
 import type { IconName } from './icons.ts'
 import { priceWarning } from './reach.ts'
@@ -54,6 +54,12 @@ interface Note {
   sign?: ProblemKind
   icon: IconName
   text: string
+}
+
+/** The doors are closed and the film is on: the next show to end has started. */
+function isShowTime(type: RoomType, tick: number): boolean {
+  const end = showEnd(type, tick)
+  return end !== undefined && tick >= end - roomSpec(type).showMinutes!
 }
 
 /** What a room sheet says, for the desk and for the phone. */
@@ -215,16 +221,19 @@ export function useRoom(detail: () => RoomDetail) {
     name: computed(() => ROOM_TEXTS[detail().type].name),
     /** Is it open at this hour, and is there somebody to serve? Only where clients come. */
     tag: computed(() => {
-      const { id, type, isReachable } = detail()
+      const { id, type, isReachable, takenSeats, clientsOnTheWay } = detail()
       if (!spec.value.openings) return undefined
-      const isOpen = isReachable && isOpenHour(type, status.value.tick) && !(status.value.roomLooks[id] & RoomFlag.Closed)
-      return { text: openTag(type, isOpen), isOpen }
+      const canServe = isReachable && !(status.value.roomLooks[id] & RoomFlag.Closed)
+      const isOpen = canServe && isOpenHour(type, status.value.tick)
+      const hasAudience = canServe && !isOpen && isShowTime(type, status.value.tick) && takenSeats > clientsOnTheWay
+      return { text: hasAudience ? SHOW_TAG : openTag(type, isOpen), isOpen: isOpen || hasAudience }
     }),
     about: computed(() => {
       const { type, floor } = detail()
       if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
-      const { openings } = spec.value
-      return [ROOM_TEXTS[type].about, isTallHome(type) && entryText(floor), openings && openingsText(type, openings)].filter(Boolean).join(' ')
+      const { openings, showMinutes } = spec.value
+      const hours = openings && (showMinutes ? showsText(openings) : openingsText(type, openings))
+      return [ROOM_TEXTS[type].about, hasEntranceFloor(type) && entryText(floor), hours].filter(Boolean).join(' ')
     }),
     linkedText: computed(() => (detail().linkedRooms > 0 ? linkedPriceText(detail().type, detail().linkedRooms) : undefined)),
     /** Under the name, at the top of the sheet. */

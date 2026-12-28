@@ -1,5 +1,6 @@
-import { ROOMS, type RoomType } from '../../../src/data/catalog.ts'
-import { CELL_PX, type Plane, type Spot } from '../../../src/render/atlas/types.ts'
+import { ROOMS, roomSpec, type RoomType } from '../../../src/data/catalog.ts'
+import { CELL_PX, LEVEL_PX, type Plane, type Spot } from '../../../src/render/atlas/types.ts'
+import { MODERN_AISLE_END, MODERN_BALCONY, MODERN_ROWS, PALACE_AISLE_END, PALACE_BALCONY, PALACE_ROWS, type Seat } from '../rooms/plans/cinemaSeats.ts'
 
 /*
  * Where people stand, sit and sleep, for every plan painted by tools/art/rooms. Names of activities: see README.md.
@@ -27,11 +28,16 @@ const ARMCHAIR = ['read', 'readPaper', 'doze', 'drink']
 const SOFA = ['watchTv', 'read', 'slouch', 'readPaper', 'chat', 'doze']
 const BED_EDGE = ['read', 'chat', 'sit', 'sitTired']
 const AUDIENCE = ['watchShow', 'watchShow', 'sit', 'chat']
+/** From behind: in a seat, then in a wheelchair, on the flat. */
+const FILM = ['watchFilm', 'watchFilm', 'watchFilm', 'eatPopcorn']
+const FILM_FROM_CHAIR = ['watchFromChair']
 const STUDY = ['read', 'type', 'sitTired']
 const SHELF = ['browse', 'readStanding']
 const ART = ['lookAtArt', 'back', 'calm']
 const NEAR_ART = ['listen', 'calm', 'idlePocket', 'talk']
 const GUARD = ['idleFront', 'calm', 'tired']
+/** In the rooms with a uniform: no gesture of a trade comes first, all of them can do it. */
+const WATCHFUL = ['calm', 'idleFront', 'tired']
 const ON_THE_FLOOR = ['talk', 'idleFront', 'calm']
 const RECEPTION = ['till', 'talk', 'idleFront']
 const TILL = ['till', 'serve']
@@ -49,6 +55,9 @@ const CROWD_WINDOW = ['idleFront', 'happy', 'checkWatch']
 function spot(name: string, x: number, y: number, facing: Spot['facing'], activities: readonly string[], plane: Plane = 1): Spot {
   return { name, x, y, facing, plane, activities: [...activities] }
 }
+
+/** On a step or a high seat. */
+const raised = (each: Spot): Spot => ({ ...each, isRaised: true })
 
 /** For furniture painted the other way round. The names keep the sides of the first plan. */
 const mirrored = (type: RoomType, spots: readonly Spot[]): Spot[] =>
@@ -71,6 +80,18 @@ function theaterRows(): Spot[] {
     ...times(3, (i) => spot(`row ${row + 1}, near seat ${i + 1}`, 244 + row * 73 + i * 23, 56 - row * 3, LEFT, AUDIENCE)),
   ]).flat()
 }
+
+/** The rows of a cinema, from the screen to us. `childSeat`: row and seat, from 0, of the place kept for a child. */
+function cinemaRows(rows: readonly (readonly Seat[])[], childSeat: readonly [row: number, seat: number]): Spot[] {
+  return rows.flatMap((seats, row) => seats.map(({ x, y }, seat) => {
+    const isForChild = row === childSeat[0] && seat === childSeat[1]
+    return spot(isForChild ? 'child, in the rows' : `row ${row + 1}, seat ${seat + 1}`, x, y, LEFT, isForChild ? ['watchFilm'] : FILM, row as Plane)
+  }))
+}
+
+/** On the side of the hall, their heads turned to the screen. The first seat is for a child. */
+const cinemaBalcony = (seats: readonly Seat[], facing: Spot['facing']): Spot[] =>
+  seats.map(({ x, y }, seat) => spot(seat === 0 ? 'child, on the balcony' : `balcony, seat ${seat + 1}`, x, y, facing, ['watchAside'], 0))
 
 function operaBoxes(side: 'left' | 'right', left: number, facing: Spot['facing']): Spot[] {
   const activities = ['watchShow', 'sit', 'chat', 'sulk']
@@ -626,14 +647,14 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
     spot('waiting 3', 41, 53, RIGHT, WAITING_ROOM),
     spot('waiting 4', 56, 53, LEFT, WAITING_ROOM),
     spot('before the doctor', 111, 54, LEFT, PATIENT),
-    spot('on the couch', 134, 50, LEFT, ['sit', 'sitTired']),
+    raised(spot('on the couch', 134, 50, LEFT, ['sit', 'sitTired'])),
     spot('by the partition', 65, 57, LEFT, ['checkWatch', 'phone', 'calm'], 2),
     spot('child, by the magazines', 48, 57, LEFT, PLAY, 2),
   ],
   'clinic.1': [
     spot('staff, reception', 83, 54, RIGHT, ['readStanding', 'talk', 'idleFront'], 0),
     spot('staff, by the couch', 47, 55, LEFT, ['readStanding', 'talk', 'calm']),
-    spot('on the couch', 22, 50, RIGHT, ['sit', 'sitTired']),
+    raised(spot('on the couch', 22, 50, RIGHT, ['sit', 'sitTired'])),
     spot('waiting 1', 117, 53, RIGHT, WAITING_ROOM),
     spot('waiting 2', 132, 53, LEFT, WAITING_ROOM),
     spot('waiting 3', 147, 53, LEFT, WAITING_ROOM),
@@ -829,6 +850,252 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   'skyBar.1': mirrored('skyBar', SKY_BAR),
   'theater.0': THEATER,
   'theater.1': THEATER,
+  'cinema.0': [
+    ...cinemaRows(PALACE_ROWS, [1, 2]),
+    ...cinemaBalcony(PALACE_BALCONY, LEFT),
+    spot('wheelchair, end of the last row', PALACE_AISLE_END.x, PALACE_AISLE_END.y, LEFT, FILM_FROM_CHAIR, 2),
+    spot('staff, ticket desk', 334, 117, LEFT, TILL, 0),
+    spot('staff, popcorn', 370, 117, LEFT, ['serve'], 0),
+    spot('staff, projectionist', 370, 55, LEFT, ['sit', 'drink'], 0),
+    spot('staff, usher', 16, 120, RIGHT, WATCHFUL),
+    spot('staff, second usher', 283, 119, RIGHT, WATCHFUL),
+    spot('at the ticket desk, from behind', 324, 121, LEFT, ['order'], 2),
+    spot('ticket queue 1', 306, 120, RIGHT, CHATTY_QUEUE, 2),
+    spot('ticket queue 2', 293, 121, RIGHT, COUNTER_QUEUE, 2),
+    spot('at the popcorn, from behind', 351, 121, LEFT, ['order'], 2),
+    spot('child, at the popcorn', 364, 121, LEFT, ['wait', 'play'], 2),
+  ],
+  'cinema.1': [
+    ...cinemaRows(MODERN_ROWS, [1, 5]),
+    ...cinemaBalcony(MODERN_BALCONY, RIGHT),
+    spot('wheelchair, end of the last row', MODERN_AISLE_END.x, MODERN_AISLE_END.y, LEFT, FILM_FROM_CHAIR, 2),
+    spot('staff, ticket desk', 44, 117, RIGHT, TILL, 0),
+    spot('staff, popcorn', 9, 117, RIGHT, ['serve'], 0),
+    spot('staff, projectionist', 13, 55, RIGHT, ['sit', 'drink'], 0),
+    spot('staff, usher', 136, 120, RIGHT, WATCHFUL),
+    spot('staff, second usher', 372, 120, LEFT, WATCHFUL),
+    spot('at the ticket desk, from behind', 53, 121, LEFT, ['order'], 2),
+    spot('ticket queue', 69, 120, LEFT, CHATTY_QUEUE, 2),
+    spot('at the popcorn, from behind', 26, 121, LEFT, ['order'], 2),
+    spot('high table', 101, 117, LEFT, EAT, 0),
+    spot('child, at the popcorn', 39, 121, LEFT, ['wait', 'play'], 2),
+  ],
+  'pool.0': [
+    spot('staff, on the high chair', 206, 74, LEFT, ['sit'], 0),
+    spot('staff, towels', 369, 117, LEFT, TILL, 0),
+    spot('staff, bar of the gallery', 18, 54, RIGHT, ['serve'], 0),
+    spot('staff, top of the slide', 324, 54, RIGHT, WATCHFUL, 0),
+    spot('staff, by the pool', 246, 89, LEFT, WATCHFUL, 0),
+    spot('lane 1', 172, 97, LEFT, ['laps'], 0),
+    spot('lane 2', 216, 98, RIGHT, ['laps'], 0),
+    spot('lane 3', 270, 97, LEFT, ['laps'], 0),
+    spot('in the water 1', 122, 92, RIGHT, ['wade'], 0),
+    spot('in the water 2', 143, 92, LEFT, ['wade'], 0),
+    spot('in the water 3', 310, 92, LEFT, ['wade'], 0),
+    spot('on the edge 1', 158, 101, LEFT, ['sitPoolside'], 0),
+    spot('on the edge 2', 180, 101, LEFT, ['sitPoolside'], 0),
+    spot('by the pool', 228, 89, RIGHT, ['poolside'], 0),
+    spot('cabins 1', 26, 119, RIGHT, ['poolside']),
+    spot('cabins 2', 50, 120, LEFT, STAND, 2),
+    spot('cabins 3', 72, 119, LEFT, ['poolside']),
+    spot('at the towels', 347, 121, RIGHT, ['talk', 'checkWatch', 'idle'], 2),
+    spot('gallery, bench 1', 48, 53, RIGHT, SIT, 0),
+    spot('gallery, bench 2', 70, 53, LEFT, SIT, 0),
+    spot('gallery, at the rail', 90, 55, RIGHT, ['drinkStanding', 'happy', 'idle'], 0),
+    spot('slide queue 1', 341, 54, LEFT, ['poolside'], 0),
+    spot('slide queue 2', 358, 54, LEFT, ['poolside'], 0),
+    spot('slide queue 3', 374, 54, LEFT, STAND, 0),
+    spot('child, in the water', 246, 93, LEFT, ['splash'], 0),
+    spot('child, by the slide', 290, 93, RIGHT, ['splash'], 0),
+    spot('child, by the cabins', 38, 121, RIGHT, ['playPoolside'], 2),
+    spot('child, on the gallery', 59, 55, LEFT, ['wait', 'play'], 0),
+  ],
+  'pool.1': [
+    spot('staff, linen of the gallery', 367, 54, LEFT, TILL, 0),
+    spot('staff, on the gallery', 14, 55, RIGHT, WATCHFUL, 0),
+    spot('staff, by the baths', 11, 119, RIGHT, WATCHFUL),
+    spot('staff, by the small pool', 270, 119, RIGHT, ON_THE_FLOOR),
+    spot('staff, end of the gallery', 316, 54, LEFT, WATCHFUL, 0),
+    spot('lane 1', 66, 104, LEFT, ['laps'], 0),
+    spot('lane 2', 128, 103, RIGHT, ['laps'], 0),
+    spot('lane 3', 196, 103, LEFT, ['laps'], 0),
+    spot('in the water 1', 42, 106, RIGHT, ['float'], 0),
+    spot('in the water 2', 144, 106, RIGHT, ['float'], 0),
+    spot('in the water 3', 159, 106, LEFT, ['float'], 0),
+    spot('in the water 4', 226, 106, LEFT, ['float'], 0),
+    spot('on the edge 1', 84, 110, RIGHT, ['sitPoolside'], 0),
+    spot('on the edge 2', 112, 110, LEFT, ['sitPoolside'], 0),
+    spot('on the edge 3', 178, 110, LEFT, ['sitPoolside'], 0),
+    spot('on the edge 4', 210, 110, RIGHT, ['sitPoolside'], 0),
+    spot('in the small pool', 304, 110, RIGHT, ['float'], 0),
+    spot('parent, by the small pool', 280, 121, RIGHT, STAND, 2),
+    spot('gallery 1', 48, 54, RIGHT, ['poolside'], 0),
+    spot('gallery 2', 98, 55, LEFT, STAND, 0),
+    spot('gallery 3', 122, 54, RIGHT, ['poolside'], 0),
+    spot('gallery 4', 170, 55, LEFT, ['poolside'], 0),
+    spot('gallery 5', 194, 55, LEFT, CROWD_WINDOW, 0),
+    spot('gallery 6', 242, 54, RIGHT, ['poolside'], 0),
+    spot('gallery 7', 290, 55, LEFT, STAND, 0),
+    spot('at the linen', 340, 55, RIGHT, ['talk', 'checkWatch', 'idle'], 0),
+    spot('child, in the small pool 1', 322, 110, RIGHT, ['splash'], 0),
+    spot('child, in the small pool 2', 350, 110, LEFT, ['splash'], 0),
+    spot('child, in the baths', 98, 106, RIGHT, ['splash'], 0),
+    spot('child, on the gallery', 72, 56, RIGHT, ['wait', 'playPoolside'], 0),
+  ],
+  'departmentStore.0': [
+    spot('staff, perfumes', 26, 181, RIGHT, ['serve'], 0),
+    spot('staff, gift wrapping', 280, 181, LEFT, TILL, 0),
+    spot('staff, hats', 24, 117, RIGHT, ['serve'], 0),
+    spot('staff, clothes', 270, 119, LEFT, ON_THE_FLOOR),
+    spot('staff, toys', 26, 53, RIGHT, ['serve'], 0),
+    spot('staff, bags', 270, 53, LEFT, TILL, 0),
+    spot('staff, second counter of perfumes', 70, 181, LEFT, ['serve'], 0),
+    spot('perfumes, from behind', 17, 185, LEFT, ['order'], 2),
+    spot('perfumes, side', 49, 184, LEFT, CHATTY_QUEUE, 2),
+    spot('second counter of perfumes, from behind', 78, 185, LEFT, ['order'], 2),
+    spot('perfumes, passing by', 97, 183, LEFT, STAND),
+    spot('foot of the stairs, left', 114, 184, RIGHT, PASS, 2),
+    spot('foot of the stairs, right', 205, 184, LEFT, STAND, 2),
+    spot('gifts, queue 1', 238, 184, RIGHT, COUNTER_QUEUE, 2),
+    spot('gifts, queue 2', 223, 183, RIGHT, CHATTY_QUEUE),
+    spot('gifts, from behind', 262, 185, LEFT, ['order'], 2),
+    spot('gifts, from behind, right', 292, 185, LEFT, ['order'], 2),
+    spot('gifts, side', 312, 184, LEFT, TALK, 2),
+    spot('hats, from behind', 14, 121, LEFT, ['order'], 2),
+    spot('hats, side', 46, 120, LEFT, ['happy', 'idleFront', 'talk'], 2),
+    spot('before the mirror', 78, 119, LEFT, ['back', 'idleFront'], 0),
+    spot('beside the mirror', 62, 119, RIGHT, ['listen', 'calm', 'happy']),
+    spot('middle floor, at the rail, left', 98, 119, RIGHT, CROWD_WINDOW, 0),
+    spot('middle floor, at the rail, right', 220, 119, LEFT, CROWD_WINDOW, 0),
+    spot('clothes, left', 236, 119, LEFT, ['browse'], 0),
+    spot('clothes, right', 253, 119, LEFT, ['browse']),
+    spot('fitting room', 305, 119, LEFT, ['happy', 'idleFront', 'openArms']),
+    spot('by the fitting room', 288, 120, RIGHT, WAIT, 2),
+    spot('toys, from behind', 15, 57, LEFT, ['order'], 2),
+    spot('toys, side', 48, 56, LEFT, CHATTY_QUEUE, 2),
+    spot('by the rocking horse', 66, 55, RIGHT, ['happy', 'talk', 'idleFront']),
+    spot('top floor, at the rail, left', 102, 55, RIGHT, WINDOW, 0),
+    spot('top floor, at the rail, right', 218, 55, LEFT, WINDOW, 0),
+    spot('top floor, second at the rail', 236, 55, RIGHT, STAND, 0),
+    spot('bags, from behind', 259, 57, LEFT, ['order'], 2),
+    spot('bags, side', 288, 56, LEFT, ['openArms', 'talk', 'listen'], 2),
+    spot('by the dress', 313, 55, LEFT, NEAR_ART),
+    spot('child, on the ground floor', 214, 185, LEFT, PLAY, 2),
+    spot('child, on the middle floor', 32, 121, LEFT, PLAY, 2),
+    spot('child, at the toys', 33, 57, LEFT, ['wait', 'play'], 2),
+    spot('child, by the rocking horse', 78, 56, RIGHT, PLAY, 0),
+  ],
+  'departmentStore.1': [
+    spot('staff, perfumes', 140, 181, RIGHT, ['serve'], 0),
+    spot('staff, gift wrapping', 262, 181, LEFT, TILL, 0),
+    spot('staff, hats', 138, 117, RIGHT, ['serve'], 0),
+    spot('staff, clothes', 262, 119, LEFT, ON_THE_FLOOR),
+    spot('staff, toys', 274, 53, RIGHT, ['serve'], 0),
+    spot('staff, bags', 142, 53, LEFT, TILL, 0),
+    spot('staff, till of the perfumes', 170, 181, LEFT, TILL, 0),
+    spot('under the stairs', 88, 183, RIGHT, WAIT),
+    spot('perfumes, side', 113, 184, RIGHT, CHATTY_QUEUE, 2),
+    spot('perfumes, from behind', 131, 185, LEFT, ['order'], 2),
+    spot('perfumes, from behind, right', 162, 185, LEFT, ['order'], 2),
+    spot('perfumes, queue', 192, 184, LEFT, COUNTER_QUEUE, 2),
+    spot('ground floor, passing by 1', 206, 183, RIGHT, STAND),
+    spot('ground floor, passing by 2', 226, 184, LEFT, TALK, 2),
+    spot('gifts, from behind', 246, 185, LEFT, ['order'], 2),
+    spot('gifts, from behind, right', 284, 185, LEFT, ['order'], 2),
+    spot('gifts, queue', 303, 184, LEFT, COUNTER_QUEUE, 2),
+    spot('hats, from behind', 125, 121, LEFT, ['order'], 2),
+    spot('hats, side', 160, 120, LEFT, ['happy', 'idleFront', 'talk'], 2),
+    spot('hats, queue', 176, 119, LEFT, STAND),
+    spot('between the dresses', 206, 119, LEFT, NEAR_ART),
+    spot('by the dresses', 226, 120, LEFT, CHATTY_QUEUE, 2),
+    spot('clothes, left', 244, 119, LEFT, ['browse']),
+    spot('by the fitting room', 285, 120, RIGHT, WAIT, 2),
+    spot('fitting room', 303, 119, LEFT, ['happy', 'idleFront', 'openArms']),
+    spot('head of the stairs', 111, 119, LEFT, PASS),
+    spot('bags, from behind', 131, 57, LEFT, ['order'], 2),
+    spot('bags, side', 163, 56, LEFT, ['openArms', 'talk', 'listen'], 2),
+    spot('top floor, passing by 1', 179, 55, RIGHT, STAND),
+    spot('top floor, passing by 2', 113, 55, RIGHT, PASS),
+    spot('by the rocking horse', 230, 55, LEFT, ['happy', 'talk', 'idleFront']),
+    spot('toys, from behind', 260, 57, LEFT, ['order'], 2),
+    spot('toys, from behind, right', 290, 57, LEFT, ['order'], 2),
+    spot('toys, side', 308, 56, LEFT, CHATTY_QUEUE, 2),
+    spot('child, on the ground floor', 216, 185, RIGHT, PLAY, 2),
+    spot('child, on the middle floor', 188, 121, LEFT, PLAY, 2),
+    spot('child, at the toys', 247, 57, RIGHT, ['wait', 'play'], 2),
+    spot('child, by the rocking horse', 188, 56, RIGHT, PLAY),
+  ],
+  'museum.0': [
+    spot('staff, ticket desk', 26, 117, RIGHT, TILL, 0),
+    spot('staff, guard of the hall', 322, 119, LEFT, WATCHFUL),
+    spot('staff, guide', 206, 121, RIGHT, ON_THE_FLOOR, 2),
+    spot('staff, guard of the left gallery', 82, 55, LEFT, WATCHFUL, 0),
+    spot('staff, guard of the right gallery', 366, 55, RIGHT, WATCHFUL, 0),
+    spot('at the ticket desk, from behind', 38, 121, LEFT, ['order'], 2),
+    spot('ticket queue 1', 63, 120, LEFT, COUNTER_QUEUE, 2),
+    spot('ticket queue 2', 80, 119, LEFT, CHATTY_QUEUE),
+    spot('bench, left', 143, 118, RIGHT, SIT),
+    spot('bench, right', 160, 118, RIGHT, ARMCHAIR),
+    spot('by the palm tree', 122, 119, RIGHT, NEAR_ART),
+    spot('under the neck', 180, 119, RIGHT, ART),
+    spot('before the ropes 1', 224, 121, LEFT, STAND, 2),
+    spot('before the ropes 2', 258, 121, LEFT, ['listen', 'idle', 'happy'], 2),
+    spot('by the skeleton 1', 282, 119, LEFT, NEAR_ART),
+    spot('by the skeleton 2', 300, 119, LEFT, ART),
+    spot('under the tail', 340, 119, LEFT, WINDOW),
+    spot('fossils 1', 364, 119, RIGHT, NEAR_ART),
+    spot('fossils 2', 386, 120, LEFT, ['back', 'lookAtArt'], 2),
+    spot('fossils 3', 408, 120, LEFT, ['back', 'lookAtArt'], 2),
+    spot('fossils 4', 429, 119, LEFT, ['readStanding', 'calm', 'listen']),
+    spot('left gallery 1', 14, 55, RIGHT, NEAR_ART, 0),
+    spot('left gallery 2', 34, 55, LEFT, ART, 0),
+    spot('left gallery 3', 57, 55, LEFT, ART, 0),
+    spot('left gallery 4', 70, 55, LEFT, ['listen', 'talk', 'idlePocket'], 0),
+    spot('right gallery 1', 382, 55, LEFT, ART, 0),
+    spot('right gallery 2', 396, 55, LEFT, ['calm', 'talk', 'listen'], 0),
+    spot('right gallery 3', 414, 55, LEFT, ART, 0),
+    spot('right gallery 4', 435, 55, LEFT, NEAR_ART, 0),
+    spot('child, by the skeleton', 241, 121, RIGHT, PLAY, 2),
+    spot('child, by the bench', 104, 121, RIGHT, PLAY, 2),
+    spot('child, in the left gallery', 45, 56, RIGHT, ['wait'], 0),
+    spot('child, in the right gallery', 425, 56, LEFT, ['wait'], 0),
+  ],
+  'museum.1': [
+    spot('staff, ticket desk', 418, 117, LEFT, TILL, 0),
+    spot('staff, guard of the hall', 178, 120, RIGHT, WATCHFUL),
+    spot('staff, guide', 268, 121, LEFT, ON_THE_FLOOR, 2),
+    spot('staff, guard of the left gallery', 125, 55, LEFT, WATCHFUL, 0),
+    spot('staff, guard of the right gallery', 324, 55, RIGHT, WATCHFUL, 0),
+    spot('at the ticket desk, from behind', 408, 121, LEFT, ['order'], 2),
+    spot('ticket queue 1', 387, 120, RIGHT, COUNTER_QUEUE, 2),
+    spot('ticket queue 2', 435, 121, LEFT, ['order'], 2),
+    spot('by the coffin', 351, 119, RIGHT, NEAR_ART),
+    spot('first picture on the right', 332, 118, LEFT, ART),
+    spot('bench, left', 100, 118, RIGHT, SIT),
+    spot('bench, right', 118, 118, LEFT, ARMCHAIR),
+    spot('pictures on the left 1', 16, 118, LEFT, ART),
+    spot('pictures on the left 2', 36, 119, LEFT, NEAR_ART),
+    spot('by the glass case', 84, 119, LEFT, ['calm', 'listen', 'readStanding']),
+    spot('by the left jar', 140, 119, RIGHT, NEAR_ART),
+    spot('by the right jar', 311, 119, LEFT, ART),
+    spot('before the king 1', 200, 121, RIGHT, ['back', 'lookAtArt'], 2),
+    spot('before the king 2', 248, 121, LEFT, STAND, 2),
+    spot('left gallery 1', 19, 55, LEFT, ART, 0),
+    spot('left gallery 2', 41, 55, RIGHT, NEAR_ART, 0),
+    spot('left gallery, bench 1', 57, 54, RIGHT, SIT, 0),
+    spot('left gallery, bench 2', 73, 54, LEFT, SIT, 0),
+    spot('left gallery 3', 96, 55, LEFT, ART, 0),
+    spot('left gallery 4', 112, 55, LEFT, NEAR_ART, 0),
+    spot('right gallery 1', 340, 55, LEFT, ART, 0),
+    spot('right gallery 2', 354, 55, LEFT, NEAR_ART, 0),
+    spot('right gallery 3', 394, 55, LEFT, ['readStanding', 'calm', 'listen'], 0),
+    spot('right gallery 4', 412, 55, LEFT, ART, 0),
+    spot('right gallery 5', 437, 55, LEFT, NEAR_ART, 0),
+    spot('child, before the king', 224, 121, LEFT, PLAY, 2),
+    spot('child, by the glass case', 50, 121, RIGHT, PLAY, 2),
+    spot('child, in the left gallery', 86, 56, LEFT, ['wait'], 0),
+    spot('child, in the right gallery', 425, 56, LEFT, ['wait'], 0),
+  ],
   'worldSeat.0': [
     spot('top floor, left desk', 12, 65, RIGHT, DESK, 0),
     spot('top floor, right desk', 80, 65, LEFT, DESK, 0),
@@ -901,9 +1168,17 @@ const SPOTS: Partial<Record<`${RoomType}.${number}`, readonly Spot[]>> = {
   ],
 }
 
+/** Where the left side of the upper floors ends: the other side is beyond a void. */
+const VOIDS: Partial<Record<`${RoomType}.${number}`, number>> = { 'pool.0': 100, 'departmentStore.0': 108, 'museum.0': 96, 'museum.1': 138, 'palace.0': 96, 'worldSeat.0': 92 }
+
 /** The places of one plan, or none when the plan is unknown. Every call gives new objects. */
 export function spotsOf(type: RoomType, plan: number): Spot[] {
-  return (SPOTS[`${type}.${plan}`] ?? []).map((each) => ({ ...each, activities: [...each.activities] }))
+  const { height: floors = 1 } = roomSpec(type)
+  const voidLeft = VOIDS[`${type}.${plan}`]
+  const groundTop = (floors - 1) * LEVEL_PX
+  return (SPOTS[`${type}.${plan}`] ?? []).map((each) => ({
+    ...each, activities: [...each.activities], ...(voidLeft !== undefined && each.y < groundTop && { area: each.x < voidLeft ? 1 : 2 }),
+  }))
 }
 
 export const PLANS_WITH_SPOTS: readonly string[] = Object.keys(SPOTS)

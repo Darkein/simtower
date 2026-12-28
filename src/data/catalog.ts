@@ -114,19 +114,19 @@ export const ROOMS = {
   },
   /** The four great places also wait for a feat: see feats.ts. */
   cinema: {
-    use: 'client', floors: 'ground', noise: 'high', width: 12, height: 2, cost: 190_000, upkeep: 3_400, star: 3, capacity: 220, seats: 110, income: 60,
+    use: 'client', floors: 'ground', noise: 'high', width: 12, height: 2, cost: 170_000, upkeep: 3_400, star: 3, capacity: 220, seats: 110, income: 60,
     openings: [[14, 15], [17, 18], [20, 21]], showMinutes: 100,
   },
   pool: {
-    use: 'client', floors: 'ground', noise: 'medium', width: 12, height: 2, cost: 230_000, upkeep: 4_200, star: 4, capacity: 200, seats: 80, income: 75,
+    use: 'client', floors: 'ground', noise: 'medium', width: 12, height: 2, cost: 190_000, upkeep: 4_200, star: 4, capacity: 200, seats: 80, income: 75,
     openings: [[9, 12], [14, 19]], stayMinutes: [60, 120], isWet: true,
   },
   departmentStore: {
-    use: 'client', floors: 'ground', noise: 'medium', width: 10, height: 3, cost: 240_000, upkeep: 4_000, star: 4, capacity: 380, seats: 120, income: 48,
+    use: 'client', floors: 'ground', noise: 'medium', width: 10, height: 3, cost: 220_000, upkeep: 4_000, star: 4, capacity: 380, seats: 120, income: 48,
     openings: [[10, 13], [14, 20]], stayMinutes: [20, 55],
   },
   museum: {
-    use: 'client', floors: 'ground', noise: 'low', width: 14, height: 2, cost: 280_000, upkeep: 3_600, star: 4, capacity: 240, seats: 110, income: 72,
+    use: 'client', floors: 'ground', noise: 'low', width: 14, height: 2, cost: 240_000, upkeep: 3_600, star: 4, capacity: 240, seats: 110, income: 72,
     openings: [[10, 13], [14, 18]], stayMinutes: [50, 110],
   },
   worldSeat: project,

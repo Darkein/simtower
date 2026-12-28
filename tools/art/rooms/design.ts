@@ -11,6 +11,8 @@ export interface RoomDesign {
   schemes?: number
   /** Where it can be built. Below ground there is no window and the lamps never go out in daytime. */
   levels: 'above' | 'basement' | 'both'
+  /** No window above ground either: it looks the same by day as by night. */
+  isBlind?: boolean
 }
 
 export type Designs = Partial<Record<RoomType, RoomDesign>>

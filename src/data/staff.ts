@@ -59,12 +59,12 @@ const HOURS_BEFORE_OPENING = 0.5
 /** Rooms where only the staff goes. */
 export const STAFF_ROOMS: readonly RoomType[] = ['janitor', 'technical', 'security', 'breakRoom']
 
-/** Rooms with clients have a single shift, from half an hour before they open. */
+/** Rooms with clients have a single shift, from half an hour before they open to the end of the last show if there are some. */
 export function shiftsOf(type: RoomType): readonly Shift[] {
   const { shifts } = TEAMS[type] ?? {}
   if (shifts) return shifts
-  const openings = roomSpec(type).openings ?? []
-  return openings.length === 0 ? [] : [{ from: openings[0][0] - HOURS_BEFORE_OPENING, to: openings.at(-1)![1] }]
+  const { openings = [], showMinutes = 0 } = roomSpec(type)
+  return openings.length === 0 ? [] : [{ from: openings[0][0] - HOURS_BEFORE_OPENING, to: openings.at(-1)![1] + showMinutes / 60 }]
 }
 
 export const PAYS = ['low', 'normal', 'high'] as const

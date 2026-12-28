@@ -7,7 +7,7 @@ Lire aussi `SPEC-REFONTE.md` et `REFONTE.md` à la racine. Le dossier `maquettes
 - Le code de dessin vit dans `tools/art/` (TypeScript, exécuté par Node 26 sans DOM). `node tools/art/bake.ts` écrit les planches PNG dans `public/art/` et l'index dans `src/render/atlas/atlas.json`. Le jeu ne dessine plus rien au démarrage.
 - Les anciens dossiers `src/render/art/` et `src/render/textures.ts` disparaissent à la fin.
 - Une unité du monde = 1 pixel d'art. Une case = 32, un étage = 64. Zoom 1 = 1 pixel CSS par pixel d'art.
-- Une pièce existe en quatre états peints. L'affichage passe de l'un à l'autre en fondu. Les vitres sont des trous : le ciel et la ville sont peints derrière la tour.
+- Une pièce existe en quatre états peints. L'affichage passe de l'un à l'autre en fondu. Les vitres sont des trous : le ciel et la ville sont peints derrière la tour. Un cinéma en a un cinquième, lampes baissées, pendant le film.
 - Les gens ne sont jamais peints dans les pièces : l'affichage les pose sur les places (`Spot`), entre le fond et les meubles de devant.
 - Les gens reçoivent la lumière de leur pièce par une teinte, d'un quart au plus.
 - Places, gestes, tenues : affichage seulement. Aucun résultat de la simulation ne change (`src/sim` ne lit rien de `src/render`).

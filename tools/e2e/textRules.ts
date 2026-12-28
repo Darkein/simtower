@@ -45,7 +45,7 @@ export function measureTexts({ isTouch, components }: { isTouch: boolean; compon
   /** They move with the tower: they leave the screen with it, and pass under the panels. */
   const ON_TOWER = '.ruler, .marks .floor, .miniature'
   /** It stands over everything for a few seconds. */
-  const PASSING_COVER = '[data-test="star-moment"]'
+  const PASSING_COVER = '[data-test="star-moment"], [data-test="feat-moment"]'
   /** The hole and the string of the leather label push its number down, on purpose. */
   const UNBALANCED_ON_PURPOSE = 'select, .key-tag'
 

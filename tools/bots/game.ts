@@ -1,4 +1,5 @@
 import type { RoomType } from '../../src/data/catalog.ts'
+import { FEAT_ROOMS, type FeatRoom } from '../../src/data/feats.ts'
 import type { PlaceId } from '../../src/data/places.ts'
 import type { Vocation } from '../../src/data/policies.ts'
 import { groundHalls } from '../../src/sim/hall.ts'
@@ -34,6 +35,9 @@ export interface GameLog {
   simulation: Simulation
   /** Day of the second star, of the third one… */
   starDays: number[]
+  /** Day of each feat, and of the first great place of each kind. */
+  featDays: Partial<Record<FeatRoom, number>>
+  placeDays: Partial<Record<FeatRoom, number>>
   /** By star, from the first one. */
   periods: Period[]
 }
@@ -44,6 +48,8 @@ export function playGame({ seed, place, vocation, style, onlyRoom, lastDay, refo
   const { world } = simulation
   let bot = new Bot(simulation, vocation, style, onlyRoom)
   const starDays: number[] = []
+  const featDays: GameLog['featDays'] = {}
+  const placeDays: GameLog['placeDays'] = {}
   const periods: Period[] = []
   let nextRequestId = 0
   while (dayOf(world.tick) < lastDay && world.finishedAt === -1) {
@@ -51,6 +57,10 @@ export function playGame({ seed, place, vocation, style, onlyRoom, lastDay, refo
     if (world.tick % HOUR === HOUR / 2) {
       bot.play()
       onHour?.(simulation)
+      for (const type of FEAT_ROOMS) {
+        if (world.feats?.done.includes(type)) featDays[type] ??= dayOf(world.tick)
+        if (world.building.activeRooms(type).length > 0) placeDays[type] ??= dayOf(world.tick)
+      }
     }
     const { star } = world
     const calls = world.staffing!.contractorCalls.at(-1)
@@ -74,5 +84,5 @@ export function playGame({ seed, place, vocation, style, onlyRoom, lastDay, refo
     }
     world.events.length = 0
   }
-  return { simulation, starDays, periods }
+  return { simulation, starDays, featDays, placeDays, periods }
 }

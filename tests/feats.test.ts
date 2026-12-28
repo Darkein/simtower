@@ -4,6 +4,7 @@ import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { createGoal, isGoalDone } from '../src/sim/goals.ts'
 import { isUnlocked } from '../src/sim/progress.ts'
 import type { Request } from '../src/sim/requestTypes.ts'
+import { serviceOn } from '../src/sim/shifts.ts'
 import type { Simulation } from '../src/sim/simulation.ts'
 import { at, timeOfDay } from '../src/sim/time.ts'
 import type { World } from '../src/sim/world.ts'
@@ -116,6 +117,8 @@ describe('a great place', () => {
     })
     const ends = openings.map(([, to]) => at(to) + showMinutes)
     expect(seen.length).toBeGreaterThan(0)
+    const { start, end, breakAt } = serviceOn('cinema', 0, 0, 0)
+    expect([start < at(openings[0][0]), end, breakAt], 'the team stays until the end').toEqual([true, ends.at(-1), ends[0]])
     for (const time of seen) expect(ends.some((end) => time >= end && time <= end + 6), `${time}`).toBe(true)
   })
 

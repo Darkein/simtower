@@ -21,14 +21,14 @@ function whiteCube(s: Scene): void {
   slabFloor(s, '#a59c8d', 44)
 }
 
-function pictureLamp(s: Scene, x: number): void {
+export function pictureLamp(s: Scene, x: number): void {
   s.pixels.rect(x - 1, 5, 3, 3, STEEL.dark).rect(x - 1, 5, 1, 3, STEEL.rim)
   shine(s, (pixels) => pixels.rect(x - 1, 8, 3, 1, bulb(s)))
   cone(s, x + 0.5, 5, 60, { strength: 1.05, opening: 0.62, base: 7 })
 }
 
 /** A label beside a work. */
-const label = ({ pixels }: Scene, x: number) => pixels.rect(x, 30, 4, 3, IVORY.rim).rect(x + 1, 31, 2, 1, '#8f8778')
+export const label = ({ pixels }: Scene, x: number) => pixels.rect(x, 30, 4, 3, IVORY.rim).rect(x + 1, 31, 2, 1, '#8f8778')
 
 /** One great abstract canvas, 66 × 32: a sun, a hill and a boat, as three flat shapes. */
 function greatCanvas({ pixels, seed }: Scene, x: number, y: number): void {
@@ -54,14 +54,14 @@ function mobile(s: Scene, x: number): void {
   leaf(x + 1, 14, 3, EBONY)
 }
 
-function ropes(s: Scene, x: number, width: number): void {
+export function ropes(s: Scene, x: number, width: number): void {
   asFurniture(s, (pixels) => {
     for (const post of [x, x + width]) pixels.rect(post, 40, 2, 16, BRASS.base).rect(post, 40, 1, 16, BRASS.rim).rect(post - 1, 56, 4, 1, BRASS.dark).rect(post - 1, 39, 4, 2, BRASS.light)
     for (let i = 2; i < width; i++) pixels.rect(x + i, 43 + Math.round(Math.sin((i / width) * Math.PI) * 5), 1, 2, RED.base)
   })
 }
 
-function ottoman(s: Scene, x: number, width: number, leather: Tones): void {
+export function ottoman(s: Scene, x: number, width: number, leather: Tones): void {
   asFurniture(s, (pixels) => {
     pixels.shade(x + 2, 55, width, 2, 0.6).rect(x, 43, width, 7, leather.base).rect(x, 43, width, 1, leather.rim).rect(x, 49, width, 1, leather.dark)
     for (let i = 9; i < width; i += 10) pixels.rect(x + i, 44, 1, 5, leather.dark)

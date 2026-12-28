@@ -10,6 +10,7 @@ import { cutOffWarning, isPlaceReached, legsFromGround, priceWarning } from '../
 import { buildingView } from '../src/worker/writeStatus.ts'
 import type { Price } from '../src/data/balance.ts'
 import { ROOMS, type RoomType } from '../src/data/catalog.ts'
+import { FEAT_ROOMS } from '../src/data/feats.ts'
 import { cutOffText } from '../src/data/texts.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { Router } from '../src/sim/routing.ts'
@@ -196,6 +197,27 @@ describe('the interface and the simulation agree on random towers', () => {
   })
 })
 
+/** With every great place open. */
+function greatTower(commands: Command[]): Simulation {
+  const simulation = newTower([], { star: 5 })
+  simulation.world.feats = { values: { cinema: 0, pool: 0, departmentStore: 0, museum: 0 }, done: [...FEAT_ROOMS] }
+  for (const one of commands) expect(simulation.apply(one)).toBeUndefined()
+  return simulation
+}
+
+it('the interface and the simulation agree on where a great place fits, and on who can come', () => {
+  const simulation = greatTower([LIFT, flight(75, 2), room('departmentStore', 90, 0), room('cinema', 76, 5), room('museum', 100, 4), room('pool', 65, 9), room('office', 65, 7)])
+  const view = buildingView(simulation)
+  const { building } = simulation.world
+  for (const type of FEAT_ROOMS) for (let floor = -2; floor < 30; floor++) for (let x = 40; x < 125; x++) {
+    const { error, cutOffRooms } = simulation.quote(room(type, x, floor))
+    // The interface has its own words for the floors where such a room never goes.
+    if (error === 'invalid-floor' || error === 'out-of-bounds') continue
+    expect(isRoomPlaceFree(view, type, x, floor), `${type} ${x} ${floor}`).toBe(!error)
+    if (!error) expect(isPlaceReached(view, type, x, building.toLevel(floor)), `${type} ${x} ${floor}`).toBe(cutOffRooms === 0)
+  }
+})
+
 describe('what is under the pointer', () => {
   beforeEach(() => {
     vi.stubGlobal('document', new EventTarget())
@@ -353,6 +375,29 @@ describe('what is under the pointer', () => {
     ui.tool = { kind: 'demolish' }
     click(82, 2, type)
     expect(pointer.ghost).toMatchObject({ x: 80, bottomFloor: 1, topFloor: 2 })
+  })
+  it.each(FEAT_ROOMS)('takes a great place by any of its floors, up to its last cell (%s)', (type) => {
+    building.value = buildingView(greatTower([room(type, 80, 1), room('office', 80 + ROOMS[type].width, 1)]))
+    for (let floor = 1; floor <= ROOMS[type].height; floor++) for (const x of [80, 79 + ROOMS[type].width]) {
+      ui.selected = undefined
+      click(x, floor)
+      expect(ui.selected, `${x} ${floor}`).toEqual({ kind: 'room', id: 1 })
+    }
+    for (const [x, floor] of [[79, 1], [80, ROOMS[type].height + 1]]) {
+      click(x, floor)
+      expect(ui.selected).toBeUndefined()
+    }
+  })
+  it('finds a free place for the widest one beside a full tower', () => {
+    const columns = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4]
+    const offices = columns.flatMap((column) => Array.from({ length: 14 }, (_, floor) => room('office', 85 + column * ROOMS.office.width, floor + 1)))
+    building.value = buildingView(greatTower([LIFT, ...offices]))
+    ui.tool = { kind: 'room', room: 'museum' }
+    camera.freeArea.y = 6 * LEVEL_PX
+    shift = 85
+    pointer.placeGhost()
+    const { x, floor } = pointer.placement.value!.command as { x: number; floor: number }
+    expect(isRoomPlaceFree(building.value, 'museum', x, floor)).toBe(true)
   })
   it('proposes to a finger the next tall room beside the last one, on the floor that people reach', async () => {
     const tower = newTower([flight(80, 0), room('duplex', 84, 1)], { star: 3 })

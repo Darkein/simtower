@@ -70,7 +70,8 @@ export class TowerView {
   private readonly planes = [new Layer(), new Layer(), new Layer(), new Layer()]
   private readonly numbers = new Layer()
   private readonly floorNumbers = new FloorNumbers()
-  private readonly ghostRoom = new Sprite()
+  /** The room about to be built: its back, then its front furniture. */
+  private readonly ghostRoom = [new Sprite(), new Sprite()]
   private view: BuildingView | undefined
   private status: GameStatus | undefined
   private lastSnapshot: Snapshot | undefined
@@ -93,7 +94,7 @@ export class TowerView {
       this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
     )
     this.world.addChild(this.near, this.far.container)
-    this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, this.ghostRoom, this.marks.container)
+    this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, ...this.ghostRoom, this.marks.container)
   }
 
   get visiblePeople(): number {
@@ -220,11 +221,13 @@ export class TowerView {
     const area = ghost && this.areaOfGhost(ghost)
     const mark: GhostMark | undefined = ghost && area && { ...area, kind: ghost.isDemolition ? 'demolish' : ghost.isAllowed ? 'build' : 'refused', removed: ghost.removed && this.areaOfGhost({ ...ghost, ...ghost.removed }) }
     const pictures = ghost?.room && this.atlas.roomsOf(ghost.room)[0]
-    this.ghostRoom.visible = Boolean(pictures)
-    if (pictures && area) {
-      const { texture, offsetX, offsetY } = pictures.back[isNight ? 'nightOn' : 'dayOn']
-      this.ghostRoom.texture = texture
-      this.ghostRoom.position.set(area.x + offsetX, area.y + offsetY)
+    const state = isNight ? 'nightOn' : 'dayOn'
+    for (const [index, picture] of [pictures?.back[state], pictures?.front?.[state]].entries()) {
+      const sprite = this.ghostRoom[index]
+      sprite.visible = Boolean(picture && area)
+      if (!picture || !area) continue
+      sprite.texture = picture.texture
+      sprite.position.set(area.x + picture.offsetX, area.y + picture.offsetY)
     }
     this.marks.showChoice(selected && this.areaOf(selected), mark, zoom)
   }

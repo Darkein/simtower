@@ -63,7 +63,7 @@ function moveTab(step: 1 | -1): void {
       <div class="shelf" :class="{ early: !isReady }">
         <button v-if="hidden.before > 0" class="more" :aria-label="plural(hidden.before, 'autre pièce', 'autres pièces')" :title="plural(hidden.before, 'autre pièce', 'autres pièces')" @click="scroll(-1)"><AppIcon name="left" :size="18" /><DigitText :text="hidden.before" /></button>
         <div ref="rail" class="rail" role="tabpanel" @scroll.passive="countOnceSettled">
-          <BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="choose(item.tool)" />
+          <BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="choose(item.tool)" />
         </div>
         <button v-if="hidden.after > 0" class="more" :aria-label="`${plural(hidden.after, 'pièce')} avant`" :title="`${plural(hidden.after, 'pièce')} avant`" @click="scroll(1)"><DigitText :text="hidden.after" /><AppIcon name="right" :size="18" /></button>
       </div>

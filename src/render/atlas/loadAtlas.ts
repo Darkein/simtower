@@ -21,6 +21,7 @@ export interface RoomPictures {
   art: RoomArt
   back: Record<LightState, Picture>
   front: Record<LightState, Picture> | undefined
+  show: { back: Picture; front: Picture | undefined } | undefined
 }
 
 export interface Gesture {
@@ -75,7 +76,7 @@ export class TowerAtlas {
     this.data = data
     this.sources = sources
     for (const art of data.rooms) {
-      const pictures = { art, back: this.allStates(art.back), front: art.front && this.allStates(art.front) }
+      const pictures = { art, back: this.allStates(art.back), front: art.front && this.allStates(art.front), show: art.show && { back: this.picture(art.show.back), front: art.show.front && this.picture(art.show.front) } }
       this.rooms.set(art.type, [...(this.rooms.get(art.type) ?? []), pictures])
     }
     for (const [name, frame] of Object.entries(data.parts)) {
@@ -132,6 +133,7 @@ export async function loadIndex(): Promise<Atlas> {
 export async function loadTowerAtlas(data: Atlas, onProgress: (progress: number) => void): Promise<TowerAtlas> {
   const usedPages = new Set<string>()
   for (const { back, front } of data.rooms) for (const state of LIGHT_STATES) usedPages.add(back[state].page).add(front?.[state].page ?? back[state].page)
+  for (const { show } of data.rooms) for (const frame of [show?.back, show?.front]) if (frame) usedPages.add(frame.page)
   for (const { activities } of data.people) for (const { frames } of Object.values(activities)) for (const { page } of frames) usedPages.add(page)
   for (const [name, { page }] of Object.entries(data.parts)) if (!SHEETS.includes(name)) usedPages.add(page)
 

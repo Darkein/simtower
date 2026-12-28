@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ROOMS, ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
+import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
 import { TowerAtlas } from '../src/render/atlas/loadAtlas.ts'
 import type { Atlas, Frame, LightState, Spot } from '../src/render/atlas/types.ts'
 import { LIGHT_STATES } from '../src/render/atlas/types.ts'
 import { Crowd } from '../src/render/people/crowd.ts'
 import { placeRooms, type PlacedRoom } from '../src/render/placedRooms.ts'
 import { findProblems } from '../src/render/problems.ts'
+import { isShowOn } from '../src/render/roomsView.ts'
 import { PersonState } from '../src/sim/people.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import { Simulation } from '../src/sim/simulation.ts'
@@ -94,6 +96,15 @@ describe('walls between rooms', () => {
   it('are not made by a room at the other end of the floor below', () => {
     expect(wallsOf(['office', view.size.width - ROOMS.office.width, 80], ['office', 0, 81])).toEqual([false, false])
   })
+})
+
+it('a film starts when the doors close, and ends as long after as it lasts', () => {
+  const { openings, showMinutes } = ROOMS.cinema
+  for (const [from, to] of openings) {
+    const moments = [at(from), at(to) - 1, at(to), at(to) + showMinutes - 1, at(to) + showMinutes]
+    expect(moments.map((minute) => isShowOn({ type: 'cinema' }, 3 * TICKS_PER_DAY + minute))).toEqual([false, false, true, true, false])
+  }
+  expect(isShowOn({ type: 'theater' }, at(20))).toBe(false)
 })
 
 describe('people on screen', () => {

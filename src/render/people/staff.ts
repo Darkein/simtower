@@ -42,6 +42,9 @@ export interface StaffMember {
   visit: { x: number; until: number; hasTray: boolean } | undefined
 }
 
+/** There may be a void between them. */
+export const isSameArea = (one: Spot, other: Spot): boolean => one.area === other.area
+
 export const isSkilled = ({ gestures }: Body, { activities: [first] }: Spot): boolean => gestures.has(TRADE_OF[first] ?? first)
 
 /** Of the right trade, and whom nobody nearby looks like. A twin next door is better than a cook at the reception. */
@@ -86,7 +89,7 @@ function startRound(member: StaffMember, team: readonly StaffMember[], choice: n
   if (postureOf(spot.activities[0]) === 'seated') return
   const canReplace = (one: StaffMember, other: StaffMember) => one.spot.activities.some((activity) => other.body.gestures.has(activity))
   const isEmployee = ({ person }: StaffMember) => person !== undefined
-  const partner = team.find((other) => other !== member && isEmployee(other) === isEmployee(member) && !other.visit && Math.abs(other.spot.y - spot.y) <= SAME_FLOOR_PX && other.spot.plane === spot.plane
+  const partner = team.find((other) => other !== member && isEmployee(other) === isEmployee(member) && !other.visit && Math.abs(other.spot.y - spot.y) <= SAME_FLOOR_PX && other.spot.plane === spot.plane && isSameArea(other.spot, spot)
     && postureOf(other.spot.activities[0]) !== 'seated' && canReplace(member, other) && canReplace(other, member))
   if (partner) {
     member.spot = partner.spot

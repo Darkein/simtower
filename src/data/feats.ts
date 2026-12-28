@@ -10,10 +10,10 @@ export type Feat =
   | { kind: 'rating'; rooms: readonly RoomType[]; goal: number }
 
 export const FEATS = {
-  cinema: { kind: 'people', publics: ['student', 'family'], goal: 100 },
-  pool: { kind: 'people', publics: ['retiree', 'family'], goal: 100 },
+  cinema: { kind: 'people', publics: ['student', 'family'], goal: 150 },
+  pool: { kind: 'people', publics: ['retiree', 'family'], goal: 250 },
   departmentStore: { kind: 'clients', room: 'shop', goal: 700 },
-  museum: { kind: 'rating', rooms: ['hotelRoom', 'suite', 'familyRoom', 'hostel', 'gallery'], goal: 4.4 },
+  museum: { kind: 'rating', rooms: ['hotelRoom', 'suite', 'familyRoom', 'hostel', 'gallery'], goal: 4.7 },
 } as const satisfies Partial<Record<RoomType, Feat>>
 
 export type FeatRoom = keyof typeof FEATS

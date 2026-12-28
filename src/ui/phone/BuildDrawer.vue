@@ -41,6 +41,9 @@ onMounted(() => {
   const { x, level } = centerCell()
   if (view.isFar.value) lookAt(() => view.centerOn(x, level))
 })
+/** The tool was taken elsewhere: once the drawer has its place, the ghost comes out from under it with its arrows. */
+const DRAWER_OPEN_MS = 100
+onMounted(() => game.ui.tool && setTimeout(followGhost, DRAWER_OPEN_MS))
 
 function pick(tool: Tool): void {
   choose(tool)
@@ -114,7 +117,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
     </div>
     <div v-else class="shelf" :class="{ 'more-before': hidden.before > 0, 'more-after': hidden.after > 0 }">
       <div ref="rail" class="rail" role="tabpanel" data-test="rail" @scroll.passive="followScroll" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
-        <section v-for="{ id, name, items } in families" :key="id" :data-family="id" :aria-label="name"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="pick(item.tool)" /></section>
+        <section v-for="{ id, name, items } in families" :key="id" :data-family="id" :aria-label="name"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="pick(item.tool)" /></section>
       </div>
     </div>
     <template v-if="game.ui.tool" #foot>

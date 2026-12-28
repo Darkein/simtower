@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LINKED_ROOMS, ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
+import { FEAT_ROOMS } from '../src/data/feats.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 import { JOBS, TEAMS } from '../src/data/staff.ts'
 import { INNER_STAIRS_STYLES } from '../src/render/atlas/parts.ts'
@@ -36,6 +37,7 @@ describe('atlas', () => {
       return [page, pageSize(file)]
     }))
     const frames: Frame[] = [
+      ...atlas.rooms.flatMap(({ show }) => (show ? [show.back, show.front!] : [])),
       ...atlas.rooms.flatMap(({ back, front }) => LIGHT_STATES.flatMap((state) => [back[state], ...(front ? [front[state]] : [])])),
       ...atlas.people.flatMap(({ activities }) => Object.values(activities).flatMap(({ frames: pictures }) => pictures)),
       ...Object.values(atlas.parts),
@@ -105,11 +107,41 @@ describe('atlas', () => {
     }
   })
 
+  it('has places for guests, the team and children on every floor of the great places, at the height of its floor', () => {
+    for (const type of FEAT_ROOMS) {
+      const { seats = 0, height: floors = 1 } = roomSpec(type)
+      const plans = atlas.rooms.filter((room) => room.type === type)
+      expect(plans.length, type).toBeGreaterThanOrEqual(2)
+      for (const { plan, height, spots } of plans) {
+        const isGuest = (name: string) => !/^(staff|child)/.test(name)
+        const share = spots.filter(({ name }) => isGuest(name)).length / seats
+        expect(share, `${type} ${plan}`).toBeGreaterThan(0.2)
+        for (let storey = 0; storey < floors; storey++) {
+          const [top, bottom] = [height - ROOM_PX - storey * LEVEL_PX, height - storey * LEVEL_PX]
+          const there = spots.filter(({ y }) => y > top && y <= bottom).map(({ name }) => name)
+          for (const [who, isThem] of [['guests', isGuest], ['staff', (name: string) => name.startsWith('staff')], ['children', (name: string) => name.startsWith('child')]] as const) {
+            expect(there.some(isThem), `${who} on floor ${storey} of ${type} ${plan}`).toBe(true)
+          }
+        }
+        // The slab between two floors is nobody's place, but the rows of a cinema climb from one to the other.
+        if (type !== 'cinema') for (const { name, y } of spots) expect((height - y) % LEVEL_PX, `${type} ${plan} ${name}`).toBeLessThanOrEqual(ROOM_PX)
+      }
+    }
+  })
+
+  it('turns the lamps down in the rooms with shows only', () => {
+    for (const { type, plan, show, width } of atlas.rooms) {
+      expect(show !== undefined, `${type} ${plan}`).toBe(roomSpec(type).showMinutes !== undefined)
+      if (show) expect(show.light).toHaveLength(width / CELL_PX)
+    }
+  })
+
   it('has clothes for the whole team of the rooms with their own uniform', () => {
-    for (const type of ['bakery', 'clinic'] as const) {
+    for (const type of ['bakery', 'clinic', ...FEAT_ROOMS] as const) {
       const { job, usual } = TEAMS[type]!
       const team = atlas.people.filter(({ room }) => room === type)
-      expect(team.length, type).toBeGreaterThanOrEqual(usual)
+      // Large teams have a few twins.
+      expect(team.length, type).toBeGreaterThanOrEqual(Math.min(usual, 5))
       const known = team.map(({ activities: each }) => Object.keys(each))
       for (const { group } of team) expect(group).toBe(job)
       for (const { spots } of atlas.rooms.filter((room) => room.type === type)) {

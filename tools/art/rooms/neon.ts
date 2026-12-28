@@ -8,6 +8,8 @@ const TUBES: Record<string, { width: number; strokes: readonly (readonly Point[]
   C: { width: 8, strokes: [[[7, 1], [5, 0], [2, 0], [0, 3], [0, 8], [2, 11], [5, 11], [7, 10]]] },
   A: { width: 9, strokes: [[[0, 11], [4, 0], [8, 11]], [[2, 7], [6, 7]]] },
   F: { width: 7, strokes: [[[0, 11], [0, 0], [6, 0]], [[0, 5], [5, 5]]] },
+  I: { width: 1, strokes: [[[0, 0], [0, 11]]] },
+  N: { width: 7, strokes: [[[0, 11], [0, 0], [6, 11], [6, 0]]] },
   É: { width: 7, strokes: [[[6, 0], [0, 0], [0, 11], [6, 11]], [[0, 5], [5, 5]], [[3, -2], [5, -4]]] },
 }
 const LETTER_GAP = 3

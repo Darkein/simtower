@@ -59,6 +59,8 @@ export interface Look {
   extraWidth?: number
   extraHeight?: number
   usesWheelchair?: boolean
+  /** Dressed for the water: nothing to take off there. */
+  isInSwimwear?: boolean
 
   worn?: readonly Item[]
   holds?: Item

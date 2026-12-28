@@ -41,6 +41,8 @@ export interface Scene {
   isNight: boolean
   /** Nobody there: the lamps are off. */
   isEmpty: boolean
+  /** A film is on: the lamps of the hall are off, the ones of the foyer are not. */
+  isShow: boolean
   /** Below ground: no window, the lamps do all the work. */
   isBasement: boolean
   lampColor: LampColor
