@@ -8,7 +8,7 @@ import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
 import { isOnStrike, tradeOf } from '../src/sim/trades.ts'
 import type { World } from '../src/sim/world.ts'
 import { gameStatus } from '../src/worker/writeStatus.ts'
-import { LIFT, OFFICES, copyOf, newTower, open, room, roomOf, run, runTo, teamAt } from './towers.ts'
+import { LIFT, OFFICES, copyOf, newTower, open, room, roomOf, run, runTo } from './towers.ts'
 
 const JANITOR = room('janitor', 73, 2)
 const RESTAURANTS = [room('restaurant', 73, 3), room('restaurant', 73, 4)]
@@ -357,15 +357,18 @@ describe('a strike', () => {
     runTo(simulation, 6, at(12, 30))
     expect(world.building.activeRooms('restaurant').map(({ id }) => world.staffIn[id])).toEqual([3, 3])
     const evenings: number[] = []
+    // The most seen at once: some may resign again later, by chance.
+    let staffed = 0
     for (let day = 6; day <= 16; day++) {
       runTo(simulation, day, NOTICE - 1)
+      staffed = Math.max(staffed, membersOf(world, 'service').length)
       setMorale(world, 'service', 20)
       run(simulation, 1)
       setMorale(world, 'service', 45)
       if (conflicts(world).length > 0) evenings.push(day)
     }
     expect(evenings).toEqual([16])
-    expect(world.building.activeRooms('restaurant').reduce((sum, { id }) => sum + teamAt(world, id).length, 0)).toBeGreaterThanOrEqual(7)
+    expect(staffed).toBe(8)
   })
 })
 

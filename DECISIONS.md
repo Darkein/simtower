@@ -233,3 +233,15 @@
 | « Nouveau » | Une demande le garde jusqu'à ce qu'elle soit dépliée, et la touche « Demandes » aussi. Aucune nouvelle ne se déplie toute seule pendant que l'onglet est ouvert | Ouvrir l'onglet les marquait toutes comme lues |
 | « Dernières demandes » | Repliées en une ligne, avec leur nombre | Jusqu'à 8 demandes finies restaient dépliées |
 | Annonce d'une demande | Elle ouvre l'onglet sur cette demande, dépliée et à l'écran. La vue garde sa place et son zoom ; « Voir » mène au lieu | L'annonce ne menait pas à sa demande, et la vue reculait sur toute la tour |
+
+## Retours 6 : locaux reliés sur deux étages (règles dans RETOURS-6.md)
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Locaux reliés | 15 types, sur le côté et en hauteur, 3 par étage et 2 étages au plus. Remplace la décision « à l'horizontale seulement » | Choix du joueur. L'escalier intérieur est un vrai trajet : l'image ne ment plus |
+| Escalier intérieur | Déduit des locaux et des volées, jamais enregistré | Les anciennes parties s'ouvrent sans conversion |
+| Volée payante à la même place | L'escalier intérieur s'écarte ; refus seulement s'il n'a plus aucune place | Refuser chaque fois aurait condamné des façades entières |
+| Trajets | Deux réseaux, public et personnel ; les trajets identiques ne comptent qu'une fois | Les escaliers du personnel ne servent qu'à lui ; les volées parallèles cachaient parfois le bon ascenseur |
+| Équilibre | Blocs de 6 locaux gardés | 27 parties appliquées et 27 parties fondées sur les escaliers intérieurs : fin aux jours 151,4 et 151,7 en moyenne |
+| Pose | Un local pointé à une case d'une place qui le relie s'y range | L'alignement exact était difficile à viser. À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique |
+| Prix | Second appui seulement si des pièces ne seraient plus desservies | Une confirmation à chaque prix gênerait |
