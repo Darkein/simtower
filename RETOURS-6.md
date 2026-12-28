@@ -29,7 +29,7 @@ Chacune est complète, équilibrée, et ouvre les anciennes parties.
 - L'aperçu calcule l'accès, le lien et le prix comme si le local était posé : « Relié au café du dessous, prix élevé ». Au doigt, cette place peut être proposée.
 - Un local neuf prend le prix du voisin auquel il se relie (gauche, droite, dessous, dessus). Changer un prix vaut pour tout le bloc.
 - **Démolir ou changer un prix** : si une pièce desservie ne le serait plus, où qu'elle soit, le jeu le dit et demande un second appui.
-- La fiche nomme les étages : « 6 cafés reliés, étages 3 et 4 : même prix ». Une annonce unique explique les liens à l'ouverture d'une ancienne partie.
+- Les détails de la fiche disent « Même prix pour les 6 cafés reliés », sous le prix ; rien dans la fiche courte, ni pour les locaux sans prix. Une annonce unique explique les liens à l'ouverture d'une ancienne partie.
 - Spa, bar panoramique et salle de repos reçoivent un second plan, en miroir, pour ne pas répéter la même image.
 
 ## 2. Locaux sur plusieurs étages

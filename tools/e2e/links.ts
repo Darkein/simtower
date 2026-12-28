@@ -113,8 +113,12 @@ for (const [screen, size] of Object.entries(SCREENS)) {
   await setTool(undefined)
 
   await select(second.id)
-  assert.equal(await textOf('linked-price'), '2 cafés reliés, étages 1 et 2 : même prix.')
-  assert.ok(await isInSight('linked-price'), 'without unfolding nor scrolling the sheet')
+  assert.ok(await isInSight('open-tag'), 'beside the name')
+  if (isTouch) {
+    assert.equal(await count('linked-price'), 0, 'only in the details')
+    await press('fold')
+  }
+  assert.equal(await textOf('linked-price'), 'Même prix pour les 2 cafés reliés.')
   await capture('sheet')
   await select(undefined)
 
@@ -190,7 +194,8 @@ for (const [screen, size] of Object.entries(SCREENS)) {
   await press('strip-links-action')
   const { selected } = await state()
   assert.equal(selected?.kind, 'room')
-  assert.match(await textOf('linked-price'), /^\d cafés reliés, /)
+  if (isTouch) await press('fold')
+  assert.match(await textOf('linked-price'), /^Même prix pour les \d cafés reliés\.$/)
   await capture('news-room')
   await select(undefined)
   assert.equal(await count('strip-links'), 0)

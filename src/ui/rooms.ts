@@ -4,11 +4,12 @@ import { roomSpec } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, linkedRoomsText, longTravelText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
+  BREAKDOWN_NAMES, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, linkedPriceText, longTravelText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
+import { isOpenHour } from '../sim/shifts.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { RoomFlag, type RoomDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
@@ -62,11 +63,6 @@ export function useRoom(detail: () => RoomDetail) {
     return top > floor ? `Étages ${formatFloor(floor)} à ${formatFloor(top)}` : floorName(floor)
   })
 
-  const linkedText = computed(() => {
-    const { type, linkedRooms, linkedFloors } = detail()
-    return linkedRooms > 0 ? linkedRoomsText(type, linkedRooms, linkedFloors) : undefined
-  })
-
   const incident = computed(() => {
     const request = status.value.requests.find(({ kind, room, level: where, template }) =>
       (kind === 'incident' || kind === 'conflict') && (room === detail().id || (where === level.value && FLOOR_INCIDENTS.includes(template))))
@@ -94,14 +90,13 @@ export function useRoom(detail: () => RoomDetail) {
     const { id, type, crew, seats, usualSeats } = detail()
     if (!crew) return undefined
     const word = workerName(crew.job, type)
-    const isClosed = spec.value.use === 'client'
-    if (crew.isOnStrike) return incident.value?.conflict ? undefined : { name: 'staff', icon: 'strike', text: `${isClosed ? 'Fermé : l' : 'L'}es ${word}s sont en grève.` }
-    if (crew.isAwaited) return unreachableText.value ? undefined : { name: 'staff', icon: 'duration', text: `L’équipe arrive à ses heures de service${isClosed ? ', et la pièce ouvrira' : ''}.` }
-    if (!(status.value.roomLooks[id] & RoomFlag.Understaffed)) return undefined
+    if (crew.isOnStrike) return incident.value?.conflict ? undefined : { name: 'staff', icon: 'strike', text: `Les ${word}s sont en grève.` }
+    // A new team comes by itself, at its hours.
+    if (crew.isAwaited || !(status.value.roomLooks[id] & RoomFlag.Understaffed)) return undefined
     const present = crew.shifts.reduce((sum, shift) => sum + shift.present, 0)
     const lack = present === 0 ? `aucun ${word} en poste` : `${plural(present, word)} en poste sur ${crew.posts}`
     const effect = present > 0 && seats !== undefined ? ` : ${plural(seats, 'place')} au lieu de ${usualSeats}` : ''
-    return { name: 'staff', sign: 'staff', icon: 'staff', text: present === 0 && isClosed ? `Fermé : ${lack}.` : `${lack.charAt(0).toUpperCase()}${lack.slice(1)}${effect}.` }
+    return { name: 'staff', sign: 'staff', icon: 'staff', text: `${lack.charAt(0).toUpperCase()}${lack.slice(1)}${effect}.` }
   })
   const queueNote = computed((): Note | undefined => {
     const { reception, crew } = detail()
@@ -138,21 +133,27 @@ export function useRoom(detail: () => RoomDetail) {
     closedText,
     hasProblem: computed(() => incident.value !== undefined || closedText.value !== undefined || unreachableText.value !== undefined),
     notes,
-    /** At most a new team on its way, which comes by itself. */
-    hasNothingToDo: computed(() => notes.value.every(({ name }) => name === 'staff' && detail().crew?.isAwaited)),
+    hasNothingToDo: computed(() => notes.value.length === 0),
     /** For a small breakdown that nobody is repairing yet. */
     contractor: computed(() => {
       const { breakdown } = detail()
       return breakdown && breakdown.repair !== 'repairing' && !incident.value ? breakdown.contractor : undefined
     }),
     name: computed(() => ROOM_TEXTS[detail().type].name),
-    /** Rooms without a price say here that they are linked. */
+    /** Is it open at this hour, and is there somebody to serve? Only where clients come. */
+    tag: computed(() => {
+      const { id, type, isReachable } = detail()
+      if (!spec.value.openings) return undefined
+      const isOpen = isReachable && isOpenHour(type, status.value.tick) && !(status.value.roomLooks[id] & RoomFlag.Closed)
+      return { text: openTag(type, isOpen), isOpen }
+    }),
     about: computed(() => {
       const { type, floor } = detail()
       if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
-      return [ROOM_TEXTS[type].about, spec.value.income === 0 && linkedText.value].filter(Boolean).join(' ')
+      const { openings } = spec.value
+      return openings ? `${ROOM_TEXTS[type].about} ${openingsText(type, openings)}` : ROOM_TEXTS[type].about
     }),
-    linkedText,
+    linkedText: computed(() => (detail().linkedRooms > 0 ? linkedPriceText(detail().type, detail().linkedRooms) : undefined)),
     /** Under the name, at the top of the sheet. */
     subtitle: computed(() => {
       if (spec.value.income > 0) return occupancy.value

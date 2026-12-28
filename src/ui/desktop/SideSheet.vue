@@ -3,9 +3,10 @@ import { useUi } from '../context.ts'
 import type { IconName } from '../icons.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import KeyTag from '../parts/KeyTag.vue'
+import OpenTag from '../parts/OpenTag.vue'
 
 /** A paper sheet tied to what is selected, at the right of the tower. */
-defineProps<{ title: string; subtitle: string; floor?: string; icon?: IconName }>()
+defineProps<{ title: string; tag?: { text: string; isOpen: boolean }; subtitle: string; floor?: string; icon?: IconName }>()
 const { game, vCover } = useUi()
 </script>
 
@@ -13,7 +14,7 @@ const { game, vCover } = useUi()
   <aside v-cover="'right'" class="paper sheet" :aria-label="title" data-test="sheet">
     <header>
       <KeyTag :floor="floor" :icon="icon" />
-      <div><h2>{{ title }}</h2><p class="second">{{ subtitle }}</p></div>
+      <div><h2>{{ title }}<template v-if="tag">{{ ' ' }}<OpenTag v-bind="tag" /></template></h2><p class="second">{{ subtitle }}</p></div>
       <button class="button bare close" aria-label="Fermer" data-test="close-sheet" @click="game.select(undefined)"><AppIcon name="close" /></button>
     </header>
     <div class="body scrolls"><slot /></div>

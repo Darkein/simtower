@@ -2,16 +2,17 @@
 import type { IconName } from '../icons.ts'
 import KeyTag from '../parts/KeyTag.vue'
 import FineText from '../parts/FineText.vue'
+import OpenTag from '../parts/OpenTag.vue'
 import FoldButton from './FoldButton.vue'
 
-defineProps<{ title: string; subtitle?: string; floor?: string; icon?: IconName; canFold?: boolean }>()
+defineProps<{ title: string; tag?: { text: string; isOpen: boolean }; subtitle?: string; floor?: string; icon?: IconName; canFold?: boolean }>()
 const isUnfolded = defineModel<boolean>('unfolded', { default: false })
 </script>
 
 <template>
   <header :class="{ tagged: floor || icon }">
     <KeyTag v-if="floor || icon" :floor="floor" :icon="icon" />
-    <h2><FineText :text="title" /></h2>
+    <h2><FineText :text="title" /><template v-if="tag">{{ ' ' }}<OpenTag v-bind="tag" /></template></h2>
     <FoldButton v-if="canFold" v-model="isUnfolded" folded-label="Détails" class="fold" />
     <p v-if="subtitle" class="second">{{ subtitle }}</p>
     <div class="side"><slot /></div>

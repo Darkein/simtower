@@ -207,15 +207,13 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
   const factors = Array.from(totals, ([cause, points]) => ({ cause, points: Math.round(points / users) }))
   const breakdown = breakdownOf(world, room.id)
   const { seats } = roomSpec(room.type)
-  const linked = world.building.blockOf(room)
   return {
     kind: 'room',
     id: room.id,
     type: room.type,
     floor: world.building.toFloor(room.level),
     price: room.price,
-    linkedRooms: linked.flat().length - 1,
-    linkedFloors: linked.length > 1 ? [world.building.toFloor(linked[0][0].level), world.building.toFloor(linked[1][0].level)] : undefined,
+    linkedRooms: world.building.blockOf(room).flat().length - 1,
     isReachable: room.isReachable,
     closedMinutes: Math.max(0, room.closedUntil - world.tick),
     occupants: room.occupants,

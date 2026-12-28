@@ -15,12 +15,12 @@ import { useRoom } from '../rooms.ts'
 import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
-const { spec, name, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
+const { spec, name, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
 const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 </script>
 
 <template>
-  <SideSheet :title="name" :subtitle="subtitle" :floor="floorNumber">
+  <SideSheet :title="name" :tag="tag" :subtitle="subtitle" :floor="floorNumber">
     <p class="about"><FineText :text="about" /></p>
     <RoomProblems :detail="detail" class="problems" />
     <HallFacts :detail="detail" class="hall" />

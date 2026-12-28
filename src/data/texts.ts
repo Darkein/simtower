@@ -6,7 +6,7 @@ import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
 import type { Price } from './balance.ts'
-import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
+import type { Public, RoomType, ShaftKind } from './catalog.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
@@ -40,7 +40,7 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   gallery: { name: 'Galerie', plural: 'Galeries', about: 'Beaucoup de visiteurs, tarif modeste. Plaît aux artistes.' },
   conference: { name: 'Centre de conférences', plural: 'Centres de conférences', about: '120 cadres par jour, presque tous à la même heure.' },
   library: { name: 'Médiathèque', plural: 'Médiathèques', about: 'Du calme et des livres. Les étudiants y passent leurs journées.' },
-  skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'Ouvert le soir. Très bruyant, très prisé des touristes.' },
+  skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'On y vient le soir. Très bruyant, très prisé des touristes.' },
   theater: { name: 'Salle de spectacle', plural: 'Salles de spectacle', about: '200 spectateurs par jour, qui repartent tous ensemble.' },
   worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’une tour d’affaires. Occupe 3 étages.' },
   palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’une tour de tourisme. Occupe 3 étages.' },
@@ -99,20 +99,24 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
-const FEMININE_ROOMS: RoomType[] = ['shop', 'gallery', 'library', 'breakRoom']
+const FEMININE_ROOMS: RoomType[] = ['shop', 'gallery', 'library', 'theater', 'breakRoom']
 const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
 /** « Relié au café du dessous, prix élevé », before the room is built. */
 export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
   const name = `${FEMININE_ROOMS.includes(room) ? 'Reliée à la' : 'Relié au'} ${ROOM_TEXTS[room].name.toLowerCase()} ${LINK_PLACES[side]}`
   return price === 'normal' ? name : `${name}, prix${NO_BREAK_SPACE}${PRICE_NAMES[price].toLowerCase()}`
 }
-/** « Même prix pour les 3 cafés reliés. », or « 6 cafés reliés, étages 3 et 4 : même prix. » `others` are linked to the room, `floors` are the two that they link. */
-export function linkedRoomsText(room: RoomType, others: number, floors?: [number, number]): string {
+/** « Même prix pour les 3 cafés reliés. » `others` are linked to the room. */
+export function linkedPriceText(room: RoomType, others: number): string {
   const { name, plural: many } = ROOM_TEXTS[room]
-  const hasPrice = ROOMS[room].income > 0
-  const linked = `${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${FEMININE_ROOMS.includes(room) ? 'reliées' : 'reliés'}`
-  if (!floors) return hasPrice ? `Même prix pour les ${linked}.` : `${linked}.`
-  return `${linked}, ${twoFloors(floors)}${hasPrice ? ' : même prix' : ''}.`
+  return `Même prix pour les ${plural(others + 1, name.toLowerCase(), many.toLowerCase())} ${FEMININE_ROOMS.includes(room) ? 'reliées' : 'reliés'}.`
+}
+/** Beside the name of a room where clients come. */
+export const openTag = (room: RoomType, isOpen: boolean) => `${isOpen ? 'Ouvert' : 'Fermé'}${FEMININE_ROOMS.includes(room) ? 'e' : ''}`
+/** « Ouvert de 8 h à 10 h, de 12 h à 14 h et de 15 h à 18 h. » */
+export function openingsText(room: RoomType, openings: readonly (readonly [number, number])[]): string {
+  const periods = openings.map(([from, to]) => `de ${formatHour(from)} à ${formatHour(to)}`)
+  return `${openTag(room, true)} ${[periods.slice(0, -1).join(', '), periods.at(-1)].filter(Boolean).join(' et ')}.`
 }
 /** Small breakdowns: the room stays open. */
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
@@ -408,11 +412,6 @@ export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : 
 export const theFloor = (floor: number) => (floor > 0 ? `l’étage ${floor}` : `le ${floorName(floor).toLowerCase()}`)
 export const atFloor = (floor: number) => (floor > 0 ? `à l’étage ${floor}` : `au ${floorName(floor).toLowerCase()}`)
 export const ofFloor = (floor: number) => (floor > 0 ? `de l’étage ${floor}` : `du ${floorName(floor).toLowerCase()}`)
-/** « étages 3 et 4 », « sous-sols 1 et 2 », « rez-de-chaussée et étage 1 ». */
-function twoFloors([lower, upper]: [number, number]): string {
-  if (lower > 0) return `étages ${lower} et ${upper}`
-  return upper < 0 ? `sous-sols ${-upper} et ${-lower}` : `${floorName(lower)} et ${floorName(upper)}`.toLowerCase()
-}
 /** « 5 h 30 », from 5.5. */
 export function formatHour(hour: number): string {
   const minutes = Math.round((hour % 1) * 60)

@@ -222,7 +222,7 @@ describe('in the game', () => {
     const simulation = newTower([cafe(0), cafe(1), cafe(0, 1), cafe(1, 1)])
     expect(simulation.apply({ type: 'setPrice', room: 4, price: 'high' })).toBeUndefined()
     expect(simulation.world.building.rooms.slice(1).map(({ price }) => price)).toEqual(['high', 'high', 'high', 'high'])
-    expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject({ linkedRooms: 3, linkedFloors: [0, 1] })
+    expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject({ linkedRooms: 3 })
     expect(buildingView(simulation).rooms.slice(1).map(({ isOpenLeft }) => isOpenLeft)).toEqual([false, false, true, true])
   })
 

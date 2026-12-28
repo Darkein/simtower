@@ -245,3 +245,4 @@
 | Équilibre | Blocs de 6 locaux gardés | 27 parties appliquées et 27 parties fondées sur les escaliers intérieurs : fin aux jours 151,4 et 151,7 en moyenne |
 | Pose | Un local pointé à une case d'une place qui le relie s'y range | L'alignement exact était difficile à viser. À la souris, on ne peut plus laisser une seule case vide à côté d'un local identique |
 | Prix | Second appui seulement si des pièces ne seraient plus desservies | Une confirmation à chaque prix gênerait |
+| Fiche d'un local | Plus de message sur l'équipe attendue ni sur les locaux reliés dans la fiche courte. À la place, « Ouvert » ou « Fermé » à côté du nom, et les heures d'ouverture dans la description | Demande du joueur : ces messages n'apportaient rien |

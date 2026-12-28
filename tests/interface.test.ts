@@ -1,10 +1,11 @@
 import { createSSRApp, defineComponent, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { describe, expect, it } from 'vitest'
-import { ROOMS } from '../src/data/catalog.ts'
+import { ROOMS, type RoomType } from '../src/data/catalog.ts'
 import { MORALE, PAYS, PAY_LEVELS, TRADES, wageOf } from '../src/data/staff.ts'
 import { formatMoney } from '../src/data/texts.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
+import { at } from '../src/sim/time.ts'
 import type { Game } from '../src/game.ts'
 import type { ViewApi } from '../src/render/viewApi.ts'
 import CrewBlock from '../src/ui/content/CrewBlock.vue'
@@ -19,7 +20,7 @@ import { spotForNew } from '../src/ui/guide/spots.ts'
 import { useRequests } from '../src/ui/requests.ts'
 import { useRoom } from '../src/ui/rooms.ts'
 import { describeConflict } from '../src/ui/staff.ts'
-import type { BuildingView, CrewView, GameStatus, RequestView, RoomDetail, ShaftDetail, TradeView } from '../src/worker/protocol.ts'
+import { RoomFlag, type BuildingView, type CrewView, type GameStatus, type RequestView, type RoomDetail, type ShaftDetail, type TradeView } from '../src/worker/protocol.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { ANGRY_STAFF, CONFLICTS, INCIDENTS, LONG_SHAFT, ROOM, STAFF, WISHES } from '../tools/e2e/textValues.ts'
 
@@ -83,15 +84,14 @@ describe('a new team on its way', () => {
   const calmHall: RoomDetail = { ...HALL, crew: awaited, reception: { ...HALL.reception!, waitMinutes: 0, receivedToday: 0 } }
   const cafe: RoomDetail = { ...ROOM, type: 'cafe', seats: 18, usualSeats: 18, crew: { ...awaited, job: 'server', limits: undefined } }
 
-  it('promises no delay: at night, nobody comes before the morning', async () => {
-    expect(await render(RoomProblems, { detail: calmHall })).toContain('L’équipe arrive à ses heures de service.')
-    expect(await render(RoomProblems, { detail: cafe })).toContain('L’équipe arrive à ses heures de service, et la pièce ouvrira.')
+  it('is no news: its hours are in the details', async () => {
+    for (const detail of [calmHall, cafe]) expect(await render(RoomProblems, { detail })).not.toContain('note-staff')
+    expect(await render(CrewBlock, { detail: cafe })).toContain('7\u00a0h à 15\u00a0h')
   })
 
-  it('is not promised during a strike, nor where nobody can go', async () => {
+  it('unlike a strike', async () => {
     const onStrike = { ...cafe, crew: { ...cafe.crew!, isOnStrike: true } }
-    expect(await render(RoomProblems, { detail: onStrike })).toContain('Fermé\u00a0: les serveurs sont en grève.')
-    expect(await render(RoomProblems, { detail: { ...cafe, isReachable: false } })).not.toContain('L’équipe arrive')
+    expect(await render(RoomProblems, { detail: onStrike })).toContain('Les serveurs sont en grève.')
   })
 
   it('leaves the player nothing to do, unlike a queue', async () => {
@@ -116,10 +116,10 @@ describe('a new team on its way', () => {
 it('a short sheet only offers a contractor beside the breakdown', async () => {
   const contractor = { price: 1100, recentCalls: 0 }
   const cafe: RoomDetail = { ...ROOM, type: 'cafe', breakdown: { kind: 'tap', repair: 'nobody', contractor } }
-  const awaited: CrewView = { ...RECEPTIONISTS, job: 'server', limits: undefined, isAwaited: true }
+  const onStrike: CrewView = { ...RECEPTIONISTS, job: 'server', limits: undefined, isOnStrike: true }
   expect(await render(RoomProblems, { detail: cafe, isShort: true })).toContain('Prestataire')
-  expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited }, isShort: true })).not.toContain('Prestataire')
-  expect(await render(RoomProblems, { detail: { ...cafe, crew: awaited } })).toContain('Prestataire')
+  expect(await render(RoomProblems, { detail: { ...cafe, crew: onStrike }, isShort: true })).not.toContain('Prestataire')
+  expect(await render(RoomProblems, { detail: { ...cafe, crew: onStrike } })).toContain('Prestataire')
 })
 
 it('a team cannot get smaller while the pay of its trade is locked', async () => {
@@ -134,23 +134,42 @@ it('a team cannot get smaller while the pay of its trade is locked', async () =>
 it('the price says that it is the one of the linked rooms', async () => {
   const cafe: RoomDetail = { ...ROOM, type: 'cafe', linkedRooms: 2 }
   expect(await render(PriceChoice, { detail: cafe })).toContain('Même prix pour les 3\u00a0cafés reliés.')
-  expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'also in the short sheet of a phone').toContain('Même prix')
+  expect(await render(PriceChoice, { detail: cafe, isShort: true }), 'only in the details').not.toContain('Même prix')
   expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 0 } })).not.toContain('Même prix')
-  expect(await render(PriceChoice, { detail: { ...cafe, linkedRooms: 5, linkedFloors: [3, 4] } })).toContain('6\u00a0cafés reliés, étages\u00a03 et 4\u00a0: même prix.')
 })
 
-it('a room without a price says that it is linked in its description, the others never', async () => {
-  const aboutOf = (detail: RoomDetail) => render({
-    setup() {
-      const { about } = useRoom(() => detail)
-      return () => about.value
-    },
-  }, {})
-  const garden: RoomDetail = { ...ROOM, type: 'garden', linkedRooms: 1, linkedFloors: [2, 3] }
-  expect(await aboutOf(garden)).toMatch(/artistes\. 2\u00a0jardins intérieurs reliés, étages 2 et 3\.$/)
-  expect(await aboutOf({ ...garden, linkedRooms: 0, linkedFloors: undefined })).not.toContain('relié')
-  expect(await aboutOf({ ...garden, type: 'cafe' })).not.toContain('relié')
-  expect(await aboutOf(HALL)).not.toContain('relié')
+describe('where clients come', () => {
+  const sheetOf = async (detail: RoomDetail, status: Partial<GameStatus>) => {
+    let sheet: { tag?: string; about: string } | undefined
+    await render({
+      setup() {
+        const { tag, about } = useRoom(() => detail)
+        sheet = { tag: tag.value?.text, about: about.value }
+        return () => ''
+      },
+    }, {}, status)
+    return sheet!
+  }
+  const cafe: RoomDetail = { ...ROOM, type: 'cafe' }
+  const looks = (flags: number) => Uint16Array.from({ length: ROOM.id + 1 }, () => flags)
+  const tagAt = async (hour: number, detail = cafe, flags = 0) => (await sheetOf(detail, { tick: at(hour), roomLooks: looks(flags) })).tag
+
+  it('the sheet says whether the room is open now', async () => {
+    expect([await tagAt(7), await tagAt(8), await tagAt(11), await tagAt(13), await tagAt(18)]).toEqual(['Fermé', 'Ouvert', 'Fermé', 'Ouvert', 'Fermé'])
+    expect(await tagAt(13, cafe, RoomFlag.Closed), 'nobody to serve').toBe('Fermé')
+    expect(await tagAt(13, { ...cafe, isReachable: false })).toBe('Fermé')
+    expect(await tagAt(12, { ...cafe, type: 'shop' })).toBe('Ouverte')
+    expect(await tagAt(12, ROOM), 'an office has no doors to open').toBeUndefined()
+    expect(await tagAt(12, HALL)).toBeUndefined()
+  })
+
+  it('and its hours in the description', async () => {
+    const aboutOf = async (type: RoomType) => (await sheetOf({ ...ROOM, type }, { roomLooks: looks(0) })).about.replaceAll('\u00a0', ' ')
+    expect(await aboutOf('cafe')).toMatch(/ Ouvert de 8 h à 10 h, de 12 h à 14 h et de 15 h à 18 h\.$/)
+    expect(await aboutOf('library')).toMatch(/ Ouverte de 9 h à 12 h et de 13 h à 18 h\.$/)
+    expect(await aboutOf('skyBar')).toMatch(/ Ouvert de 17 h à 22 h\.$/)
+    expect(await aboutOf('office')).not.toContain('Ouvert')
+  })
 })
 
 it('the last working car cannot be sold', async () => {

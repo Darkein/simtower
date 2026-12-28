@@ -292,7 +292,7 @@ async function visitSheets({ page, isPhone, settle, show, press, fake, clear, se
   await press('demolish-selected')
   await show('room-demolish')
   const giveTowerBack = await leaveOneWayUp(page, ROOM.id)
-  await showSheet('room-linked', 'room', ROOM.id, { ...RICH, detail: { ...ROOM, linkedRooms: 5, linkedFloors: [0, 1] } })
+  await showSheet('room-linked', 'room', ROOM.id, { ...RICH, detail: { ...ROOM, linkedRooms: 5 } })
   await press('choose-high')
   await show('room-price-doubt')
   await press('demolish-selected')

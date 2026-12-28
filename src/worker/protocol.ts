@@ -184,8 +184,6 @@ export interface RoomDetail {
   price: Price
   /** How many others are linked to it, on one or two floors. 0 when alone. */
   linkedRooms: number
-  /** The two floors that they link, from the lower one. */
-  linkedFloors?: [number, number]
   isReachable: boolean
   closedMinutes: number
   occupants: number

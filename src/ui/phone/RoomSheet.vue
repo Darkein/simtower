@@ -23,7 +23,7 @@ import SheetHead from './SheetHead.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
-const { spec, name, about, subtitle, floorNumber, incident, hasProblem, notes, hasNothingToDo, contractor, project, refund } = useRoom(() => detail)
+const { spec, name, tag, about, subtitle, floorNumber, incident, hasProblem, notes, hasNothingToDo, contractor, project, refund } = useRoom(() => detail)
 const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
@@ -41,7 +41,7 @@ function showNoise(): void {
 
 <template>
   <BottomSheet v-model:unfolded="isUnfolded" :label="`${name}, ${floorName(detail.floor).toLowerCase()}`" @close="game.select(undefined)">
-    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
+    <template #head><SheetHead v-model:unfolded="isUnfolded" :title="name" :tag="tag" :subtitle="subtitle" :floor="floorNumber" can-fold /></template>
     <div class="stack">
       <template v-if="isUnfolded">
         <p class="second"><FineText :text="about" /></p>

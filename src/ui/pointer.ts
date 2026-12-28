@@ -98,7 +98,7 @@ export class PointerControls {
     })
     canvas.addEventListener('contextmenu', (event) => event.preventDefault())
     // The click that follows a tap would press the arrow, or the sheet, that has just come under the finger.
-    canvas.addEventListener('touchend', (event) => event.preventDefault())
+    canvas.addEventListener('touchend', (event) => event.cancelable && event.preventDefault())
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
     // Safari zooms the page with two fingers in spite of touch-action.
     document.addEventListener('gesturestart', (event) => event.preventDefault())

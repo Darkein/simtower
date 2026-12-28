@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from 'vitest'
 import type { Price } from '../src/data/balance.ts'
 import { MAX_LINKED_ROOMS, ROOMS, type RoomType } from '../src/data/catalog.ts'
-import { linkText, linkedRoomsText } from '../src/data/texts.ts'
+import { linkText, linkedPriceText } from '../src/data/texts.ts'
 import type { Room } from '../src/sim/building.ts'
 import { adoptPrice, blocksOf } from '../src/sim/links.ts'
 import { Rng } from '../src/sim/rng.ts'
@@ -163,19 +163,8 @@ describe('in the game', () => {
 })
 
 test('the price of a group is told in French', () => {
-  expect(linkedRoomsText('cafe', 2)).toBe('Même prix pour les 3\u00a0cafés reliés.')
-  expect(linkedRoomsText('shop', 1)).toBe('Même prix pour les 2\u00a0boutiques reliées.')
-})
-
-test('two linked floors are named, whatever they are', () => {
-  expect(linkedRoomsText('cafe', 5, [3, 4])).toBe('6\u00a0cafés reliés, étages 3 et 4 : même prix.')
-  expect(linkedRoomsText('library', 1, [0, 1])).toBe('2\u00a0médiathèques reliées, rez-de-chaussée et étage 1 : même prix.')
-  expect(linkedRoomsText('gallery', 1, [-1, 0])).toBe('2\u00a0galeries reliées, sous-sol 1 et rez-de-chaussée : même prix.')
-})
-
-test('rooms without a price are linked without one', () => {
-  expect(linkedRoomsText('parking', 3, [-2, -1])).toBe('4\u00a0parkings reliés, sous-sols 1 et 2.')
-  expect(linkedRoomsText('breakRoom', 1)).toBe('2\u00a0salles de repos reliées.')
+  expect(linkedPriceText('cafe', 2)).toBe('Même prix pour les 3\u00a0cafés reliés.')
+  expect(linkedPriceText('shop', 1)).toBe('Même prix pour les 2\u00a0boutiques reliées.')
 })
 
 test('the preview says where the neighbour is, and only a price that is not the usual one', () => {
