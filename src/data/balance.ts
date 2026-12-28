@@ -22,6 +22,7 @@ export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly nu
   office: { executive: [36, 120, 300, 620, 1050] },
   headquarters: { executive: [0, 0, 0, 340, 720] },
   apartment: { retiree: [20, 60, 130, 260, 450], student: [14, 45, 100, 200, 350], family: [14, 45, 100, 200, 350] },
+  duplex: { family: [0, 0, 6, 16, 32], retiree: [0, 0, 4, 12, 24] },
   studio: { artist: [10, 40, 110, 220, 380] },
   hotelRoom: { tourist: [28, 100, 230, 380, 610] },
   suite: { tourist: [0, 0, 60, 120, 200] },
@@ -31,6 +32,10 @@ export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly nu
     executive: [40, 110, 220, 400, 650], tourist: [50, 110, 230, 400, 650], retiree: [30, 60, 110, 200, 330],
     student: [20, 50, 110, 200, 330], family: [10, 30, 60, 110, 180], artist: [10, 40, 90, 160, 260],
   },
+  bakery: {
+    executive: [25, 60, 120, 220, 350], tourist: [15, 40, 90, 160, 260], retiree: [40, 85, 150, 270, 430],
+    student: [20, 45, 90, 160, 260], family: [45, 95, 180, 320, 500], artist: [10, 30, 60, 110, 180],
+  },
   restaurant: {
     executive: [0, 90, 200, 350, 550], tourist: [0, 130, 280, 480, 780], retiree: [0, 50, 100, 180, 300], family: [0, 40, 90, 160, 260],
   },
@@ -38,6 +43,7 @@ export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly nu
     executive: [20, 50, 110, 200, 330], tourist: [60, 140, 300, 500, 800], retiree: [30, 70, 130, 230, 380],
     student: [10, 30, 60, 100, 160], family: [30, 80, 170, 300, 480],
   },
+  clinic: { retiree: [0, 45, 90, 160, 250], family: [0, 35, 70, 125, 200] },
   coworking: { executive: [0, 200, 400, 650, 1000], student: [0, 60, 140, 240, 380] },
   conference: { executive: [0, 0, 300, 600, 1000] },
   spa: { tourist: [0, 80, 180, 300, 480], retiree: [0, 50, 110, 190, 300] },

@@ -64,7 +64,7 @@ describe('furniture', () => {
 
 describe('walls between rooms', () => {
   const wallsOf = (...built: [type: RoomType, x: number, level: number, isOpenLeft?: boolean][]) =>
-    placeRooms({ ...view, rooms: built.map(([type, x, level, isOpenLeft = false], id) => ({ id, type, x, level, price: 'normal', isOpenLeft })) }, atlas, []).map(({ hasPartition }) => hasPartition)
+    placeRooms({ ...view, rooms: built.map(([type, x, level, isOpenLeft = false], id) => ({ id, type, x, level, price: 'normal', isOpenLeft })) }, atlas, []).map(({ partitions }) => partitions.length > 0)
 
   it('stand where two rooms touch, unless they are linked', () => {
     expect(wallsOf(['cafe', 20, 80], ['cafe', 24, 80, true], ['office', 28, 80])).toEqual([false, false, true])
@@ -75,7 +75,7 @@ describe('walls between rooms', () => {
   it('stand around a block of two floors, never inside', () => {
     const cafes = [1, 2].flatMap((floor) => [0, 1, 2, 3].map((column) => room('cafe', 80 + column * ROOMS.cafe.width, floor)))
     const built = placeRooms(buildingView(newTower([...cafes, room('office', 80 + 4 * ROOMS.cafe.width, 1)])), atlas, []).filter(({ type }) => type !== 'hall')
-    expect(built.map(({ hasPartition }) => hasPartition)).toEqual([...[1, 2].flatMap(() => [false, false, false, true]), true])
+    expect(built.map(({ partitions }) => partitions.length > 0)).toEqual([...[1, 2].flatMap(() => [false, false, false, true]), true])
   })
 
   it('are not made by a room at the other end of the floor below', () => {

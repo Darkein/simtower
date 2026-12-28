@@ -1,7 +1,7 @@
 import { CLEANING_MINUTES, DIRTY_FROM, HOME_CLEANING_HOURS, HOTEL_CLEANING_FROM, ROOMS_PER_CART } from '../data/balance.ts'
 import { roomSpec } from '../data/catalog.ts'
 import { FIGURE_BONUS } from '../data/figures.ts'
-import type { Room } from './building.ts'
+import { isOnLevel, type Room } from './building.ts'
 import { Role, UNITS_PER_CELL } from './people.ts'
 import { tasksOf } from './tasks.ts'
 import { at, timeOfDay } from './time.ts'
@@ -16,8 +16,8 @@ const QUIET_SHARE = 4
 const isBetween = (time: number, { from, to }: { from: number; to: number }) => time >= at(from) && time < at(to)
 
 /** Without power, a floor is closed and empty: a good time to clean it. A kitchen closed by an inspection waits for just that. */
-const mayEnterClosed = ({ requests }: World, { id, level }: Room) =>
-  requests.some((request) => (request.template === 'powerCut' && request.level === level) || (request.template === 'inspection' && request.room === id))
+const mayEnterClosed = ({ requests }: World, room: Room) =>
+  requests.some((request) => (request.template === 'powerCut' && isOnLevel(room, request.level)) || (request.template === 'inspection' && request.room === room.id))
 
 const isOffLimits = (world: World, room: Room) => room.isDemolished || (room.closedUntil > world.tick && !mayEnterClosed(world, room))
 

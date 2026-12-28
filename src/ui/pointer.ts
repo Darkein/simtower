@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
-import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, HALL_FLOOR_RULE, floorName, formatMoney, shaftLimitRule } from '../data/texts.ts'
+import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, GROUND_RULE, HALL_FLOOR_RULE, floorName, formatMoney, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
@@ -702,7 +702,7 @@ const hallFloorBelow = (floor: number) => Math.max(0, Math.floor(floor / HALL_LE
 function followsFloorRule(command: BuildCommand): boolean {
   if (command.type !== 'buildRoom') return true
   const { floors } = roomSpec(command.room)
-  return { any: true, above: command.floor > 0, basement: command.floor < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
+  return { any: true, ground: command.floor >= 0, above: command.floor > 0, basement: command.floor < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
 }
 
 function sentence(command: BuildCommand, cost: number, error: CommandError | undefined): string {
@@ -713,5 +713,5 @@ function sentence(command: BuildCommand, cost: number, error: CommandError | und
 function explain(error: CommandError, command: BuildCommand): string {
   if (error === 'invalid-shaft' && command.type === 'buildShaft') return shaftLimitRule(command.kind)
   if (error !== 'invalid-floor' || command.type !== 'buildRoom') return ERROR_TEXTS[error]
-  return { hall: HALL_FLOOR_RULE, basement: BASEMENT_RULE, above: ABOVE_RULE, any: ERROR_TEXTS[error] }[roomSpec(command.room as RoomType).floors]
+  return { hall: HALL_FLOOR_RULE, basement: BASEMENT_RULE, above: ABOVE_RULE, ground: GROUND_RULE, any: ERROR_TEXTS[error] }[roomSpec(command.room as RoomType).floors]
 }

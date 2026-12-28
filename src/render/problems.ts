@@ -1,5 +1,6 @@
 import { IMPATIENT_AFTER_TICKS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import type { ConflictTemplate, IncidentTemplate } from '../data/requests.ts'
+import { isOnLevel } from '../sim/building.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { MAX_CARS_PER_SHAFT, RoomFlag, UNHAPPY_UNDER, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
@@ -96,13 +97,13 @@ export function findProblems(situation: Situation): TowerProblem[] {
 /** A power cut closes a floor, a noisy neighbour makes the quiet rooms of a floor unhappy, the others hit one room. */
 function roomsHit({ template, room, level }: Request, rooms: readonly PlacedRoom[], { roomLooks, roomMoods }: GameStatus): PlacedRoom[] {
   const first = rooms.filter(({ id }) => id === room)
-  if (template === 'powerCut') return [...first, ...rooms.filter((other) => other.level === level && other.id !== room && (roomLooks[other.id] & (RoomFlag.Closed | RoomFlag.Understaffed)) === RoomFlag.Closed)]
+  if (template === 'powerCut') return [...first, ...rooms.filter((other) => isOnLevel(other, level) && other.id !== room && (roomLooks[other.id] & (RoomFlag.Closed | RoomFlag.Understaffed)) === RoomFlag.Closed)]
   if (template !== 'noiseComplaint') return first
   const isDisturbed = ({ id, type }: PlacedRoom) => {
     const { use, noise } = roomSpec(type)
     return noise === 'low' && (use === 'rental' || use === 'hotel') && roomMoods[id] < UNHAPPY_UNDER
   }
-  return [...first, ...rooms.filter((other) => other.level === level && other.id !== room && isDisturbed(other))]
+  return [...first, ...rooms.filter((other) => isOnLevel(other, level) && other.id !== room && isDisturbed(other))]
 }
 
 function brokenCar({ status, view, snapshot }: Situation, { shaft: id }: Request, topLevel: number): TowerProblem | undefined {

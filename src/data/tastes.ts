@@ -3,7 +3,7 @@ import type { Public, RoomType } from './catalog.ts'
 
 /** Things that people like to have in the tower: rooms that offer them, and how many floors away they still count. */
 export const AMENITIES = {
-  cafe: { rooms: ['cafe'], floors: 10 },
+  cafe: { rooms: ['cafe', 'bakery'], floors: 10 },
   restaurant: { rooms: ['restaurant'], floors: REACHABLE_FLOORS },
   garden: { rooms: ['garden'], floors: REACHABLE_FLOORS },
   shop: { rooms: ['shop'], floors: REACHABLE_FLOORS },

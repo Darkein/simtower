@@ -9,7 +9,7 @@ import {
   type ConflictTemplate, type DemandTemplate, type DesireTemplate, type Goal, type IncidentTemplate, type OpportunityTemplate, type StoryTemplate,
 } from '../data/requests.ts'
 import { RECEPTION, type Trade } from '../data/staff.ts'
-import type { Room } from './building.ts'
+import { isOnLevel, type Room } from './building.ts'
 import type { Target } from './commands.ts'
 import { isAttended } from './demand.ts'
 import { earn } from './economy.ts'
@@ -271,7 +271,7 @@ export function openTrouble(world: World, traffic: Traffic, template: 'brokenCar
 
 /** Does this incident close this room? */
 function isClosedBy({ template, room: id, level }: Request, room: Room): boolean {
-  if (template === 'powerCut') return room.level === level && roomSpec(room.type).income > 0
+  if (template === 'powerCut') return isOnLevel(room, level) && roomSpec(room.type).income > 0
   return (template === 'waterLeak' || template === 'inspection' || template === 'lateDelivery') && room.id === id
 }
 

@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { MOOD, ratingFrom } from '../data/balance.ts'
 import { ROOMS, type RoomType } from '../data/catalog.ts'
 import { FIGURES, STORY_STEPS, type FigureName } from '../data/figures.ts'
-import { GOALS, type Goal } from '../data/requests.ts'
+import { GOALS, roomsMeeting, type Goal } from '../data/requests.ts'
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, type Job } from '../data/staff.ts'
 import {
@@ -223,7 +223,7 @@ export function quoteOf({ cause, variant, minutes, rating, regret }: Pick<Review
 function suits(goal: Goal, room: RoomType | undefined, floor: number, request: Request, basements: number): boolean {
   switch (goal.kind) {
     case 'near':
-      return goal.wanted === room && Math.abs(floor + basements - request.level) <= request.amount
+      return room !== undefined && roomsMeeting(goal.wanted).includes(room) && Math.abs(floor + basements - request.level) <= request.amount
     case 'floor':
       return goal.room === room && floor >= request.amount
     case 'more':

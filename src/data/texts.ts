@@ -28,14 +28,17 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   office: { name: 'Bureau', plural: 'Bureaux', about: '6 cadres. Ils détestent l’attente et le bruit.' },
   apartment: { name: 'Appartement', plural: 'Appartements', about: '3 habitants : retraités, étudiants ou famille, selon la demande.' },
   headquarters: { name: 'Siège d’entreprise', plural: 'Sièges d’entreprise', about: '40 cadres au même étage. Prévois les ascenseurs.' },
+  duplex: { name: 'Duplex', plural: 'Duplex', about: '5 habitants sur deux étages : une famille ou des retraités. On y entre par l’étage du bas.' },
   studio: { name: 'Atelier d’artiste', plural: 'Ateliers d’artistes', about: '2 artistes. Ils font un peu de bruit et fuient les loyers élevés.' },
   hotelRoom: { name: 'Chambre d’hôtel', plural: 'Chambres d’hôtel', about: '2 touristes par nuit. Ils aiment les étages 10 et plus.' },
   suite: { name: 'Suite', plural: 'Suites', about: '2 touristes fortunés par nuit. Compte dans la note de l’hôtel.' },
   familyRoom: { name: 'Chambre familiale', plural: 'Chambres familiales', about: '4 personnes, surtout le week-end. Les familles veulent du calme, un jardin, une boutique et un parking.' },
   hostel: { name: 'Auberge de jeunesse', plural: 'Auberges de jeunesse', about: '10 étudiants, qui arrivent en groupe : garde un réceptionniste le soir. Bruyante, longue à nettoyer.' },
   cafe: { name: 'Café', plural: 'Cafés', about: 'Repas rapides. Plaît aux cadres, étudiants et artistes à 10 étages au plus.' },
+  bakery: { name: 'Boulangerie', plural: 'Boulangeries', about: 'Ouvre avant tout le monde. Vaut un café pour qui en cherche un. Plaît aux familles et aux retraités.' },
   restaurant: { name: 'Restaurant', plural: 'Restaurants', about: 'Très bruyant, mais les touristes en raffolent.' },
   shop: { name: 'Boutique', plural: 'Boutiques', about: 'Attire surtout touristes et familles.' },
+  clinic: { name: 'Cabinet médical', plural: 'Cabinets médicaux', about: 'Soigne les retraités et les familles. Un voisin bruyant le gêne.' },
   coworking: { name: 'Coworking', plural: 'Coworkings', about: 'De longues visites de cadres et d’étudiants.' },
   spa: { name: 'Spa', plural: 'Spas', about: 'Peu de clients, mais très rentables.' },
   gallery: { name: 'Galerie', plural: 'Galeries', about: 'Beaucoup de visiteurs, tarif modeste. Plaît aux artistes.' },
@@ -100,7 +103,7 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
-const FEMININE_ROOMS: RoomType[] = ['shop', 'gallery', 'library', 'theater', 'breakRoom']
+const FEMININE_ROOMS: RoomType[] = ['shop', 'bakery', 'gallery', 'library', 'theater', 'breakRoom']
 const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
 /** « Relié au café du dessous, prix élevé », before the room is built. */
 export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
@@ -131,7 +134,7 @@ export const LINK_RULES = {
   service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
 }
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
-export const workerName = (job: Job, room: RoomType) => (room === 'shop' ? 'vendeur' : WORKER_NAMES[job])
+export const workerName = (job: Job, room: RoomType) => (room === 'shop' || room === 'bakery' ? 'vendeur' : room === 'clinic' ? 'soignant' : WORKER_NAMES[job])
 /** What they have done in a day, for those who are counted. */
 export const WORK_NAMES: Partial<Record<Job, [string, string]>> = {
   cleaner: ['pièce faite', 'pièces faites'], technician: ['intervention', 'interventions'],
@@ -289,6 +292,7 @@ export const ERROR_TEXTS: Record<CommandError, string> = {
 export const HALL_FLOOR_RULE = 'Un hall se place aux étages 0, 15, 30, 45…'
 export const BASEMENT_RULE = 'En sous-sol seulement.'
 export const ABOVE_RULE = 'Au-dessus du rez-de-chaussée seulement.'
+export const GROUND_RULE = 'Jamais en sous-sol.'
 
 export const CAUSE_NAMES: Record<MoodCause, string> = {
   wait: 'Attente à l’ascenseur', walk: 'Trop de marche', dirt: 'Saleté', noise: 'Bruit', highPrice: 'Prix élevé', lowPrice: 'Petit prix',

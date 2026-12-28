@@ -7,7 +7,7 @@ import {
   BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, UNREACHABLE_TEXTS, WORK_NAMES, floorName, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
-import { heightOf } from '../sim/building.ts'
+import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
 import { isOpenHour } from '../sim/shifts.ts'
 import type { Request } from '../sim/requestTypes.ts'
@@ -82,7 +82,7 @@ export function useRoom(detail: () => RoomDetail) {
 
   const incident = computed(() => {
     const request = status.value.requests.find(({ kind, room, level: where, template }) =>
-      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (where === level.value && FLOOR_INCIDENTS.includes(template))))
+      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (isOnLevel({ type: detail().type, level: level.value }, where) && FLOOR_INCIDENTS.includes(template))))
     const card = request && cards.value.find(({ id }) => id === request.id)
     if (!card || request.room !== detail().id || FLOOR_INCIDENTS.includes(request.template)) return card && { ...card, sentence: card.body }
     const { title } = REQUEST_TEXTS[request.template]

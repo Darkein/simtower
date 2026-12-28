@@ -1,6 +1,6 @@
 import { DIRTY_FROM, STAR_RULES } from '../data/balance.ts'
 import { roomSpec, type RoomType } from '../data/catalog.ts'
-import type { Goal } from '../data/requests.ts'
+import { roomsMeeting, type Goal } from '../data/requests.ts'
 import type { Room } from './building.ts'
 import { isUnlocked, reachableRooms, tenantsOf } from './progress.ts'
 import type { Request } from './requestTypes.ts'
@@ -31,7 +31,7 @@ export const pickOne = <Item>(world: World, items: readonly Item[]): Item | unde
 const inhabited = (world: World, type: RoomType) =>
   reachableRooms(world, type).filter((room) => room.occupants > 0 || roomSpec(type).use !== 'rental')
 const hasNear = (world: World, type: RoomType, level: number, floors: number) =>
-  reachableRooms(world, type).some((room) => Math.abs(room.level - level) <= floors)
+  roomsMeeting(type).some((other) => reachableRooms(world, other).some((room) => Math.abs(room.level - level) <= floors))
 const locationOf = (room: Room): Details => ({ room: room.id, level: room.level })
 const hasDirtyRoom = (world: World) => world.building.rooms.some((room) => !room.isDemolished && room.isReachable && room.dirt >= DIRTY_FROM)
 

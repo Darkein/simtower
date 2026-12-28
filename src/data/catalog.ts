@@ -6,7 +6,8 @@ export type Public = (typeof PUBLICS)[number]
 export type Noise = 'low' | 'medium' | 'high'
 /** rental: tenants pay every day; hotel: guests pay per night; client: visitors pay per visit; project: ends the game. */
 export type RoomUse = 'hall' | 'rental' | 'hotel' | 'client' | 'service' | 'project'
-export type FloorRule = 'any' | 'above' | 'basement' | 'hall'
+/** `ground`: from the ground floor up. `above`: from the first floor. */
+export type FloorRule = 'any' | 'ground' | 'above' | 'basement' | 'hall'
 
 export interface RoomSpec {
   width: number
@@ -51,6 +52,8 @@ export const ROOMS = {
   office: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 24_000, upkeep: 300, star: 1, capacity: 6, income: 1_900 },
   apartment: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 22_000, upkeep: 200, star: 1, capacity: 3, income: 1_650 },
   headquarters: { use: 'rental', floors: 'above', noise: 'low', width: 12, cost: 160_000, upkeep: 2_000, star: 4, capacity: 40, income: 15_500, policy: 'businessDistrict' },
+  /** Entered by its lower floor. */
+  duplex: { use: 'rental', floors: 'ground', noise: 'low', width: 4, height: 2, cost: 52_000, upkeep: 450, star: 3, capacity: 5, income: 3_600 },
   studio: { use: 'rental', floors: 'above', noise: 'medium', width: 4, cost: 19_000, upkeep: 150, star: 1, capacity: 2, income: 1_450 },
   hotelRoom: { use: 'hotel', floors: 'above', noise: 'low', width: 3, cost: 18_000, upkeep: 350, star: 1, capacity: 2, income: 800 },
   suite: { use: 'hotel', floors: 'above', noise: 'low', width: 5, cost: 42_000, upkeep: 600, star: 3, capacity: 2, income: 1_850, policy: 'grandStanding' },
@@ -60,6 +63,10 @@ export const ROOMS = {
     use: 'client', floors: 'any', noise: 'medium', width: 4, cost: 28_000, upkeep: 500, star: 1, capacity: 80, seats: 18, income: 30,
     isFood: true, openings: [[8, 10], [12, 14], [15, 18]], stayMinutes: [15, 35],
   },
+  bakery: {
+    use: 'client', floors: 'any', noise: 'medium', width: 4, cost: 26_000, upkeep: 450, star: 1, capacity: 110, seats: 16, income: 22,
+    isFood: true, openings: [[7, 10], [11, 14], [16, 19]], stayMinutes: [5, 20],
+  },
   restaurant: {
     use: 'client', floors: 'any', noise: 'high', width: 8, cost: 70_000, upkeep: 1_200, star: 2, capacity: 80, seats: 48, income: 70,
     isFood: true, openings: [[12, 14], [19, 21]], stayMinutes: [45, 80],
@@ -67,6 +74,11 @@ export const ROOMS = {
   shop: {
     use: 'client', floors: 'any', noise: 'medium', width: 6, cost: 48_000, upkeep: 850, star: 1, capacity: 90, seats: 20, income: 45,
     openings: [[10, 13], [14, 19]], stayMinutes: [15, 40],
+  },
+  /** Suffers from a noisy neighbour. */
+  clinic: {
+    use: 'client', floors: 'any', noise: 'low', width: 5, cost: 45_000, upkeep: 800, star: 2, capacity: 50, seats: 12, income: 75,
+    openings: [[9, 12], [14, 18]], stayMinutes: [20, 45],
   },
   coworking: {
     use: 'client', floors: 'above', noise: 'low', width: 8, cost: 75_000, upkeep: 1_200, star: 2, capacity: 100, seats: 64, income: 60,
@@ -110,6 +122,7 @@ export const OCCUPANTS: Partial<Record<RoomType, readonly Public[]>> = {
   office: ['executive'],
   headquarters: ['executive'],
   apartment: ['retiree', 'student', 'family'],
+  duplex: ['family', 'retiree'],
   studio: ['artist'],
   hotelRoom: ['tourist'],
   suite: ['tourist'],
@@ -117,9 +130,12 @@ export const OCCUPANTS: Partial<Record<RoomType, readonly Public[]>> = {
   hostel: ['student'],
 }
 
+/** Where people live all year round. */
+export const HOMES: readonly RoomType[] = ['apartment', 'duplex', 'studio']
+
 /** Side by side at the same price, they have no wall between them. One right above another, they link their two floors. */
 export const LINKED_ROOMS: readonly RoomType[] = [
-  'cafe', 'restaurant', 'shop', 'office', 'gallery', 'spa', 'coworking', 'library', 'skyBar', 'garden', 'parking', 'janitor', 'technical', 'security', 'breakRoom',
+  'cafe', 'bakery', 'restaurant', 'shop', 'office', 'gallery', 'spa', 'coworking', 'library', 'skyBar', 'garden', 'parking', 'janitor', 'technical', 'security', 'breakRoom',
 ]
 /** On one floor. */
 export const MAX_LINKED_ROOMS = 3

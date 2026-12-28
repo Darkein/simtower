@@ -3,7 +3,7 @@ import { roomSpec, type Public, type RoomType } from '../data/catalog.ts'
 import {
   POLICIES, PROJECTS, PROJECT_DAYS, PROJECT_PEOPLE, VOCATIONS, type PolicyId, type Vocation,
 } from '../data/policies.ts'
-import type { Room } from './building.ts'
+import { levelsOf, type Room } from './building.ts'
 import { averageMorale } from './morale.ts'
 import { PersonState } from './people.ts'
 import type { World } from './world.ts'
@@ -93,7 +93,7 @@ export function starConditions(world: World): Condition[] {
     conditions.push(condition('maintenance', reachableRooms(world, 'technical').length * TECHNICAL_ROOM_CARS, Math.max(1, cars)))
   }
   if (rule.usedFloors) {
-    const levels = new Set(world.building.rooms.filter(isRoomUsed).map(({ level }) => level))
+    const levels = new Set(world.building.rooms.filter(isRoomUsed).flatMap(levelsOf))
     const floors = [...levels].filter((level) => level > world.building.groundLevel).length
     conditions.push(condition('floors', floors, rule.usedFloors))
   }
