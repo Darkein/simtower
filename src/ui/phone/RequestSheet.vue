@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { ROOMS } from '../../data/catalog.ts'
+import FoldedTicket from '../content/FoldedTicket.vue'
 import RequestTicket from '../content/RequestTicket.vue'
 import ReviewLine from '../content/ReviewLine.vue'
 import StaffPanel from '../content/StaffPanel.vue'
@@ -10,21 +11,19 @@ import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
 import StarIcon from '../parts/StarIcon.vue'
+import { useRequestList } from '../requestList.ts'
 import { useRequests, type RequestCard, type ReviewCard } from '../requests.ts'
 import BottomSheet from './BottomSheet.vue'
 import FoldButton from './FoldButton.vue'
-import FoldedTicket from './FoldedTicket.vue'
 
-/** Requests, reviews and staff. One ticket is open at a time, the first one to start with. */
+/** Requests, reviews and staff. */
 const { game, view, lookAt } = useUi()
-const { cards, reviews, answer, readNewRequests } = useRequests()
+const { cards, reviews, answer } = useRequests()
+const { opened, unfold } = useRequestList()
 const { canChoosePolicy, canTakeLoan, loanText, openPolicies, takeLoan } = useOffers()
 const isUnfolded = ref(false)
-const openedCard = ref<number>()
-const opened = computed(() => (cards.value.some(({ id }) => id === openedCard.value) ? openedCard.value : cards.value[0]?.id))
 const chosenReview = ref<string>()
 const areRequests = computed(() => game.ui.panel === 'requests')
-watch(areRequests, (areOpen) => areOpen && (openedCard.value = readNewRequests()), { immediate: true })
 
 const sheet = useTemplateRef('sheet')
 /** Each tab is read from its top. */
@@ -70,7 +69,7 @@ function showRoom({ room, key }: ReviewCard): void {
         <button v-if="canChoosePolicy" class="paper offer" data-test="open-policy" @click="openPolicies"><StarIcon />Choisir une politique<AppIcon name="right" :size="18" /></button>
         <template v-for="card in cards" :key="card.id">
           <RequestTicket v-if="card.id === opened" :card="card" @answer="(accept) => answer(card.id, accept)" @show="showPlace(card)" />
-          <FoldedTicket v-else :card="card" @click="openedCard = card.id" />
+          <FoldedTicket v-else :card="card" @click="unfold($event, card.id)" />
         </template>
         <p v-if="cards.length === 0" class="empty">Rien pour le moment.</p>
         <PastRequests />

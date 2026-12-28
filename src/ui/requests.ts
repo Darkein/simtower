@@ -29,9 +29,9 @@ const UNTIL_REPAIRED: Request['template'][] = ['brokenCar', 'waterLeak', 'powerC
 const CAUSE_KINDS: Partial<Record<MoodCause, ProblemKind>> = { wait: 'wait', noise: 'noise', dirt: 'dirt', trouble: 'breakdown', reception: 'wait', strike: 'staff' }
 const KIND_NAMES: Record<RequestKind, string> = { demand: 'Demande', desire: 'Envie', incident: 'Incident', opportunity: 'Opportunité', story: 'Histoire', conflict: 'Personnel' }
 export const KIND_ICONS: Record<RequestKind, IconName> = { demand: 'requests', desire: 'desire', incident: 'warning', opportunity: 'opportunity', story: 'story', conflict: 'strike' }
-/** Conflicts, then incidents: they cost something every hour. */
+/** Conflicts, then incidents, while nobody takes care of them: they cost something every hour. */
 const URGENCY: Partial<Record<RequestKind, number>> = { conflict: 2, incident: 1 }
-const urgencyOf = ({ kind }: Request) => URGENCY[kind] ?? 0
+const urgencyOf = ({ kind, isPressing }: RequestCard) => (isPressing ? (URGENCY[kind] ?? 0) : 0)
 const LOW_RATING = 3
 const SHOWN_REVIEWS = 12
 const SHOWN_ROOM_REVIEWS = 3
@@ -41,6 +41,8 @@ export interface RequestCard {
   kind: RequestKind
   /** An incident or a conflict that nobody takes care of: the only ones in red. */
   isPressing: boolean
+  /** Not unfolded yet. */
+  isNew: boolean
   /** The look of its stub. */
   tone: RequestKind
   sign?: ProblemKind
@@ -142,6 +144,7 @@ export function useRequests() {
     const isPressing = isTrouble && !isInHand
     return {
       id, kind, title, isPressing, conflict,
+      isNew: game.ui.newRequests.includes(id),
       tone: isInHand ? 'demand' : isTrouble ? 'incident' : kind,
       sign: isPressing ? INCIDENT_KINDS[template] : undefined,
       icon: isInHand ? 'services' : KIND_ICONS[kind],
@@ -176,8 +179,9 @@ export function useRequests() {
     return hasRoom ? undefined : neededRoomText(type, !status.value.unlocked.includes(type))
   }
 
-  const cards = computed(() => status.value.requests.toSorted((one, two) => urgencyOf(two) - urgencyOf(one)).map(toCard))
-  const newCards = computed(() => cards.value.filter(({ id }) => game.ui.newRequests.includes(id)))
+  /** What is urgent, then the latest. They are numbered as they come. */
+  const cards = computed(() => status.value.requests.map(toCard).sort((one, two) => urgencyOf(two) - urgencyOf(one) || two.id - one.id))
+  const newCards = computed(() => cards.value.filter(({ isNew }) => isNew))
 
   function toReviewCard(review: Review): ReviewCard {
     const { type, level } = rooms.value.get(review.room)!
@@ -200,12 +204,6 @@ export function useRequests() {
     /** Marks the key of the requests until they are read. */
     newMark: computed(() => (newCards.value.length === 0 ? undefined : newCards.value.some(({ isPressing }) => isPressing) ? 'pressing' : 'new')),
     countLabel: computed(() => [plural(cards.value.length, 'demande'), newCards.value.length > 0 && `dont ${plural(newCards.value.length, 'nouvelle')}`].filter(Boolean).join(', ')),
-    /** The requests are open: nothing is new any more. Gives the one to look at first. */
-    readNewRequests(): number | undefined {
-      const [first] = newCards.value
-      game.forgetNewRequests()
-      return first?.id
-    },
     reviews: computed(() => status.value.reviews.filter(({ room }) => rooms.value.has(room)).slice(0, SHOWN_REVIEWS).map(toReviewCard)),
     reviewsOf: (room: number) => status.value.reviews.filter((review) => review.room === room).slice(0, SHOWN_ROOM_REVIEWS).map(toReviewCard),
     /** An incident without a floor, or a notice, would otherwise stay hidden while the requests are folded. */

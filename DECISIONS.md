@@ -223,3 +223,13 @@
 | Chambres | Familiale et auberge ; pas de chambre triple | Une triple serait la même chambre avec un autre chiffre |
 | Locaux reliés | À l'horizontale, 3 au plus, même type et même prix | À la verticale, les gens passeraient encore par l'ascenseur : l'image mentirait |
 | Essai d'un prix | Il relie aussitôt des voisins au même prix, et le groupe suit ensuite | La fiche l'annonce dès que le lien est fait ; une confirmation à chaque prix gênerait davantage |
+
+## Onglet des demandes
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Demandes en cours | Une seule dépliée à la fois, sur ordinateur comme sur téléphone ; plus de seconde colonne | Choix du joueur : l'onglet prenait trop de place |
+| Ordre | Conflits puis incidents dont personne ne s'occupe, puis de la plus récente à la plus ancienne | Les nouvelles se perdaient entre celles en cours et les anciennes |
+| « Nouveau » | Une demande le garde jusqu'à ce qu'elle soit dépliée, et la touche « Demandes » aussi. Aucune nouvelle ne se déplie toute seule pendant que l'onglet est ouvert | Ouvrir l'onglet les marquait toutes comme lues |
+| « Dernières demandes » | Repliées en une ligne, avec leur nombre | Jusqu'à 8 demandes finies restaient dépliées |
+| Annonce d'une demande | Elle ouvre l'onglet sur cette demande, dépliée et à l'écran. La vue garde sa place et son zoom ; « Voir » mène au lieu | L'annonce ne menait pas à sa demande, et la vue reculait sur toute la tour |

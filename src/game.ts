@@ -67,10 +67,12 @@ export class Game {
     /** `target` is what a click would demolish; `isConfirming` once it has been clicked a first time. */
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
     toasts: [] as Notice[],
-    /** Arrived since the player last looked at the requests, by their id. */
+    /** Arrived and not unfolded yet, by their id. */
     newRequests: [] as number[],
     /** Those that a notice still has to announce. */
     announcedRequests: [] as number[],
+    /** The one that the list of the requests has to unfold, until it has. */
+    askedRequest: undefined as number | undefined,
     advice: undefined as (Advice & { shaft: number }) | undefined,
     isAdvising: false,
     /** A game that has just been opened, or was out of sight, waits for the player. */
@@ -330,6 +332,12 @@ export class Game {
     if (panel) this.ui.dialog = undefined
   }
 
+  /** Opens the requests on this one. */
+  openRequest(id: number): void {
+    this.openPanel('requests')
+    this.ui.askedRequest = id
+  }
+
   /** The Back key of a phone closes what is open, or opens the menu. From the title screen, it leaves the page. */
   private goBack(): void {
     const { dialog, panel, tool, selected } = this.ui
@@ -430,18 +438,26 @@ export class Game {
     }
   }
 
-  /** Those of a game that opens are no news, nor are those that arrive under the eyes of the player. */
+  /** Those of a game that opens are no news. Those that arrive under the eyes of the player need no notice. */
   private noteArrivals(requests: Request[]): void {
-    const arrived = requests.map(({ id }) => id).filter((id) => id > this.lastRequest)
-    this.lastRequest = Math.max(this.lastRequest, ...arrived)
-    if (this.isStarting || this.ui.panel === 'requests') return
-    this.ui.newRequests.push(...arrived)
-    this.ui.announcedRequests.push(...arrived)
+    const ids = requests.map(({ id }) => id)
+    const arrived = ids.filter((id) => id > this.lastRequest)
+    if (arrived.length === 0) return
+    this.lastRequest = Math.max(...arrived)
+    if (this.isStarting) return
+    // Those that ended before being read go with the next arrival.
+    this.ui.newRequests = [...this.ui.newRequests.filter((id) => ids.includes(id)), ...arrived]
+    if (this.ui.panel !== 'requests') this.ui.announcedRequests.push(...arrived)
+  }
+
+  readRequest(id: number): void {
+    this.ui.newRequests = this.ui.newRequests.filter((other) => other !== id)
   }
 
   forgetNewRequests(): void {
     this.ui.newRequests = []
     this.ui.announcedRequests = []
+    this.ui.askedRequest = undefined
   }
 
   private finish(): void {
