@@ -13,7 +13,8 @@ import { centerOf } from './building.ts'
 import { ICON_SYMBOLS } from './icons.ts'
 import ElsewhereVeil from './ElsewhereVeil.vue'
 import CelebrationLayer from './guide/CelebrationLayer.vue'
-import { starMoment } from './guide/celebrations.ts'
+import { moment } from './guide/celebrations.ts'
+import FeatMoment from './guide/FeatMoment.vue'
 import GoldRain from './guide/GoldRain.vue'
 import GuideReports from './guide/GuideReports.vue'
 import GuideSpotlight from './guide/GuideSpotlight.vue'
@@ -74,7 +75,10 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
     <GuideReports />
     <GuideSpotlight />
     <GoldRain v-if="game.ui.dialog === 'finished'" />
-    <StarMoment v-if="starMoment !== undefined && !game.ui.dialog" />
+    <template v-if="moment !== undefined && !game.ui.dialog">
+      <StarMoment v-if="moment.event.type === 'star'" :key="moment.id" v-bind="moment.event" />
+      <FeatMoment v-else :key="moment.id" v-bind="moment.event" />
+    </template>
     <CelebrationLayer v-if="game.ui.dialog !== 'finished'" />
     <ElsewhereVeil v-if="game.ui.isElsewhere" />
   </template>

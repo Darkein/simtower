@@ -38,13 +38,15 @@ export const FLIGHT = { startMs: 900, durationMs: 650 }
 const LONGEST_QUEUE = 3
 const COUNT_MS = 700
 const COUNT_STEPS = 14
-const MOMENT_MS = 12_000
 
 const queue = ref<Celebration[]>([])
 /** Money already in the till of the game, but not yet arrived on screen. */
 const moneyOnTheWay = ref(0)
-/** The star that has just been won, until the player closes it. */
-export const starMoment = shallowRef<{ star: number; moreWages: number }>()
+/** A star, or great places that open. */
+type GreatEvent = Extract<GameEvent, { type: 'star' | 'feat' }>
+const moments = shallowRef<{ id: number; event: GreatEvent }[]>([])
+/** The great moment on screen, until the player closes it. Another one may wait behind. */
+export const moment = computed(() => moments.value.at(0))
 let nextId = 1
 let timers: number[] = []
 const isShowing = ref(false)
@@ -75,8 +77,8 @@ function describe(event: CelebratedEvent): Omit<Celebration, 'id' | 'event' | 'i
 export function celebrate(event: CelebratedEvent): void {
   const described = describe(event)
   const last = queue.value.at(-1)
-  // Behind a star, it would stay on its way for too long.
-  const isFlying = described.gain > 0 && !settings.reduceMotion && starMoment.value === undefined
+  // Behind a great moment, it would stay on its way for too long.
+  const isFlying = described.gain > 0 && !settings.reduceMotion && moment.value === undefined
   // Steps done before Odette asked: one card says them all.
   if (event.type === 'guideStep' && event.isAlready && last?.event.type === 'guideStep' && last.event.isAlready && last !== queue.value[0]) {
     last.note = `${last.note} ${described.note}`
@@ -91,7 +93,7 @@ export function celebrate(event: CelebratedEvent): void {
 }
 
 function showNext(): void {
-  if (queue.value.length === 0 || starMoment.value !== undefined) return
+  if (queue.value.length === 0 || moment.value !== undefined) return
   isShowing.value = true
   const [shown] = queue.value
   if (shown.isFlying) later(() => land(shown), FLIGHT.startMs + FLIGHT.durationMs)
@@ -125,14 +127,20 @@ export function settleGains(): void {
   }
 }
 
-export function openStarMoment(won: { star: number; moreWages: number }): void {
+export function openMoment(event: GreatEvent): void {
   settleGains()
-  starMoment.value = won
-  later(() => starMoment.value === won && closeStarMoment(), MOMENT_MS)
+  moments.value = [...moments.value, { id: nextId++, event }]
 }
-export function closeStarMoment(): void {
-  if (starMoment.value === undefined) return
-  starMoment.value = undefined
+let lastHeard = 0
+/** A moment that comes back from behind a dialog has already been heard. */
+export function isHeardFirst(): boolean {
+  const { id } = moment.value!
+  const isFirst = id !== lastHeard
+  lastHeard = id
+  return isFirst
+}
+export function closeMoment(): void {
+  moments.value = moments.value.slice(1)
   if (!isShowing.value) showNext()
 }
 
@@ -143,7 +151,7 @@ export function forgetCelebrations(): void {
   queue.value = []
   isShowing.value = false
   moneyOnTheWay.value = 0
-  starMoment.value = undefined
+  moments.value = []
 }
 
 /** What the header writes: the money, minus what is still flying to it. */

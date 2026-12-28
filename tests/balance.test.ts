@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { SHAFTS } from '../src/data/catalog.ts'
+import { ROOMS, SHAFTS } from '../src/data/catalog.ts'
+import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
 import { groundHalls } from '../src/sim/hall.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
@@ -25,6 +26,26 @@ test.each(VOCATIONS)('a careful %s player reaches 3 stars, without a strike, wit
   const surgeries = building.activeRooms('clinic').map(({ noise }) => noise)
   expect(surgeries.length).toBeGreaterThan(0)
   expect(new Set(surgeries)).toEqual(new Set(['low']))
+})
+
+test('a careful player does the four feats, and builds each great place', () => {
+  // Four stars and a fortune from the first day: what takes a hundred days comes in three weeks.
+  const simulation = newTower([], { star: 4, demandPercent: 100, money: 20_000_000 })
+  const { world } = simulation
+  const { building } = world
+  const bot = new Bot(simulation, 'tourism')
+  const places = () => FEAT_ROOMS.flatMap((type) => building.activeRooms(type))
+  while (new Set(places().map(({ type }) => type)).size < FEAT_ROOMS.length && world.tick < 30 * TICKS_PER_DAY) {
+    if (world.tick % 60 === 30) bot.play()
+    simulation.step()
+    world.events.length = 0
+  }
+  simulation.refresh()
+  expect(world.feats?.done.toSorted()).toEqual(FEAT_ROOMS.toSorted())
+  for (const { type, isReachable } of places()) expect(isReachable, type).toBe(true)
+  expect(new Set(building.activeRooms('museum').map(({ noise }) => noise))).toEqual(new Set(['low']))
+  // No more shops than what the feat of the department store asks.
+  expect(building.activeRooms('shop').length).toBeLessThan((FEATS.departmentStore.goal * 1.3) / ROOMS.shop.capacity)
 })
 
 test('a stacker starts without any elevator, then has them skip the floors that the stairs of the blocks serve', () => {

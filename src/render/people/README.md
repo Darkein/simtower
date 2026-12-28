@@ -49,7 +49,7 @@ export class Crowd {
 ## Rules
 
 - A person inside a room keeps one `Spot` as long as they stay. A spot has one person at most. The order in which spots fill differs from room to room (`hash(room.id, spot)`).
-- `spot.activities` are the only gestures allowed there. A body that lacks one takes another of the same posture. Beds, water, sauna and games have no replacement: whoever has not learnt them goes elsewhere, or counts in "+n".
+- `spot.activities` are the only gestures allowed there. A body that lacks one takes another of the same posture. Beds, water, sauna, games and the seats of a cinema have no replacement: whoever has not learnt them goes elsewhere, or counts in "+n".
 - Nobody looks like somebody in the same room or in the nearest one on each side. A twin changes as it comes in, even while the player is watching. Out of sight, people also differ from those two rooms away, above and below. The first riders of a car all differ too. Figures always keep their own body.
 - Spots whose name starts with `staff` are for the team of the room. An employee who comes in takes the first free one that suits their clothes, walks there, and walks out from there. When none is left, they take an ordinary place.
 - An employee keeps the same body all day long: it only changes on the way to a place, for a trade that nobody has there yet, or for a twin.
@@ -61,9 +61,12 @@ export class Crowd {
 - Spots that start with `child` are for the children who come with seven family members out of ten. A child is drawn beside the parent elsewhere, is not counted, and is not shown asleep. In a family room, two of the guests are children: they have a kind of their own (`CHILD_KIND`), take these spots first, and sleep there.
 - On stairs, where somebody is across the stairwell depends on their height only (`climbedShare`), as flights go right from even levels and left from odd ones.
 - About once a minute, everybody awake may go to another free spot of the same storey and plane: 45 % do when standing, 15 % when seated.
+- Nobody walks between two spots of different `area`: the upper galleries of a tall room are on both sides of a void.
+- While a film is on (`PlacedRoom.show`), nobody of that cinema gets up. The audience is seen from behind: dark, with an outline lit by the screen.
+- A wheelchair stays on the flat: never at a spot with `isRaised`, nor in a row of a cinema, where a free place waits for it at the end of the last one.
 - In a room with a mood of 80 or more, or under 40, about a third of the people show it.
 - Nobody moves at the same time: every person has their own phase. Nobody changes place while the tower is paused.
-- Tint: `PersonLight.color` never goes under three quarters of the painted color.
+- Tint: `PersonLight.color` never goes under three quarters of the painted color, except in the dark of a cinema.
 - When a room, a car or a queue has more people than places, the rest becomes "+n". Asleep, the people without a bed are not shown and not counted: homes have a bed or a spare mattress for everybody, hotels do not.
 - A queue stops at the next shaft, served or not, and at the upper levels of a room of several floors. Nobody is drawn in front of those levels: people fade at the edges.
 - Nobody is drawn in a closed room.

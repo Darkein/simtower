@@ -26,7 +26,7 @@ const money = useShownMoney() // ref du montant à écrire dans l’en-tête à 
 - `GuideReports` : dit à la simulation ce que le joueur a regardé (fiche, avis, vue « Bruit », demandes).
 - `GuideSpotlight` : l’anneau doré autour du bouton utile.
 - `CelebrationLayer` : tampon « Réussi », gain qui s’envole, demandes expirées.
-- `StarMoment` : le moment d’une étoile.
+- `StarMoment` et `FeatMoment` : le moment d’une étoile, et celui des grands lieux qu’un exploit ouvre. Le cadre, le son et la fermeture sont dans `MomentSheet`. Deux moments du même soir se suivent.
 
 Elles trouvent les boutons par leur `data-test`. **Merci de garder ces noms** (un bouton absent est ignoré, sans erreur) :
 `money`, `open-build`, `tab-move`, `tab-rental`, `tab-client`, `tab-service`, `build-*`, `ghost-confirm`, `ghost-cancel`, `close-sheet`, `shaft-top`, `shaft-bottom`, `price`, `speed`, `speed-1`, `speed-6`, `open-reviews`, `tab-reviews`, `open-requests`, `tab-requests`, `open-views`, `view-noise`, `open-goals`, `open-policy`, `add-car`, `request-count`.
@@ -39,4 +39,4 @@ L’étape « étirer » réussit dès qu’un ascenseur atteint l’étage dema
 ## Marques communes
 
 `view.glow(target)` fait briller une pièce ou un ascenseur 2,6 s après une réussite. `view.pointAt(place)` encadre 4 s une pièce, un ascenseur ou tout un étage, pour dire duquel on parle : le bouton « Voir » d’une demande s’en sert. `<StampMark word="Réussi" />` est le tampon ; `is-late` pour une demande expirée, `is-small` dans une liste.
-Les réussites se lisent dans `game.ts` (`react`) : `success`, `expired` et `guideStep` passent par `celebrate()`, une étoile par `openStarMoment()`.
+Les réussites se lisent dans `game.ts` (`react`) : `success`, `expired` et `guideStep` passent par `celebrate()`, une étoile et un exploit par `openMoment()`.

@@ -5,7 +5,7 @@ import { familyOf, isSameTool } from '../building.ts'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import type { Tool } from '../../game.ts'
-import { celebration, starMoment } from './celebrations.ts'
+import { celebration, moment } from './celebrations.ts'
 import { useGuide } from './guide.ts'
 import { ROOM_OF_STEP, tallestLift } from './spots.ts'
 
@@ -39,7 +39,7 @@ function isLiftToRaise(): boolean {
 /** Names of buttons, the most useful first. */
 const targets = computed((): string[] => {
   const { selected, dialog, tool, panel, overlay, speed } = game.ui
-  if (!step.value || note.value || dialog || celebration.value?.step || starMoment.value !== undefined || view.pulledShaft.value) return []
+  if (!step.value || note.value || dialog || celebration.value?.step || moment.value !== undefined || view.pulledShaft.value) return []
   const isInTower = floorToReach.value !== undefined || ['sheet', 'car', 'price'].includes(step.value)
   if (isInTower && panel === 'build' && layout.kind === 'phone') return LEAVE
   if (floorToReach.value !== undefined) return [isLiftToRaise() ? 'shaft-top' : 'shaft-bottom']

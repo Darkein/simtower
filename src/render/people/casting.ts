@@ -56,9 +56,9 @@ export class Casting {
 
   /**
    * Finds a body that nobody has nearby: `room` holds the ones of the room, `near` those of its neighbours too, `around` those a bit further.
-   * Somebody of another kind is better than a twin in the first two. Figures have a single body, and keep it.
+   * Somebody of another kind is better than a twin in the first two. Figures have a single body, and keep it. `suits`: who can take the place they are given.
    */
-  recast(person: number, kind: number, room: ReadonlySet<number>, near = room, around = near): void {
+  recast(person: number, kind: number, room: ReadonlySet<number>, near = room, around = near, suits: (body: Body) => boolean = () => true): void {
     const current = this.indexOf(person, kind)
     const own = this.own[kind]
     if (own.length === 1) return
@@ -68,7 +68,7 @@ export class Casting {
       const start = hash(person, kind) % Math.max(1, choices.length)
       for (let step = 0; step < choices.length; step++) {
         const index = choices[(start + step) % choices.length]
-        if (!taken.has(index)) return index
+        if (!taken.has(index) && suits(this.bodies[index])) return index
       }
       return undefined
     }

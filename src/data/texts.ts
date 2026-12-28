@@ -7,7 +7,8 @@ import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
 import { MOOD, type Price } from './balance.ts'
 import type { Sought } from './tastes.ts'
-import type { Public, RoomType, ShaftKind } from './catalog.ts'
+import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
+import { FEATS, type FeatRoom } from './feats.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
@@ -46,6 +47,10 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   library: { name: 'Médiathèque', plural: 'Médiathèques', about: 'Du calme et des livres. Les étudiants y passent leurs journées.' },
   skyBar: { name: 'Bar panoramique', plural: 'Bars panoramiques', about: 'On y vient le soir. Très bruyant, très prisé des touristes.' },
   theater: { name: 'Salle de spectacle', plural: 'Salles de spectacle', about: '200 spectateurs par jour, qui repartent tous ensemble.' },
+  cinema: { name: 'Cinéma', plural: 'Cinémas', about: 'Plaît aux étudiants et aux familles. À la fin du film, toute la salle sort.' },
+  pool: { name: 'Piscine', plural: 'Piscines', about: 'Plaît aux familles et aux retraités. L’eau use tout plus vite : garde un technicien.' },
+  departmentStore: { name: 'Grand magasin', plural: 'Grands magasins', about: 'Attire touristes et familles. Vaut une boutique pour ceux qui en cherchent une.' },
+  museum: { name: 'Musée', plural: 'Musées', about: 'Touristes, retraités et familles viennent de loin pour ses collections.' },
   worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’une tour d’affaires. Occupe 3 étages.' },
   palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’une tour de tourisme. Occupe 3 étages.' },
   opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’une tour de culture. Occupe 3 étages.' },
@@ -82,7 +87,7 @@ export const STAIRS_TEXTS = {
   /** In its sheet only. */
   tip: 'Astuce : un ascenseur qui saute des étages fait moins attendre, si un escalier les dessert.',
 }
-/** A tall room that people live in: in its preview and its sheet. */
+/** A tall room that people come into: in its preview while its lower floor is not served, and in its sheet. */
 export const entryText = (floor: number) => (floor > 0 ? `On entre par ${theFloor(floor)} : c’est lui qu’il faut desservir.` : `On entre par ${theFloor(floor)}.`)
 export const OUT_OF_REACH = 'Il faut un ascenseur, ou 3 volées d’escalier au plus.'
 export const UNREACHABLE_TEXTS = {
@@ -105,7 +110,7 @@ export const PRICE_ABOUT: Record<Price, string> = {
   normal: 'Tarif de référence',
   high: 'Fréquentation −30 %, revenu +35 %, humeur −8',
 }
-const FEMININE_ROOMS: RoomType[] = ['shop', 'bakery', 'gallery', 'library', 'theater', 'breakRoom']
+const FEMININE_ROOMS: RoomType[] = ['shop', 'bakery', 'gallery', 'library', 'theater', 'pool', 'breakRoom']
 const LINK_PLACES: Record<LinkSide, string> = { beside: 'd’à côté', below: 'du dessous', above: 'du dessus' }
 /** « Relié au café du dessous, prix élevé », before the room is built. */
 export function linkText(room: RoomType, { side, price }: { side: LinkSide; price: Price }): string {
@@ -122,8 +127,12 @@ export const openTag = (room: RoomType, isOpen: boolean) => `${isOpen ? 'Ouvert'
 /** « Ouvert de 8 h à 10 h, de 12 h à 14 h et de 15 h à 18 h. » */
 export function openingsText(room: RoomType, openings: readonly (readonly [number, number])[]): string {
   const periods = openings.map(([from, to]) => `de ${formatHour(from)} à ${formatHour(to)}`)
-  return `${openTag(room, true)} ${[periods.slice(0, -1).join(', '), periods.at(-1)].filter(Boolean).join(' et ')}.`
+  return `${openTag(room, true)} ${enumerate(periods)}.`
 }
+/** « Séances à 15 h, 18 h et 21 h. » The doors close when the film starts. */
+export const showsText = (openings: readonly (readonly [number, number])[]) => `Séances à ${enumerate(openings.map(([, to]) => formatHour(to)))}.`
+/** The doors are closed, and the audience is still there. */
+export const SHOW_TAG = 'En séance'
 /** Small breakdowns: the room stays open. */
 export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
   tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
@@ -136,7 +145,11 @@ export const LINK_RULES = {
   service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
 }
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
-export const workerName = (job: Job, room: RoomType) => (room === 'shop' || room === 'bakery' ? 'vendeur' : room === 'clinic' ? 'soignant' : WORKER_NAMES[job])
+/** Where « hôte » would be the wrong word. */
+const WORKERS_OF_ROOM: Partial<Record<RoomType, string>> = {
+  shop: 'vendeur', bakery: 'vendeur', departmentStore: 'vendeur', clinic: 'soignant', cinema: 'ouvreur', pool: 'sauveteur', museum: 'gardien',
+}
+export const workerName = (job: Job, room: RoomType) => WORKERS_OF_ROOM[room] ?? WORKER_NAMES[job]
 /** What they have done in a day, for those who are counted. */
 export const WORK_NAMES: Partial<Record<Job, [string, string]>> = {
   cleaner: ['pièce faite', 'pièces faites'], technician: ['intervention', 'interventions'],
@@ -174,7 +187,7 @@ export const TRADE_TEXTS: Record<Trade, { name: string; worker: [string, string]
   cleaning: { name: 'Entretien', worker: ['agent d’entretien', 'agents d’entretien'], stopped: 'Plus de ménage.' },
   technical: { name: 'Technique', worker: ['technicien', 'techniciens'], stopped: 'Plus d’entretien ni de réparations.' },
   service: { name: 'Service', worker: ['serveur', 'serveurs'], stopped: 'Cafés, restaurants et bars fermés.' },
-  sales: { name: 'Vente et soins', worker: ['vendeur, hôte ou soignant', 'vendeurs, hôtes et soignants'], stopped: 'Boutiques, boulangeries, cabinets médicaux et lieux de visite fermés.' },
+  sales: { name: 'Commerces et loisirs', worker: ['employé des commerces', 'employés des commerces'], stopped: 'Boutiques, cabinets médicaux et lieux de culture ou de loisirs fermés.' },
 }
 export const PAY_NAMES: Record<Pay, string> = { low: 'Basse', normal: 'Normale', high: 'Haute' }
 export const newPayText = (isTomorrow: boolean) => `Dès ${isTomorrow ? 'demain à ' : ''}${formatHour(PAY_CHANGE_HOUR)}`
@@ -299,7 +312,7 @@ export const GROUND_RULE = 'Jamais en sous-sol.'
 export const CAUSE_NAMES: Record<MoodCause, string> = {
   wait: 'Attente à l’ascenseur', walk: 'Trop de marche', dirt: 'Saleté', noise: 'Bruit', highPrice: 'Prix élevé', lowPrice: 'Petit prix',
   shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
-  restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique accessible',
+  restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
   seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
 }
@@ -329,26 +342,26 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
   full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
   reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait de la tour. Moi aussi, du coup.'],
-  strike: ['Des pancartes dans le hall, et personne pour servir.', 'Ils ont sûrement raison, mais j’avais faim.'],
-  service: ['Servi avec un soupir. Un très long soupir.', 'Le personnel avait l’air plus fatigué que moi.'],
+  strike: ['Des pancartes dans le hall, et personne à son poste.', 'Ils ont sûrement raison, mais je suis venu pour rien.'],
+  service: ['Accueilli avec un soupir. Un très long soupir.', 'Le personnel avait l’air plus fatigué que moi.'],
   event: ['La direction écoute ses habitants, ça se sent.', 'Ils avaient promis, ils ont tenu parole.'],
   neutral: ['Rien à redire, rien à applaudir.', 'Une tour comme une autre.'],
 }
 
 /** Of a team in good spirits. */
-export const GOOD_SERVICE_TEXTS = ['Servi avec le sourire, et un vrai.', 'Une équipe adorable, ça change tout.']
+export const GOOD_SERVICE_TEXTS = ['Accueilli avec le sourire, et un vrai.', 'Une équipe adorable, ça change tout.']
 /** Added to a rather good review: what this person noticed, never what to do about it. */
 export const REGRET_TEXTS: Partial<Record<MoodCause, string>> = {
-  wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé une trace sur la table.', noise: 'Mais quel vacarme, par moments.',
+  wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé des traces partout.', noise: 'Mais quel vacarme, par moments.',
   highPrice: 'Mais mon portefeuille s’en souvient.', lowPrice: 'Mais ce n’est pas donné.', shortTrips: 'Mais quel voyage pour venir jusqu’ici.',
   cafe: 'Mais j’ai cherché un café en vain.', restaurant: 'Mais il a fallu sortir pour dîner.', parking: 'Mais j’ai tourné une heure pour me garer.', highRoom: 'Mais ma fenêtre donnait sur le mur d’en face.',
   calm: 'Mais on n’y est jamais vraiment tranquille.', garden: 'Mais pas un brin de verdure.', shop: 'Mais pas une vitrine à regarder.', workspace: 'Mais nulle part où ouvrir mes cahiers.',
-  gallery: 'Mais pas un tableau à admirer.', skyBar: 'Mais où voir le soleil se coucher ?', show: 'Mais les soirées sont longues, sans spectacle.',
+  gallery: 'Mais nulle part où accrocher mes toiles.', skyBar: 'Mais où voir le soleil se coucher ?', show: 'Mais les soirées sont longues, sans spectacle.',
   trouble: 'Mais tout ne marchait pas.', reception: 'Mais la file à l’accueil n’avançait pas.', strike: 'Mais il y avait des pancartes dans le hall.', service: 'Mais le personnel avait la tête ailleurs.',
 }
 /** What people inside look for: « Ils cherchent : un café, où se garer. » */
 const SOUGHT_NAMES: Record<Sought, string> = {
-  cafe: 'un café', restaurant: 'un restaurant', garden: 'un jardin', shop: 'une boutique', workspace: 'où travailler', gallery: 'une galerie', skyBar: 'un bar avec vue', show: 'un spectacle',
+  cafe: 'un café', restaurant: 'un restaurant', garden: 'un jardin', shop: 'une boutique', workspace: 'où travailler', gallery: 'une galerie', skyBar: 'un bar avec vue', show: 'une salle de spectacle',
   shortTrips: 'des trajets courts', parking: 'où se garer', highRoom: 'une chambre en hauteur', calm: 'du calme', lowPrice: 'un petit prix',
 }
 export const missingText = (missing: readonly Sought[]) => `Ils cherchent : ${missing.map((sought) => SOUGHT_NAMES[sought]).join(', ')}.`
@@ -439,6 +452,34 @@ export const formatCount = (amount: number) => integer.format(amount).replace(/\
 export const formatMoney = (amount: number) => `${formatCount(amount)}${NO_BREAK_SPACE}€`
 export const formatSigned = (amount: number) => `${amount > 0 ? '+' : ''}${formatCount(amount)}`
 export const formatRating = (rating: number) => rating.toFixed(1).replace('.', ',')
+
+const FEAT_TEXTS: Record<FeatRoom, { goal: string; done: string }> = {
+  cinema: {
+    goal: `loger ${FEATS.cinema.goal} étudiants ou membres de familles, auberges et chambres familiales comprises`,
+    done: `${FEATS.cinema.goal} étudiants ou membres de familles logent chez toi.`,
+  },
+  pool: {
+    goal: `loger ${FEATS.pool.goal} retraités ou membres de familles, chambres familiales comprises`,
+    done: `${FEATS.pool.goal} retraités ou membres de familles logent chez toi.`,
+  },
+  departmentStore: {
+    goal: `servir ${formatCount(FEATS.departmentStore.goal)} clients dans tes boutiques en une journée`,
+    done: `Tes boutiques ont servi ${formatCount(FEATS.departmentStore.goal)} clients en une journée.`,
+  },
+  museum: {
+    goal: `satisfaire ${FEATS.museum.goal} demandes à partir de la ${ROOMS.museum.star}e étoile`,
+    done: `Tu as satisfait ${FEATS.museum.goal} demandes depuis ta ${ROOMS.museum.star}e étoile.`,
+  },
+}
+/** What opens a great place, in its description. */
+export const featText = (room: FeatRoom) => `Exploit, compté à minuit : ${FEAT_TEXTS[room].goal}.`
+/** In the card of the feat, beside the place that it opens. */
+export const featDoneText = (room: FeatRoom) => FEAT_TEXTS[room].done
+export const FEAT_DONE = 'Exploit réussi'
+/** Before the list, in the card of a star and of a feat. */
+export const openingsTitle = (count: number) => (count > 1 ? 'S’ouvrent maintenant' : 'S’ouvre maintenant')
+/** « Exploit : 52 sur 100 », on its card. */
+export const featProgressText = ({ value, goal }: { value: number; goal: number }) => `Exploit : ${formatCount(Math.min(value, goal))} sur ${formatCount(goal)}`
 export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
 export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)
@@ -459,5 +500,7 @@ export function formatHour(hour: number): string {
 }
 /** The day of a date, seen from today. */
 export const dayWord = (days: number) => ['aujourd’hui', 'demain', 'après-demain'][days] ?? `dans ${days} jours`
+/** « 15 h, 18 h et 21 h ». */
+const enumerate = (words: string[]) => [words.slice(0, -1).join(', '), words.at(-1)].filter(Boolean).join(' et ')
 /** plural(3, 'pièce') gives « 3 pièces »; French uses the singular below 2. */
 export const plural = (count: number, singular: string, many = `${singular}s`) => `${formatCount(count)}${NO_BREAK_SPACE}${count < 2 ? singular : many}`

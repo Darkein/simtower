@@ -6,11 +6,12 @@ import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort } from 'node:worker_threads'
 import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec, type RoomType } from '../../src/data/catalog.ts'
+import { FEAT_ROOMS, type FeatRoom } from '../../src/data/feats.ts'
 import { PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
 import { heightOf } from '../../src/sim/building.ts'
 import { dayOf } from '../../src/sim/time.ts'
-import { playGame, type Period } from './game.ts'
+import { playGame, type GameLog, type Period } from './game.ts'
 import { LATEST_ROOMS, STYLES } from './planner.ts'
 
 const WRECK_DAYS = 60
@@ -30,12 +31,10 @@ interface Game {
   onlyRoom?: RoomType
 }
 
-interface Result extends Game {
+interface Result extends Game, Pick<GameLog, 'starDays' | 'featDays' | 'placeDays'> {
   /** Day of the opening, or the last day played. */
   day: number
   isFinished: boolean
-  /** From the second star. */
-  starDays: number[]
   star: number
   money: number
   reputation: number
@@ -52,7 +51,7 @@ function play(game: Game): Result {
   const incomeRooms = ROOM_TYPES.filter((type) => roomSpec(type).income > 0 && !roomSpec(type).policy)
   const cheapest = Math.min(...incomeRooms.filter((type) => roomSpec(type).star === 1).map((type) => ROOMS[type].cost))
   let [poor, idle, poorest, idlest] = [0, 0, 0, 0]
-  const { simulation: { world }, starDays, periods } = playGame({
+  const { simulation: { world }, starDays, featDays, placeDays, periods } = playGame({
     ...game,
     style: kind === 'monoculture' ? 'careful' : kind,
     lastDay: LAST_DAY[kind] ?? LONGEST_DAY,
@@ -74,8 +73,8 @@ function play(game: Game): Result {
   }
   const [topRoom, topCells] = Object.entries(cells).sort(([, a], [, b]) => b - a)[0] ?? ['none', 0]
   return {
-    ...game, day: dayOf(world.tick), isFinished: world.finishedAt !== -1, starDays, star: world.star, money: world.money, reputation: world.reputation,
-    topRoom, topShare: Math.round((100 * topCells) / Math.max(1, total)), poorDays: poorest / 24, idleDays: idlest / 24, periods,
+    ...game, day: dayOf(world.tick), isFinished: world.finishedAt !== -1, starDays, featDays, placeDays, star: world.star, money: world.money,
+    reputation: world.reputation, topRoom, topShare: Math.round((100 * topCells) / Math.max(1, total)), poorDays: poorest / 24, idleDays: idlest / 24, periods,
   }
 }
 
@@ -108,6 +107,9 @@ const check = (name: string, isPassed: boolean, detail: unknown) => console.log(
 const endOf = ({ isFinished, day }: Result) => (isFinished ? day : Infinity)
 const describe = ({ place, vocation, seed, isFinished, day, star, starDays }: Result) =>
   `${place} ${vocation} s${seed}: ${starDays.join('/')} ${isFinished ? `end ${day}` : `stays at ${star}*`}`
+
+/** Days between the star of a great place and its feat, below zero when the feat came first. */
+const featDelay = ({ featDays, starDays }: Result, room: FeatRoom) => (featDays[room] ?? Infinity) - starDays[ROOMS[room].star - 2]
 
 /** How often each trouble comes, and what the wages weigh. */
 function reportTroubles(kind: Kind, games: Result[]): void {
@@ -152,12 +154,20 @@ function report(results: Result[], places: readonly PlaceId[]): void {
     })
     if (places.length > 1) check('careful: the fastest vocation changes with the place', new Set(fastest).size > 1, fastest.join(' '))
     check('careful: no room type above 35 %', careful.every(({ topShare }) => topShare <= 35), worst('topShare'))
+    for (const room of FEAT_ROOMS) {
+      const delays = careful.map((game) => featDelay(game, room))
+      check(`careful: feat of the ${room} 5 to 40 days after its star`, delays.every((delay) => delay >= 5 && delay <= 40), delays.map((delay) => (delay === Infinity ? 'never' : delay)).join(' '))
+    }
+    const unbuilt = careful.flatMap(({ place, vocation, seed, featDays, placeDays }) =>
+      FEAT_ROOMS.filter((room) => featDays[room] && !placeDays[room]).map((room) => `${place} ${vocation} s${seed} ${room}`))
+    check('careful: builds each great place that opens', unbuilt.length === 0, unbuilt.join(', '))
     check('careful: never poor for more than 3 days', careful.every(({ poorDays }) => poorDays <= 3), worst('poorDays'))
     check('careful: never idle for more than 1 day', careful.every(({ idleDays }) => idleDays <= 1), worst('idleDays'))
   }
   const stackers = of('stacker')
   if (stackers.length > 0 && careful.length > 0) check('stacker: at most 10 % earlier', delaysOf('stacker').every((delay) => delay >= -10), delaysText('stacker'))
   if (of('enthusiast').length > 0 && careful.length > 0) check('enthusiast: at most 10 % earlier', delaysOf('enthusiast').every((delay) => delay >= -10), delaysText('enthusiast'))
+  if (of('collector').length > 0 && careful.length > 0) check('collector: at most 10 % earlier', delaysOf('collector').every((delay) => delay >= -10), delaysText('collector'))
   const hesitant = of('hesitant')
   if (hesitant.length > 0) {
     check('hesitant: third star before day 90', hesitant.every(({ starDays }) => starDays[1] < 90), hesitant.map(({ starDays }) => starDays[1] ?? 'never').join(' '))
@@ -183,7 +193,7 @@ function report(results: Result[], places: readonly PlaceId[]): void {
   const wreckers = of('wrecker')
   if (wreckers.length > 0) check('wrecker: recovers in 45 days', wreckers.every(({ money, reputation }) => money > 0 && reputation >= 3), wreckers.map(({ money, reputation }) => `${Math.round(money / 1000)}k ${reputation.toFixed(1)}`).join(', '))
   const monocultures = of('monoculture')
-  if (monocultures.length > 0) check('a single room type never exceeds 3 stars', monocultures.every(({ star }) => star <= 3), monocultures.map(({ place, onlyRoom, star }) => `${place} ${onlyRoom} ${star}`).join(', '))
+  if (monocultures.length > 0) check('a single room type never exceeds 3 stars, or the star that opens it', monocultures.every(({ star, onlyRoom }) => star <= Math.max(3, ROOMS[onlyRoom!].star)), monocultures.map(({ place, onlyRoom, star }) => `${place} ${onlyRoom} ${star}`).join(', '))
 }
 
 if (isMainThread) {

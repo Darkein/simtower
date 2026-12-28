@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { PUBLICS, SHAFTS } from '../src/data/catalog.ts'
+import { FEAT_ROOMS } from '../src/data/feats.ts'
 import { JOBS, TEAMS, type Job } from '../src/data/staff.ts'
 import { TowerAtlas, type Body } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, type Atlas, type Spot } from '../src/render/atlas/types.ts'
@@ -27,6 +28,7 @@ const atlas = new TowerAtlas(JSON.parse(readFileSync('src/render/atlas/atlas.jso
 const everySpot = atlas.data.rooms.flatMap(({ spots }) => spots)
 const isUniform = (group: string) => (JOBS as readonly string[]).includes(group)
 /** Cooks, cleaners and the like are only seen in the places of their trade. */
+const wheelchair = atlas.bodies.find(({ gestures }) => gestures.has('wheel'))!
 const adults = atlas.bodies.filter(({ art }) => !art.isChild && !isUniform(art.group))
 
 let simulation: Simulation
@@ -81,9 +83,10 @@ describe('gestures', () => {
 
   it('leave beds, water and games to those who know them', () => {
     const odette = { ...atlas.bodies[0], gestures: new Map([...atlas.bodies[0].gestures].filter(([name]) => name === 'idle' || name === 'sit')) }
-    for (const activity of ['sleep', 'sleepFront', 'swim', 'bathe', 'sauna', 'play']) {
+    for (const activity of ['sleep', 'sleepFront', 'swim', 'bathe', 'laps', 'splash', 'poolside', 'sauna', 'play']) {
       expect(gesturesFor(odette, [activity], isLying(activity)), activity).toEqual([])
     }
+    for (const activity of ['watchFilm', 'watchFromChair']) expect(gesturesFor(odette, [activity]), activity).toEqual([])
     expect(gesturesFor(odette, ['eat'])).toEqual([odette.gestures.get('sit')])
   })
 })
@@ -103,6 +106,43 @@ describe('casting', () => {
     expect([...seen].slice(0, executives.length).every((index) => atlas.bodies[index].art.group === 'executive')).toBe(true)
     casting.recast(50, 1, new Set([atlas.bodies.indexOf(figure[0])]), new Set([atlas.bodies.indexOf(figure[0])]))
     expect(casting.of(50, 1)).toBe(figure[0])
+  })
+
+  it('gives nobody a body that cannot take their place', () => {
+    const guest = adults.find(({ gestures }) => gestures.has('watchFilm'))!
+    const casting = new Casting(atlas.bodies, [[guest, wheelchair]], [])
+    casting.allocate(100)
+    const twins = Array.from({ length: 100 }, (_, person) => person).filter((person) => casting.of(person, 0) === guest)
+    const taken = new Set([atlas.bodies.indexOf(guest)])
+    casting.recast(twins[0], 0, taken, taken, taken, (body) => body.gestures.has('watchFilm'))
+    casting.recast(twins[1], 0, taken)
+    expect(twins.slice(0, 2).map((person) => casting.of(person, 0))).toEqual([guest, wheelchair])
+  })
+})
+
+describe('the audience of a cinema', () => {
+  const cinemas = atlas.data.rooms.filter(({ type }) => type === 'cinema')
+
+  it('is seen from behind, in seats that everybody knows but who comes in a wheelchair', () => {
+    for (const { plan, spots } of cinemas) {
+      const seats = spots.filter(({ name }) => /row|balcony/.test(name) && !name.startsWith('wheelchair'))
+      expect(seats.length, `${plan}`).toBeGreaterThanOrEqual(23)
+      for (const { name, activities } of seats) {
+        expect(activities.map(postureOf), name).toEqual(activities.map(() => 'fromBehind'))
+        expect(gesturesFor(wheelchair, activities), name).toEqual([])
+        const guests = atlas.bodies.filter(({ art }) => (name.startsWith('child') ? art.isChild : !art.isChild && (PUBLICS as readonly string[]).includes(art.group)) && art !== wheelchair.art)
+        for (const body of guests) expect(gesturesFor(body, activities).length, `${name} ${body.art.id}`).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('has a place for a wheelchair, on the lowest floor', () => {
+    for (const { plan, height, spots } of cinemas) {
+      const [place, ...others] = spots.filter(({ name }) => name.startsWith('wheelchair'))
+      expect([others.length, height - place.y], `${plan}`).toEqual([0, 1])
+      expect(gesturesFor(wheelchair, place.activities)).toHaveLength(1)
+      expect(atlas.bodies.filter((body) => gesturesFor(body, place.activities).length > 0)).toEqual([wheelchair])
+    }
   })
 })
 
@@ -261,6 +301,62 @@ describe('cleaners and technicians', () => {
       return drawAll(crowd, shown, 0)[2].textures.filter((texture) => repairing.has(texture)).length
     }
     expect(count(snapshot)).toBe(count(takeSnapshot()) + 1)
+  })
+})
+
+describe('great places', () => {
+  it('dress their whole team, whatever its size', () => {
+    const tower = newTower([LIFT], { star: 4 })
+    const { world } = tower
+    world.feats = { values: { cinema: 0, pool: 0, departmentStore: 0, museum: 0 }, done: [...FEAT_ROOMS] }
+    FEAT_ROOMS.forEach((type, index) => expect(tower.apply(room(type, 80, 1 + index * 3))).toBeUndefined())
+    const places = placeRooms(buildingView(tower), atlas, []).filter(({ type }) => type !== 'hall')
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(places, buildingView(tower))
+    const present = new Map<string, number>()
+    runTo(tower, 2, 0)
+    runTo(tower, 3, 0, () => {
+      const snapshot = Snapshot.forCapacity(world.people.capacity)
+      writeSnapshot(world, snapshot)
+      crowd.readTick(snapshot, world.people.count, world.tick)
+      for (const { id, type } of places) {
+        const { staff } = inside(crowd).places.get(id)!
+        for (const { body } of staff) expect(body.art.room, type).toBe(type)
+        present.set(type, Math.max(present.get(type) ?? 0, staff.length))
+      }
+    })
+    expect(Object.fromEntries(present)).toEqual(Object.fromEntries(FEAT_ROOMS.map((type) => [type, TEAMS[type]!.usual])))
+  })
+
+  it('have nobody who walks from one gallery of a museum to the other, over the void', () => {
+    const tower = newTower([LIFT], { star: 4 })
+    const { world } = tower
+    world.feats = { values: { cinema: 0, pool: 0, departmentStore: 0, museum: 0 }, done: ['museum'] }
+    expect(tower.apply(room('museum', 80, 0))).toBeUndefined()
+    const [museum] = placeRooms(buildingView(tower), atlas, []).filter(({ type }) => type === 'museum')
+    const crowd = new Crowd(atlas)
+    crowd.showRooms([museum], buildingView(tower))
+    const areaOf = new Map<number, number | undefined>()
+    let moves = 0
+    runTo(tower, 1, 10 * 60)
+    runTo(tower, 1, 17 * 60, () => {
+      const snapshot = Snapshot.forCapacity(world.people.capacity)
+      writeSnapshot(world, snapshot)
+      crowd.readTick(snapshot, world.people.count, world.tick)
+      const layers = Array.from({ length: 5 }, () => new DrawnLayer()) as unknown as Layer[]
+      crowd.draw({ previous: snapshot, current: snapshot, progress: 1, peopleCount: world.people.count, area: EVERYWHERE, visibleRooms: [museum], night: 0, elapsed: 15_000, ticksPerSecond: 4, hasMotion: true, isReduced: false, planes: layers.slice(1), marks: layers[0] })
+      const { taken } = inside(crowd).places.get(museum.id)!
+      const there = new Set(taken)
+      for (const person of areaOf.keys()) if (!there.has(person)) areaOf.delete(person)
+      taken.forEach((person, index) => {
+        const { name, area } = museum.pictures!.art.spots[index]
+        if (person < 0 || name.startsWith('child')) return
+        if (areaOf.has(person)) expect(areaOf.get(person), name).toBe(area)
+        areaOf.set(person, area)
+        if (area) moves++
+      })
+    })
+    expect(moves).toBeGreaterThan(500)
   })
 })
 

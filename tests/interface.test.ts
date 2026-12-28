@@ -1,9 +1,10 @@
 import { createSSRApp, defineComponent, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ROOMS, type RoomType } from '../src/data/catalog.ts'
 import { MORALE, PAYS, PAY_LEVELS, TRADES, wageOf } from '../src/data/staff.ts'
-import { formatMoney } from '../src/data/texts.ts'
+import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
+import { ROOM_TEXTS, formatHour, formatMoney } from '../src/data/texts.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { at } from '../src/sim/time.ts'
 import type { Game } from '../src/game.ts'
@@ -16,7 +17,11 @@ import ShaftCars from '../src/ui/content/ShaftCars.vue'
 import StaffPanel from '../src/ui/content/StaffPanel.vue'
 import { provideUi } from '../src/ui/context.ts'
 import RoomGlance from '../src/ui/phone/RoomGlance.vue'
+import { useBuildItems, type BuildItem } from '../src/ui/building.ts'
+import { celebrate, celebration, closeMoment, forgetCelebrations, moment, openMoment } from '../src/ui/guide/celebrations.ts'
+import FeatMoment from '../src/ui/guide/FeatMoment.vue'
 import PastRequests from '../src/ui/guide/PastRequests.vue'
+import StarMoment from '../src/ui/guide/StarMoment.vue'
 import { spotForNew } from '../src/ui/guide/spots.ts'
 import { useRequests } from '../src/ui/requests.ts'
 import { useRoom } from '../src/ui/rooms.ts'
@@ -24,6 +29,10 @@ import { describeConflict } from '../src/ui/staff.ts'
 import { RoomFlag, type BuildingView, type CrewView, type GameStatus, type RequestView, type RoomDetail, type ShaftDetail, type TradeView } from '../src/worker/protocol.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { ANGRY_STAFF, CONFLICTS, INCIDENTS, LONG_SHAFT, ROOM, STAFF, WISHES } from '../tools/e2e/textValues.ts'
+
+// They read the browser as soon as they are loaded.
+vi.mock('../src/storage/settings.ts', () => ({ settings: { reduceMotion: true } }))
+vi.mock('../src/ui/layout.ts', () => ({ layout: { kind: 'desktop', isLandscape: false } }))
 
 const HALL_ID = 0
 const simulation = Simulation.create({ ...defaultConfig(1, 'city'), hasTutorial: false })
@@ -33,7 +42,7 @@ const STATUS: GameStatus = { ...gameStatus(simulation, undefined, 'none'), unloc
 /** What a component shows with this status, as HTML. */
 function render(component: Component, props: object, status: Partial<GameStatus> = {}, problems: object[] = []): Promise<string> {
   const game = { status: { value: { ...STATUS, ...status } }, building: { value: building }, ui: { newRequests: [] } } as unknown as Game
-  const view = { problems: { value: [{ problems }] }, repairs: { value: [] } } as unknown as ViewApi
+  const view = { problems: { value: [{ problems }] }, repairs: { value: [] }, input: { value: 'mouse' } } as unknown as ViewApi
   return renderToString(createSSRApp({
     setup() {
       provideUi({ game, view } as Parameters<typeof provideUi>[0])
@@ -76,7 +85,7 @@ describe('the hall sheet', () => {
   it('names every trade on strike', async () => {
     const html = await render(RoomProblems, { detail: HALL }, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'service'), strikeOf(2, 'sales')] })
     expect(html).toContain('Les serveurs ont cessé le travail.')
-    expect(html).toContain('Les vendeurs, hôtes et soignants sont en grève.')
+    expect(html).toContain('Les employés des commerces sont en grève.')
   })
 })
 
@@ -167,12 +176,35 @@ describe('where clients come', () => {
     expect(await aboutOf('office')).not.toContain('Ouvert')
   })
 
-  it('a tall home names its two floors, and the one where people come in', async () => {
+  it('a cinema names its shows, and is not closed while its audience watches', async () => {
+    const { openings, showMinutes } = ROOMS.cinema
+    const [[from, to], ...others] = openings
+    const cinema: RoomDetail = { ...ROOM, type: 'cinema', floor: 0, takenSeats: 30, clientsOnTheWay: 0 }
+    expect([await tagAt(from, cinema), await tagAt(to, cinema), await tagAt(to + (showMinutes - 1) / 60, cinema), await tagAt(to + showMinutes / 60, cinema)]).toEqual(['Ouvert', 'En séance', 'En séance', 'Fermé'])
+    expect(await tagAt(others.at(-1)![1], cinema), 'the last one too').toBe('En séance')
+    expect(await tagAt(to, { ...cinema, takenSeats: 4, clientsOnTheWay: 4 }), 'nobody inside').toBe('Fermé')
+    expect([await tagAt(to, cinema, RoomFlag.Closed), await tagAt(from - 1, cinema)]).toEqual(['Fermé', 'Fermé'])
+    const { about } = await sheetOf(cinema, {})
+    expect(about).toContain(`Séances à ${formatHour(to)}, `)
+    expect(about).not.toContain('Ouvert')
+  })
+
+  it('a team has the name of its work', async () => {
+    const crew: CrewView = { ...RECEPTIONISTS, job: 'clerk', limits: undefined, isOnStrike: true }
+    const strikeIn = (type: RoomType) => render(RoomProblems, { detail: { ...ROOM, type, crew } })
+    const names: [RoomType, string][] = [['cinema', 'ouvreurs'], ['pool', 'sauveteurs'], ['departmentStore', 'vendeurs'], ['museum', 'gardiens'], ['gallery', 'hôtes']]
+    for (const [type, name] of names) expect(await strikeIn(type)).toContain(`Les ${name} sont en grève.`)
+  })
+
+  it('a tall room names its floors, and the one where people come in', async () => {
     const at4 = await sheetOf({ ...ROOM, type: 'duplex', floor: 4 }, {})
     expect(at4.floors).toBe('4-5')
     expect(at4.about).toBe('5 habitants sur deux étages : une famille ou des retraités. On entre par l’étage 4 : c’est lui qu’il faut desservir.')
     expect((await sheetOf({ ...ROOM, type: 'duplex', floor: 0 }, {})).about).toMatch(/ On entre par le rez-de-chaussée\.$/)
-    expect((await sheetOf({ ...ROOM, type: 'palace', floor: 76 }, {})).about, 'nobody comes to live there').not.toContain('On entre')
+    const store = await sheetOf({ ...ROOM, type: 'departmentStore', floor: 4 }, {})
+    expect(store.floors).toBe('4-6')
+    expect(store.about).toContain('On entre par l’étage 4 : c’est lui qu’il faut desservir. Ouvert de ')
+    expect((await sheetOf({ ...ROOM, type: 'palace', floor: 76 }, {})).about, 'people only look at it').not.toContain('On entre')
   })
 })
 
@@ -344,7 +376,71 @@ describe('the folded sheet of a room', () => {
 
   it('names every strike of a hall, and leads to the staff', async () => {
     const html = await glance(HALL, { staff: ANGRY_STAFF, requests: [strikeOf(1, 'sales'), strikeOf(2, 'service')] })
-    expect(html).toContain('Grève\u00a0: vendeurs, hôtes et soignants. Les serveurs sont en grève.')
+    expect(html).toContain('Grève\u00a0: employés des commerces. Les serveurs sont en grève.')
     expect(html).toContain('Voir le personnel')
   })
+})
+
+describe('a great place', () => {
+  const featsWith = (value: number, isDone = false): GameStatus['feats'] => FEAT_ROOMS.map((room) => ({ room, value, goal: FEATS[room].goal, isDone }))
+  /** Its card in the tray. */
+  async function itemOf(room: RoomType, status: Partial<GameStatus>): Promise<BuildItem> {
+    let item: BuildItem | undefined
+    await render({
+      setup() {
+        item = useBuildItems().families.value.flatMap(({ items }) => items).find(({ id }) => id === room)
+        return () => ''
+      },
+    }, {}, status)
+    return item!
+  }
+
+  it('that is closed says its star if it is missing, and how far its feat is', async () => {
+    expect((await itemOf('pool', { star: 3, unlocked: [], feats: featsWith(52) })).lock).toEqual(['Dès la 4e étoile', `Exploit : 52 sur ${FEATS.pool.goal}`])
+    expect((await itemOf('pool', { star: 4, unlocked: [], feats: featsWith(52) })).lock).toEqual([`Exploit : 52 sur ${FEATS.pool.goal}`])
+    expect((await itemOf('pool', { star: 3, unlocked: [], feats: featsWith(52, true) })).lock).toEqual(['Dès la 4e étoile', 'Exploit réussi'])
+  })
+
+  it('has its whole condition in its description, until it is met', async () => {
+    const { about } = await itemOf('departmentStore', { star: 4, unlocked: [], feats: featsWith(52) })
+    expect(about).toContain(`Exploit, compté à minuit : servir ${FEATS.departmentStore.goal} clients dans tes boutiques en une journée.`)
+    const open = await itemOf('departmentStore', { star: 4, unlocked: ['departmentStore'], feats: featsWith(52, true) })
+    expect(open.lock).toBeUndefined()
+    expect(open.about).not.toContain('Exploit')
+    expect(open.about).not.toContain('On entre par')
+  })
+
+  it('is only announced by its star when it really opens', async () => {
+    const openedAt4 = (unlocked: RoomType[]) => render(StarMoment, { star: 4, moreWages: 0 }, { star: 4, unlocked })
+    expect(await openedAt4([])).not.toMatch(/S’ouvre(nt)? maintenant/)
+    const html = await openedAt4(['pool', 'cinema', 'skyBar'])
+    expect(html).toContain('S’ouvre maintenant')
+    expect(html).toContain(ROOM_TEXTS.pool.name)
+    for (const type of ['cinema', 'museum', 'skyBar'] as const) expect(html, type).not.toContain(ROOM_TEXTS[type].name)
+  })
+
+  it('shares its card with the others that open the same night', async () => {
+    expect(await render(FeatMoment, { rooms: ['cinema'] })).toContain('Exploit réussi\u00a0!')
+    const html = await render(FeatMoment, { rooms: FEAT_ROOMS })
+    expect(html).toContain('4 exploits réussis\u00a0!')
+    for (const room of FEAT_ROOMS) expect(html).toContain(ROOM_TEXTS[room].name)
+  })
+})
+
+it('great moments follow each other, and hold back the tickets', () => {
+  const [feat, star] = [{ type: 'feat', rooms: ['cinema'] }, { type: 'star', star: 4, moreWages: 0 }] as const
+  vi.stubGlobal('window', globalThis)
+  vi.useFakeTimers()
+  openMoment({ ...feat, rooms: [...feat.rooms] })
+  openMoment(star)
+  celebrate({ type: 'success', request: WISHES[1], target: undefined })
+  expect([moment.value?.event.type, celebration.value]).toEqual(['feat', undefined])
+  closeMoment()
+  expect([moment.value?.event.type, celebration.value]).toEqual(['star', undefined])
+  closeMoment()
+  expect(moment.value).toBeUndefined()
+  expect(celebration.value?.title).toBeDefined()
+  forgetCelebrations()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
 })

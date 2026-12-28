@@ -1,5 +1,6 @@
 import { STAR_RULES, TECHNICAL_ROOM_CARS } from '../data/balance.ts'
 import { roomSpec, type Public, type RoomType } from '../data/catalog.ts'
+import { featOf } from '../data/feats.ts'
 import {
   POLICIES, PROJECTS, PROJECT_DAYS, PROJECT_PEOPLE, VOCATIONS, type PolicyId, type Vocation,
 } from '../data/policies.ts'
@@ -33,7 +34,7 @@ export const isRoomUsed = (room: Room): boolean =>
 
 export function isUnlocked(world: World, type: RoomType): boolean {
   const { star, policy, use } = roomSpec(type)
-  if (star > world.star) return false
+  if (star > world.star || (featOf(type) && !world.feats?.done.some((room) => room === type))) return false
   if (use === 'project') return type === projectType(world) && world.building.activeRooms(type).length === 0
   return !policy || world.policies.includes(policy)
 }

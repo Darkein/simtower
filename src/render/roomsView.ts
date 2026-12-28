@@ -1,6 +1,7 @@
 import { PROJECT_DAYS } from '../data/policies.ts'
 import { HOMES, roomSpec, type RoomType } from '../data/catalog.ts'
 import type { PlaceId } from '../data/places.ts'
+import { showEnd } from '../sim/shifts.ts'
 import { at, timeOfDay } from '../sim/time.ts'
 import { RoomFlag, type GameStatus } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
@@ -13,6 +14,8 @@ import type { PlacedRoom } from './placedRooms.ts'
 /** Time a lamp takes to light up, and time a room stays lit after the last person left. */
 const LAMP_FADE_MS = 450
 const LAMP_HOLD_MS = 1500
+/** In a cinema the lamps go down slowly. */
+const SHOW_FADE_MS = 1200
 const DIRT_PICTURES = 3
 const SITE_PICTURES = 3
 const SIGN_TOP_PX = 8
@@ -43,11 +46,17 @@ export function isAsleep({ id, type }: PlacedRoom, tick: number): boolean {
   return time >= SLEEP.from + shift || time < SLEEP.to + shift / 2
 }
 
+/** From the time when the doors close to the end of the film. */
+export function isShowOn({ type }: Pick<PlacedRoom, 'type'>, tick: number): boolean {
+  const end = showEnd(type, tick)
+  return end !== undefined && tick >= end - roomSpec(type).showMinutes!
+}
+
 /** The rooms and their furniture, each fading between its four painted states. */
 export class RoomsView {
-  /** One layer per light state: the later ones are painted over the earlier ones. */
-  readonly back = LIGHT_STATES.map(() => new Layer())
-  readonly front = LIGHT_STATES.map(() => new Layer())
+  /** One layer per light state, then one for the shows: the later ones are painted over the earlier ones. */
+  readonly back = [...LIGHT_STATES, 'show'].map(() => new Layer())
+  readonly front = [...LIGHT_STATES, 'show'].map(() => new Layer())
   /** Walls between two rooms, behind the people. */
   readonly partitions = new Layer()
   /** Dirt, shutters: laid over the furniture. */
@@ -97,6 +106,9 @@ export class RoomsView {
       if (this.isLit(room, tick)) this.litUntil.set(room.id, now + LAMP_HOLD_MS)
       const isOn = (this.litUntil.get(room.id) ?? 0) > now
       room.lamp = Math.max(0, Math.min(1, room.lamp + (isOn ? elapsed : -elapsed) / LAMP_FADE_MS))
+      if (!room.pictures?.show) continue
+      const isDark = isOn && isShowOn(room, tick) && this.hasFlag(room.id, RoomFlag.Present)
+      room.show = Math.max(0, Math.min(1, room.show + (isDark ? elapsed : -elapsed) / SHOW_FADE_MS))
     }
   }
 
@@ -125,13 +137,18 @@ export class RoomsView {
     if (this.isSite(room) && this.drawSite(room, night)) return
     if (pictures) {
       const weights = paintWeights(room.type === 'hall' ? Math.min(1, night * HALL_NIGHT_SPEED) : night, lamp)
-      LIGHT_STATES.forEach((state, index) => {
+      const show = pictures.show ? room.show * lamp : 0
+      if (show < 1) LIGHT_STATES.forEach((state, index) => {
         const weight = weights[index]
         if (weight <= 0) return
         const color = weight >= 1 ? WHITE : colorOf(1, 1, 1, weight)
         this.back[index].addPicture(pictures.back[state], x, y, color)
         if (pictures.front) this.front[index].addPicture(pictures.front[state], x, y, color)
       })
+      if (pictures.show && show > 0) {
+        this.back[LIGHT_STATES.length].addPicture(pictures.show.back, x, y, colorOf(1, 1, 1, show))
+        if (pictures.show.front) this.front[LIGHT_STATES.length].addPicture(pictures.show.front, x, y, colorOf(1, 1, 1, show))
+      }
     } else {
       const shade = 1 - 0.75 * night * (1 - lamp) - 0.15 * (1 - night) * (1 - lamp)
       const channel = (shift: number) => (((PLAIN_ROOM >> shift) & 255) / 255) * shade

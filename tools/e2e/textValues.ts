@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { STAR_RULES } from '../../src/data/balance.ts'
 import type { RoomType } from '../../src/data/catalog.ts'
+import { FEATS, FEAT_ROOMS } from '../../src/data/feats.ts'
 import { guideStepIndex, type GuideStep, type Novelty } from '../../src/data/guide.ts'
 import type { Condition } from '../../src/sim/progress.ts'
 import type { RequestKind, RequestTemplate } from '../../src/sim/requestTypes.ts'
@@ -26,6 +27,7 @@ const BUSY_DAY: Ledger = { rents: 687_654, hotel: 787_654, clients: 387_654, rew
 export function richSave(): string {
   const world = loadWorld(fromSaveFile(readFileSync('sauvegardes/grand-projet.json', 'utf8')).data)
   world.money = MONEY
+  world.feats = { values: { cinema: 0, pool: 0, departmentStore: 0, museum: 0 }, done: [...FEAT_ROOMS] }
   return toSaveFile(saveWorld(world), new Simulation(world).hash())
 }
 
@@ -41,6 +43,9 @@ export function starFake(star: number): Fake {
   if (staffMorale) conditions.push({ name: 'staffMorale', value: staffMorale - 1, goal: staffMorale, isDone: false })
   return { star, conditions, project: undefined }
 }
+
+/** Almost there for each, with the longest numbers. */
+export const FEATS_UNDER_WAY: GameStatus['feats'] = FEAT_ROOMS.map((room) => ({ room, value: FEATS[room].goal - 1, goal: FEATS[room].goal, isDone: false }))
 
 /* ---------- requests ---------- */
 
@@ -70,6 +75,7 @@ export const REPAIRS = (['nobody', 'planned', 'coming', 'repairing'] as const).m
 export const WISHES = [
   requestOf(911, 'opportunity', 'sportsTeam', { level: 70 }), requestOf(912, 'demand', 'restaurantNearHotel', { level: 80, public: 'tourist' }),
   requestOf(913, 'desire', 'artistGarden', { level: 60, public: 'artist' }), requestOf(914, 'story', 'salome1', { level: 50 }), requestOf(915, 'story', 'bruno3', { amount: 45 }),
+  requestOf(916, 'demand', 'moreShops', { public: 'tourist' }), requestOf(917, 'demand', 'departmentStore', { public: 'tourist' }), requestOf(918, 'demand', 'cinemaNight', { public: 'student' }),
 ]
 const PAST = [...INCIDENTS, ...WISHES].map((request, index) => ({ ...request, tick: 1000, isDone: index % 2 === 1 }))
 
@@ -140,6 +146,10 @@ export const ROOMS_TO_OPEN: [RoomType, Partial<RoomDetail>][] = [
   ['cafe', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server' }), mood: 84, factors: [{ cause: 'shortTrips', points: 8 }], missing: ['highRoom', 'workspace', 'skyBar'], seats: 18, usualSeats: 18, takenSeats: 12, profitYesterday: 1_540, price: 'normal' }],
   ['bakery', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), mood: 46, factors: [{ cause: 'cafe', points: 10 }, { cause: 'service', points: -4 }], missing: ['garden', 'shop', 'parking'], seats: 16, usualSeats: 16, takenSeats: 12, clientsOnTheWay: 10, profitYesterday: -1_120, linkedRooms: 5 }],
   ['clinic', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), mood: 38, factors: [{ cause: 'noise', points: -12 }], missing: ['calm', 'garden', 'show'], seats: 12, usualSeats: 12, takenSeats: 11, clientsOnTheWay: 10, profitYesterday: 2_350 }],
+  ['cinema', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 110, seats: 110, takenSeats: 110, clientsOnTheWay: 108, mood: 64, floor: 76, profitYesterday: 14_350 }],
+  ['pool', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 80, seats: 80, takenSeats: 78, clientsOnTheWay: 68, wear: 72, breakdown: { kind: 'heating', repair: 'nobody', contractor: CONTRACTOR }, floor: 77 }],
+  ['departmentStore', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 120, mood: 38, floor: 76, profitYesterday: -12_480 }],
+  ['museum', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk', isOnStrike: true }), ...FULL, usualSeats: 110, seats: 0, isReachable: false, floor: 0 }],
   ['duplex', { audience: 'retiree', occupants: 5, floor: 78, isReachable: false }],
   ['janitor', crewOf({})], ['technical', { ...crewOf({ job: 'technician' }), linkedRooms: 5 }], ['library', { ...FULL, linkedRooms: 5 }], ['skyBar', FULL],
   ['apartment', { wear: 72, breakdown: { kind: 'tap', repair: 'nobody', contractor: CONTRACTOR } }], ['studio', { wear: 12, breakdown: { kind: 'heating', repair: 'coming', contractor: CALLED } }],

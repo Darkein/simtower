@@ -41,10 +41,13 @@ onMounted(() => {
   const { x, level } = centerCell()
   if (view.isFar.value) lookAt(() => view.centerOn(x, level))
 })
+/** The tool was taken elsewhere: once the drawer has its place, the ghost comes out from under it with its arrows. */
+const DRAWER_OPEN_MS = 100
+const showGhost = () => game.ui.tool && setTimeout(followGhost, DRAWER_OPEN_MS)
+onMounted(showGhost)
 
 function pick(tool: Tool): void {
   choose(tool)
-  isUnfolded.value = false
   if (game.ui.tool) void nextTick(placeNear)
 }
 /** The very first lift goes beside the hall, where the hint shows it. */
@@ -69,10 +72,6 @@ async function openFamily(id: FamilyId): Promise<void> {
   await nextTick()
   goTo(id)
 }
-function demolish(): void {
-  isUnfolded.value = false
-  game.setTool({ kind: 'demolish' })
-}
 function giveUp(): void {
   view.cancelGhost()
   if (isDemolishing.value) game.openPanel(undefined)
@@ -84,8 +83,12 @@ const condemned = computed(() => {
   const building = game.building.value
   return placement.value?.target && building ? designate(placement.value.target, building) : undefined
 })
-/** The chosen card stays in sight when the tool comes from elsewhere. */
-watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })))
+/** Wherever the tool comes from, the drawer leaves room for the ghost, and the chosen card stays in sight. */
+watch(() => game.ui.tool, () => {
+  isUnfolded.value = false
+  showGhost()
+  void nextTick(() => rail.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+})
 </script>
 
 <template>
@@ -94,7 +97,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
       <div class="head">
         <div class="families" role="tablist">
           <button v-for="{ id, name, short, icon } in families" :key="id" role="tab" :aria-label="name" :aria-selected="!isDemolishing && family === id" :data-test="`tab-${id}`" @click="openFamily(id)"><AppIcon :name="icon" /><span>{{ short }}</span></button>
-          <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="demolish"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
+          <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="game.setTool({ kind: 'demolish' })"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
         </div>
         <div v-if="!isDemolishing" class="advice">
           <p><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
@@ -114,7 +117,7 @@ watch(() => game.ui.tool, () => void nextTick(() => rail.value?.querySelector('[
     </div>
     <div v-else class="shelf" :class="{ 'more-before': hidden.before > 0, 'more-after': hidden.after > 0 }">
       <div ref="rail" class="rail" role="tabpanel" data-test="rail" @scroll.passive="followScroll" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
-        <section v-for="{ id, name, items } in families" :key="id" :data-family="id" :aria-label="name"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" :scale="1" @choose="pick(item.tool)" /></section>
+        <section v-for="{ id, name, items } in families" :key="id" :data-family="id" :aria-label="name"><BuildCard v-for="item in items" :key="item.id" :item="item" :is-chosen="isSameTool(item.tool, game.ui.tool)" @choose="pick(item.tool)" /></section>
       </div>
     </div>
     <template v-if="game.ui.tool" #foot>

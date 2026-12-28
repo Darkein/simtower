@@ -14,6 +14,8 @@ import { BREAKDOWN_KINDS, type Breakdown, type World } from './world.ts'
 /** What a small breakdown becomes when it is left alone. */
 const WORSE: Record<Breakdown['kind'], 'waterLeak' | 'powerCut'> = { tap: 'waterLeak', heating: 'waterLeak', bulb: 'powerCut', socket: 'powerCut' }
 
+const WATER = BREAKDOWN_KINDS.filter((kind) => WORSE[kind] === 'waterLeak')
+
 const wearsOut = ({ type, isDemolished }: Room): boolean => !isDemolished && ['rental', 'hotel', 'client'].includes(roomSpec(type).use)
 
 /** For an older game, from 0 to 49 and different for each neighbour: the whole tower must not break down in the same week. */
@@ -30,8 +32,8 @@ export function addWear(world: World): void {
   const wearOut = (worn: Room | Shaft, points: number) => (worn.wear = Math.min(WEAR.max, (worn.wear ?? 0) + points))
   for (const room of rooms) {
     if (!wearsOut(room)) continue
-    const { use, capacity } = roomSpec(room.type)
-    wearOut(room, WEAR.roomPerDay * (use === 'client' ? room.clientsToday / capacity : Number(room.occupants > 0)))
+    const { use, capacity, isWet } = roomSpec(room.type)
+    wearOut(room, ((WEAR.roomPerDay * (isWet ? WEAR.wetPercent : 100)) / 100) * (use === 'client' ? room.clientsToday / capacity : Number(room.occupants > 0)))
   }
   for (const shaft of shafts) if (!shaft.isDemolished) wearOut(shaft, shaft.boardingsToday / (shaft.carCount * WEAR.boardingsPerPoint))
 }
@@ -73,7 +75,7 @@ function startBreakdowns(world: World, traffic: Traffic): void {
   for (const room of building.rooms) {
     const canBreak = !room.isDemolished && room.isReachable && room.closedUntil <= tick && !breakdownOf(world, room.id)
     if (!canBreak || !breaksDown(room)) continue
-    world.breakdowns = [...(world.breakdowns ?? []), { room: room.id, kind: pickOne(world, BREAKDOWN_KINDS)!, since: tick }]
+    world.breakdowns = [...(world.breakdowns ?? []), { room: room.id, kind: pickOne(world, roomSpec(room.type).isWet ? WATER : BREAKDOWN_KINDS)!, since: tick }]
   }
   for (const shaft of building.shafts) {
     if (shaft.brokenCars === 0 && shaft.activeCars >= 2 && breaksDown(shaft)) openTrouble(world, traffic, 'brokenCar', { shaft: shaft.id })

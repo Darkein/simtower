@@ -13,7 +13,7 @@ import type { Request } from './sim/requestTypes.ts'
 import type { GameEvent } from './sim/world.ts'
 import { Sound } from './audio/sound.ts'
 import { Playback } from './render/playback.ts'
-import { celebrate, forgetCelebrations, openStarMoment, settleGains } from './ui/guide/celebrations.ts'
+import { celebrate, forgetCelebrations, openMoment, settleGains } from './ui/guide/celebrations.ts'
 import { ROOM_OF_STEP } from './ui/guide/spots.ts'
 import { roomOnTwoFloors } from './ui/links.ts'
 import { settings } from './storage/settings.ts'
@@ -487,8 +487,9 @@ export class Game {
       if (event.type !== 'expired' || !this.ui.tool) celebrate(event)
       return
     }
-    this.sound.play(event)
-    if (event.type === 'star') openStarMoment(event)
+    // Two of them may come at the same midnight: each one is heard when it is seen.
+    if (event.type === 'star' || event.type === 'feat') openMoment(event)
+    else this.sound.play(event)
     if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
     if (event.type === 'wagesUnpaid') this.toast(UNPAID_TEXT, true)
     if (event.type === 'peace') this.toast(peaceText(event))

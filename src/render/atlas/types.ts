@@ -33,6 +33,10 @@ export interface Spot {
   facing: 1 | -1
   plane: Plane
   activities: string[]
+  /** On a step or a high seat, where no wheelchair goes. */
+  isRaised?: boolean
+  /** Nobody walks from one area to another: the void of a tall room, or rows of seats, are between them. */
+  area?: number
 }
 
 export interface RoomArt {
@@ -51,6 +55,8 @@ export interface RoomArt {
   far: Record<LightState, number>
   /** How much light people get when the lamps are lit, 0 to 1, from left to right in steps of 32. */
   light: number[]
+  /** Lights down while a show is on, by day as by night: painted over the four states. */
+  show?: { back: Frame; front?: Frame; light: number[] }
   spots: Spot[]
 }
 

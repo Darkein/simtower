@@ -10,6 +10,7 @@ import {
 } from '../data/requests.ts'
 import { RECEPTION, type Trade } from '../data/staff.ts'
 import { isOnLevel, type Room } from './building.ts'
+import { noteSatisfied } from './feats.ts'
 import type { Target } from './commands.ts'
 import { isAttended } from './demand.ts'
 import { earn } from './economy.ts'
@@ -208,6 +209,7 @@ function succeed(world: World, request: Request): void {
   if (mood) world.effects.push({ kind: 'mood', public: request.public, amount: mood, until })
   if (attendance) world.effects.push({ kind: 'attendance', public: request.public, amount: attendance, until })
   if (request.kind === 'story') advanceStory(world, figureOf(world, request))
+  noteSatisfied(world)
   close(world, request)
   remember(world, request, true)
   world.events.push({ type: 'success', request, target: answerOf(world, request) })
@@ -217,7 +219,7 @@ function succeed(world: World, request: Request): void {
 function answerOf(world: World, { template, room, shaft }: Request): Target | undefined {
   if (!isGoalTemplate(template)) return undefined
   const { goal }: { goal: Goal } = GOALS[template]
-  const types = goal.kind === 'near' ? roomsMeeting(goal.wanted) : goal.kind === 'total' ? goal.rooms : 'room' in goal ? [goal.room] : []
+  const types = goal.kind === 'near' ? roomsMeeting(goal.wanted) : goal.kind === 'total' ? goal.rooms : 'room' in goal ? roomsMeeting(goal.room) : []
   const answer = world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && isReachable)
   if (answer) return { kind: 'room', id: answer.id }
   if (room !== -1) return { kind: 'room', id: room }

@@ -1,5 +1,6 @@
 import { MOOD, START_RATING } from '../data/balance.ts'
 import type { Public, RoomType } from '../data/catalog.ts'
+import type { FeatRoom } from '../data/feats.ts'
 import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
 import type { GuideStep } from '../data/guide.ts'
 import type { Place } from '../data/places.ts'
@@ -112,6 +113,8 @@ export type GameEvent =
   | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' | 'guideNote' }
   /** `moreWages`: what the going rate adds to a day. */
   | { type: 'star'; star: number; moreWages: number }
+  /** The great places that open, all at once. */
+  | { type: 'feat'; rooms: FeatRoom[] }
   | { type: 'success'; request: Request; target: Target | undefined }
   | { type: 'expired'; request: Request }
   | { type: 'guideStep'; step: GuideStep; money: number; isAlready: boolean; target: Target | undefined }
@@ -165,6 +168,10 @@ export class World {
   breakdowns: Breakdown[] | undefined
   /** Missing in a game saved before the staff was paid, until it is adopted: its checksum must not change. */
   staffing: Staffing | undefined
+  /** Counted at the last midnight, and what has been done once. Missing until the first one, for the same reason. */
+  feats: { values: Record<FeatRoom, number>; done: FeatRoom[] } | undefined
+  /** For the feat of the museum. Missing until the first one that counts, for the same reason. */
+  satisfiedRequests: number | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Clients on their way to each room. Not saved: counted again from the people. */

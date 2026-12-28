@@ -636,6 +636,16 @@ SSw
 .wuuU
 SSwU
 SS
+@back.right.snack 12 -4 14 -4
+..SS
+..Ss
+..uuU
+...uuU
+....uU
+jj..uU
+jjjjuU
+.jjjjk
+..jjk
 @back.right.palette 12 1 13 9
 jj
 jjk

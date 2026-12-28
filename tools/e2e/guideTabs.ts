@@ -7,10 +7,10 @@ const SETTLED_MS = 1200
 /** The success of the step before hides the ring for a moment. */
 const CELEBRATED_MS = 4500
 const press = (name: string) => page.locator(`[data-test="${name}"]:visible`).first().tap()
-/** The family whose cards start at the left of the row, and whether the card of the café is on screen. */
+/** The family whose cards start at the left of the row, and whether the card of the café is on screen. A long row stops up to 2 px from where it was sent. */
 const seen = () => page.evaluate(() => {
   const rail = document.querySelector('[data-test="rail"]')!.getBoundingClientRect()
-  const isInRail = (element: Element) => { const { left, right } = element.getBoundingClientRect(); return right > rail.left + 1 && left < rail.right - 1 }
+  const isInRail = (element: Element) => { const { left, right } = element.getBoundingClientRect(); return right > rail.left + 2 && left < rail.right - 2 }
   return {
     first: [...document.querySelectorAll<HTMLElement>('[data-family]')].find(isInRail)!.dataset.family,
     lit: document.querySelector<HTMLElement>('.families [aria-selected="true"]')!.dataset.test,

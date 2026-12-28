@@ -1,5 +1,6 @@
 import { GARDEN_FLOORS, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
 import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
+import { FEATS, FEAT_ROOMS, type Feat } from '../../src/data/feats.ts'
 import type { PlaceId } from '../../src/data/places.ts'
 import { POLICIES, PROJECTS, PROJECT_PEOPLE, type Vocation } from '../../src/data/policies.ts'
 import { GOALS } from '../../src/data/requests.ts'
@@ -52,6 +53,8 @@ const SAVING_WAIT_MINUTES = 3
 const MIN_BOARDINGS = 40
 const NOISE_MARGIN = 5
 const LACKING_PEOPLE = 40
+/** A few of them stay away. */
+const CLIENTS_MARGIN = 1.05
 /** Tenants and guests for each café or restaurant of a zone. */
 const PEOPLE_PER_TABLE_ROOM = 30
 /** From so many janitors, an elevator of their own is worth its price. */
@@ -63,6 +66,7 @@ const REPUTATION_MARGIN = 0.15
  * stacker: the same, and lives off the stairs inside the linked rooms. In a wide place, starts without any elevator. Then builds in pairs, one room
  * right above the other, has the elevators skip the floors that these stairs serve, and opens the second zone through a block, before the express.
  * enthusiast: as careful, and builds the latest rooms before the others, as long as somebody still asks for them.
+ * collector: as careful, and builds the great places before anything else, as long as somebody still asks for them.
  * hesitant: as careful, but only looks at the tower four times a day.
  * passive: builds well, and leaves alone the requests, the pay, the teams, the break rooms and the second hall.
  * payer: has the contractor repair everything, until technical rooms are all that a star still asks for.
@@ -72,9 +76,11 @@ const REPUTATION_MARGIN = 0.15
  * careless: never cleans nor improves the elevators.
  * wrecker: the same, with the highest prices and a single car for each elevator.
  */
-export const STYLES = ['careful', 'stacker', 'enthusiast', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker'] as const
+export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker'] as const
 export type Style = (typeof STYLES)[number]
-export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex']
+export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex', ...FEAT_ROOMS]
+/** Built before the others, as long as somebody still asks for them. */
+const LOVED_ROOMS: Partial<Record<Style, readonly RoomType[]>> = { enthusiast: LATEST_ROOMS, collector: FEAT_ROOMS }
 const HESITANT_HOURS = [8, 12, 16, 20]
 /** Once the visitors of the day have come. */
 const STAFF_HOUR = 20
@@ -212,6 +218,12 @@ export class Bot {
       const price = world.building.blockOf(room).flat().some(isUnhappy) ? 'low' : 'normal'
       if (room.price !== price) this.simulation.apply({ type: 'setPrice', room: room.id, price })
     }
+  }
+
+  /** What still closes the great places of this star. */
+  private get pendingFeats(): Feat[] {
+    if (!this.isManager) return []
+    return FEAT_ROOMS.filter((type) => ROOMS[type].star <= this.world.star && !isUnlocked(this.world, type)).map((type) => FEATS[type])
   }
 
   private buildSomething(): boolean {
@@ -381,9 +393,12 @@ export class Bot {
     const drivers = tenantsOf(world, 'executive') * (this.vocation === 'business' ? 0.9 : 0.2)
     if (world.star >= 2 && this.count('parking') * PARKING_PLACES < drivers && this.hasPlaceFor('parking')) return ['parking']
     const hasEnoughPeople = world.star === 5 || (world.star === 4 && world.population > STAR_RULES[5].population * 1.05)
-    if (hasEnoughPeople && this.publicsToGather().length === 0) return []
-    for (const policy of world.policies) if (this.count(POLICIES[policy].unlocks) === 0) return [POLICIES[policy].unlocks]
-    return this.usefulRooms()
+    const isLargeEnough = hasEnoughPeople && this.publicsToGather().length === 0
+    const ofPolicies = isLargeEnough ? [] : world.policies.map((policy) => POLICIES[policy].unlocks)
+    const missing = [...ofPolicies, ...FEAT_ROOMS].find((type) => isUnlocked(world, type) && this.count(type) === 0)
+    const useful = isLargeEnough ? [] : this.usefulRooms()
+    // One of each great place, even in a tower that no longer grows: it is what the feats were for.
+    return missing ? [missing, ...useful] : useful
   }
 
   /** The amenity missed by the most people, near the floor where they are. */
@@ -412,17 +427,20 @@ export class Bot {
   /** Best daily income for its price, among the rooms that people still ask for. */
   private usefulRooms(): RoomType[] {
     const { world } = this
-    const needed = this.publicsToGather()
+    const { pendingFeats } = this
+    const needed = [...this.publicsToGather(), ...pendingFeats.flatMap((feat) => (feat.kind === 'people' ? feat.publics : []))]
+    /** Enough of them for the clients of the feat, not more: they come from the next day. */
+    const isCounted = (type: RoomType) => pendingFeats.some((feat) => feat.kind === 'clients' && feat.room === type && this.count(type) * roomSpec(type).capacity < feat.goal * CLIENTS_MARGIN)
     const gains: { type: RoomType; gain: number }[] = []
     for (const type of ROOM_TYPES) {
       const { capacity, income, cost, use, upkeep } = roomSpec(type)
       if (income === 0 || !isUnlocked(world, type)) continue
       const { wanted, offered } = demandBalance(world, type)
       const extra = Math.min(capacity, wanted - offered)
-      const isLoved = this.style === 'enthusiast' && LATEST_ROOMS.includes(type)
+      const isLoved = LOVED_ROOMS[this.style]?.includes(type) ?? false
       if (extra < (isLoved ? 1 : capacity / 2)) continue
       const revenue = use === 'rental' ? (income * extra) / capacity : income * extra
-      const isNeeded = OCCUPANTS[type]?.some((audience) => needed.includes(audience))
+      const isNeeded = isCounted(type) || OCCUPANTS[type]?.some((audience) => needed.includes(audience))
       const team = TEAMS[type]
       const wages = team ? team.usual * wageOf(team.job, world.star, 'normal') : 0
       const gain = ((revenue - upkeep - wages) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
@@ -563,8 +581,8 @@ export class Bot {
     const isHome = HOMES.includes(type) || type === 'familyRoom'
     if ((use === 'hotel' && !isHome) || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
     if (isHome) return [...range(quietFrom, this.top).reverse(), ...range(1, quietFrom - 1)]
-    // Patients climb over the noise of the street.
-    if (type === 'clinic') return [0, ...range(quietFrom, this.top), ...below, ...range(1, quietFrom - 1)]
+    // Patients and works of art climb over the noise of the street.
+    if (type === 'clinic' || type === 'museum') return [0, ...range(quietFrom, this.top), ...below, ...range(1, quietFrom - 1)]
     if (floors === 'above' && noise === 'low') return [...range(quietFrom, this.top), ...range(1, quietFrom - 1)]
     if (floors === 'above') return range(1, this.top)
     if (use === 'service' && type !== 'garden') return [...below.reverse(), 0, ...range(1, this.top)]

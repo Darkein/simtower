@@ -148,8 +148,9 @@ export function useCrew(detail: () => RoomDetail) {
     effect: computed(() => {
       const { seats, usualSeats, reception } = detail()
       const { job, posts, isAwaited } = crew.value
+      const state = job === 'server' ? 'servie' : 'ouverte'
       if (reception) return `Accueille ${plural(reception.perMinute, 'visiteur')} par minute.`
-      if (seats !== undefined && usualSeats !== undefined && !isAwaited) return `${plural(seats, 'place servie', 'places servies')} sur ${usualSeats}.`
+      if (seats !== undefined && usualSeats !== undefined && !isAwaited) return `${plural(seats, `place ${state}`, `places ${state}s`)} sur ${usualSeats}.`
       return job === 'cleaner' || job === 'technician' ? `Travail normal : ${plural(posts * NORMAL_WORK[job], ...NORMAL_WORK_NAMES[job])} par jour.` : undefined
     }),
     /** Its reasons are with the whole staff. */

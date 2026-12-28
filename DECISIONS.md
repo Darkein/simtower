@@ -264,4 +264,9 @@
 | Durée de partie | Robot appliqué qui compte les salaires : fin au jour 147 en moyenne, de 133 à 161 | 27 parties ; inchangée par les trois locaux |
 | Note du duplex | Partagée avec les appartements, « Résidence » | Seul, chacun mettait des semaines à quitter sa note de départ |
 | « La partie continue dans un autre onglet » | Le jeu retient la plus récente de ses propres sauvegardes | Une sauvegarde faite pendant qu'une nouvelle partie démarrait passait pour celle d'un autre onglet |
+| Exploit du musée | 15 demandes satisfaites à partir de la 4e étoile, au lieu d'un hôtel ou d'une galerie bien noté | Choix du joueur. Une note monte en un ou deux soirs dès que les prix baissent : 4 parties sur 27 seulement tombaient dans la bonne période, quelle que soit la note |
+| Coût et demande des grands lieux | Prix baissés de 10 à 20 %, demande d'un tiers | Trop chers pour valoir la peine, trop demandés dès l'ouverture |
+| Cinéma | Public vu de dos devant l'écran, salle éteinte pendant le film | Demande du joueur : de face, personne ne semblait regarder |
+| Fauteuils roulants | Jamais sur une marche ni un siège surélevé ; une place à plat est marquée au cinéma | Un fauteuil sur des gradins ne tient pas debout |
+| Carte verrouillée | Un appui dit la condition entière, sur l'écran d'ordinateur aussi | Au doigt, une infobulle ne se lit pas |
 | « Voir » sur une demande | Le local ou l'ascenseur concerné est encadré 4 s ; tout l'étage pour une coupure de courant, un tapage ou une opportunité sans visiteurs | Demande du joueur : la vue se déplaçait sans dire de quel local il s'agissait |

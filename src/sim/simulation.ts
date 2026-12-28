@@ -20,7 +20,7 @@ import { REQUEST_CHECK_MINUTES, answerRequest, cancelRequests, closeRooms, runRe
 import { plainState } from './save.ts'
 import { Router } from './routing.ts'
 import type { Shaft } from './shaft.ts'
-import { teamOf } from './shifts.ts'
+import { showEnd, teamOf } from './shifts.ts'
 import { adoptStaff, directStaff, hireStaff, onStaffOut, setTeam, startTask } from './staff.ts'
 import { runStrikes } from './strikes.ts'
 import { surveyRooms } from './survey.ts'
@@ -35,6 +35,8 @@ const LUNCH_OUT_PERCENT = 70
 const OUTING_PERCENT = 60
 const DINNER_PERCENT = 60
 const SECOND_VISIT_PERCENT = 25
+/** For the whole audience to get up. */
+const SHOW_EXIT_MINUTES = 5
 const PLANNING_TIME = at(6)
 const PAY_CHANGE_TIME = at(PAY_CHANGE_HOUR)
 const REVIEW_TIME = at(22)
@@ -511,7 +513,7 @@ export class Simulation implements TrafficListener {
 
   onArrived(person: number, room: Room | undefined): void {
     const { world } = this
-    const { people, rng, tick } = world
+    const { people, tick } = world
     const role = people.role[person]
     if (isStaff(role) || !room) {
       startTask(world, person, room)
@@ -520,14 +522,20 @@ export class Simulation implements TrafficListener {
     // Their turn was fixed at the door.
     if (isInLine(people, person)) return
     this.recordTrip(person)
-    const { use, stayMinutes } = roomSpec(room.type)
-    if (use === 'client' && role !== Role.Leaving) this.serveClient(room, role)
+    if (roomSpec(room.type).use === 'client' && role !== Role.Leaving) this.serveClient(room, role)
     if (role === Role.Employee) this.planEmployee(person, room)
     else if (role === Role.Resident) {
       const isHome = room.id === people.home[person]
-      people.nextActionTick[person] = isHome ? this.nextOuting() : tick + rng.between(...(stayMinutes ?? [20, 40]))
+      people.nextActionTick[person] = isHome ? this.nextOuting() : this.endOfVisit(room)
     } else if (role === Role.Guest) this.planGuest(person, room)
-    else people.nextActionTick[person] = role === Role.Leaving ? tick : tick + rng.between(...(stayMinutes ?? [120, 200]))
+    else people.nextActionTick[person] = role === Role.Leaving ? tick : this.endOfVisit(room, [120, 200])
+  }
+
+  /** When somebody who has just come in leaves. A show keeps everybody until its end, and nobody once it is over. */
+  private endOfVisit({ type }: Room, usual: readonly [number, number] = [20, 40]): number {
+    const { rng, tick } = this.world
+    const { showMinutes, stayMinutes = usual } = roomSpec(type)
+    return showMinutes ? (showEnd(type, tick) ?? tick) + rng.between(1, SHOW_EXIT_MINUTES) : tick + rng.between(...stayMinutes)
   }
 
   /** During a storm, those who live here spend twice as much on the spot. */
@@ -542,7 +550,7 @@ export class Simulation implements TrafficListener {
     const { people, rng, tick } = this.world
     const dayStart = dayOf(tick) * TICKS_PER_DAY
     if (room.id !== people.home[person]) {
-      people.nextActionTick[person] = tick + rng.between(...(roomSpec(room.type).stayMinutes ?? [20, 40]))
+      people.nextActionTick[person] = this.endOfVisit(room)
       return
     }
     const lunch = dayStart + rng.between(at(12), at(13, 30))
@@ -560,7 +568,7 @@ export class Simulation implements TrafficListener {
     const { people, rng, tick } = world
     const { phase, nextActionTick } = people
     if (room.id !== people.home[person]) {
-      nextActionTick[person] = tick + rng.between(...(roomSpec(room.type).stayMinutes ?? [20, 40]))
+      nextActionTick[person] = this.endOfVisit(room)
       return
     }
     if (phase[person] === Phase.Home) {

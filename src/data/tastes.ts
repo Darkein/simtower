@@ -6,7 +6,7 @@ export const AMENITIES = {
   cafe: { rooms: ['cafe', 'bakery'], floors: 10 },
   restaurant: { rooms: ['restaurant'], floors: REACHABLE_FLOORS },
   garden: { rooms: ['garden'], floors: REACHABLE_FLOORS },
-  shop: { rooms: ['shop'], floors: REACHABLE_FLOORS },
+  shop: { rooms: ['shop', 'departmentStore'], floors: REACHABLE_FLOORS },
   workspace: { rooms: ['coworking', 'library'], floors: REACHABLE_FLOORS },
   gallery: { rooms: ['gallery'], floors: REACHABLE_FLOORS },
   skyBar: { rooms: ['skyBar'], floors: REACHABLE_FLOORS },

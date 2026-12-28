@@ -335,6 +335,25 @@ export const GESTURES: Readonly<Record<string, readonly GestureFrame[]>> = {
     { view: 'quarter', near: 'raised', far: 'hang', rowsAboveWater: 5, ms: 500 },
     { view: 'quarter', near: 'folded', far: 'hang', head: { view: 'quarter', x: 1 }, areEyesClosed: true, rowsAboveWater: 5, ms: 900 },
   ],
+  float: [
+    { view: 'quarter', near: 'folded', far: 'hang', rowsAboveWater: 5, ms: 900 },
+    { view: 'front', right: 'spread', left: 'spread', rowsAboveWater: 5, ms: 500 },
+    { view: 'quarter', near: 'raised', far: 'hang', rowsAboveWater: 5, ms: 500 },
+  ],
+  wade: [
+    { view: 'quarter', near: 'hang', far: 'hang', legs: 'stand', ms: 1400 },
+    { view: 'quarter', near: 'folded', far: 'hang', legs: 'stand', head: { view: 'front' }, ms: 900 },
+    { view: 'front', right: 'hang', left: 'wave', legs: 'front', ms: 350 },
+  ],
+  poolside: [
+    { view: 'quarter', near: 'hang', far: 'hang', legs: 'stand', ms: 1400 },
+    { view: 'quarter', near: 'folded', far: 'hang', legs: 'stand', head: { view: 'front' }, ms: 900 },
+    { view: 'front', right: 'hang', left: 'wave', legs: 'front', ms: 350 },
+  ],
+  sitPoolside: [
+    { view: 'quarter', near: 'folded', far: 'pocket', legs: 'sit2', ms: 1300 },
+    { view: 'quarter', near: 'folded', far: 'pocket', legs: 'sit2', head: { view: 'front' }, ms: 900 },
+  ],
   sauna: [
     { view: 'quarter', near: 'folded', far: 'pocket', legs: 'sit', hasTowel: true, ms: 1300 },
     { view: 'quarter', near: 'chin', far: 'pocket', legs: 'sit', hasTowel: true, ms: 800 },

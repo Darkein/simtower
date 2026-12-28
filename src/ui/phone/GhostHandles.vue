@@ -14,6 +14,8 @@ const { game, view, followGhost, freeHeight, scrollAtEdge } = useUi()
 const { rect, floors, reachWarning, linkNote } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
+/** From the edge of the ghost to the middle of an arrow. */
+const ARROW_GAP = 26
 /** Lying down, there is no height to lose. */
 const noteWidth = computed(() => (layout.isLandscape ? Math.min(280, layout.width - sheetWidthOf() - 44) : 240))
 /** Beyond the numbers of the floors. */
@@ -36,6 +38,17 @@ const isExpress = computed(() => game.ui.tool?.kind === 'shaft' && game.ui.tool.
 const step = computed(() => (isExpress.value ? 15 : 1))
 const middle = computed(() => (rect.value ? { x: rect.value.x + rect.value.width / 2, y: rect.value.y + rect.value.height / 2 } : { x: 0, y: 0 }))
 const at = (x: number, y: number) => ({ left: `${x - HALF}px`, top: `${y - HALF}px` })
+/** A great room may be larger than the free part of the screen: its arrows then stand over its edges. They leave the screen with it. */
+const arrows = computed(() => {
+  if (!rect.value) return undefined
+  const { x, y, width, height } = rect.value
+  const { top, bottom } = freeHeight()
+  const right = layout.width - sheetWidthOf()
+  return {
+    left: at(Math.max(x - ARROW_GAP, FIRST_ARROW_X), middle.value.y), right: at(Math.max(x, Math.min(x + width + ARROW_GAP, right - HALF)), middle.value.y),
+    up: at(middle.value.x, Math.min(y + height, Math.max(y - ARROW_GAP, top + HALF))), down: at(middle.value.x, Math.max(y, Math.min(y + height + ARROW_GAP, bottom - HALF))),
+  }
+})
 const note = computed(() => {
   const current = placement.value
   if (!current || !rect.value) return undefined
@@ -67,6 +80,11 @@ const notePlace = computed(() => {
       return { ...place, top: `${side}px`, translate: '0 -50%', maxWidth: `${Math.min(noteWidth.value, sideWidth)}px` }
     }
     const left = `${Math.max(free.from, Math.min(free.to, x + width / 2))}px`
+    // No room around a great one: the label goes over it, between the arrows.
+    const [from, to] = [Math.max(x - ARROW_GAP, FIRST_ARROW_X) + HALF, Math.min(x + width + ARROW_GAP, right - HALF) - HALF]
+    if (!isBelow && !isAbove && height >= noteHeight && to - from >= NARROWEST_NOTE) {
+      return { left: `${(from + to) / 2}px`, top: `${side}px`, translate: '-50% -50%', maxWidth: `${Math.min(noteWidth.value, to - from)}px` }
+    }
     return isBelow ? { left, top: `${y + height + ARROW}px`, translate: '-50%' } : { left, top: `${Math.max(freeHeight().top + noteHeight, y - ARROW)}px`, translate: '-50% -100%' }
   }
   // On a short shaft, the label is beside the arrow; on the others, above it.
@@ -142,14 +160,14 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
 
 <template>
   <div v-if="rect && placement?.command" class="handles" role="group" aria-label="Placer">
-    <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="at(Math.max(rect.x - 26, FIRST_ARROW_X), middle.y)" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
-    <button class="arrow" aria-label="Vers la droite" data-test="ghost-right" :style="at(rect.x + rect.width + 26, middle.y)" @click="nudge(1, 0)"><AppIcon name="right" :size="28" /></button>
+    <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="arrows?.left" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
+    <button class="arrow" aria-label="Vers la droite" data-test="ghost-right" :style="arrows?.right" @click="nudge(1, 0)"><AppIcon name="right" :size="28" /></button>
     <template v-if="isShaft">
       <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startPull($event, end, y)" @pointermove="pull" @pointerup="stopPull" @pointercancel="stopPull" @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
     </template>
     <template v-else>
-      <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="at(middle.x, rect.y - 26)" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
-      <button class="arrow" aria-label="Un étage plus bas" data-test="ghost-down" :style="at(middle.x, rect.y + rect.height + 26)" @click="nudge(0, -1)"><AppIcon name="down" :size="28" /></button>
+      <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="arrows?.up" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
+      <button class="arrow" aria-label="Un étage plus bas" data-test="ghost-down" :style="arrows?.down" @click="nudge(0, -1)"><AppIcon name="down" :size="28" /></button>
     </template>
     <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br /><FineText :text="note.reason" /></template><template v-else><span v-if="note.link" data-test="link"><br />{{ note.link }}</span><span v-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></template></span></p>
   </div>

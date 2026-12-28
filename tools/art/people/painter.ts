@@ -57,7 +57,7 @@ export function paintAdult(look: Look, activity: string, plainFrame: GestureFram
   const extraWidth = look.extraWidth ?? 0
   const isSeated = isSeatedFrame(frame)
   const isKneeling = legs === 'kneel'
-  const isBare = rowsAboveWater > 0 || frame.hasTowel === true
+  const isBare = !look.isInSwimwear && (rowsAboveWater > 0 || frame.hasTowel === true)
 
   const ownPalette = paletteOf(look)
   const palette = isBare ? bareColors(look, ownPalette) : ownPalette

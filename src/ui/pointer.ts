@@ -515,11 +515,13 @@ export class PointerControls {
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
     const { size, slabs } = this.game.building.value!
+    // A wide room finds its place further away.
+    const farthest = SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
     const legs = legsFromGround(this.game.building.value!, tool?.kind === 'room' && isStaffRoom(tool.room))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
     for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
-      for (let shift = -SEARCH_REACH.cells; shift <= SEARCH_REACH.cells; shift++) {
+      for (let shift = -farthest; shift <= farthest; shift++) {
         const command = this.exactCommand({ x: Math.round(x) + shift, floor: floor + rise })
         if (!command) return undefined
         const { x: left, width, bottomFloor, topFloor } = shapeOf(command)

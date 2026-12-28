@@ -20,8 +20,8 @@ export type Goal =
   | { kind: 'people'; public: Public; count: number }
   | { kind: 'clean' }
 
-/** Who asks for a café is as happy with a bakery, not the other way round. */
-const STANDS_FOR: Partial<Record<RoomType, readonly RoomType[]>> = { cafe: ['cafe', 'bakery'] }
+/** Who asks for a café is as happy with a bakery, not the other way round. The same for a shop and a department store. */
+const STANDS_FOR: Partial<Record<RoomType, readonly RoomType[]>> = { cafe: ['cafe', 'bakery'], shop: ['shop', 'departmentStore'] }
 export const roomsMeeting = (wanted: RoomType): readonly RoomType[] => STANDS_FOR[wanted] ?? [wanted]
 
 interface GoalSpec {
@@ -41,9 +41,10 @@ export const DEMANDS = pick({
   moreParking: { public: 'executive', goal: { kind: 'more', room: 'parking', count: 1 }, money: 10_000, attendance: true },
   moreDesks: { public: 'executive', goal: { kind: 'more', room: 'coworking', count: 1 }, money: 20_000, attendance: true },
   highHotelRoom: { public: 'tourist', goal: { kind: 'floor', room: 'hotelRoom', floor: 4, isHigher: true }, money: 8_000, attendance: true },
-  smallPrices: { public: 'tourist', goal: { kind: 'price', rooms: ['cafe', 'bakery', 'shop', 'restaurant', 'spa', 'gallery', 'skyBar'] }, money: 6_000, attendance: true },
+  smallPrices: { public: 'tourist', goal: { kind: 'price', rooms: ['cafe', 'bakery', 'shop', 'departmentStore', 'restaurant', 'spa', 'gallery', 'museum', 'skyBar'] }, money: 6_000, attendance: true },
   restaurantNearHotel: { public: 'tourist', goal: { kind: 'near', wanted: 'restaurant', homes: 'hotelRoom', floors: [15, 8] }, money: 18_000, attendance: true },
   moreShops: { public: 'tourist', goal: { kind: 'more', room: 'shop', count: 1 }, money: 12_000, attendance: true },
+  departmentStore: { public: 'tourist', goal: { kind: 'total', rooms: ['departmentStore'], count: 1 }, money: 40_000, attendance: true, days: 6 },
   betterHotel: { public: 'tourist', goal: { kind: 'rating', room: 'hotelRoom', tenths: 40 }, money: 15_000, mood: true, days: 4 },
   gardenNearHomes: { public: 'retiree', goal: { kind: 'near', wanted: 'garden', homes: 'apartment', floors: [5, 3] }, money: 12_000, mood: true },
   oneMoreGallery: { public: 'retiree', goal: { kind: 'more', room: 'gallery', count: 1 }, money: 18_000, attendance: true },
@@ -52,6 +53,7 @@ export const DEMANDS = pick({
   cheapFlat: { public: 'student', goal: { kind: 'price', rooms: ['apartment'] }, money: 6_000, attendance: true },
   cafeNearFlats: { public: 'student', goal: { kind: 'near', wanted: 'cafe', homes: 'apartment', floors: [8, 4] }, money: 9_000, attendance: true },
   studyRoom: { public: 'student', goal: { kind: 'more', room: 'library', count: 1 }, money: 20_000, attendance: true },
+  cinemaNight: { public: 'student', goal: { kind: 'total', rooms: ['cinema'], count: 1 }, money: 30_000, attendance: true, days: 6 },
   bakeryNearFlats: { public: 'family', goal: { kind: 'near', wanted: 'bakery', homes: 'apartment', floors: [10, 5] }, money: 10_000, attendance: true },
   shopNearFlats: { public: 'family', goal: { kind: 'near', wanted: 'shop', homes: 'apartment', floors: [10, 5] }, money: 12_000, attendance: true },
   playGarden: { public: 'family', goal: { kind: 'more', room: 'garden', count: 1 }, money: 12_000, mood: true },

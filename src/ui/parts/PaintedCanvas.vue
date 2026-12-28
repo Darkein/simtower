@@ -11,6 +11,7 @@ function draw(): void {
   if (!canvas.value) return
   paint(canvas.value)
   canvas.value.style.width = `${canvas.value.width * scale}px`
+  canvas.value.style.imageRendering = scale < 1 ? 'auto' : ''
   canvas.value.style.height = `${canvas.value.height * scale}px`
 }
 onMounted(draw)

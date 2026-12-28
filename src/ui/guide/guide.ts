@@ -8,7 +8,7 @@ import type { Target } from '../../sim/commands.ts'
 import { worksPrice } from '../../sim/economy.ts'
 import type { BuildingView } from '../../worker/protocol.ts'
 import { useStatus, useUi } from '../context.ts'
-import { celebration, starMoment, type Celebration } from './celebrations.ts'
+import { celebration, moment, type Celebration } from './celebrations.ts'
 import { ROOM_OF_STEP, roomToAdvise, spotFor, spotForNew, tallestLift, type Spot } from './spots.ts'
 
 export interface GuideCardContent {
@@ -120,7 +120,7 @@ export function useGuide() {
     guide, isActive, step, note, card, advisedRoom, starAdvice, floorToReach, isToolAsked, act,
     /** One line to keep in sight while a panel hides the card. What has just succeeded is said first. */
     reminder: computed(() => {
-      if (note.value || !step.value || celebration.value || starMoment.value !== undefined) return undefined
+      if (note.value || !step.value || celebration.value || moment.value !== undefined) return undefined
       const { reminder: text, progress } = stepCard(step.value)
       return { text, progress }
     }),

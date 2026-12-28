@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import { plural } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
-import { celebration, starMoment } from '../guide/celebrations.ts'
+import { celebration, moment } from '../guide/celebrations.ts'
 import { isSheetLarge } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import FineText from '../parts/FineText.vue'
@@ -16,7 +16,7 @@ const { cards } = useRequests()
 const SHOWN_MS = 8000
 const news = computed(() => cards.value.filter(({ id }) => game.ui.announcedRequests.includes(id)))
 /** It waits while the player builds, answers a question or reads something larger. */
-const isFree = computed(() => !game.ui.tool && !game.ui.dialog && !view.pulledShaft.value && !isSheetLarge.value && !celebration.value && starMoment.value === undefined)
+const isFree = computed(() => !game.ui.tool && !game.ui.dialog && !view.pulledShaft.value && !isSheetLarge.value && !celebration.value && moment.value === undefined)
 const card = computed(() => (isFree.value ? news.value[0] : undefined))
 const others = computed(() => (news.value.length > 1 ? `, et ${plural(news.value.length - 1, 'autre')}` : ''))
 

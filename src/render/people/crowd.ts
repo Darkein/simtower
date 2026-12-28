@@ -17,7 +17,7 @@ import { Casting } from './casting.ts'
 import { PersonLight, faded } from './light.ts'
 import { gesturesFor, postureOf } from './postures.ts'
 import {
-  ENTER_PX_PER_SECOND, MUSICIANS, SAME_FLOOR_PX, STROLL_PX_PER_SECOND, chooseBody, gestureOfStaff, hireStaff, isSkilled, memberAt, moveStaff, type StaffMember,
+  ENTER_PX_PER_SECOND, MUSICIANS, SAME_FLOOR_PX, STROLL_PX_PER_SECOND, chooseBody, gestureOfStaff, hireStaff, isSameArea, isSkilled, memberAt, moveStaff, type StaffMember,
 } from './staff.ts'
 
 const UNIT_PX = CELL_PX / UNITS_PER_CELL
@@ -168,7 +168,7 @@ interface QueuePlaces {
 
 /** In front of the rooms and of the steps, under the rail. */
 const STAIRS_PLANE = 3
-/** Dark copies around those who climb, or they melt into the people of the room behind. */
+/** Copies around somebody: dark ones for those who climb, or they melt into the people of the room behind, and light ones for the audience of a film. */
 const OUTLINE = [[-1, 0], [1, 0], [0, -1]] as const
 const OUTLINE_COLOR = colorFrom(0x150c07)
 
@@ -457,7 +457,8 @@ export class Crowd {
     const room = new Set(looksOf([places]))
     const near = new Set([...room, ...looksOf(places.beside)])
     const around = this.isOnScreen(person) ? near : new Set([...near, ...looksOf(places.around)])
-    this.adults.recast(person, kind, room, near, around)
+    const { spots, isAsleep } = places
+    this.adults.recast(person, kind, room, near, around, (body) => canTake(body, spots[this.spotOf[person]], isAsleep))
   }
 
   /** Only the first riders are seen. The staff keeps the look it has at work. */
@@ -556,7 +557,8 @@ export class Crowd {
     const spot = suited ?? free[0]
     const nearby = beside.flatMap((other) => other.staff.map(({ body }) => body))
     const other = suited && !team.includes(own) ? undefined : chooseBody(spot, candidates, team, nearby, person)
-    const body = other && isSkilled(other, spot) && !team.includes(other) ? other : own
+    // A twin in the clothes of the place is better than somebody without them.
+    const body = other && isSkilled(other, spot) && (!team.includes(other) || !candidates.includes(own)) ? other : own
     this.adults.wear(person, kind, body)
     const member = { ...memberAt(spot, body, person), person }
     const [x, y] = [this.shownX[person] - room.x, this.shownY[person] - room.y]
@@ -587,7 +589,7 @@ export class Crowd {
   /** Awake, a spot where this body has something to do. Asleep, a bed. The ones for children first, or else away from the others if possible. */
   private freeSpot(places: RoomPlaces, body: Body, isChild: boolean): number {
     const { order, childOrder, taken, spots, isAsleep } = places
-    const suits = (index: number) => taken[index] === NOBODY && gesturesFor(body, spots[index].activities, isAsleep).length > 0
+    const suits = (index: number) => taken[index] === NOBODY && canTake(body, spots[index], isAsleep)
     const childSpot = isChild ? childOrder.find(suits) : undefined
     return childSpot ?? order.find((index) => suits(index) && hasElbowRoom(places, index)) ?? order.find(suits) ?? NO_SPOT
   }
@@ -798,7 +800,7 @@ export class Crowd {
     const { room, spots, isAsleep } = places
     const spot = spots[this.spotOf[person]]
     const [targetX, targetY] = [room.x + spot.x, room.y + spot.y]
-    const isWalkable = Math.abs(this.shownY[person] - targetY) <= LONGEST_STEP_UP_PX
+    const isWalkable = !isInBasin(spot) && Math.abs(this.shownY[person] - targetY) <= LONGEST_STEP_UP_PX
     if (!isWalkable || !frame.hasMotion) this.shownX[person] = targetX
     const distance = Math.abs(targetX - this.shownX[person])
     const isStrolling = this.isStrolling[person] === 1
@@ -806,20 +808,21 @@ export class Crowd {
     const isWalking = distance > step && distance <= LONGEST_WALK_PX
     if (isWalking) this.shownY[person] += ((targetY - this.shownY[person]) * step) / distance
     this.moveTowards(person, targetX, step)
-    const color = this.light.inRoom(room, this.shownX[person] - room.x)
+    const color = this.light.inRoom(room, this.shownX[person] - room.x, isInAudience(spot))
     if (isWalking) this.drawBody(frame, spot.plane, body, WALK, person, this.shownX[person], this.shownY[person], targetX > this.shownX[person] ? 1 : -1, color)
     else {
       this.isStrolling[person] = 0
       this.shownY[person] = targetY
       const turn = turnOf(person, this.clock, ACTIVITY_MS)
-      this.drawBody(frame, spot.plane, body, this.activitiesAt(spot, body, room.id, person, turn), person, targetX, targetY, spot.facing, color, turn, isAsleep, frame.isReduced)
+      this.drawBody(frame, spot.plane, body, this.activitiesAt(spot, body, room.id, person, turn), person, targetX, targetY, spot.facing, color, turn, isAsleep, frame.isReduced, isInAudience(spot) ? this.light.edgeInShow(room) : 0)
     }
     this.drawChildInRoom(person, places, frame, enterStep)
   }
 
   private drawStill(person: number, frame: CrowdFrame, enterStep: number): void {
     const places = this.places.get(this.roomOf[person])!
-    const color = this.light.inRoom(places.room, places.spots[this.spotOf[person]].x)
+    const spot = places.spots[this.spotOf[person]]
+    const color = this.light.inRoom(places.room, spot.x, isInAudience(spot))
     frame.planes[this.stillPlane[person]].add(this.stillTexture[person], this.stillX[person], this.stillY[person], color)
     this.seenIn[person] = this.frame
     this.visiblePeople++
@@ -833,11 +836,11 @@ export class Crowd {
     const target = room.x + spot.x
     const distance = target - this.childX[person]
     const isUpstairs = room.height - spot.y > LEVEL_PX
-    const isWalking = !isUpstairs && Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
+    const isWalking = !isUpstairs && !isInBasin(spot) && Math.abs(distance) > step && Math.abs(distance) <= LONGEST_WALK_PX && frame.hasMotion
     this.childX[person] = isWalking ? this.childX[person] + Math.sign(distance) * step : target
-    const color = this.light.inRoom(room, this.childX[person] - room.x)
+    const color = this.light.inRoom(room, this.childX[person] - room.x, isInAudience(spot))
     const activities = isWalking ? CHILD_WALK : spot.activities
-    this.drawBody(frame, spot.plane, this.children.of(person, 0), activities, person, this.childX[person], room.y + spot.y, isWalking ? Math.sign(distance) : spot.facing, color, turnOf(person, this.clock, WAITING_ACTIVITY_MS))
+    this.drawBody(frame, spot.plane, this.children.of(person, 0), activities, person, this.childX[person], room.y + spot.y, isWalking ? Math.sign(distance) : spot.facing, color, turnOf(person, this.clock, WAITING_ACTIVITY_MS), false, false, isInAudience(spot) ? this.light.edgeInShow(room) : 0)
   }
 
   /** The list of the spot, or the one of the mood of the room for some of its people. */
@@ -856,13 +859,15 @@ export class Crowd {
     const turn = strollTurn(person, this.clock)
     if (this.strollOf[person] === turn) return
     this.strollOf[person] = turn
+    // Nobody gets up during a film.
+    if (places.room.show > 0) return
     const from = this.spotOf[person]
     const posture = postureOf(spots[from].activities[0])
     if (posture !== 'standing' && posture !== 'seated') return
     const choice = hash(person, turn)
     if (choice % 100 >= STROLL_PERCENT[posture]) return
-    const isReachable = (spot: Spot) => spot.plane === spots[from].plane && Math.abs(spot.y - spots[from].y) <= SAME_FLOOR_PX
-    const free = order.filter((index) => taken[index] === NOBODY && isReachable(spots[index]) && hasElbowRoom(places, index) && gesturesFor(body, spots[index].activities).length > 0)
+    const isReachable = (spot: Spot) => spot.plane === spots[from].plane && isSameArea(spot, spots[from]) && Math.abs(spot.y - spots[from].y) <= SAME_FLOOR_PX
+    const free = order.filter((index) => taken[index] === NOBODY && isReachable(spots[index]) && hasElbowRoom(places, index) && canTake(body, spots[index]))
     if (free.length === 0) return
     const to = free[(choice >>> 8) % free.length]
     taken[from] = NOBODY
@@ -939,22 +944,22 @@ export class Crowd {
     if (child) this.drawBody(frame, 1, child, CHILD_WAIT, person, x + CHILD_BESIDE_PX, floorY, facing, this.light.inCar)
   }
 
-  /** `turn` chooses among the activities that this body knows. */
-  private drawBody(frame: CrowdFrame, plane: number, body: Body, activities: readonly string[], person: number, x: number, y: number, facing: number, color: number, turn = 0, isAsleep = false, isStill = false): void {
+  /** `turn` chooses among the activities that this body knows. `edge`: colour of the outline, if any. */
+  private drawBody(frame: CrowdFrame, plane: number, body: Body, activities: readonly string[], person: number, x: number, y: number, facing: number, color: number, turn = 0, isAsleep = false, isStill = false, edge = plane === STAIRS_PLANE ? OUTLINE_COLOR : 0): void {
     if (x < frame.area.left - MARGIN_PX || x > frame.area.right + MARGIN_PX || color >>> 24 === 0) return
     const gestures = gesturesFor(body, activities, isAsleep)
     if (gestures.length === 0) return
-    this.drawGesture(frame, plane, gestures[hash(person, turn) % gestures.length], person, x, y, facing, color, isStill)
+    this.drawGesture(frame, plane, gestures[hash(person, turn) % gestures.length], person, x, y, facing, color, isStill, edge)
     this.seenIn[person] = this.frame
   }
 
-  private drawGesture({ planes, hasMotion }: CrowdFrame, plane: number, gesture: Gesture, person: number, x: number, y: number, facing: number, color: number, isStill = false): void {
+  private drawGesture({ planes, hasMotion }: CrowdFrame, plane: number, gesture: Gesture, person: number, x: number, y: number, facing: number, color: number, isStill = false, edge = 0): void {
     const picture = gesture.pictures[hasMotion && !isStill ? pictureAt(gesture, (this.clock + (hash(person, 17) % gesture.length)) % gesture.length) : 0]
     const { anchorX, anchorY } = gesture
     const texture = facing < 0 ? picture.texture : picture.mirrored
     const left = Math.round(x) + (facing < 0 ? picture.offsetX - anchorX : anchorX - picture.offsetX - picture.width)
     const top = Math.round(y) - anchorY + picture.offsetY
-    if (plane === STAIRS_PLANE) for (const [aside, down] of OUTLINE) planes[plane].add(texture, left + aside, top + down, OUTLINE_COLOR)
+    if (edge >>> 24 > 0 && !isStill) for (const [aside, down] of OUTLINE) planes[plane].add(texture, left + aside, top + down, edge)
     planes[plane].add(texture, left, top, color)
     if (isStill) {
       this.stillUntil[person] = this.clock + ACTIVITY_MS - ((this.clock + phaseOf(person, ACTIVITY_MS)) % ACTIVITY_MS)
@@ -1071,6 +1076,14 @@ export const climbedShare = (level: number) => 1 - Math.abs((level % 2) - 1)
 
 /** With a desk where newcomers are received. */
 const isEntrance = ({ type, floor }: PlacedRoom) => type === 'hall' && floor === 0
+
+/** Whether this body has something to do there, and can get there. */
+const canTake = (body: Body, { activities, isRaised = false }: Spot, isAsleep = false): boolean =>
+  !(isRaised && body.gestures.has('wheel')) && gesturesFor(body, activities, isAsleep).length > 0
+
+/** In the water or on its edge: they are seen there at once, never on their way in their street clothes. */
+const isInBasin = ({ activities: [first] }: Spot) => first === 'sitPoolside' || postureOf(first) === 'inWater'
+const isInAudience = ({ activities: [first] }: Spot): boolean => postureOf(first) === 'fromBehind'
 
 const ridersShown = ({ kind }: { kind: ShaftView['kind'] }) =>
   Math.floor((SHAFTS[kind].width * CELL_PX - CAR_MARGIN_PX * 2) / RIDER_STEP_PX) + 1

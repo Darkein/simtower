@@ -51,6 +51,10 @@ export const DEMAND: Partial<Record<RoomType, Partial<Record<Public, readonly nu
   gallery: { tourist: [0, 90, 200, 320, 500], retiree: [0, 90, 190, 310, 480], artist: [0, 60, 140, 230, 360] },
   library: { student: [0, 0, 250, 420, 680], retiree: [0, 0, 150, 250, 400], family: [0, 0, 120, 200, 320] },
   theater: { retiree: [0, 0, 0, 300, 600], tourist: [0, 0, 0, 200, 400], family: [0, 0, 0, 150, 300], artist: [0, 0, 0, 100, 200] },
+  cinema: { student: [0, 0, 90, 150, 245], family: [0, 0, 75, 130, 210], artist: [0, 0, 25, 45, 70], tourist: [0, 0, 15, 35, 60] },
+  pool: { family: [0, 0, 0, 125, 210], retiree: [0, 0, 0, 100, 165] },
+  departmentStore: { tourist: [0, 0, 0, 210, 345], family: [0, 0, 0, 150, 245], executive: [0, 0, 0, 40, 65] },
+  museum: { tourist: [0, 0, 0, 120, 195], retiree: [0, 0, 0, 80, 140], family: [0, 0, 0, 60, 95] },
 }
 export const LAST_STAR = 5
 export const WEEKEND_VISITORS_PERCENT: Record<Public, number> = {

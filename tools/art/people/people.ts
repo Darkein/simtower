@@ -501,6 +501,81 @@ export const ADULTS: Readonly<Record<string, Look>> = {
     group: 'clerk', room: 'clinic', isExtra: true, hair: 'quiff', hairColor: 'chestnut', skin: 3, top: '#8fd0b0', collar: '#fffaf0', hasShortSleeves: true,
     cut: 'trousers', bottom: '#fffaf0', shoes: '#fff6e6',
   },
+  usher1: {
+    group: 'clerk', room: 'cinema', isExtra: true, hair: 'bob', hairColor: 'black', skin: 2, hat: { shape: 'pillbox', color: '#c8342e' }, top: '#8a2436', collar: '#f2c25a', cuffs: '#f2c25a',
+    belt: '#f2c25a', cut: 'skirt', bottom: '#8a2436', legs: '#4b3140', shoes: '#1b161c', isSlim: true, worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  usher2: {
+    group: 'clerk', room: 'cinema', isExtra: true, hair: 'short', hairColor: 'chestnut', skin: 5, hat: { shape: 'pillbox', color: '#c8342e' }, top: '#8a2436', collar: '#f2c25a', cuffs: '#f2c25a',
+    cut: 'trousers', bottom: '#2a2228', shoes: '#1b161c', worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  usher3: {
+    group: 'clerk', room: 'cinema', isExtra: true, hair: 'ponytail', hairColor: 'red', skin: 1, hat: { shape: 'pillbox', color: '#c8342e' }, top: '#fff3de', open: { shirt: '#fff3de', tie: '#8a2436', rows: 14 },
+    apron: '#8a2436', cut: 'trousers', bottom: '#2a2228', shoes: '#1b161c', isSlim: true,
+  },
+  usher4: {
+    group: 'clerk', room: 'cinema', isExtra: true, hair: 'quiff', hairColor: 'black', skin: 3, glasses: '#c8804a', top: '#8a2436', open: { shirt: '#fff3de', tie: '#2a2228' }, cut: 'trousers', bottom: '#2a2228', shoes: '#1b161c',
+  },
+  usher5: {
+    group: 'clerk', room: 'cinema', isExtra: true, hair: 'curls', hairColor: 'black', skin: 6, hat: { shape: 'pillbox', color: '#c8342e' }, top: '#8a2436', collar: '#f2c25a', cuffs: '#f2c25a', belt: '#f2c25a',
+    cut: 'trousers', bottom: '#8a2436', shoes: '#1b161c', isSlim: true, worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  lifeguard1: {
+    group: 'clerk', room: 'pool', isExtra: true, hair: 'ponytail', hairColor: 'blond', skin: 3, hat: { shape: 'cap', color: '#e04a35' }, top: '#e8b52e', collar: '#e04a35', hasShortSleeves: true,
+    cut: 'shorts', bottom: '#e04a35', legs: 'bare', shoes: '#fff6e6', isSlim: true,
+  },
+  lifeguard2: {
+    group: 'clerk', room: 'pool', isExtra: true, hair: 'short', hairColor: 'black', skin: 6, hat: { shape: 'cap', color: '#e04a35' }, top: '#e8b52e', collar: '#e04a35', hasShortSleeves: true,
+    cut: 'shorts', bottom: '#e04a35', legs: 'bare', shoes: '#fff6e6',
+  },
+  lifeguard3: {
+    group: 'clerk', room: 'pool', isExtra: true, hair: 'bald', hairColor: 'grey', skin: 1, beard: 'moustache', top: '#e8b52e', collar: '#e04a35', hasShortSleeves: true, cut: 'shorts', bottom: '#e04a35',
+    legs: 'bare', shoes: '#fff6e6', extraWidth: 1,
+  },
+  lifeguard4: {
+    group: 'clerk', room: 'pool', isExtra: true, hair: 'topBun', hairColor: 'black', skin: 4, top: '#fff6e6', collar: '#e04a35', hasShortSleeves: true, cut: 'trousers', bottom: '#e04a35', shoes: '#fff6e6', isSlim: true,
+  },
+  lifeguard5: {
+    group: 'clerk', room: 'pool', isExtra: true, hair: 'quiff', hairColor: 'chestnut', skin: 2, glasses: '#2a2224', top: '#e8b52e', collar: '#e04a35', hasShortSleeves: true, cut: 'trousers', bottom: '#e04a35', shoes: '#fff6e6',
+  },
+  seller1: {
+    group: 'clerk', room: 'departmentStore', isExtra: true, hair: 'topBun', hairColor: 'blond', skin: 2, top: '#2a2428', collar: '#fff3de', cuffs: '#fff3de', cut: 'dress', bottom: '#2a2428', legs: '#4b3140', shoes: '#16121a',
+    isSlim: true, worn: [{ shape: 'pearls', colors: { A: '#fffaf0' } }],
+  },
+  seller2: {
+    group: 'clerk', room: 'departmentStore', isExtra: true, hair: 'quiff', hairColor: 'black', skin: 5, top: '#2a2428', open: { shirt: '#fff3de', tie: '#d8574a' }, cut: 'trousers', bottom: '#4a4450', shoes: '#16121a',
+  },
+  seller3: {
+    group: 'clerk', room: 'departmentStore', isExtra: true, hair: 'sleekBob', hairColor: 'red', skin: 1, top: '#2a2428', collar: '#d8574a', cuffs: '#d8574a', belt: '#d8574a', cut: 'skirt', bottom: '#2a2428', legs: '#4b3140',
+    shoes: '#16121a', isSlim: true,
+  },
+  seller4: {
+    group: 'clerk', room: 'departmentStore', isExtra: true, hair: 'receding', hairColor: 'grey', skin: 3, beard: 'moustache', top: '#2a2428', open: { shirt: '#fff3de', tie: '#d9a23a' }, cut: 'trousers', bottom: '#4a4450', shoes: '#16121a',
+    extraWidth: 1,
+  },
+  seller5: {
+    group: 'clerk', room: 'departmentStore', isExtra: true, hair: 'braids', hairColor: 'black', skin: 6, top: '#2a2428', collar: '#fff3de', cuffs: '#fff3de', cut: 'wide', bottom: '#2a2428', shoes: '#16121a', isSlim: true,
+    jewel: '#f2c25a',
+  },
+  museumGuard1: {
+    group: 'clerk', room: 'museum', isExtra: true, hair: 'short', hairColor: 'grey', skin: 2, beard: 'moustache', hat: { shape: 'cap', color: '#24443a' }, top: '#2f5a4a', collar: '#fff3de', cuffs: '#f2c25a',
+    cut: 'trousers', bottom: '#24443a', shoes: '#16121a', worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  museumGuard2: {
+    group: 'clerk', room: 'museum', isExtra: true, hair: 'lowBun', hairColor: 'black', skin: 4, hat: { shape: 'cap', color: '#24443a' }, top: '#2f5a4a', collar: '#fff3de', cuffs: '#f2c25a', cut: 'skirt', bottom: '#24443a',
+    legs: '#4b3140', shoes: '#16121a', isSlim: true, worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  museumGuard3: {
+    group: 'clerk', room: 'museum', isExtra: true, hair: 'curls', hairColor: 'brown', skin: 1, glasses: '#c8804a', top: '#2f5a4a', open: { shirt: '#fff3de', tie: '#f2c25a' }, cut: 'trousers', bottom: '#5a4a3a', shoes: '#16121a',
+  },
+  museumGuard4: {
+    group: 'clerk', room: 'museum', isExtra: true, hair: 'short', hairColor: 'black', skin: 6, hat: { shape: 'cap', color: '#24443a' }, top: '#2f5a4a', collar: '#fff3de', cuffs: '#f2c25a', cut: 'trousers', bottom: '#24443a',
+    shoes: '#16121a', extraWidth: 1, worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
+  museumGuard5: {
+    group: 'clerk', room: 'museum', isExtra: true, hair: 'bob', hairColor: 'red', skin: 1, top: '#2f5a4a', collar: '#fff3de', cuffs: '#f2c25a', cut: 'trousers', bottom: '#24443a', shoes: '#16121a', isSlim: true,
+    worn: [{ shape: 'buttons', colors: { A: '#f2c25a' } }],
+  },
 }
 
 export const CHILDREN: Readonly<Record<string, Child>> = {

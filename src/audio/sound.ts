@@ -137,6 +137,10 @@ export class Sound {
       case 'star':
         ;[523, 659, 784, 1047, 1319].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.13, 0.12, 0.9))
         break
+      case 'feat':
+        ;[392, 523, 659, 523, 659, 784].forEach((frequency, index) => this.strike('vibes', frequency, index * 0.12, 0.11, 0.8))
+        this.strike('bell', 1568, 0.72, 0.07, 1)
+        break
       case 'review':
         if (event.rating >= 4) this.strike('celesta', 1319, 0, 0.05)
         if (event.rating < 2.5) this.strike('wood', 170, 0, 0.12)

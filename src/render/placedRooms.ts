@@ -30,6 +30,8 @@ export interface PlacedRoom {
   partitions: number[]
   /** How bright the lamps are now, from 0 to 1. The display makes it go up and down. */
   lamp: number
+  /** How far a show is on, from 0 to 1: the lamps of its hall are down. */
+  show: number
 }
 
 /**
@@ -53,7 +55,7 @@ export function placeRooms(view: BuildingView, atlas: TowerAtlas, previous: read
       id: room.id, type: room.type, cell: room.x, cells, level: room.level, levels, floor: room.level - view.size.basements,
       x: room.x * CELL_PX, y: (topLevel - room.level - levels + 1) * LEVEL_PX, width: cells * CELL_PX, height: levels * LEVEL_PX,
       pictures: known.get(room.id)?.pictures ?? chooseFurniture(room, room.level - view.size.basements, view.place, atlas, beside, aboveAndBelow),
-      lamp: known.get(room.id)?.lamp ?? 0, partitions: [],
+      lamp: known.get(room.id)?.lamp ?? 0, show: known.get(room.id)?.show ?? 0, partitions: [],
     }
     chosen.set(room.id, placed)
     for (let cell = room.x; cell < room.x + cells; cell++) {

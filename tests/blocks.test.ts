@@ -175,7 +175,8 @@ describe('inner stairs', () => {
   it('people take them, and a game saved on the way goes on the same', () => {
     const simulation = newTower([cafe(0), cafe(1), room('apartment', 60, 1), room('apartment', 64, 1)])
     const { people } = simulation.world
-    runTo(simulation, 2, 12 * 60)
+    // The day before a possible inspection, which would close one of them.
+    runTo(simulation, 1, 12 * 60)
     let copy: Simulation | undefined
     run(simulation, 600, () => {
       const isClimbing = Array.from(people.state.subarray(0, people.count)).includes(PersonState.Climbing)
