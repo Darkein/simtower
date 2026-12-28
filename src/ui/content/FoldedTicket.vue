@@ -22,7 +22,7 @@ defineProps<{ card: RequestCard }>()
 .stub { grid-row: 1 / 3; align-self: stretch; display: grid; place-items: center; color: var(--ivory); background: var(--leather) 0 0 / 256px; border-radius: 4px 0 0 4px; border-right: 2px dotted #e3d3b0; }
 .title { grid-column: 2 / 4; padding: var(--s-s) 0 0 var(--s-xs); font-size: var(--t-title-s); }
 .second { grid-column: 2; padding: 0 0 var(--s-s) var(--s-xs); font-size: var(--t-legend); line-height: var(--lh-label); }
-.new { margin-right: var(--s-hair); padding: 0 var(--s-xs); font-weight: 600; color: var(--ink); background: var(--brass); border-radius: var(--radius); }
+.new { margin-right: var(--s-hair); padding: 0 calc(var(--s-xs) + var(--s-hair)); font-weight: 600; color: var(--ink); background: var(--brass); border-radius: var(--radius); }
 .unfold { grid-area: 1 / 4 / 3; align-self: center; }
 .time { display: flex; align-items: baseline; gap: var(--s-hair); font-size: var(--t-legend); font-weight: 600; white-space: nowrap; }
 .time .icon { align-self: center; }

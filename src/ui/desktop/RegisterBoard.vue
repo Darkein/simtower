@@ -56,7 +56,8 @@ function showRoom({ room, key }: ReviewCard): void {
 <style scoped>
 .register { position: absolute; right: var(--plan-area); top: var(--below-bar); z-index: 2; width: var(--panel); max-height: var(--panel-height); display: flex; flex-direction: column; gap: var(--s-s); }
 :is(.tickets, .staff) { min-height: 0; padding: var(--s-xs) var(--s-xs) var(--s-m); margin: 0 calc(-1 * var(--s-xs)); }
-.tickets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-s); align-items: start; }
+/* Without the height of its rows, a full list would press the tickets one over the other instead of scrolling. */
+.tickets { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: var(--s-s); align-items: start; }
 .empty { padding: var(--s-l) var(--s-xl) var(--s-l); font-size: var(--t-strong); }
 .reviews { min-height: 0; padding: var(--s-m) var(--s-l) var(--s-s); }
 .halves { display: grid; margin-top: var(--s-s); }

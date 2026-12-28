@@ -104,6 +104,18 @@ for (const screen of ['desktop', 'phone'] as const) {
   assert.deepEqual([await idsOf(({ isOpen }) => isOpen), await idsOf(({ isNew }) => isNew)], [[another.id], []], 'it opens on the new one')
   assert.ok(await isInSight(another.id))
 
+  /* ---------- a full list on a low screen ---------- */
+
+  if (screen === 'desktop') await page.setViewportSize({ width: 1366, height: 768 })
+  await show([...INCIDENTS, ...WISHES].map((request, index) => ({ ...request, id: 2101 + index })))
+  const boxes = await page.locator('[data-test^="request-"]:is(article, .folded)').evaluateAll((tickets) => tickets.map((ticket) => {
+    const { top, bottom } = ticket.getBoundingClientRect()
+    return { top, bottom, isCut: ticket.scrollHeight > ticket.clientHeight + 1 }
+  }))
+  assert.equal(boxes.length, INCIDENTS.length + WISHES.length)
+  assert.ok(boxes.every(({ top, isCut }, index) => !isCut && (index === 0 || top >= boxes[index - 1].bottom)), 'the tickets scroll rather than cover each other')
+  await capture('full')
+
   assert.deepEqual(errors, [])
   await close()
   console.log(`requests, ${screen}: ok`)
