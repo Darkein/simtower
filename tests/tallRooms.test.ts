@@ -96,10 +96,10 @@ test('a surgery suffers from its neighbours', () => {
 })
 
 test('a bakery that answers a request for a café is the one celebrated', () => {
-  const simulation = newTower([LIFT, room('cafe', X, 30), room('apartment', X, 4)], { star: 2 })
+  const simulation = newTower([LIFT, room('cafe', X, 15), room('apartment', X, 4)], { star: 2 })
   const { world } = simulation
-  world.requests = [{ id: 1, template: 'cafeNearFlats', kind: 'demand', public: 'student', level: world.building.toLevel(4), amount: 2, room: roomOf(world, 'apartment').id, shaft: -1, startedAt: 0, expiresAt: 1e6 } as unknown as Request]
-  simulation.apply(room('bakery', X, 3))
+  world.requests = [{ id: 1, template: 'cafeNearFlats', kind: 'demand', public: 'student', level: world.building.toLevel(4), amount: 2, room: -1, shaft: -1, createdAt: 0, expiresAt: 1e6, isAccepted: true, cost: 0, reward: { money: 0, mood: 0, attendance: 0, days: 0 } }]
+  expect(simulation.apply(room('bakery', X, 3))).toBeUndefined()
   world.events = []
   run(simulation, 10)
   expect(world.events).toContainEqual(expect.objectContaining({ type: 'success', target: { kind: 'room', id: roomOf(world, 'bakery').id } }))
