@@ -36,6 +36,9 @@ export interface Problem {
   people?: number
 }
 
+/** Something that stands in the tower, or a whole floor, by its level. */
+export type Place = Target | { kind: 'floor'; level: number }
+
 /** Where a problem is when it cannot be seen. */
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
@@ -174,6 +177,8 @@ export interface ViewApi {
   showProblem(problem: Problem): void
   /** Lights up a room, a shaft or stairs for a moment, after a success. */
   glow(target: Target): void
+  /** Frames a part of the tower for a few seconds, to tell which one is meant. */
+  pointAt(place: Place): void
   /** Set it when the interface writes its own labels beside the tower in the far view: the numbers in the tower go away. */
   hasOwnFarLabels: boolean
   /** Set it when the interface has no ruler: the tower writes its floors at the back of the shafts. */

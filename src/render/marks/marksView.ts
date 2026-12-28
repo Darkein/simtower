@@ -54,6 +54,8 @@ export const hasCornerSigns = (zoom: number) => zoom * LEVEL_PX >= SMALLEST_SIGN
 /** How long a part of the tower shines after a success. */
 const GLOW_MS = 2600
 const GLOW_BEATS = 3
+/** Which part is meant: still clear once the view has come to it. */
+const POINT = { ms: 4200, beats: 5, faint: 0.45, fadeFrom: 0.85 }
 
 export interface GhostMark extends ScreenRect {
   kind: 'build' | 'refused' | 'demolish'
@@ -69,7 +71,7 @@ export class MarksView {
   private readonly frames = new Layer(true)
   private readonly signs = new Layer(true)
   private readonly glow = new Graphics()
-  private glowing: { area: ScreenRect; since: number } | undefined
+  private glowing: { area: ScreenRect; since: number; isPointing: boolean } | undefined
   private readonly choice = new Graphics()
   private readonly refusal = new TilingSprite({ texture: hatchTexture(), width: 1, height: 1 })
   /** Which corner holds the sign of each problem: it only moves when somebody stands there. */
@@ -240,19 +242,23 @@ export class MarksView {
     this.drawCross(area, line)
   }
 
-  startGlow(area: ScreenRect, now: number): void {
-    this.glowing = { area, since: now }
+  startGlow(area: ScreenRect, now: number, isPointing = false): void {
+    this.glowing = { area, since: now, isPointing }
   }
 
   isGlowing(now: number): boolean {
-    return this.glowing !== undefined && now - this.glowing.since < GLOW_MS
+    return this.glowing !== undefined && now - this.glowing.since < (this.glowing.isPointing ? POINT.ms : GLOW_MS)
   }
 
   /** A warm light that beats three times, or stays still when the player wants no motion. */
   showGlow(now: number, zoom: number, hasMotion: boolean): void {
     this.glow.clear()
     if (!this.glowing || !this.isGlowing(now)) return
-    const { area: { x, y, width, height }, since } = this.glowing
+    const { area: { x, y, width, height }, since, isPointing } = this.glowing
+    if (isPointing) {
+      this.showPointer(this.glowing.area, (now - since) / POINT.ms, zoom, hasMotion)
+      return
+    }
     const share = (now - since) / GLOW_MS
     const beat = hasMotion ? (1 - share) * Math.abs(Math.cos(share * GLOW_BEATS * Math.PI)) : 0.6
     this.glow.rect(x, y, width, height).fill({ color: SIGN_COLORS.lamp, alpha: 0.55 * beat })
@@ -260,6 +266,19 @@ export class MarksView {
       const away = (distance * (hasMotion ? 1 + share : 1)) / zoom
       this.glow.rect(x - away, y - away, width + away * 2, height + away * 2).stroke({ color: SIGN_COLORS.lamp, width: (6 - ring) / zoom, alpha: (0.9 - ring * 0.28) * beat })
     }
+  }
+
+  /** A frame that beats without ever going out, then fades. Its dark line keeps it readable on a light room. */
+  private showPointer({ x, y, width, height }: ScreenRect, share: number, zoom: number, hasMotion: boolean): void {
+    const wave = hasMotion ? Math.abs(Math.cos(share * POINT.beats * Math.PI)) : 1
+    const fade = hasMotion ? Math.min(1, (1 - share) / (1 - POINT.fadeFrom)) : 1
+    const beat = (POINT.faint + (1 - POINT.faint) * wave) * fade
+    const ring = (away: number, color: string, thickness: number, alpha: number) =>
+      this.glow.rect(x - away / zoom, y - away / zoom, width + (away * 2) / zoom, height + (away * 2) / zoom).stroke({ color, width: thickness / zoom, alpha })
+    this.glow.rect(x, y, width, height).fill({ color: SIGN_COLORS.lamp, alpha: 0.3 * wave * fade })
+    ring(10 + 4 * wave, SIGN_COLORS.lamp, 6, 0.4 * beat)
+    ring(3, SIGN_COLORS.outline, 9, 0.8 * fade)
+    ring(3, SIGN_COLORS.lamp, 5, beat)
   }
 
   private drawSolidFrame({ x, y, width, height }: ScreenRect, color: string, line: number): void {

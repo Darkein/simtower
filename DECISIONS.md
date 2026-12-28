@@ -269,3 +269,4 @@
 | Cinéma | Public vu de dos devant l'écran, salle éteinte pendant le film | Demande du joueur : de face, personne ne semblait regarder |
 | Fauteuils roulants | Jamais sur une marche ni un siège surélevé ; une place à plat est marquée au cinéma | Un fauteuil sur des gradins ne tient pas debout |
 | Carte verrouillée | Un appui dit la condition entière, sur l'écran d'ordinateur aussi | Au doigt, une infobulle ne se lit pas |
+| « Voir » sur une demande | Le local ou l'ascenseur concerné est encadré 4 s ; tout l'étage pour une coupure de courant, un tapage ou une opportunité sans visiteurs | Demande du joueur : la vue se déplaçait sans dire de quel local il s'agissait |

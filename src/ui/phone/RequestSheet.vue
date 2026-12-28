@@ -35,9 +35,10 @@ function revealChosen(): void {
   if (body && line && !isUnfolded.value) body.scrollTop += line.getBoundingClientRect().top - body.getBoundingClientRect().top
 }
 
-function showPlace({ x, level }: RequestCard): void {
+function showPlace({ x, level, subject }: RequestCard): void {
   isUnfolded.value = false
   if (x !== undefined && level !== undefined) lookAt(() => view.centerOn(x, level))
+  if (subject) view.pointAt(subject)
 }
 function showRoom({ room, key }: ReviewCard): void {
   chosenReview.value = key

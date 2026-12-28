@@ -104,6 +104,26 @@ for (const screen of ['desktop', 'phone'] as const) {
   assert.deepEqual([await idsOf(({ isOpen }) => isOpen), await idsOf(({ isNew }) => isNew)], [[another.id], []], 'it opens on the new one')
   assert.ok(await isInSight(another.id))
 
+  /* ---------- from a request to its room ---------- */
+
+  const room = await page.evaluate(() => window.testApi.game.building.value!.rooms.find(({ type }) => type === 'office')!)
+  await show([{ ...oldest, template: 'smallPrices', kind: 'demand', id: 2050, room: room.id, level: room.level }])
+  await press('request-2050')
+  await settle()
+  await page.evaluate(() => {
+    const { view } = window.testApi
+    const pointAt = view.pointAt.bind(view)
+    view.pointAt = (place) => {
+      document.body.dataset.shown = JSON.stringify(place)
+      pointAt(place)
+    }
+  })
+  await press('show')
+  await settle()
+  await capture('shown-room')
+  assert.deepEqual(JSON.parse((await page.evaluate(() => document.body.dataset.shown)) ?? 'null'), { kind: 'room', id: room.id }, 'the room is framed')
+  assert.equal(Math.round((await camera()).level), room.level, 'and in the middle of the view')
+
   /* ---------- a full list on a low screen ---------- */
 
   if (screen === 'desktop') await page.setViewportSize({ width: 1366, height: 768 })

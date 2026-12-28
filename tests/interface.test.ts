@@ -219,6 +219,32 @@ it('a power cut is told on its own floor, even when its sign is on a room that s
   }, {}, { requests: [cut] }, [problem]).then((html) => expect(html).toContain('5, Incident, étage 5'))
 })
 
+it('a request shows the room or the shaft that it is about, or its whole floor', async () => {
+  const level = building.size.basements + 5
+  const shaft = { id: 3, kind: 'standard', x: 0, bottom: 0, top: 9, carCount: 1, served: [] } as const
+  const about = (template: RequestView['template'], kind: RequestView['kind'], details: Partial<RequestView> = {}): RequestView => ({ ...WISHES[0], room: HALL_ID, shaft: -1, level, id: 1, template, kind, ...details })
+  const subjectOf = async (request: RequestView) => {
+    let subject: unknown
+    await render({
+      setup() {
+        subject = useRequests().cards.value[0].subject
+        return () => ''
+      },
+    }, {}, { requests: [request] })
+    return subject
+  }
+  const [room, floor] = [{ kind: 'room', id: HALL_ID }, { kind: 'floor', level }]
+  expect(await subjectOf(about('smallPrices', 'demand'))).toEqual(room)
+  expect(await subjectOf(about('waterLeak', 'incident'))).toEqual(room)
+  expect(await subjectOf(about('schoolTrip', 'opportunity')), 'its visitors go to this room').toEqual(room)
+  for (const template of ['powerCut', 'noiseComplaint'] as const) expect(await subjectOf(about(template, 'incident'))).toEqual(floor)
+  expect(await subjectOf(about('filmShoot', 'opportunity'))).toEqual(floor)
+  expect(await subjectOf(about('moreShops', 'demand', { room: -1, level: -1 }))).toBeUndefined()
+  building.shafts.push(shaft as unknown as BuildingView['shafts'][number])
+  expect(await subjectOf(about('brokenCar', 'incident', { room: -1, shaft: shaft.id, level: -1 }))).toEqual({ kind: 'shaft', id: shaft.id })
+  building.shafts.pop()
+})
+
 it('the last working car cannot be sold', async () => {
   const shaft = { kind: 'shaft', id: 0, shaftKind: 'standard', cars: 2, brokenCars: 0, ...LONG_SHAFT } as ShaftDetail
   expect(isDisabled(await render(ShaftCars, { detail: shaft }), 'remove-car')).toBe(false)
