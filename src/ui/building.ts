@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULE, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
+import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -118,7 +118,7 @@ export function useBuildItems() {
       const canUnlock = status.value.availablePolicies.length > 0 && (family.value === 'client' || family.value === 'rental')
       if (chosen.value) return chosen.value.about
       if (canUnlock) return 'Choisis une politique pour débloquer une de ces pièces.'
-      return family.value === 'client' || family.value === 'service' ? LINK_RULE : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
+      return family.value === 'client' || family.value === 'service' ? LINK_RULES[family.value] : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
     }),
     choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
   }

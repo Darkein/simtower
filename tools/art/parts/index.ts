@@ -3,7 +3,7 @@ import { PLACES, PLACE_IDS } from '../../../src/data/places.ts'
 import { INNER_STAIRS_STYLES } from '../../../src/render/atlas/parts.ts'
 import { atNight, type Pixels } from '../engine.ts'
 import type { Picture } from '../painted.ts'
-import { paintGreenhouse } from './greenhouse.ts'
+import { paintGreenhouse, paintGreenhouseLamps } from './greenhouse.ts'
 import { paintInnerRail, paintInnerStairs } from './innerStairs.ts'
 import { paintClosedSign, paintDirt, paintGrille, paintHallNumber } from './overlays.ts'
 import { ROOF_ORNAMENTS, paintRoof, paintRoofEnd, paintShaftTop } from './roofs.ts'
@@ -52,6 +52,7 @@ export function paintParts(): Record<string, Picture> {
     add(`stairs.inner.${style}.rail`, (isNight) => paintInnerRail(style, isNight))
   }
   add('greenhouse', paintGreenhouse)
+  parts['greenhouse.lamps.night'] = paintGreenhouseLamps()
   for (const kind of SHAFT_KINDS) {
     add(`car.${kind}`, (isNight) => paintCar(kind, 'busy', isNight))
     add(`car.${kind}.empty`, (isNight) => paintCar(kind, 'empty', isNight))

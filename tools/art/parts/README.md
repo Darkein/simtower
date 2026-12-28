@@ -14,6 +14,7 @@
 | `stairs` (all), `stairs.rail` | 64 × 128 | One open flight over two floors, without wall or slab, laid over the rooms and the people in them. It goes up to the right: mirror it, with its rail, on every other level. The rail goes over the people who climb |
 | `stairs.inner.wood`, `.glass`, `.concrete`, and their `.rail` | 64 × 128 | The flight that comes with two linked floors, laid and mirrored like `stairs`. Solid steps and no red rail: it is not one that the player buys. `innerStairsStyle` in `src/render/atlas/parts.ts` tells which rooms have which |
 | `greenhouse` | 192 × 128 | Two gardens linked one above the other: posts, glass and climbing plants over both and over the slab between, behind the people |
+| `greenhouse.lamps` (night only) | 192 × 128 | Its small lamps, laid over it when both gardens are open |
 | `partition` (all) | 6 × 58 | Wall between two rooms that are not linked, laid over the line where they meet, behind the people |
 | `hall.number.0`, `.15` ... `.75` | box of the hall | Laid over a `hall` room at the same place: its board is painted empty |
 | `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |

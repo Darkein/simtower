@@ -125,7 +125,10 @@ export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
 export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
 export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
 /** While no card is chosen, for the families that have such rooms. */
-export const LINK_RULE = 'Côte à côte ou superposées, deux pièces identiques se relient.'
+export const LINK_RULES = {
+  client: 'Côte à côte ou superposées, la plupart des pièces identiques et au même prix se relient.',
+  service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
+}
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
 export const workerName = (job: Job, room: RoomType) => (room === 'shop' ? 'vendeur' : WORKER_NAMES[job])
 /** What they have done in a day, for those who are counted. */

@@ -26,18 +26,24 @@ interface Plant {
   size: number
 }
 
+const stemX = (post: number, y: number) => post + Math.round(Math.sin(y / 7) * 2.4)
+
+const CLIMBERS: { post: number; top: number; plant: Plant }[] = [
+  { post: POSTS[1], top: 8, plant: { leaf: LEAF, flower: TERRACOTTA, size: 6 } },
+  { post: POSTS[2], top: 5, plant: { leaf: OLIVE, flower: YELLOW, size: 5 } },
+  { post: POSTS[3] - 1, top: 20, plant: { leaf: LEAF, flower: YELLOW, size: 3 } },
+]
+
 /** Winds around a post, from the lower garden to the glass above. */
-function climber(pixels: Pixels, post: number, top: number, { leaf, flower, size }: Plant, dice: () => number, isNight: boolean): void {
-  const stemX = (y: number) => post + Math.round(Math.sin(y / 7) * 2.4)
-  for (let y = GROUND_Y - 1; y >= top; y--) pixels.dot(stemX(y), y, leaf.deep)
+function climber(pixels: Pixels, post: number, top: number, { leaf, flower, size }: Plant, dice: () => number): void {
+  for (let y = GROUND_Y - 1; y >= top; y--) pixels.dot(stemX(post, y), y, leaf.deep)
   for (let y = GROUND_Y - 3; y >= top; y -= 2) {
     const reach = size * (0.5 + (0.5 * (y - top)) / HEIGHT)
-    const x = stemX(y) + Math.round((dice() * 2 - 1) * reach) - 1
+    const x = stemX(post, y) + Math.round((dice() * 2 - 1) * reach) - 1
     const tone = [leaf.dark, leaf.base, leaf.base, leaf.light][Math.floor(dice() * 4)]
     pixels.rect(x, y, 4, 2, tone).rect(x + 1, y - 1, 2, 1, tone).dot(x, y, leaf.rim)
     if (dice() < 0.14) pixels.rect(x + 1, y - 1, 2, 2, flower.light).dot(x + 1, y - 1, flower.rim)
   }
-  if (isNight) for (let y = GROUND_Y - 12; y > top; y -= LAMP_STEP) fairyLight(pixels, stemX(y) + 2, y)
 }
 
 const fairyLight = (pixels: Pixels, x: number, y: number) =>
@@ -71,9 +77,14 @@ export function paintGreenhouse(isNight: boolean): Pixels {
   for (let x = 4; x < WIDTH - 4; x += 8) pixels.line(x, SLAB.y + 4, x + 3, SLAB.y + 1, IRON.dark).line(x + 4, SLAB.y + 1, x + 7, SLAB.y + 4, IRON.dark)
   for (const x of POSTS) pixels.rect(x, 3, 2, GROUND_Y - 3, IRON.base).rect(x, 3, 1, GROUND_Y - 3, IRON.rim)
   for (const [from, to] of [[6, 30], [42, 60], [84, 120], [136, 150], [164, 184]]) ivy(pixels, from, to, dice)
-  climber(pixels, POSTS[1], 8, { leaf: LEAF, flower: TERRACOTTA, size: 6 }, dice, isNight)
-  climber(pixels, POSTS[2], 5, { leaf: OLIVE, flower: YELLOW, size: 5 }, dice, isNight)
-  climber(pixels, POSTS[3] - 1, 20, { leaf: LEAF, flower: YELLOW, size: 3 }, dice, isNight)
-  if (isNight) for (let x = 12; x < WIDTH; x += LAMP_STEP) fairyLight(pixels, x, SLAB.y + SLAB.height)
+  for (const { post, top, plant } of CLIMBERS) climber(pixels, post, top, plant, dice)
   return isNight ? atNight(pixels, INSIDE_NIGHT) : pixels
+}
+
+/** Around the climbing plants and under the slab. Laid over the greenhouse at night, when its gardens are open. */
+export function paintGreenhouseLamps(): Pixels {
+  const pixels = new Pixels(WIDTH, HEIGHT)
+  for (const { post, top } of CLIMBERS) for (let y = GROUND_Y - 12; y > top; y -= LAMP_STEP) fairyLight(pixels, stemX(post, y) + 2, y)
+  for (let x = 12; x < WIDTH; x += LAMP_STEP) fairyLight(pixels, x, SLAB.y + SLAB.height)
+  return atNight(pixels, INSIDE_NIGHT)
 }

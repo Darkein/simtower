@@ -172,6 +172,13 @@ export class PointerControls {
     this.quoteNumber++
   }
 
+  /** Something was built, or taken back: what was said of the place is no longer sure. */
+  refreshGhost(): void {
+    const command = this.placement.value?.command
+    if (command) void this.propose(command)
+    else this.clearGhost()
+  }
+
   /* ---- Mouse ---- */
 
   private mouseDown({ offsetX: x, offsetY: y, button, timeStamp }: PointerEvent): void {

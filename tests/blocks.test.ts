@@ -6,7 +6,7 @@ import { adoptPrice, blocksOf, innerStairsOf } from '../src/sim/links.ts'
 import { Phase, PersonState, Role } from '../src/sim/people.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { Router } from '../src/sim/routing.ts'
-import type { Simulation } from '../src/sim/simulation.ts'
+import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { surveyRooms } from '../src/sim/survey.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { copyOf, newTower, room, run, runTo } from './towers.ts'
@@ -246,4 +246,42 @@ describe('in the game', () => {
     expect(view.innerStairs).toEqual([])
     expect(view.greenhouses).toEqual([{ x: 80, bottom: simulation.world.building.toLevel(1) }])
   })
+})
+
+/** By the sea, with many clients. */
+function busyTower(...rooms: [type: RoomType, x: number, floor: number][]): Simulation {
+  const simulation = Simulation.create({ ...defaultConfig(3, 'sea'), hasTutorial: false, demandPercent: 1000, money: 100_000_000, star: 5 })
+  simulation.world.building.rooms[0].teamSize = 2
+  for (const command of rooms) expect(simulation.apply({ type: 'buildRoom', room: command[0], x: command[1], floor: command[2] })).toBeUndefined()
+  return simulation
+}
+
+test('looking at a place changes nothing for those who walk in the tower', () => {
+  const [plain, watched] = [0, 1].map(() => {
+    const simulation = busyTower(['cafe', 80, 0], ['cafe', 80, 1], ['cafe', 88, 0], ['cafe', 88, 1], ['cafe', 84, 0], ['apartment', 100, 1], ['apartment', 104, 1])
+    while (simulation.tick < 1440 + 600) simulation.step()
+    simulation.apply({ type: 'setPrice', room: 6, price: 'low' })
+    return simulation
+  })
+  // The two blocks would become one, with one staircase.
+  expect(watched.quote({ type: 'buildRoom', room: 'cafe', x: 84, floor: 1 }).link).toBeDefined()
+  for (let tick = 0; tick < 1440; tick++) for (const simulation of [plain, watched]) simulation.step()
+  expect(watched.hash()).toBe(plain.hash())
+})
+
+test('those who walk to inner stairs follow them when a flight pushes them aside', () => {
+  const simulation = busyTower(['restaurant', 80, 1], ['restaurant', 80, 2], ['apartment', 92, 2], ['apartment', 96, 2], ['apartment', 100, 2], ['apartment', 104, 2])
+  expect(simulation.apply({ type: 'buildShaft', kind: 'standard', x: 63, bottom: 0, top: 1, cars: 3 })).toBeUndefined()
+  const { building, people } = simulation.world
+  const stairsX = () => [...building.innerStairs.values()][0].x
+  const [cells, before] = [4, stairsX()]
+  const isOnTheWay = (person: number) => people.legIndex[person] < people.legCount[person] && people.targetX[person] === before * cells && people.x[person] !== before * cells
+  const findWalkers = () => Array.from({ length: people.count }, (_, person) => person).filter(isOnTheWay)
+  while (findWalkers().length === 0 && simulation.tick < 8 * 1440) simulation.step()
+  const [walker] = findWalkers()
+  expect(simulation.apply({ type: 'buildStairs', x: before + 1, floor: 0 })).toBeUndefined()
+  expect(stairsX()).not.toBe(before)
+  for (let tick = 0; tick < 60 && people.state[walker] !== PersonState.Climbing; tick++) simulation.step()
+  expect(people.state[walker]).toBe(PersonState.Climbing)
+  expect([stairsX(), before + 1]).toContain(people.x[walker] / cells)
 })

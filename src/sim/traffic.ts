@@ -255,6 +255,8 @@ export class Traffic {
     const isStillServed = this.router.serves(link, people.level[person]) && this.router.serves(link, exit)
     if (!isStillServed) this.continueTrip(person, MAX_LEGS)
     else if (link >= 0) this.joinQueue(person, building.shafts[link], exit)
+    // The inner stairs have stepped aside on the way.
+    else if (people.x[person] !== this.router.linkX(link)) this.walkToNextLeg(person)
     else {
       people.state[person] = PersonState.Climbing
       people.climbLeft[person] = STAIRS.ticksPerLevel

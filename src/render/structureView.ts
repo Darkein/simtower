@@ -13,6 +13,8 @@ const ROOF_ORNAMENTS = ['roof.tank', 'roof.antenna', 'roof.vent', 'roof.skylight
 /** Cells of roof for one ornament. */
 const ORNAMENT_SPACING = 9
 const ORNAMENT_CELLS = 4
+/** The day leaves the glass in the last part of the dusk, one over this. */
+const GLASS_FADE = 4
 const PLAIN = { floor: { day: 0xcdc7b9, night: 0x24211e }, slab: { day: 0xfbf5e4, night: 0x5c554c }, shaft: { day: 0x5d5648, night: 0x0c0806 } }
 
 const Cover = { None: 0, Room: 1, UpperRoom: 2 } as const
@@ -35,6 +37,8 @@ export class StructureView {
   /** On two gardens linked one above the other, behind everybody in them. */
   readonly greenhousesDay = new Layer(true)
   readonly greenhousesNight = new Layer(true)
+  /** Their small lamps, where both gardens are open. */
+  readonly greenhouseLamps = new Layer(true)
   /** Flights, in front of the rooms and of everybody in them. */
   readonly stairsDay = new Layer(true)
   readonly stairsNight = new Layer(true)
@@ -43,6 +47,7 @@ export class StructureView {
   readonly railNight = new Layer(true)
   private readonly atlas: TowerAtlas
   private readonly cuts = new Map<Picture, Cuts>()
+  private shownLamps: string | undefined
 
   constructor(atlas: TowerAtlas) {
     this.atlas = atlas
@@ -51,7 +56,9 @@ export class StructureView {
   /** The night is painted over the day. */
   setLight(night: number, sky: number): void {
     for (const { container } of [this.day, this.outsideDay, this.greenhousesDay, this.stairsDay, this.railDay]) container.visible = night < 1
-    for (const { container } of [this.night, this.outsideNight, this.greenhousesNight, this.stairsNight, this.railNight]) {
+    // Glass lets the day through: it must be gone before the night is whole.
+    for (const { container } of [this.greenhousesDay, this.stairsDay, this.railDay]) container.alpha = Math.min(1, (1 - night) * GLASS_FADE)
+    for (const { container } of [this.night, this.outsideNight, this.greenhousesNight, this.greenhouseLamps, this.stairsNight, this.railNight]) {
       container.visible = night > 0
       container.alpha = night
     }
@@ -59,10 +66,11 @@ export class StructureView {
   }
 
   show(view: BuildingView): void {
+    this.shownLamps = undefined
     this.paint(this.day, this.outsideDay, view, 'day')
     this.paint(this.night, this.outsideNight, view, 'night')
-    this.paintGreenhouses(this.greenhousesDay, view, 'day')
-    this.paintGreenhouses(this.greenhousesNight, view, 'night')
+    this.paintOnGardens(this.greenhousesDay, 'greenhouse.day', view)
+    this.paintOnGardens(this.greenhousesNight, 'greenhouse.night', view)
     this.paintStairs(this.stairsDay, '', view, 'day')
     this.paintStairs(this.stairsNight, '', view, 'night')
     this.paintStairs(this.railDay, '.rail', view, 'day')
@@ -123,8 +131,17 @@ export class StructureView {
     layer.flush()
   }
 
-  private paintGreenhouses(layer: Layer, { size, greenhouses }: BuildingView, moment: Moment): void {
-    const picture = this.atlas.part(`greenhouse.${moment}`)
+  /** A few times per second: painted again only when it changes. `isDark`: a garden that is closed or out of reach, by the id of its room. */
+  showLamps({ size, greenhouses, rooms }: BuildingView, isDark: (room: number) => boolean): void {
+    const lit = greenhouses.filter(({ x, bottom }) => !rooms.some((room) => room.x === x && (room.level === bottom || room.level === bottom + 1) && isDark(room.id)))
+    const key = lit.map(({ x, bottom }) => `${x}/${bottom}`).join()
+    if (key === this.shownLamps) return
+    this.shownLamps = key
+    this.paintOnGardens(this.greenhouseLamps, 'greenhouse.lamps.night', { size, greenhouses: lit })
+  }
+
+  private paintOnGardens(layer: Layer, name: string, { size, greenhouses }: Pick<BuildingView, 'size' | 'greenhouses'>): void {
+    const picture = this.atlas.part(name)
     layer.clear()
     if (picture) for (const { x, bottom } of greenhouses) layer.addPicture(picture, x * CELL_PX, topOfPair(size, bottom))
     layer.flush()

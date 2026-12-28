@@ -150,10 +150,11 @@ export class Simulation implements TrafficListener {
     const cost = worksPrice(building.cost(command), this.world.star)
     const error = cost > this.world.money ? 'not-enough-money' : undefined
     if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0 }
-    const { router } = this.traffic
+    const level = building.toLevel(command.floor)
+    // Asked before the trial: the router keeps the routes that it finds.
+    const isReached = this.traffic.router.isReachable({ type: command.room, level })
     // The stairs of its block may be the only way to it.
-    const { link, answer: isReachable } = building.tryRoom(command.room, command.x, building.toLevel(command.floor), (room) =>
-      router.isReachable(room) || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
+    const { link, answer: isReachable } = building.tryRoom(command.room, command.x, level, (room) => isReached || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
     return { cost, error, cutOffRooms: isReachable ? 0 : 1, link }
   }
 

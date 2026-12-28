@@ -14,7 +14,7 @@ const { game, vCover } = useUi()
   <aside v-cover="'right'" class="paper sheet" :aria-label="title" data-test="sheet">
     <header>
       <KeyTag :floor="floor" :icon="icon" />
-      <div><h2>{{ title }}<template v-if="tag">{{ ' ' }}<OpenTag v-bind="tag" /></template></h2><p class="second">{{ subtitle }}</p></div>
+      <div><h2>{{ title }}</h2><p class="second" :class="{ narrow: tag }"><template v-if="tag"><OpenTag v-bind="tag" />{{ ' ' }}</template>{{ subtitle }}</p></div>
       <button class="button bare close" aria-label="Fermer" data-test="close-sheet" @click="game.select(undefined)"><AppIcon name="close" /></button>
     </header>
     <div class="body scrolls"><slot /></div>
@@ -28,6 +28,8 @@ footer { flex: none; margin: 0 var(--pad-sheet); padding-bottom: var(--s-s); bor
 header { position: relative; flex: none; display: grid; grid-template-columns: auto 1fr; gap: var(--s-m); align-items: center; margin: 0 var(--pad-sheet); padding: var(--s-m) 28px var(--s-m) 0; border-bottom: 4px double var(--gold); }
 h2 { font: 400 var(--t-title)/var(--lh-title) var(--title); overflow-wrap: break-word; }
 h2 + p { margin-top: var(--s-hair); line-height: var(--lh-label); }
+/* Under the button that closes. */
+.narrow { margin-right: -28px; font-stretch: var(--w-narrow); }
 .close { position: absolute; right: -12px; top: var(--s-xs); }
 .body { padding: 0 var(--pad-sheet) var(--s-s); }
 .body > :slotted(.about) { padding-top: var(--s-m); color: var(--second); }

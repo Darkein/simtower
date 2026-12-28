@@ -98,6 +98,7 @@ watch(game.building, (building) => {
   camera.setBuilding(building)
   tower?.showBuilding(building)
   scenery.setOutline(building.slabs)
+  controls.refreshGhost()
   if (isCameraPlaced) return
   isCameraPlaced = true
   if (game.startView) camera.showPlace(game.startView)

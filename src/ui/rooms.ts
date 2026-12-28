@@ -53,8 +53,9 @@ export function useRoom(detail: () => RoomDetail) {
   /** Tenants and guests have a bed or a desk, clients a seat for a moment. */
   const occupancy = computed(() => {
     const { audience, occupants, seats, takenSeats, clientsOnTheWay } = detail()
-    const taken = seats === undefined ? occupants : takenSeats
-    const text = `${taken === 0 ? 'aucune place prise' : plural(taken, 'place prise', 'places prises')} sur ${seats ?? spec.value.capacity}${seats !== undefined && clientsOnTheWay > 0 ? `, dont ${formatCount(clientsOnTheWay)} en route` : ''}`
+    // Short: it stands on one line of a phone, beside « Ouvert ».
+    if (seats !== undefined) return takenSeats === 0 ? `Aucun client sur ${seats}` : `${plural(takenSeats, 'client')} sur ${seats}${clientsOnTheWay > 0 ? `, dont ${formatCount(clientsOnTheWay)} en route` : ''}`
+    const text = `${occupants === 0 ? 'aucune place prise' : plural(occupants, 'place prise', 'places prises')} sur ${spec.value.capacity}`
     return audience ? `${PUBLIC_NAMES[audience]}, ${text}` : text.replace(/^./, (letter) => letter.toUpperCase())
   })
   const place = computed(() => {

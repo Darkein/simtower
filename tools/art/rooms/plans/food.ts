@@ -153,7 +153,7 @@ function skyBar(s: Scene): void {
   const { pixels, width } = s
   pixels.rect(0, 0, width, 48, '#2b2320').rect(0, 0, width, 4, '#1b1512').rect(0, 4, width, 1, BRASS.base).rect(0, 46, width, 2, BRASS.dark)
   checkerFloor(s, '#3f2f2b', '#54403a', 16)
-  panorama(s, 4, 312)
+  panorama(s, 0, width)
   for (const x of [22, 46, 70, 94]) spotLamp(s, x, 7)
   pixels.rect(14, 14, 88, 1, BRASS.rim).rect(14, 15, 1, 6, BRASS.base).rect(101, 15, 1, 6, BRASS.base).rect(14, 21, 88, 1, BRASS.light)
   pixels.as(s.isEmpty ? Surface.Wall : Surface.Lit, () => bottles(s, 17, 21, 82))
