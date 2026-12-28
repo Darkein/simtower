@@ -25,9 +25,9 @@ watch(doubt, () => reveal(question.value), { flush: 'post' })
 </template>
 
 <style scoped>
-.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-l); }
+.short { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--s-xs) var(--s-l); }
 .short :deep(.choice-row) { margin: 0; }
 .about { margin-top: var(--s-s); line-height: var(--lh-label); }
-.short .doubt { grid-column: 1 / -1; margin-top: calc(var(--s-xs) - var(--s-l)); }
+.short .doubt { grid-column: 1 / -1; margin-top: 0; font-size: var(--t-legend); }
 .doubt { font-weight: 600; }
 </style>

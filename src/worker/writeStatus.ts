@@ -1,12 +1,13 @@
 import { DIRTY_FROM } from '../data/balance.ts'
 import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS, ROOM_TYPES, roomSpec } from '../data/catalog.ts'
 import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../data/staff.ts'
+import type { Sought } from '../data/tastes.ts'
 import type { Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
-import { breakdownOf, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
-import { assignBreakRooms, averageMorale, forecastMorale } from '../sim/morale.ts'
+import { breakdownOf, missingFor, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
+import { assignBreakRooms, averageMorale, forecastMorale, teamMorale } from '../sim/morale.ts'
 import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
 import { contractorView } from '../sim/contractor.ts'
 import { averageWaitYesterday } from '../sim/goals.ts'
@@ -28,7 +29,7 @@ import { dailyWages, isOnStrike, nextPayOf, tradeOf, wagesOf } from '../sim/trad
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
 import {
-  NO_MOOD, RoomFlag, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
+  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
   type TradeView,
 } from './protocol.ts'
 
@@ -99,6 +100,7 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     roomMoods: Uint8Array.from(roomMoods(world), (mood) => (mood === undefined ? NO_MOOD : Math.round(mood))),
     roomLooks: Uint16Array.from(world.building.rooms, (room) => roomFlags(world, room, cleanings, repairs, inside.has(room.id), neglected.has(room.id), members.get(room.id) ?? [])),
     overlayLevels: overlay === 'none' ? new Uint8Array(0) : overlayLevels(world, overlay),
+    overlay,
     brokenCars: world.building.shafts.map(({ brokenCars }) => brokenCars),
     staff: viewStaff(world),
     receptions: groundHalls(world).map((hall) => viewReception(world, hall)),
@@ -195,6 +197,7 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
   const totals = new Map<MoodFactor['cause'], number>()
   let users = 0
   let moods = 0
+  const lacks = new Map<Sought, number>()
   for (let person = 0; person < people.count; person++) {
     const isUser = people.home[person] === room.id && people.state[person] !== PersonState.Free && people.role[person] !== Role.Figure && !isStaff(people.role[person])
     const isInside = people.phase[person] > 0 || isRentalOccupant(people.role[person])
@@ -202,6 +205,7 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     const factors = moodFactors(world, person, room)
     users++
     moods += moodFrom(factors)
+    for (const sought of missingFor(world, person, room)) lacks.set(sought, (lacks.get(sought) ?? 0) + 1)
     for (const { cause, points } of factors) totals.set(cause, (totals.get(cause) ?? 0) + points)
   }
   const factors = Array.from(totals, ([cause, points]) => ({ cause, points: Math.round(points / users) }))
@@ -233,11 +237,13 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     breakdown: breakdown && { kind: breakdown.kind, repair: repairState(world, room.id, repairs), contractor: contractorView(world, breakdown) },
     revenueToday: room.revenueToday,
     revenueYesterday: room.revenueYesterday,
+    profitYesterday: profitOf(room),
     rating: world.ratingOf(room),
     reviewCount: world.establishments[establishmentKey(room)]?.reviewCount ?? 0,
     dirt: room.dirt,
     mood: users === 0 ? undefined : Math.round(moods / users),
     factors: factors.filter(({ points }) => points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
+    missing: Array.from(lacks).filter(([, count]) => count * MISSING_ONE_IN >= users).sort(([, a], [, b]) => b - a).map(([sought]) => sought),
   }
 }
 
@@ -277,6 +283,7 @@ function describeCrew(world: World, room: Room, members: number[]): CrewView | u
     isAwaited: posts > 0 && !hasOpened(room),
     hiringHours: room.hireAt === undefined ? undefined : Math.max(1, Math.ceil((room.hireAt - tick) / 60)),
     isOnStrike: isOnStrike(world, TRADE_OF_JOB[team.job]),
+    morale: teamMorale(world, room),
     jobsToday: jobs[0],
     jobsYesterday: jobs[1],
     travelPercent: total === 0 ? undefined : Math.round((100 * travel) / total),
@@ -352,12 +359,32 @@ function describeShaft(world: World, shaft: Shaft): ShaftDetail {
   }
 }
 
+/** Shown only if at least one person in so many misses it. */
+const MISSING_ONE_IN = 5
+
+const profitOf = ({ revenueYesterday, costYesterday }: Room): number | undefined => (costYesterday === undefined ? undefined : revenueYesterday - costYesterday)
+
+/** Of the establishment of the room, once somebody has given one. */
+function knownRating(world: World, room: Room): number | undefined {
+  const establishment = room.isDemolished ? undefined : world.establishments[establishmentKey(room)]
+  return establishment && establishment.reviewCount > 0 ? establishment.rating : undefined
+}
+
 const NOISE_LEVEL = { low: 1, medium: 2, high: 3 }
 
 function overlayLevels(world: World, overlay: Overlay): Uint8Array {
   const { rooms, levels, publicShafts } = world.building
   if (overlay === 'noise') return Uint8Array.from(rooms, (room) => (roomSpec(room.type).income > 0 ? NOISE_LEVEL[currentNoise(world, room)] : 0))
   if (overlay === 'dirt') return Uint8Array.from(rooms, ({ dirt }) => (dirt >= DIRTY_FROM ? 3 : dirt > 0 ? 2 : 1))
+  if (overlay === 'rating') return Uint8Array.from(rooms, (room) => {
+    // The level of the number in the sheet: 3.96 reads « 4,0 ».
+    const rating = Math.round((knownRating(world, room) ?? 0) * 10) / 10
+    return rating === 0 ? 0 : rating < RATING_LEVELS.average ? 3 : rating < RATING_LEVELS.good ? 2 : 1
+  })
+  if (overlay === 'profit') return Uint8Array.from(rooms, (room) => {
+    const profit = profitOf(room)
+    return profit === undefined ? 0 : profit < 0 ? 3 : profit * SLOW_PAYBACK_DAYS < roomSpec(room.type).cost ? 2 : 1
+  })
   if (overlay === 'traffic') {
     const waitOfLevel = Array.from({ length: levels }, (_, level) => {
       let minutes = 0

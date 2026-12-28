@@ -64,9 +64,16 @@ async function dragTo(distance: number): Promise<void> {
   await page.waitForTimeout(150)
   await release()
 }
+/** The dates are the ones of a real finger, even where the browser is slow to answer. */
 async function flick(distance: number): Promise<void> {
-  await pull(await headOf(), along(distance, 3), 8)
-  await release()
+  const STEP_MS = 10
+  const { x, y } = await headOf()
+  const start = Date.now()
+  const steps = [0, ...along(distance, 3)]
+  const send = (type: string, step: number, touchPoints: Point[]) => session.send('Input.dispatchTouchEvent', { type: type as 'touchStart', timestamp: (start + step * STEP_MS) / 1000, touchPoints })
+  for (const [step, moved] of steps.entries()) await send(step === 0 ? 'touchStart' : 'touchMove', step, [{ x, y: y + moved }])
+  await send('touchEnd', steps.length, [])
+  await settle()
 }
 const openRoom = async () => {
   await page.evaluate(() => {

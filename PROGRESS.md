@@ -254,3 +254,18 @@ Limites connues :
 - La fiche d'un ascenseur ne prévient pas des pièces coupées avant démolition, seul l'outil Démolir le fait. Une démolition ne se défait pas.
 - Les robots d'équilibrage n'utilisent pas les escaliers.
 - Aucun essai sur un vrai téléphone.
+
+## Sixièmes retours : notes, rentabilité et indices (28 décembre 2026)
+
+Demandes et règles dans [RETOURS-6.md](RETOURS-6.md), décisions dans [DECISIONS.md](DECISIONS.md).
+
+| Contrôle | Résultat |
+|---|---|
+| Textes, 9 tailles d'écran | Aucun coupé, recouvert, trop près d'un bord ou trop petit |
+| Équilibrage, 36 parties (appliqué et payeur, 2 tirages) | Tous les critères tenus, avant comme après |
+| Fiche repliée du téléphone, 6 tailles d'écran | Rien de caché, dans tous les locaux et ascenseurs essayés |
+
+Limites connues :
+
+- Les autres joueurs simulés n'ont pas été rejoués.
+- Sur la machine d'essai, sans carte graphique, `touch.ts` et la partie téléphone de `stairs.ts` échouent, avec ou sans ces changements.

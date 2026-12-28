@@ -5,7 +5,8 @@ import type { RepairState } from '../sim/repairs.ts'
 import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
-import type { Price } from './balance.ts'
+import { MOOD, type Price } from './balance.ts'
+import type { Sought } from './tastes.ts'
 import type { Public, RoomType, ShaftKind } from './catalog.ts'
 import type { FigureName } from './figures.ts'
 import type { PlaceId } from './places.ts'
@@ -215,6 +216,8 @@ export const OVERLAY_TEXTS: Record<Overlay, { name: string; levels: [string, str
   none: { name: 'Normale', levels: ['', '', ''] },
   traffic: { name: 'Circulation', levels: ['Attente courte', 'Plus de 5 min', 'Plus de 10 min'] },
   mood: { name: 'Humeur', levels: ['Contents', 'Mitigés', 'Mécontents'] },
+  rating: { name: 'Notes', levels: ['4 et plus', 'De 3 à 4', 'Moins de 3'] },
+  profit: { name: 'Rentabilité', levels: ['Rentable', 'Rapporte peu', 'À perte'] },
   noise: { name: 'Bruit', levels: ['Calme', 'Bruit moyen', 'Bruit fort'] },
   dirt: { name: 'Propreté', levels: ['Propre', 'À nettoyer bientôt', 'Sale'] },
 }
@@ -292,7 +295,7 @@ export const CAUSE_NAMES: Record<MoodCause, string> = {
   shortTrips: 'Trajets courts', cafe: 'Café proche', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique accessible',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
-  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', neutral: 'Rien à signaler',
+  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
 }
 
 /** {minutes} is replaced by the longest wait of the day. */
@@ -321,9 +324,31 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
   reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait de la tour. Moi aussi, du coup.'],
   strike: ['Des pancartes dans le hall, et personne pour servir.', 'Ils ont sûrement raison, mais j’avais faim.'],
+  service: ['Servi avec un soupir. Un très long soupir.', 'Le personnel avait l’air plus fatigué que moi.'],
   event: ['La direction écoute ses habitants, ça se sent.', 'Ils avaient promis, ils ont tenu parole.'],
   neutral: ['Rien à redire, rien à applaudir.', 'Une tour comme une autre.'],
 }
+
+/** Of a team in good spirits. */
+export const GOOD_SERVICE_TEXTS = ['Servi avec le sourire, et un vrai.', 'Une équipe adorable, ça change tout.']
+/** Added to a rather good review: what this person noticed, never what to do about it. */
+export const REGRET_TEXTS: Partial<Record<MoodCause, string>> = {
+  wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé une trace sur la table.', noise: 'Mais quel vacarme, par moments.',
+  highPrice: 'Mais mon portefeuille s’en souvient.', lowPrice: 'Mais ce n’est pas donné.', shortTrips: 'Mais quel voyage pour venir jusqu’ici.',
+  cafe: 'Mais j’ai cherché un café en vain.', restaurant: 'Mais il a fallu sortir pour dîner.', parking: 'Mais j’ai tourné une heure pour me garer.', highRoom: 'Mais ma fenêtre donnait sur le mur d’en face.',
+  calm: 'Mais on n’y est jamais vraiment tranquille.', garden: 'Mais pas un brin de verdure.', shop: 'Mais pas une vitrine à regarder.', workspace: 'Mais nulle part où ouvrir mes cahiers.',
+  gallery: 'Mais pas un tableau à admirer.', skyBar: 'Mais où voir le soleil se coucher ?', show: 'Mais les soirées sont longues, sans spectacle.',
+  trouble: 'Mais tout ne marchait pas.', reception: 'Mais la file à l’accueil n’avançait pas.', strike: 'Mais il y avait des pancartes dans le hall.', service: 'Mais le personnel avait la tête ailleurs.',
+}
+/** What people inside look for: « Ils cherchent : un café, où se garer. » */
+const SOUGHT_NAMES: Record<Sought, string> = {
+  cafe: 'un café', restaurant: 'un restaurant', garden: 'un jardin', shop: 'une boutique', workspace: 'où travailler', gallery: 'une galerie', skyBar: 'un bar avec vue', show: 'un spectacle',
+  shortTrips: 'des trajets courts', parking: 'où se garer', highRoom: 'une chambre en hauteur', calm: 'du calme', lowPrice: 'un petit prix',
+}
+export const missingText = (missing: readonly Sought[]) => `Ils cherchent : ${missing.map((sought) => SOUGHT_NAMES[sought]).join(', ')}.`
+/** From the best to the worst. */
+const TEAM_MOODS: [number, string][] = [[MORALE.start + MOOD.service.max * MOOD.service.moralePerPoint, 'Excellent'], [60, 'Bon'], [50, 'Moyen'], [MORALE.angry, 'Pas très bon']]
+export const teamMoodText = (morale: number) => TEAM_MOODS.find(([from]) => morale >= from)?.[1] ?? 'Mauvais'
 
 const FIRST_NAMES: Record<Public, string[]> = {
   executive: ['Claire', 'Hugo', 'Samira', 'Thomas', 'Julie', 'Karim', 'Élodie', 'Marc', 'Nadia', 'Vincent'],

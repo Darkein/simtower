@@ -22,6 +22,9 @@ const ALERT = colorFrom(ALERT_RGB)
 const LINE = colorFrom(0xfff0d6)
 const OUTLINE = colorFrom(0x150c07)
 const AVERAGE = colorFrom(0xd9a24a)
+const GOOD = colorFrom(0x5fa84f)
+/** The room and its people stay readable under it. */
+const TINT_ALPHA = 0x80000000
 const QUIET_VEIL = 0x660c0705
 /** Added to the other one where the view says nothing. */
 const NO_DATA_VEIL = 0x590c0705
@@ -34,6 +37,8 @@ interface Marks {
   repairs: readonly TowerProblem[]
   /** One per room id: 0 no data, 1 good, 2 average, 3 bad. Empty in the normal view. */
   levels: Uint8Array
+  /** Every room takes the colour of its level, instead of a pattern on the average and bad ones. */
+  isTinted: boolean
   rooms: readonly PlacedRoom[]
   slabs: BuildingView['slabs']
   peopleIn: (room: number) => number[]
@@ -75,12 +80,12 @@ export class MarksView {
   }
 
   /** To call only when something changed: problems, view levels or zoom. */
-  showProblems({ problems, repairs, levels, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
+  showProblems({ problems, repairs, levels, isTinted, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
     const line = Math.min(2, Math.max(1, zoom)) / zoom
     this.frames.clear()
     this.signs.clear()
     const hasLevels = levels.length > 0
-    if (hasLevels) this.showLevels(levels, rooms, slabs, line, zoom)
+    if (hasLevels) this.showLevels(levels, isTinted, rooms, slabs, line, zoom)
     else {
       const block = colorFrom(ALERT_RGB, farShare)
       for (const { area } of problems) {
@@ -95,19 +100,20 @@ export class MarksView {
     this.signs.flush()
   }
 
-  private showLevels(levels: Uint8Array, rooms: readonly PlacedRoom[], slabs: BuildingView['slabs'], line: number, zoom: number): void {
+  private showLevels(levels: Uint8Array, isTinted: boolean, rooms: readonly PlacedRoom[], slabs: BuildingView['slabs'], line: number, zoom: number): void {
     const size = signSize(zoom)
-    this.dimQuietParts(rooms.filter(({ id }) => levels[id] >= 2), slabs)
+    this.dimQuietParts(rooms.filter(({ id }) => levels[id] >= (isTinted ? 1 : 2)), slabs)
     for (const { id, x, y, width, height } of rooms) {
       const level = levels[id]
       const inside = { x: x + line, y: y + line, width: width - line * 2, height: height - line * 2 - 6 }
       if (level === 0) this.frames.addRectangle(x, y, width, height - 6, NO_DATA_VEIL)
-      if (level < 2) continue
+      if (level === 0 || (level === 1 && !isTinted)) continue
       const isBad = level === 3
-      const color = isBad ? ALERT : AVERAGE
-      this.addHatch(inside, isBad, (color & 0xffffff) | 0x73000000)
+      const color = isBad ? ALERT : level === 2 ? AVERAGE : GOOD
+      if (isTinted) this.frames.addRectangle(inside.x, inside.y, inside.width, inside.height, (color & 0xffffff) | TINT_ALPHA)
+      else this.addHatch(inside, isBad, (color & 0xffffff) | 0x73000000)
       this.addFrame(inside, color, line * 0.8)
-      if (hasCornerSigns(zoom)) this.addSign(isBad ? 'bad' : 'average', x + size * 0.55, y + size * 0.55, isBad ? size : size * 0.85)
+      if (level > 1 && hasCornerSigns(zoom)) this.addSign(isBad ? 'bad' : 'average', x + size * 0.55, y + size * 0.55, isBad ? size : size * 0.85)
     }
   }
 

@@ -8,7 +8,7 @@ import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 
 const { game, vCover } = useUi()
-const VIEWS: { id: Overlay; icon: IconName }[] = [{ id: 'none', icon: 'views' }, { id: 'traffic', icon: 'move' }, { id: 'mood', icon: 'mood' }, { id: 'noise', icon: 'noise' }, { id: 'dirt', icon: 'cleanliness' }]
+const VIEWS: { id: Overlay; icon: IconName }[] = [{ id: 'none', icon: 'views' }, { id: 'traffic', icon: 'move' }, { id: 'mood', icon: 'mood' }, { id: 'rating', icon: 'reviews' }, { id: 'profit', icon: 'profit' }, { id: 'noise', icon: 'noise' }, { id: 'dirt', icon: 'cleanliness' }]
 </script>
 
 <template>
@@ -22,7 +22,7 @@ const VIEWS: { id: Overlay; icon: IconName }[] = [{ id: 'none', icon: 'views' },
 .picker { position: absolute; inset: auto 0 var(--foot); z-index: 2; padding: var(--s-hair) var(--edge) var(--s-xs); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: inset 0 1px #d9b26f99, 0 -1px #14060d, 0 -3px 12px #0007; }
 .legend { width: 100%; padding: var(--s-s) 0 var(--s-xs); border-bottom: 1px solid var(--line); }
 .legend:empty { display: none; }
-.views { display: grid; grid-template-columns: 1fr 1.25fr 1fr 1fr 1fr; margin-top: var(--s-hair); }
+.views { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: var(--s-hair); }
 button { min-height: var(--target); display: grid; justify-items: center; align-content: center; gap: var(--s-hair); font-size: var(--t-legend); line-height: var(--lh-title); border-radius: var(--radius); font-stretch: var(--w-narrow); }
 button .icon { color: var(--lamp); }
 [aria-pressed='true'] { background: var(--brass); color: var(--ink); font-weight: 700; }

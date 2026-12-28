@@ -7,21 +7,19 @@ import FineText from '../parts/FineText.vue'
 import { useStaff, type ConflictView } from '../staff.ts'
 
 /** Why a trade stops working, and what would change its mind. There is nothing to accept: the remedies are elsewhere. */
-defineProps<{ conflict: ConflictView; isShort?: boolean }>()
+defineProps<{ conflict: ConflictView }>()
 const { game } = useUi()
 const { openTrade } = useStaff()
 </script>
 
 <template>
   <div class="conflict-block" data-test="conflict">
-    <ul v-if="!isShort">
+    <ul>
       <li v-for="{ name, points, remedy } in conflict.causes" :key="name"><span><b>{{ name }}</b><span v-if="remedy" class="second">{{ remedy }}</span></span><DigitText :text="points" class="loss" /></li>
     </ul>
     <p class="expected"><b>Moral prévu</b><DigitText :text="conflict.expected" size="m" :class="conflict.isWon ? 'plus' : 'loss'" /><span class="second">il faut {{ STRIKE.peace }}</span></p>
-    <template v-if="!isShort">
-      <p v-if="conflict.levers"><FineText :text="conflict.levers" /></p>
-      <p><FineText :text="conflict.outcome" /></p>
-    </template>
+    <p v-if="conflict.levers"><FineText :text="conflict.levers" /></p>
+    <p><FineText :text="conflict.outcome" /></p>
     <button v-if="game.ui.panel !== 'staff'" class="button outlined" data-test="conflict-staff" @click="openTrade(conflict.trade)"><AppIcon name="staff" />Voir le personnel</button>
   </div>
 </template>

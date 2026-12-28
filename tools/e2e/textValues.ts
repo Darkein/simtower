@@ -122,12 +122,13 @@ export const ROOM: RoomDetail = {
   kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0,
   revenueToday: 123_456, revenueYesterday: 123_456, rating: 4.5, reviewCount: 1234, dirt: 1, mood: 38,
   factors: [{ cause: 'workspace', points: -12 }, { cause: 'restaurant', points: 12 }, { cause: 'noise', points: -8 }, { cause: 'wait', points: -15 }],
+  profitYesterday: -123_456, missing: ['shortTrips', 'cafe', 'parking'],
 }
-const WITHOUT_TENANTS: Partial<RoomDetail> = { mood: undefined, factors: [], audience: undefined }
+const WITHOUT_TENANTS: Partial<RoomDetail> = { mood: undefined, factors: [], missing: [], audience: undefined }
 const FULL: Partial<RoomDetail> = { audience: undefined, seats: 120, takenSeats: 118, clientsOnTheWay: 108, refusedToday: 123, refusedYesterday: 118 }
 const SHIFTS = [{ from: 5.5, to: 14, hired: 2, present: 1 }, { from: 11, to: 19.5, hired: 1, present: 0 }]
 const crewOf = (details: Partial<CrewView>): Partial<RoomDetail> => ({
-  ...WITHOUT_TENANTS, crew: { job: 'cleaner', size: 3, posts: 4, limits: { min: 1, max: 4 }, shifts: SHIFTS, isAwaited: false, hiringHours: 60, isOnStrike: false, jobsToday: 38, jobsYesterday: 39, travelPercent: 72, ...details },
+  ...WITHOUT_TENANTS, crew: { job: 'cleaner', size: 3, posts: 4, limits: { min: 1, max: 4 }, shifts: SHIFTS, isAwaited: false, hiringHours: 60, isOnStrike: false, morale: 45, jobsToday: 38, jobsYesterday: 39, travelPercent: 72, ...details },
 })
 const SHORT_OF_STAFF: Partial<CrewView> = { limits: undefined, size: 4, posts: 6, shifts: [{ from: 13.5, to: 23, hired: 4, present: 2 }], travelPercent: undefined }
 const RECEPTION = { room: HALL_ID, waiting: 123, waitMinutes: 28.4, perMinute: 12, perDay: 2_800, receivedToday: 2_345, receivedYesterday: 3_456, leftToday: 1_234 }
@@ -135,8 +136,9 @@ export const HALL_WITH_QUEUE: Partial<RoomDetail> = { ...ROOM, ...crewOf({ job: 
 /** One room of each use, with its longest name. */
 export const ROOMS_TO_OPEN: [RoomType, Partial<RoomDetail>][] = [
   ['headquarters', {}], ['hotelRoom', { audience: 'tourist', occupants: 2, floor: 79 }], ['familyRoom', { audience: 'family', occupants: 4, floor: 79 }], ['hostel', { audience: 'student', occupants: 10, floor: 79 }], ['conference', {}],
-  ['theater', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 200, wear: 72 }], ['restaurant', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server', isOnStrike: true }), ...FULL, usualSeats: 200, seats: 0, linkedRooms: 5 }],
-  ['janitor', crewOf({})], ['technical', { ...crewOf({ job: 'technician' }), linkedRooms: 5 }], ['library', { ...FULL, linkedRooms: 2 }], ['skyBar', FULL], ['cafe', FULL],
+  ['theater', { ...crewOf({ ...SHORT_OF_STAFF, job: 'clerk' }), ...FULL, usualSeats: 200, wear: 72 }], ['restaurant', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server', isOnStrike: true }), ...FULL, usualSeats: 200, seats: 0, linkedRooms: 2 }],
+  ['cafe', { ...crewOf({ ...SHORT_OF_STAFF, job: 'server' }), mood: 84, factors: [{ cause: 'shortTrips', points: 8 }], missing: ['highRoom', 'workspace', 'skyBar'], seats: 18, usualSeats: 18, takenSeats: 12, profitYesterday: 1_540, price: 'normal' }],
+  ['janitor', crewOf({})], ['technical', { ...crewOf({ job: 'technician' }), linkedRooms: 5 }], ['library', { ...FULL, linkedRooms: 5 }], ['skyBar', FULL],
   ['apartment', { wear: 72, breakdown: { kind: 'tap', repair: 'nobody', contractor: CONTRACTOR } }], ['studio', { wear: 12, breakdown: { kind: 'heating', repair: 'coming', contractor: CALLED } }],
   ['security', crewOf({ job: 'guard', limits: undefined, isAwaited: true })], ['breakRoom', { ...WITHOUT_TENANTS, linkedRooms: 5 }],
   ['hall', { ...WITHOUT_TENANTS, floor: 15 }], ['palace', { ...WITHOUT_TENANTS, floor: 76 }],

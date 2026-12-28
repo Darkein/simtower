@@ -40,7 +40,7 @@ export interface Establishment {
 
 export type MoodCause =
   | 'wait' | 'walk' | 'dirt' | 'noise' | 'highPrice' | 'lowPrice'
-  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'neutral'
+  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'service' | 'neutral'
 
 export interface Review {
   tick: number
@@ -53,6 +53,8 @@ export interface Review {
   minutes: number
   /** Picks a name and a wording in the display. */
   variant: number
+  /** What a rather happy person would have liked better. Missing when there is nothing, and in the older reviews. */
+  regret?: MoodCause
 }
 
 export interface Effect {

@@ -26,6 +26,6 @@ Node 26 ou plus récent.
 
 Chaque changement de `main` est mis en ligne tout seul si les tests passent (`.github/workflows/deploy.yml`). L'aperçu ne change pas.
 
-[SPEC.md](SPEC.md) décrit le jeu, [SPEC-REFONTE.md](SPEC-REFONTE.md) son dessin et son interface, [RETOURS-1](RETOURS-1.md) à [6](RETOURS-6.md) les règles changées ensuite, qui l'emportent, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
+[SPEC.md](SPEC.md) décrit le jeu, [SPEC-REFONTE.md](SPEC-REFONTE.md) son dessin et son interface, [RETOURS-1](RETOURS-1.md) à [7](RETOURS-7.md) les règles changées ensuite, qui l'emportent, [DECISIONS.md](DECISIONS.md) les choix faits en route, [PROGRESS.md](PROGRESS.md) l'avancement.
 
 Projet indépendant, sans lien avec les ayants droit de SimTower.

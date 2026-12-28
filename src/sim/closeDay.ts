@@ -3,7 +3,7 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { CALM_DAYS, TRADE_OF_JOB } from '../data/staff.ts'
 import type { Crew } from './building.ts'
 import { countDirty } from './cleaning.ts'
-import { settleDay } from './economy.ts'
+import { roomCosts, settleDay } from './economy.ts'
 import { advanceProject, reachableRooms, starConditions } from './progress.ts'
 import { countWorn } from './repairs.ts'
 import { teamOf } from './shifts.ts'
@@ -21,6 +21,7 @@ export function closeDay(world: World): void {
   settleDay(world)
   addWear(world)
   const { rooms, shafts } = world.building
+  const costs = roomCosts(world)
   const settled = rooms.reduce((sum, { occupants }) => sum + occupants, 0)
   world.populations.unshift(settled + world.visitorsToday / 4)
   world.populations.length = Math.min(world.populations.length, DAYS_PER_CYCLE)
@@ -32,6 +33,7 @@ export function closeDay(world: World): void {
     if (isUsed) room.dirt = Math.min(100, room.dirt + DIRT_PER_DAY)
     room.clientsYesterday = room.clientsToday
     room.revenueYesterday = room.revenueToday
+    if (!room.isDemolished && roomSpec(room.type).income > 0) room.costYesterday = costs[room.id]
     room.refusedYesterday = room.refusedToday ?? 0
     room.clientsToday = 0
     room.revenueToday = 0
