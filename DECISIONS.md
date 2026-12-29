@@ -278,5 +278,13 @@
 | Largeur | 64 cases au lieu de 56 | Avec les ascenseurs de service et les express, 18 cases sur 56 partaient en gaines. En tourisme, la tour touchait le 79e et dernier étage dans les deux parties mesurées |
 | Pas plus large | 72 cases essayées, puis écartées | La tour s’arrêtait au 52e ou au 59e étage, avec 1 ou 2 express : le lieu perdait son caractère |
 | Côté ajouté | 8 cases à droite, le hall ne bouge pas | Rien à déplacer dans une ancienne partie |
-| Anciennes parties | Élargies au chargement (`adoptWidth`), une fois la somme de contrôle vérifiée | L'élargissement change l'état, donc la somme |
+| Anciennes parties | Élargies au chargement, avec les règles actuelles de leur lieu (`adoptPlace`), une fois la somme de contrôle vérifiée | L'élargissement change l'état, donc la somme |
 | Robot | Pose un ascenseur de service en ville aussi, et un second au-dessus du premier dès que 15 étages sont hors de sa portée | Le lieu était réglé sans lui ; sa portée est de 45 étages, la tour en compte jusqu'à 90 |
+
+### Bord de mer durci
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Durée visée | La même que les deux autres lieux | Ouvert après la ville, il se finissait 9 jours plus tôt |
+| Charges | +20 % | Le réglage qui pèse le plus |
+| Saisons | Touristes +20 % puis −60 %, au lieu de +40 % puis −40 % | La basse saison seule ne changeait presque rien, même à −70 % : 1 à 2 jours. La haute, moins généreuse, retire environ 3 jours d'avance au tourisme |

@@ -117,7 +117,7 @@ test.each(['sauvegardes/avant-2-etoiles', 'sauvegardes/grand-projet', 'tests/sav
   expect(world.config.place.width).toBe(56)
   expect(simulation.apply(ground)).toBe('out-of-bounds')
   const before = structuredClone({ rooms: building.rooms, stairs: building.stairs })
-  world.adoptWidth()
+  world.adoptPlace()
   expect(world.config.place.width).toBe(width)
   expect({ rooms: building.rooms, stairs: building.stairs }).toEqual(before)
   expect(building.check({ type: 'buildRoom', room: 'office', x: building.rooms[0].x, floor: 0 })).toBeDefined()
@@ -134,10 +134,17 @@ test.each(['sauvegardes/avant-2-etoiles', 'sauvegardes/grand-projet', 'tests/sav
   expect(copy.hash()).toBe(simulation.hash())
 })
 
+test('a game at the sea saved before its upkeep went up takes the new one', () => {
+  const { sea } = PLACES
+  const { world } = newGame({ place: { ...sea, upkeepPercent: 100 } }, [])
+  world.adoptPlace()
+  expect(world.config.place).toEqual(sea)
+})
+
 test('a game as wide as its place is left as it is', () => {
   const simulation = newGame()
   const before = simulation.hash()
-  simulation.world.adoptWidth()
+  simulation.world.adoptPlace()
   expect(simulation.hash()).toBe(before)
 })
 

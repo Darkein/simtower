@@ -208,13 +208,12 @@ export class World {
     this.money = config.money
   }
 
-  /** A game saved when its place was narrower. Only once its checksum is checked: this changes it. */
-  adoptWidth(): void {
-    const { place } = this.config
-    const { width } = PLACES[place.id]
-    if (place.width >= width) return
-    this.config = { ...this.config, place: { ...place, width } }
-    this.building.widen(width)
+  /** A game saved when its place had other rules, or was narrower. Only once its checksum is checked: this changes it. */
+  adoptPlace(): void {
+    const { width } = this.config.place
+    const place = PLACES[this.config.place.id]
+    this.config = { ...this.config, place: { ...place, width: Math.max(width, place.width) } }
+    if (width < place.width) this.building.widen(place.width)
   }
 
   get reputation(): number {

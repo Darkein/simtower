@@ -338,6 +338,8 @@ Limites connues :
 
 ## Centre-ville élargi à 64 cases (29 décembre 2026)
 
+Mesures faites avant de durcir le bord de mer, plus bas.
+
 | Contrôle | Résultat |
 |---|---|
 | Tests | 546 réussis |
@@ -361,3 +363,14 @@ Limites connues :
 - Une partie appliquée compte 41 % d'appartements, pour 35 % au plus. Déjà 39 % à 56 cases.
 - Avec le grand magasin pour seul local dès son ouverture, une partie sur trois atteint la 5e étoile, de justesse (2 504 personnes). Il s'ouvre vers le jour 115, dans une tour déjà variée.
 - La piscine s'ouvre parfois 4 jours après son étoile au bord de mer, pour 5 au moins. Déjà le cas avant.
+
+## Bord de mer durci (29 décembre 2026)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 547 réussis |
+| Joueur appliqué, 9 parties | Fin au jour 148 en moyenne (140 à 154), contre 138. Ville : 147, montagne : 149 |
+| Vocations, médianes | Tourisme 143, culture 150, affaires 152 : le tourisme reste le plus rapide à la mer |
+| Tous les types de joueurs, 121 parties | Critères tenus, sauf celui ci-dessous |
+
+Limite connue : le cinéma s'ouvre 4 jours après son étoile dans une partie sur 9, et la piscine 3 ou 4 jours après dans les parties de tourisme, pour 5 au moins. La piscine le faisait déjà.

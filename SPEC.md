@@ -233,7 +233,7 @@ Le projet occupe 10 cases de large sur 3 étages. Le chantier, visible, demande 
 | Largeur × étages | 64 × 80 | 140 × 30 | 100 × 45 |
 | Sous-sols | 10 | 2 | 5 |
 | Publics favorisés (+30 %) | Cadres, étudiants | Touristes, familles | Artistes, retraités |
-| Contrainte | Terrain étroit : chaque gaine coûte de la place ; bruit de rue moyen du 1er au 5e étage | Tour basse et large : longues marches ; saisons de 5 cycles : touristes ×1,4 puis ×0,6 | Charges +15 % ; tempêtes |
+| Contrainte | Terrain étroit : chaque gaine coûte de la place ; bruit de rue moyen du 1er au 5e étage | Tour basse et large : longues marches ; saisons de 5 cycles : touristes ×1,2 puis ×0,4 ; charges +20 % | Charges +15 % ; tempêtes |
 | Atout | Forte densité | Vue mer dès le 10e étage : +8 d'humeur à l'hôtel | Air pur : +5 d'humeur aux résidents |
 | Décor | Néons, pluie, circulation | Plage, mouettes, couchers de soleil | Neige, sapins, brume |
 | Ouverture | Dès le départ | Après une tour finie | Après deux tours finies |
