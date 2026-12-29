@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import { PLACES } from '../src/data/places.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { PersonState, Role, isStaff } from '../src/sim/people.ts'
 import { openTrouble } from '../src/sim/requests.ts'
@@ -7,6 +8,7 @@ import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
 import type { WorldConfig } from '../src/sim/world.ts'
 import { gameStatus } from '../src/worker/writeStatus.ts'
+import { copyOf, open } from './towers.ts'
 
 const START: Command[] = [
   { type: 'buildShaft', kind: 'standard', x: 17, bottom: 0, top: 6, cars: 2 },
@@ -101,6 +103,49 @@ test('a saved game continues exactly like the original', () => {
   run(original, TICKS_PER_DAY * 2)
   run(copy, TICKS_PER_DAY * 2)
   expect(copy.hash()).toBe(original.hash())
+})
+
+test.each(['sauvegardes/avant-2-etoiles', 'sauvegardes/grand-projet', 'tests/saves/old-stairs'])('a city saved when it was narrower gets its new ground: %s', (name) => {
+  const simulation = open(`${name}.json`)
+  const { world } = simulation
+  const { building } = world
+  world.star = 5
+  world.money = 10_000_000
+  const { width } = PLACES.city
+  const lift = (bottom: number): Command => ({ type: 'buildShaft', kind: 'standard', x: width - 2, bottom, top: bottom + 1, cars: 1 })
+  const [ground, sky] = [lift(0), lift(78)]
+  expect(world.config.place.width).toBe(56)
+  expect(simulation.apply(ground)).toBe('out-of-bounds')
+  const before = structuredClone({ rooms: building.rooms, stairs: building.stairs })
+  world.adoptPlace()
+  expect(world.config.place.width).toBe(width)
+  expect({ rooms: building.rooms, stairs: building.stairs }).toEqual(before)
+  expect(building.check({ type: 'buildRoom', room: 'office', x: building.rooms[0].x, floor: 0 })).toBeDefined()
+  expect(simulation.apply(ground)).toBeUndefined()
+  // An empty floor only gets the ground that it needs, as in a new game.
+  if (building.slabEnd.at(-1) === 0) {
+    expect(simulation.apply(sky)).toBeUndefined()
+    expect([building.slabStart.at(-1), building.slabEnd.at(-1)]).toEqual([width - 2, width])
+  }
+  const copy = copyOf(simulation)
+  expect(copy.hash()).toBe(simulation.hash())
+  run(simulation, 1500)
+  run(copy, 1500)
+  expect(copy.hash()).toBe(simulation.hash())
+})
+
+test('a game at the sea saved before its upkeep went up takes the new one', () => {
+  const { sea } = PLACES
+  const { world } = newGame({ place: { ...sea, upkeepPercent: 100 } }, [])
+  world.adoptPlace()
+  expect(world.config.place).toEqual(sea)
+})
+
+test('a game as wide as its place is left as it is', () => {
+  const simulation = newGame()
+  const before = simulation.hash()
+  simulation.world.adoptPlace()
+  expect(simulation.hash()).toBe(before)
 })
 
 test('damaged or foreign files are refused', () => {

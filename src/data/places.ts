@@ -26,11 +26,11 @@ export interface Place {
 
 export const PLACES: Record<PlaceId, Place> = {
   city: {
-    id: 'city', width: 56, floors: 80, basements: 10, hallX: 23, streetNoiseUpTo: 5, upkeepPercent: 100,
+    id: 'city', width: 64, floors: 80, basements: 10, hallX: 23, streetNoiseUpTo: 5, upkeepPercent: 100,
     favoredPercent: { executive: 130, student: 130 }, localVocation: 'business',
   },
   sea: {
-    id: 'sea', width: 140, floors: 30, basements: 2, hallX: 65, streetNoiseUpTo: 0, upkeepPercent: 100,
+    id: 'sea', width: 140, floors: 30, basements: 2, hallX: 65, streetNoiseUpTo: 0, upkeepPercent: 120,
     favoredPercent: { tourist: 130, family: 130 }, localVocation: 'tourism', hasSeasons: true, hotelViewMood: 8,
   },
   mountain: {
@@ -42,8 +42,8 @@ export const PLACES: Record<PlaceId, Place> = {
 export const LOCAL_INCOME_PERCENT = 125
 
 export const SEASON_DAYS = 15
-export const HIGH_SEASON_PERCENT = 140
-export const LOW_SEASON_PERCENT = 60
+export const HIGH_SEASON_PERCENT = 120
+export const LOW_SEASON_PERCENT = 40
 /** Days between two storms. */
 export const STORM_INTERVAL = { min: 8, max: 16 }
 export const STORM_VISITORS_PERCENT = 50

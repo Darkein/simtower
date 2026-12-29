@@ -127,13 +127,13 @@ describe('the views of the ratings and of the profits', () => {
     const cafe = roomOf(simulation.world, 'cafe')
     expect(see(simulation, 'profit', cafe.id)).toEqual(0)
     runTo(simulation, 1, at(9))
-    // 500 € of upkeep, and two waiters at 216 €.
+    // 500 € of upkeep, 20 % more at the sea, and two waiters at 216 €.
     expect(see(simulation, 'profit', cafe.id)).toEqual(3)
-    expect(cafe.costYesterday).toBe(932)
+    expect(cafe.costYesterday).toBe(1032)
     expect(see(simulation, 'profit', 0)).toEqual(0)
-    cafe.revenueYesterday = 932 + 500
+    cafe.revenueYesterday = 1032 + 500
     expect(see(simulation, 'profit', cafe.id)).toEqual(2)
-    cafe.revenueYesterday = 932 + 600
+    cafe.revenueYesterday = 1032 + 600
     expect(see(simulation, 'profit', cafe.id)).toBe(1)
     const detail = gameStatus(simulation, { kind: 'room', id: cafe.id }, 'none').detail as RoomDetail
     expect(detail).toMatchObject({ profitYesterday: 600, crew: { morale: expect.any(Number) } })

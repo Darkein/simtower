@@ -266,7 +266,7 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
   },
   sea: {
     name: 'Bord de mer', about: 'Une plage, des mouettes et une tour basse, mais très large.',
-    perks: ['30 étages, 2 sous-sols', 'Touristes et familles : +30 %', 'Pièces de tourisme : revenus +25 %', 'Vue mer dès le 10e étage : humeur +8 à l’hôtel', 'Haute saison, puis basse saison, tous les 15 jours'],
+    perks: ['30 étages, 2 sous-sols', 'Touristes et familles : +30 %', 'Pièces de tourisme : revenus +25 %', 'Vue mer dès le 10e étage : humeur +8 à l’hôtel', 'Charges +20 %, et des saisons de 15 jours'],
   },
   mountain: {
     name: 'Montagne', about: 'De la neige, des sapins et un air qui fait du bien.',
@@ -277,8 +277,8 @@ export const PLACE_LOCKS: Record<PlaceId, string> = {
   city: '', sea: 'S’ouvre après une tour terminée', mountain: 'S’ouvre après deux tours terminées',
 }
 export const SEASON_TEXTS = {
-  high: { name: 'Haute saison', short: 'Haute saison : touristes 40 % plus nombreux.', about: 'Les touristes viennent 40 % plus nombreux.' },
-  low: { name: 'Basse saison', short: 'Basse saison : touristes 40 % moins nombreux.', about: 'Les touristes sont 40 % moins nombreux.' },
+  high: { name: 'Haute saison', short: 'Haute saison : touristes 20 % plus nombreux.', about: 'Les touristes viennent 20 % plus nombreux.' },
+  low: { name: 'Basse saison', short: 'Basse saison : touristes 60 % moins nombreux.', about: 'Les touristes sont 60 % moins nombreux.' },
 }
 export const STORM_TEXTS = {
   coming: { name: 'Tempête demain', short: 'Tempête demain : moitié moins de visiteurs.', about: 'Moitié moins de visiteurs demain. Les occupants resteront et dépenseront deux fois plus sur place.' },

@@ -25,8 +25,8 @@ interface Layout {
   /** Columns of the elevators, in building order. */
   locals: number[]
   express: number[]
-  /** The one of the staff. None in the city, where every cell counts. */
-  service?: number
+  /** Those of the staff, one above another in a high tower. */
+  service: number
   /** Its few columns are soon full: an elevator is needed from the first day. */
   isNarrow?: boolean
   /** Kept free on the ground floor for a second reception. */
@@ -37,7 +37,7 @@ interface Layout {
 }
 
 const LAYOUTS: Record<PlaceId, Layout> = {
-  city: { locals: [21, 19], express: [15, 11, 7], secondHall: 33, isNarrow: true, reach: 56, farReach: 56 },
+  city: { locals: [21, 19], express: [15, 11, 7], service: 5, secondHall: 33, isNarrow: true, reach: 64, farReach: 64 },
   sea: { locals: [63, 75, 61, 77], express: [57, 79], service: 55, secondHall: 83, reach: 40, farReach: 70 },
   mountain: { locals: [43, 55, 41, 57], express: [37, 59], service: 35, secondHall: 63, reach: 40, farReach: 50 },
 }
@@ -304,16 +304,18 @@ export class Bot {
     return 'refused'
   }
 
-  /** One elevator for the staff, as high as it may go. */
+  /** An elevator for the staff, as high as it may go, then another one right above it once a whole zone is out of its reach. */
   private serveStaff(): boolean {
     const { building } = this.world
-    const { bottom, layout } = this
-    if (layout.service === undefined) return false
+    const { service: x } = this.layout
+    const shafts = building.shafts.filter(({ kind }) => kind === 'service')
+    const shaft = shafts.at(-1)
+    const reached = shaft ? building.toFloor(shaft.top) : this.bottom - 1
+    const bottom = shaft && shafts.length > 1 ? building.toFloor(shaft.bottom) : this.bottom
     const top = Math.min(this.top, bottom + SHAFTS.service.maxSpan)
-    const shaft = building.shafts.find(({ kind }) => kind === 'service')
-    if (shaft) return building.toFloor(shaft.top) < top && this.spendable > 0 && !this.simulation.apply({ type: 'resizeShaft', shaft: shaft.id, bottom, top })
-    if (this.isNegligent || this.count('janitor') < JANITORS_PER_SERVICE_SHAFT) return false
-    return this.tryToBuild({ type: 'buildShaft', kind: 'service', x: layout.service, bottom, top, cars: 2 }) === 'built'
+    if (shaft && reached < top) return this.spendable > 0 && !this.simulation.apply({ type: 'resizeShaft', shaft: shaft.id, bottom, top })
+    if (this.isNegligent || this.count('janitor') < JANITORS_PER_SERVICE_SHAFT || (shaft && this.top - reached < ZONE_FLOORS)) return false
+    return this.tryToBuild({ type: 'buildShaft', kind: 'service', x, bottom: reached + 1, top: Math.min(this.top, reached + 1 + SHAFTS.service.maxSpan), cars: 2 }) === 'built'
   }
 
   /** A second express skips the highest halls, so that the low zones are not passed by full cars. */
@@ -541,7 +543,7 @@ export class Bot {
     const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
     const isBlockFloor = this.style === 'stacker' && (levels.includes(ZONE_FLOORS - 1) || levels.includes(ZONE_FLOORS))
     return this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
-      this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || (this.layout.service !== undefined && overlaps(this.layout.service, SHAFTS.service.width)) ||
+      this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || overlaps(this.layout.service, SHAFTS.service.width) ||
       (isHallFloor && overlaps(hallX, ROOMS.hall.width)) || ((isBlockFloor || levels.includes(0)) && overlaps(this.layout.secondHall, ROOMS.hall.width))
   }
 
