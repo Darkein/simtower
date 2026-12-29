@@ -2,7 +2,7 @@
 
 Demande du joueur : de nouveaux lieux, plus difficiles, quitte à ajouter des mécaniques. Choix faits en interview le 29 décembre 2026. Rien n'est encore réalisé.
 
-Les chiffres sont un point de départ : les robots d'équilibrage les règlent. Ce qui n'a pas été demandé au joueur est marqué **(proposé)** et regroupé en section 9.
+Les chiffres sont un point de départ : les robots d'équilibrage les règlent. Ce qui n'a pas été demandé au joueur est regroupé en section 9, même si les autres sections l'énoncent comme une règle.
 
 ## 1. Décisions
 
@@ -11,6 +11,7 @@ Les chiffres sont un point de départ : les robots d'équilibrage les règlent. 
 | Source de la difficulté | Une règle propre au lieu, un terrain contraint, une économie serrée. Pas de catastrophes |
 | Sobriété | Une seule idée forte pour chacun de ces trois points, par lieu. Les idées écartées servent à d'autres lieux |
 | Nouveaux lieux | Désert, île volcanique, vieille ville classée, ville sur l'eau. Le désert d'abord, puis une livraison par lieu |
+| Désert | Un sous-sol trop petit pour ses trois usages : monter, rafraîchir, garer. La chaleur est la même partout, le jour seulement. Le froid se partage également, sauf si le joueur choisit un groupe prioritaire |
 | Durée | La même qu'aujourd'hui pour qui joue bien. L'écart se creuse entre bien et mal jouer |
 | Échec | Jamais de game over |
 | Partie exigeante | Au choix au départ, dans tous les lieux : les erreurs coûtent plus cher |
@@ -21,77 +22,78 @@ Les chiffres sont un point de départ : les robots d'équilibrage les règlent. 
 
 Elle est complète, équilibrée, et ouvre les anciennes parties. Les trois autres lieux (section 8) auront chacun leur interview, leur spec et leur livraison.
 
-**Hors périmètre** : tempêtes de sable et autres événements, eau à gérer, nouveau public, nouvelle figure, faillite, horaires réglables par le joueur.
+**Hors périmètre** : tempêtes de sable et autres événements, eau à gérer, nouveau public, nouvelle figure, faillite, horaires propres au lieu, froid de la nuit, chaleur qui dépend de l'étage ou de la façade.
 
 ## 3. Le désert
 
+**L'idée : le sous-sol est petit, et tout en dépend.** Fondations, froid et parkings s'y disputent la place, et il n'y en a jamais assez pour les trois.
+
 | | |
 |---|---|
-| Gabarit | 80 cases de large, 60 étages, 4 sous-sols |
+| Gabarit | 90 cases de large, 60 étages, 4 sous-sols |
 | Publics favorisés | Cadres et touristes, +30 % |
 | Vocation favorisée | Affaires : revenus +25 % |
-| Règle | La chaleur, et des journées coupées en deux |
+| Règle | Il fait trop chaud partout le jour ; le froid est limité |
 | Terrain | Du sable : il faut des fondations pour monter |
-| Économie | Charges +10 %, plus le prix des fondations et de la climatisation |
-| Décor | Dunes, palmiers, air qui tremble à midi, couchers de soleil, nuits très étoilées. Jamais de pluie |
+| Économie | Charges +10 %, plus le prix des fondations et des centrales de froid |
+| Décor | Dunes, palmiers, air qui tremble tout le jour, couchers de soleil, nuits très étoilées. Jamais de pluie |
 
 ### 3.1 Chaleur
 
-Chaque local a un niveau, recalculé à chaque changement de la tour, comme le bruit. On compte deux expositions :
+Tant que le soleil est levé, de 5 h 45 à 20 h 30, il fait trop chaud dans toute la tour. La nuit, il fait bon. La place du local ne change rien. **Seules les centrales de froid (3.2) rafraîchissent les locaux**, de 0 à 100 %.
 
-- **Façade** : moins de 8 cases bâties entre le local et le vide, d'un côté ou de l'autre, sur son étage.
-- **Toit** : rien de bâti au-dessus d'au moins la moitié du local.
+| Dans un local à 0 % de fraîcheur | Effet |
+|---|---|
+| Humeur | −8, une fois par visite ou par jour ; −12 pour les familles et les retraités |
+| Clients venus de l'extérieur, de 13 h à 17 h | la moitié seulement ; les autres sont perdus, ils ne vont ni ailleurs, ni plus tard |
 
-Un local ou une gaine fait de l'ombre ; un plancher nu, non. Un local de plusieurs étages prend le niveau de son étage le plus chaud.
+- Ces effets baissent en proportion : à 100 %, rien ; à 40 %, −5 d'humeur et 30 % de clients perdus.
+- L'humeur fait les avis, donc la note, donc la fréquentation de toute la journée, comme aujourd'hui.
+- **Commerces** : seuls les clients qui repartent avant le coucher du soleil perdent de l'humeur.
+- **Bureaux, chambres et logements** : pas de clients de passage, donc seulement l'humeur, puis l'occupation. Elle compte chaque jour, ou une fois par séjour à l'hôtel, quelle que soit l'heure du calcul.
+- Les gens déjà dans la tour ne sont pas perdus : de 13 h à 17 h, ils choisissent d'abord un local frais, sinon un autre.
+- Les horaires sont ceux des autres lieux. Une salle de spectacle, un coworking ou un centre de conférences reçoivent la moitié de leurs clients entre 13 h et 17 h, un restaurant un quart, un bar panoramique aucun.
+- Hall, jardin, parking, locaux du personnel, grand projet, centrales et fondations n'ont pas besoin de froid.
 
-| Expositions | Niveau | Humeur |
+### 3.2 Centrale de froid, nouveau local
+
+| Étoile | Cases × étages | Prix | Entretien par jour | Place |
+|---|---|---|---|---|
+| 1★ | 10 × 2 | 70 000 € | 1 500 € | sous-sols seulement |
+
+- Chaque centrale donne du froid pour **150 cases de locaux**, n'importe où dans la tour. Un local compte pour sa largeur, multipliée par ses étages.
+- **Partage** : tous les locaux ont la même fraîcheur, égale au froid produit divisé par les cases à rafraîchir, 100 % au plus. C'est le réglage de départ, « Tout le monde pareil ».
+- **Groupe prioritaire** : un seul bouton radio, pour toute la tour : tout le monde pareil, commerces, bureaux et sièges, chambres, ou logements et ateliers. Le groupe choisi est servi d'abord, jusqu'à 100 % ; tous les autres se partagent également ce qui reste, au même pourcentage. S'il n'y a pas assez de froid pour lui, il prend tout et le reste est à 0 %.
+- Le choix se change à tout moment, gratuitement, et joue aussitôt.
+- Une tour qui grandit se réchauffe : chaque local de plus partage le même froid.
+
+Exemple, avec 7 centrales (1 050 cases de froid) pour 2 000 cases de locaux, dont 450 de chambres :
+
+| Choix | Chambres | Le reste |
 |---|---|---|
-| Aucune, ou local en sous-sol | Frais | 0 |
-| Une | Chaud | −5 |
-| Deux | Brûlant | −12 |
+| Tout le monde pareil | 52 % : −4 d'humeur | 52 % : −4 d'humeur, 24 % de clients perdus l'après-midi |
+| Chambres | 100 % : rien | 39 % : −5 d'humeur, 31 % de clients perdus l'après-midi |
 
-- Familles et retraités la supportent mal : effet × 1,5, comme pour tout ce qu'un public rejette.
-- **Ne craignent pas la chaleur** : hall, jardin, parking, locaux du personnel, climatisation, fondations, piscine, bar panoramique. Placés en façade ou sous le toit, ils abritent les autres : c'est le cœur du casse-tête.
-- Le niveau ne varie pas avec l'heure : l'après-midi se joue dans les horaires (3.3).
-- Construire au-dessus d'un étage le rafraîchit. Démolir peut réchauffer les voisins.
+- Comme un jardin, elle ne sert que si l'on peut y accéder, par son étage du bas.
+- Elle s'use de 4 points par jour, comme un logement occupé, bien qu'elle n'ait ni client ni occupant. Elle tombe en panne et se répare selon les règles actuelles, donc jamais avant la 2e étoile. En panne, elle ne donne plus de froid jusqu'à la réparation, même si la panne s'aggrave en fuite.
+- Aucune équipe, aucun lien entre voisines, aucun bruit.
+- Comme les fondations, elle n'apparaît dans la liste de construction que dans le désert.
 
-### 3.2 Climatisation, nouveau local
+### 3.3 Le choix du joueur
 
-| Étoile | Cases | Prix | Entretien par jour | Bruit | Étages |
-|---|---|---|---|---|---|
-| 1★ | 4 × 1 | 35 000 € | 600 € | moyen | tous |
+Le sous-sol fait 360 cases, dont une trentaine partent en ascenseurs. Mesuré sur cinq tours finies par les robots dans les lieux actuels : 1 800 à 2 400 cases de locaux à rafraîchir ; 47 à 65 parkings en affaires, 8 dans les autres vocations.
 
-- Elle baisse d'un niveau la chaleur sur son étage, les deux du dessus et les deux du dessous. Deux climatisations ne s'ajoutent pas : un local brûlant reste chaud.
-- Son bruit gêne les locaux calmes voisins, selon la règle actuelle.
-- Elle s'use et tombe en panne comme un autre local. En panne, elle ne rafraîchit plus. Aucune équipe, aucun lien entre voisines.
-- Comme aujourd'hui, rien ne s'use avant la 2e étoile.
-- Elle n'apparaît dans la liste de construction que dans le désert.
+| Tour | Fondations | Centrales | Parkings | Fraîcheur moyenne |
+|---|---|---|---|---|
+| **Haute** : 60 étages, vers 2 500 cases | 5, soit 120 cases | 10, soit 200 | presque aucun | 60 % |
+| **Fraîche** : 40 étages, vers 2 000 cases | 3, soit 72 cases | 12, soit 240 | 4 | 90 % |
+| **Tournée vers les cadres** : 40 étages, vers 2 000 cases | 3, soit 72 cases | 7, soit 140 | 29 | 52 % |
 
-### 3.3 Journées coupées en deux
-
-Le lieu impose ses horaires ; il n'y a aucun réglage. Aucun client n'entre entre 13 h et 17 h. Les derniers entrent assez tôt pour sortir avant minuit, heure où le jeu clôt la journée.
-
-| Local | Matin | Soir |
-|---|---|---|
-| Boulangerie | 7 h à 12 h | 17 h à 21 h |
-| Café | 8 h à 13 h | 17 h à 23 h |
-| Restaurant | 11 h 30 à 13 h | 19 h à 22 h |
-| Boutique, grand magasin | 9 h à 13 h | 17 h à 22 h |
-| Cabinet médical | 8 h à 12 h | 17 h à 20 h |
-| Coworking | 7 h à 10 h | 17 h à 19 h |
-| Centre de conférences | 8 h à 10 h | 17 h à 19 h |
-| Spa, piscine | 9 h à 11 h | 17 h à 21 h |
-| Galerie, musée, médiathèque | 9 h à 11 h | 17 h à 21 h |
-| Bar panoramique | | 17 h à 22 h |
-| Salle de spectacle | | 18 h à 21 h 30 |
-| Cinéma, séances | | 18 h, 20 h et 22 h |
-
-Ce sont des heures d'entrée, comme dans `catalog.ts`.
-
-- **Bureaux et sièges** : arrivée de 6 h 30 à 8 h 30, déjeuner de 11 h 30 à 12 h 30, départ de 13 h à 14 h 30. Même loyer.
-- **Équipes** : une seule par local, en pause pendant la fermeture. À l'accueil, à la technique et à la sécurité, la seconde équipe travaille de 15 h à 23 h.
-- **Effet voulu** : une vague le matin, un creux, une grosse vague le soir. Les ascenseurs se dimensionnent pour le soir, et non pour l'arrivée des cadres.
-- La plage « soir » des priorités d'ascenseur va jusqu'à 23 h dans le désert, au lieu de 21 h.
+- Il faut environ 40 étages pour loger les 2 500 personnes de la 5e étoile : dans un essai approché de ces règles, à 30 étages, les robots restaient bloqués à 4 étoiles dans les trois vocations. Compter trois fondations pour finir.
+- La tour haute doit être payée de ses fondations par plus de locaux, donc plus de revenus. Si les robots n'y gagnent rien, réduire les étages portés par le sable seul.
+- Le groupe prioritaire suit le grand projet : les bureaux pour l'humeur des cadres, les chambres pour la note de l'hôtel, les logements et ateliers pour l'humeur des artistes et des retraités. Avant lui, les commerces ont le plus de clients à perdre.
+- Le moment compte aussi : une petite tour vit sans froid, un peu moins bien notée. Trop tôt, une centrale ruine ; trop tard, elle coûte des clients et des étoiles.
+- Locaux d'entretien, technique, sécurité et commerces, souvent mis en sous-sol ailleurs, ont ici intérêt à monter.
 
 ### 3.4 Fondations, nouveau local
 
@@ -101,28 +103,30 @@ Le sable porte 10 étages au-dessus du rez-de-chaussée. Chaque fondation en ajo
 |---|---|---|---|---|
 | 1★ | 12 × 2 | 60 000 € | aucun | sous-sols seulement |
 
-- Cinq fondations portent les 60 étages. Elles prennent 120 des 320 cases de sous-sol, qui sont aussi les plus fraîches et les seules à recevoir des parkings, que les cadres recherchent : c'est l'arbitrage voulu.
+- Cinq fondations portent les 60 étages.
 - La limite vaut pour tout : locaux, ascenseurs, escaliers, grand projet.
 - Trop haut : l'aperçu dit « Le sable ne porte que 20 étages : il faut une fondation », et propose de la construire.
 - Démolir une fondation est refusé si la tour dépasse alors sa limite. Le refus dit jusqu'où redescendre.
-- Ni ascenseur ni escalier ne la traverse. Elle n'a pas besoin d'être desservie. C'est le seul local de plusieurs étages permis en sous-sol.
+- Ni ascenseur ni escalier ne la traverse. Elle n'a pas besoin d'être desservie. Avec la centrale de froid, c'est le seul local de plusieurs étages permis en sous-sol.
 
 ### 3.5 Ce que voit le joueur
 
-- **Vue « Chaleur »**, dans le désert seulement : frais, chaud, brûlant. Couleur **et** signe, comme les vues Notes et Rentabilité.
-- **Aperçu** avant de construire : « Chaud : en façade », « Brûlant : en façade et sous le toit », ou « Frais ». Pour une climatisation : « Rafraîchit 6 locaux ».
-- **Fiche d'un local** : la chaleur compte parmi les gênes, avec sa cause. Un indice, jamais la solution.
-- **Problèmes** : un signe « chaleur » s'ajoute à ceux du bruit et de la saleté.
-- **Avis** : au moins 6 phrases sur la chaleur, 3 sur la fraîcheur.
+- **Vue « Fraîcheur »**, dans le désert seulement : frais (80 % et plus), tiède (de 40 à 80 %), trop chaud. Couleur **et** signe, comme les vues Notes et Rentabilité.
+- **Le partage** se lit et se règle dans cette vue et dans la fiche d'une centrale : le bouton radio, puis une phrase, « Chambres : 100 %, le reste : 39 % ».
+- **Aperçu** avant de construire : la fraîcheur qu'aura le local. Pour une centrale : « Fraîcheur : de 39 à 48 % ».
+- **En sous-sol**, l'aperçu dit la place qui reste : « Il restera 84 cases ».
+- **Fiche d'un local** : « Trop chaud, fraîcheur 39 % » compte parmi les gênes. Pour un commerce : « 12 clients perdus hier après-midi, à cause de la chaleur ».
+- **Problèmes** : aucun nouveau signe. Une centrale en panne porte le signe « panne » dans les mêmes cas qu'aujourd'hui, quand personne ne vient la réparer ; un local trop chaud n'en porte pas, sinon toute la tour en aurait un au départ.
+- **Avis** : au moins 6 phrases sur la chaleur, 2 sur la fraîcheur.
 - **Hauteur permise** : une ligne discrète sur la vue de la tour quand on place quelque chose à moins de 5 étages d'elle.
-- **Odette** ouvre la partie par une carte sur la chaleur et une sur les fondations. Ses conseils actuels qui citent une heure sont adaptés.
-- **Demandes** : deux nouvelles, dans le désert seulement. « Une chambre au frais » (touristes : un étage de chambres sans local brûlant) et « Des nuits supportables » (retraités : aucun appartement brûlant).
+- **Odette** ouvre la partie par une carte sur la chaleur et une sur le sous-sol à partager.
+- **Demandes** : deux nouvelles, dans le désert seulement. « Une chambre au frais » (touristes : les chambres à 100 % jusqu'au lendemain) et « Un après-midi supportable » (retraités : les logements à 100 % jusqu'au lendemain). Elles poussent à changer de groupe prioritaire, et n'arrivent que s'il y a assez de froid pour y répondre.
 - Tout tient de 320 à 1920 px, au doigt comme à la souris.
 
 ### 3.6 Décor et musique
 
-- Tout est dessiné et joué par le code, comme le reste : décor à quatre heures du jour, 16 encres du lieu, image du choix de lieu, capture pour le README.
-- Deux dessins de locaux : climatisation (en marche, en panne, nuit) et fondations.
+- Tout est dessiné et joué par le code, comme le reste : décor à quatre heures du jour, encres du lieu (environ 200, 255 au plus), image du choix de lieu, capture pour le README.
+- Deux dessins de locaux : centrale de froid (en marche, en panne, nuit) et fondations.
 - Un morceau de 6 parties. Ambiance : vent léger le jour, grillons le soir.
 
 ## 4. Partie exigeante
@@ -138,8 +142,9 @@ Le choix se fait au départ, à côté de « Premiers pas avec Odette » : **Dé
 | Ville : bruit de la rue | jusqu'au 5e étage | jusqu'au 10e |
 | Mer : touristes en basse saison | −60 % | −75 % |
 | Montagne : tempêtes | tous les 8 à 16 jours, visiteurs −50 % | tous les 5 à 10 jours, visiteurs −65 % |
-| Désert : humeur, chaud et brûlant | −5 et −12 | −8 et −18 |
+| Désert : humeur au chaud (familles et retraités) | −8 (−12) | −14 (−21) |
 
+- Les textes qui citent ces valeurs (bruit de la rue, basse saison, tempête, montant et remboursement du prêt) affichent celles de la partie en cours.
 - Toujours pas de game over, et le prêt reste toujours possible au bout du délai.
 - **Changer d'avis** : on passe en « détendue » à tout moment, depuis le menu, après confirmation. Les règles changent aussitôt, la dette reste. On ne revient pas en arrière, et cette partie ne donne plus la marque.
 - **Marque** : finir une tour en exigeante met une marque dorée sur la carte du lieu, avec un libellé lisible : « Fini en exigeante ». Elle est gardée sur ce navigateur, comme le nombre de tours finies, et ne se perd plus.
@@ -160,16 +165,16 @@ Le choix se fait au départ, à côté de « Premiers pas avec Odette » : **Dé
 
 | Champ de `Place` | Rôle | Fichiers touchés |
 |---|---|---|
-| `heat` | Largeur de façade, humeur par niveau | `survey.ts`, `moods.ts` |
+| `heat` | Humeur et clients de l'après-midi au chaud | `survey.ts`, `moods.ts`, `demand.ts`, `wear.ts` |
 | `foundations` | Étages de départ, étages par fondation | `building.ts`, `commands.ts` |
-| `openings`, `shifts`, `officeHours` | Horaires du lieu, sinon ceux du catalogue | `shifts.ts`, `demand.ts`, `requests.ts`, `simulation.ts`, `staff.ts`, `time.ts`, fiche d'un local |
 | `rooms` | Locaux propres au lieu | liste de construction, `progress.ts` |
 | `opensAfter` | Tours à finir | `PlaceCard.vue`, `opening.ts` |
 
-- `openings` est lu à une dizaine d'endroits dans `roomSpec` : les faire tous passer par une seule fonction qui connaît le lieu, **avant** d'ajouter le désert. Les trois lieux actuels doivent alors donner exactement le même état, vérifié par empreinte.
+- Les trois lieux actuels doivent donner exactement le même état qu'avant, vérifié par empreinte : aucun tirage au sort de plus hors du désert.
 - Partie exigeante : un champ de plus dans la configuration. Absent, il vaut « détendue » ; la version de sauvegarde ne change pas.
-- La chaleur se calcule dans `surveyRooms`, une fois par changement de la tour, jamais à chaque tick.
-- `LAYOUTS` des robots, décors, encres, lumière, ambiance et musique sont indexés par lieu : TypeScript signale les oublis.
+- La fraîcheur se calcule une fois par groupe, jamais à chaque tick : à chaque changement de la tour ou du groupe prioritaire, et quand une centrale tombe en panne ou est réparée. Le groupe prioritaire est une nouvelle commande ; absent de la sauvegarde tant que le joueur n'y touche pas. Le passage en détendue relance `surveyRooms`, pour le bruit de la rue.
+- Lever et coucher du soleil (`SUN_HOURS`) passent de l'affichage à `src/data` : le ciel et la règle lisent les mêmes heures.
+- `LAYOUTS` des robots, décors, encres, lumière et musique sont indexés par lieu : TypeScript signale les oublis. Il ne signale rien pour l'ambiance (`sound.ts`), les toits et façades (`tools/art/parts/roofs.ts`, `structure.ts`), le cadrage de l'image au téléphone (`PlaceCard.vue`) ni l'essai des textes (`tools/e2e/textScreens.ts`), qui citent les lieux par leur nom : à compléter à la main.
 
 ## 7. Critères de fin
 
@@ -179,9 +184,12 @@ Robots : 3 vocations × 5 graines par lieu.
 |---|---|
 | Désert, joueur appliqué | Finit entre les jours 133 et 163 dans toutes les parties |
 | Désert, vocations | La plus lente met au plus 25 % de temps de plus que la plus rapide |
-| Désert, joueur qui ignore la chaleur (nouveau robot : ni climatisation, ni rangement) | Finit au moins 20 % plus tard, ou jamais |
-| Désert, climatisation partout (nouveau robot : climatise sans ranger) | Finit plus tard que le joueur appliqué |
-| Désert, tour finie | 2 à 5 fondations, et au moins un parking dans la vocation affaires |
+| Désert, joueur appliqué, début | 2e étoile au plus 5 jours plus tard qu'en ville (médianes) |
+| Désert, joueur sans aucune centrale (nouveau robot) | Finit au moins 20 % plus tard, ou jamais |
+| Désert, joueur qui vise 100 % de fraîcheur dès le premier jour (nouveau robot) | Finit plus tard que le joueur appliqué |
+| Désert, joueur appliqué qui reste sur « Tout le monde pareil » (nouveau robot) | Finit plus tard que celui qui choisit bien son groupe |
+| Désert, trois tours de la section 3.3 (trois nouveaux robots) | Toutes finissent ; la plus lente met au plus 15 % de temps de plus que la plus rapide (médianes, toutes vocations) |
+| Désert, tour finie du joueur appliqué | Sous-sol occupé à 85 % au moins, et fraîcheur moyenne entre 40 et 90 % : le choix est réel |
 | Désert, autres robots | Critères actuels de `balance.ts` tenus |
 | Exigeante, joueur appliqué, quatre lieux | Au plus 10 % de temps de plus qu'en détendue |
 | Exigeante, joueur hésitant | Retard sur le joueur appliqué plus grand qu'en détendue ; finit quand même |
@@ -189,7 +197,7 @@ Robots : 3 vocations × 5 graines par lieu.
 | Ville, mer, montagne en détendue | Même empreinte qu'avant, à graine et commandes égales |
 | Anciennes parties | S'ouvrent toutes, sans changement |
 | Performance | Seuils de la section 10 de SPEC.md tenus sur une tour 5★ du désert |
-| Parties dans Chrome | Un essai du désert : fondation, étage refusé puis permis, climatisation, vue « Chaleur », soirée. Un essai de la partie exigeante : départ, passage en détendue, marque |
+| Parties dans Chrome | Un essai du désert : fondation, étage refusé puis permis, centrale, vue « Fraîcheur », groupe prioritaire changé, après-midi d'une boutique au chaud puis au frais, panne. Un essai de la partie exigeante : départ, passage en détendue, marque |
 | Textes | `npm run e2e:texts` sans défaut, désert compris |
 | Image | Captures à quatre heures du jour, tour vide et tour 5★, regardées une à une |
 
@@ -197,15 +205,15 @@ Un seuil manqué après trois approches documentées est noté dans `PROGRESS.md
 
 ### Ordre de travail
 
-1. Horaires et locaux par lieu, sans changement de jeu.
+1. Champs et locaux propres au lieu, sans changement de jeu.
 2. Partie exigeante et ouverture des lieux.
-3. Règles du désert avec un décor provisoire, robots, premier réglage. **Si la chaleur ne change pas la forme des tours des robots, revoir la règle avant de dessiner** : le joueur ne jugera qu'à la fin.
+3. Règles du désert avec un décor provisoire, robots, premier réglage. **Si l'un des cinq critères du froid et du sous-sol (section 7) ne passe pas, revoir la règle avant de dessiner** : le joueur ne jugera qu'à la fin.
 4. Décor, dessins, musique, textes, interface.
 5. Réglage final, relectures, README, DECISIONS et PROGRESS.
 
 ## 8. Les trois lieux suivants, esquissés
 
-Ordre **(proposé)** : la vieille ville apporte les cases interdites, que l'île réutilise ; la ville sur l'eau, la plus risquée, vient en dernier.
+Ordre : la vieille ville apporte les cases interdites, que l'île réutilise ; la ville sur l'eau, la plus risquée, vient en dernier.
 
 | | Vieille ville classée | Île volcanique | Ville sur l'eau |
 |---|---|---|---|
@@ -221,20 +229,23 @@ En réserve : l'oasis à préserver, un point d'eau que la tour entoure ou enjam
 
 Points que l'interview n'a pas tranchés. Sans avis contraire, ils sont réalisés ainsi.
 
-1. Le gabarit du désert (80 × 60, 4 sous-sols) et tous les chiffres.
-2. Les horaires précis, et des bureaux qui ferment l'après-midi.
-3. Une fondation compte pour toute la tour, et non pour ce qui se trouve juste au-dessus : plus simple à comprendre.
-4. La climatisation tombe en panne.
-5. Les réglages exigeants de la ville, de la mer et de la montagne.
-6. La marque dorée reste acquise même si une partie suivante est jouée en détendue.
-7. L'ordre des trois lieux suivants.
+1. Le gabarit du désert (90 × 60, 4 sous-sols) et tous les chiffres.
+2. De 13 h à 17 h, la moitié des clients perdus, et non reportés au soir.
+3. Une fraîcheur en pourcentage, la même pour tous les locaux d'un groupe, plutôt que des locaux frais à côté de locaux chauds.
+4. Une fondation compte pour toute la tour, et non pour ce qui se trouve juste au-dessus : plus simple à comprendre.
+5. Une centrale tombe en panne comme un autre local.
+6. Les réglages exigeants de la ville, de la mer et de la montagne.
+7. La marque dorée reste acquise même si une partie suivante est jouée en détendue.
+8. L'ordre des trois lieux suivants.
+9. Les deux nouvelles demandes du désert.
 
 ## 10. Risques
 
 | Risque | Réponse |
 |---|---|
-| Le joueur ne voit rien avant la fin | Contrôle de l'étape 3 : les robots doivent bâtir autrement qu'ailleurs, et ignorer la chaleur doit coûter cher |
-| Trop de contraintes au début : tout est brûlant dans une petite tour, et l'argent manque | Le premier étage bâti met celui du dessous à l'abri du toit. Critère : 2e étoile au plus 5 jours plus tard qu'en ville |
-| La vague du soir sature les ascenseurs quoi qu'on fasse | Étaler les entrées avant de toucher aux ascenseurs |
-| Des clients encore là à minuit faussent les comptes du jour | Dernière entrée calculée sur la durée de visite la plus longue, vérifiée par un test |
+| Le joueur ne voit rien avant la fin | Contrôle de l'étape 3, mesuré par six nouveaux robots |
+| Trop de contraintes au début : rien n'est au frais, et l'argent manque | L'humeur ne perd que 8 points au chaud ; 2e étoile vérifiée en section 7 |
+| Tout tient au sous-sol, et le froid redevient une simple taxe | Régler d'abord les cases par centrale, puis la largeur du terrain. Mesuré par le remplissage du sous-sol et la fraîcheur moyenne |
+| Une seule des trois tours vaut la peine | Écart de 15 % au plus entre les trois, mesuré par les robots |
+| Une vocation ne peut pas finir faute de froid pour le public de son grand projet | Vérifié par vocation : toutes les parties finissent |
 | Le mode exigeant double l'équilibrage | Il ne change que les huit règles de la section 4 ; une graine par combinaison pendant le réglage, cinq pour valider |
