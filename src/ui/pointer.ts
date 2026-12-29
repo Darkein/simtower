@@ -24,6 +24,9 @@ const SNAP_OFFSETS = [0, -1, 1, -2, 2]
 const SEARCH_REACH = { cells: 14, floors: 8 }
 /** An elevator is of little use away from a hall: it rather goes to the side than up. */
 const SHAFT_FLOOR_WEIGHT = 15
+/** Two cells aside are better than a gap where nothing fits. */
+const LOST_GAP_WEIGHT = 3
+const NARROWEST_ROOM = Math.min(...Object.values(ROOMS).map(({ width }) => width))
 /** More than any distance searched: a floor that nobody can reach only comes last. */
 const OUT_OF_REACH_WEIGHT = 1000
 const KEY_MOVE_PX_PER_MS = 0.85
@@ -66,6 +69,8 @@ export class PointerControls {
   private readonly fingers = new Map<number, Point>()
   private quoteNumber = 0
   private quotedCommand = ''
+  /** What the simulation last answered about the ghost. */
+  private lastQuote: { cost: number; error?: CommandError } | undefined
   /** Clicked once with the demolition tool: a second click demolishes it. */
   private condemned: Target | undefined
   /** The sheet that opens after a press moves the view: a second press at the same place still means the same cell. */
@@ -169,6 +174,7 @@ export class PointerControls {
     this.game.ui.link = undefined
     this.condemned = undefined
     this.quotedCommand = ''
+    this.lastQuote = undefined
     this.quoteNumber++
   }
 
@@ -177,6 +183,22 @@ export class PointerControls {
     const command = this.placement.value?.command
     if (command) void this.propose(command)
     else this.clearGhost()
+  }
+
+  /** Time brings money, or takes it: a ghost that stays in place may become affordable, or stop being so. */
+  followMoney(money: number): void {
+    const { lastQuote, placement, game } = this
+    if (!lastQuote || (lastQuote.error && lastQuote.error !== 'not-enough-money')) return
+    const isAffordable = lastQuote.cost <= money
+    if (isAffordable === !lastQuote.error) return
+    this.lastQuote = undefined
+    const command = placement.value?.command
+    if (command) void this.propose(command)
+    else if (game.ui.hint) {
+      const { x, y } = game.ui.hint
+      this.quotedCommand = ''
+      void this.preview(this.camera.cellAt(x, y), x, y)
+    }
   }
 
   /* ---- Mouse ---- */
@@ -320,6 +342,7 @@ export class PointerControls {
     const number = ++this.quoteNumber
     const { cost, error, cutOffRooms, link } = await game.quote(command)
     if (number !== this.quoteNumber) return
+    this.lastQuote = { cost, error }
     const isWaitingForDrag = command.type === 'buildShaft' && command.top === command.bottom
     this.ghost = { ...shapeOf(command), isAllowed: !error || isWaitingForDrag, room: command.type === 'buildRoom' ? command.room : undefined }
     const text = isWaitingForDrag ? `${floorName(command.bottom)} : Clique, puis glisse vers le haut.` : sentence(command, cost, error)
@@ -476,7 +499,9 @@ export class PointerControls {
     const isUseful = ({ floor }: { floor: number }) => isFlightUseful(legs, floor + view.size.basements)
     // The stack is as high as people climb: another flight would lead nowhere.
     if (isStacking && isUseful(command) && !isUseful(above)) return
-    const next = isStacking ? above : this.freePlaceNear({ x: command.x + shapeOf(command).width * 1.5, floor: command.floor })
+    const { width } = shapeOf(command)
+    // The middle cell of the next one, as `exactCommand` counts it: half a cell more would leave a gap beside a room of odd width.
+    const next = isStacking ? above : this.freePlaceNear({ x: command.x + width + Math.floor(width / 2), floor: command.floor })
     if (!next) return
     void this.propose(next)
     this.reveal(next)
@@ -496,8 +521,10 @@ export class PointerControls {
     }
     const before = this.placement.value
     show(before?.cost ?? 0, before?.error, false)
+    this.lastQuote = undefined
     const { cost, error, cutOffRooms, link } = await this.game.quote(command)
     if (number !== this.quoteNumber) return
+    this.lastQuote = { cost, error }
     show(cost, error, true, cutOffRooms > 0)
     this.game.ui.link = link
   }
@@ -535,11 +562,18 @@ export class PointerControls {
         const nearness = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
         if (!isPossible || (best && nearness >= best.distance)) continue
         const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
-        const distance = nearness + (isUseless ? OUT_OF_REACH_WEIGHT : 0)
+        const distance = nearness + (isUseless ? OUT_OF_REACH_WEIGHT : 0) + (this.leavesLostGap(command) ? LOST_GAP_WEIGHT : 0)
         if (!best || distance < best.distance) best = { command, distance }
       }
     }
     return best?.command ?? this.exactCommand({ x: Math.round(x), floor })
+  }
+
+  /** Beside the room there would be a gap too narrow for any other. */
+  private leavesLostGap(command: BuildCommand): boolean {
+    if (command.type !== 'buildRoom') return false
+    const isFree = (cells: number) => this.isPlaceFree({ ...command, x: command.x + cells })
+    return [-1, 1].some((side) => isFree(side) && !isFree(side * NARROWEST_ROOM))
   }
 
   /** The room would have a twin above or below it, and stairs between them. */

@@ -105,6 +105,9 @@ watch(game.building, (building) => {
   else camera.showGround(PLACES[building.place].hallX + 5)
   void showPlace(building.place, building.size)
 })
+// The prices change with the stars.
+watch(() => game.status.value?.star, () => controls.refreshGhost())
+watch(() => game.status.value?.money, (money) => money !== undefined && controls.followMoney(money))
 watch(() => game.ui.tool, () => controls.changeTool())
 watch(settings, ({ musicVolume, effectsVolume, reduceMotion }) => {
   game.sound.setVolumes(musicVolume, effectsVolume)
