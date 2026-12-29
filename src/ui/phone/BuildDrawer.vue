@@ -72,10 +72,9 @@ async function openFamily(id: FamilyId): Promise<void> {
   await nextTick()
   goTo(id)
 }
-function giveUp(): void {
+function close(): void {
   view.cancelGhost()
-  if (isDemolishing.value) game.openPanel(undefined)
-  else game.setTool(undefined)
+  game.openPanel(undefined)
 }
 const placement = computed(() => view.placement.value)
 const LONG_PRICE = 100_000
@@ -121,7 +120,7 @@ watch(() => game.ui.tool, () => {
       </div>
     </div>
     <template v-if="game.ui.tool" #foot>
-      <DecisionFoot :cancel-label="isDemolishing ? 'Fermer' : 'Annuler'" @cancel="giveUp">
+      <DecisionFoot cancel-label="Fermer" @cancel="close">
         <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />Démolir<DigitText v-if="condemned" :text="`+${formatMoney(condemned.refund)}`" /></button>
         <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>

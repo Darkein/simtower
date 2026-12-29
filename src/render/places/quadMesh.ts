@@ -59,9 +59,18 @@ void main() {
   finalColor = vec4(mix(color.rgb, hazeColor * color.a, haze), color.a);
 }`
 
+/**
+ * Two pieces that touch work out their common edge in different ways. When it falls on half a device pixel, which the clean zooms make
+ * frequent, an error in the last digit would round it up for one and down for the other: a line of the background would show between them.
+ */
+const ROUNDING_MARGIN = 1e-3
+
 const FLOATS_PER_VERTEX = 10
 const FLOATS_PER_QUAD = FLOATS_PER_VERTEX * 4
 const BYTES = Float32Array.BYTES_PER_ELEMENT
+
+/** The nearest device pixel, in screen pixels. */
+export const snapEdge = (value: number, density: number): number => Math.round(value * density + ROUNDING_MARGIN) / density
 
 export type SheetFrames = Record<string, number[]>
 const FRAMES = frames as unknown as Record<PlaceId, SheetFrames>
@@ -174,10 +183,10 @@ export class QuadMesh implements Brush {
   ): void {
     if (right <= 0 || bottom <= 0 || left >= this.width || top >= this.height || this.count === this.capacity) return
     const { density, vertices } = this
-    const startX = Math.round(left * density) / density
-    const startY = Math.round(top * density) / density
-    const endX = Math.round(right * density) / density
-    const endY = Math.round(bottom * density) / density
+    const startX = snapEdge(left, density)
+    const startY = snapEdge(top, density)
+    const endX = snapEdge(right, density)
+    const endY = snapEdge(bottom, density)
     if (endX <= startX || endY <= startY) return
     const [from, to] = isFlipped ? [texelX + texels, texelX] : [texelX, texelX + texels]
     let index = this.count++ * FLOATS_PER_QUAD

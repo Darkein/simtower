@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { PLACES, PLACE_IDS, type PlaceId } from '../src/data/places.ts'
 import type { Brush } from '../src/render/places/brush.ts'
 import frames from '../src/render/places/frames.json'
-import { inkNumbers } from '../src/render/places/inks.ts'
+import { SKY_BANDS, inkNumbers } from '../src/render/places/inks.ts'
 import { InkColors, hourShares, lampLevel, type Weather } from '../src/render/places/light.ts'
-import type { Moment } from '../src/render/places/scenery.ts'
+import { snapEdge } from '../src/render/places/quadMesh.ts'
+import { drawHeavens, type Moment } from '../src/render/places/scenery.ts'
 import { SCENES } from '../src/render/places/scenes.ts'
 import { Viewpoint } from '../src/render/places/viewpoint.ts'
 import { drawWeather, roofHeights } from '../src/render/places/weather.ts'
@@ -147,4 +148,21 @@ it('repeats the mountains sideways without a step at the joint', () => {
   const steps = Array.from({ length: width - 1 }, (_, index) => stepAt(index + 1))
   expect(stepAt(width)).toBeLessThanOrEqual(Math.max(...steps))
   expect(Math.max(...steps)).toBeGreaterThan(0)
+})
+
+it.each([1, 2.25, 2.625, 2.8125, 3.5])('leaves no line between the bands of the sky, wherever the camera is (%s device pixels)', (density) => {
+  const edges: { top: number; bottom: number }[] = []
+  const brush: Brush = {
+    picture() {},
+    sizeOf: () => ({ width: 1, height: 1 }),
+    fill: (ink, _x, y, _width, height) => void (ink.startsWith('sky') && edges.push({ top: snapEdge(y, density), bottom: snapEdge(y + height, density) })),
+  }
+  for (const step of [1, 2, 3, 4]) for (let y = 0; y < 1500; y += 7.37) for (const band of [17, 22, 26]) {
+    edges.length = 0
+    const view = new Viewpoint({ x: 0, y, zoom: step / density }, PLACES.city, 412, 892, 230, density)
+    drawHeavens(brush, { view, tick: 0 } as Moment, { up: 0, band })
+    expect(edges).toHaveLength(SKY_BANDS + 1)
+    // The first band is empty when the horizon is high.
+    expect(edges.slice(2).filter(({ top }, index) => top !== edges[index + 1].bottom), `zoom ${step}, y ${y}, bands of ${band}`).toEqual([])
+  }
 })

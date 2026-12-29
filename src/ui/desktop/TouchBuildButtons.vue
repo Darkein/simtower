@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 
-/** On a touch screen, nothing is built before it is confirmed. */
+/** On a touch screen, nothing is built before it is confirmed. « Annuler » would seem to take back the room just built. */
 const { view, followGhost } = useUi()
 const placement = computed(() => view.placement.value)
 const isShaft = computed(() => placement.value?.command?.type === 'buildShaft')
@@ -22,7 +22,7 @@ function move(cells: number, floors: number): void {
       <button class="button" :aria-label="isShaft ? 'Un étage de plus en haut' : 'Un étage plus haut'" data-test="ghost-up" @click="move(0, 1)"><AppIcon name="up" /></button>
       <button class="button" :aria-label="isShaft ? 'Un étage de moins en haut' : 'Un étage plus bas'" data-test="ghost-down" @click="move(0, -1)"><AppIcon name="down" /></button>
     </template>
-    <button class="button outlined" data-test="ghost-cancel" @click="view.cancelGhost()">Annuler</button>
+    <button class="button outlined" data-test="ghost-cancel" @click="view.cancelGhost()">Fermer</button>
     <button class="button major medium" data-test="ghost-confirm" :disabled="!placement.canConfirm" @click="view.confirmGhost()">{{ placement.target ? 'Démolir' : 'Construire' }}</button>
   </div>
 </template>

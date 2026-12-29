@@ -237,6 +237,8 @@ describe('what is under the pointer', () => {
   let shift: number
   let building: { value: ReturnType<typeof buildingView> }
   let link: Quote['link']
+  let price: number
+  let money: number
   /** As on screen, a cell is 32 pixels wide and a floor 64 pixels high. */
   const at = (type: string, x: number, floor: number, pointerType: string) =>
     canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType, offsetX: x * CELL_PX, offsetY: floor * LEVEL_PX, button: 0, buttons: 0 }))
@@ -248,10 +250,11 @@ describe('what is under the pointer', () => {
     command = (one) => void (one.type === 'demolish' && demolished.push(one.target))
     shift = 0
     link = undefined
+    ;[price, money] = [0, 0]
     building = { value: buildingView(simulation) }
     const game = {
       ui, building, status: { value: undefined },
-      quote: async () => ({ cost: 0, error: undefined, cutOffRooms: 0, link }),
+      quote: async () => ({ cost: price, error: price > money ? 'not-enough-money' : undefined, cutOffRooms: 0, link }),
       select: (target?: Target) => (ui.selected = target),
       command: async (one: Command) => command(one),
     } as unknown as Game
@@ -341,6 +344,58 @@ describe('what is under the pointer', () => {
     await Promise.resolve()
     await pointer.confirmGhost()
     expect(pointer.placement.value?.command).toMatchObject({ type: 'buildRoom', floor: 1 })
+  })
+  it.each(['hotelRoom', 'suite', 'cafe', 'hostel'] as const)('proposes the next room against the last one, whatever its width (%s)', async (type) => {
+    const tower = newTower([LIFT, flight(80, 0), room('office', 84, 1)], { star: 3 })
+    tower.world.policies.push('grandStanding')
+    building.value = buildingView(tower)
+    ui.tool = { kind: 'room', room: type }
+    command = (one) => {
+      expect(tower.apply(one)).toBeUndefined()
+      building.value = buildingView(tower)
+    }
+    pointer.placeGhost(100, 1, true)
+    for (let count = 0; count < 3; count++) {
+      await Promise.resolve()
+      const { x } = pointer.placement.value!.command as { x: number }
+      await pointer.confirmGhost()
+      expect(pointer.placement.value?.command).toMatchObject({ x: x + ROOMS[type].width, floor: 1 })
+    }
+  })
+  it('proposes a place against a room rather than one that leaves a gap where nothing fits', () => {
+    building.value = buildingView(newTower([LIFT, room('office', 80, 1)]))
+    ui.tool = { kind: 'room', room: 'hotelRoom' }
+    camera.freeArea.y = LEVEL_PX
+    for (const gap of [0, 1, 2]) {
+      // The middle of the view is the middle cell of a room placed this far from the office.
+      shift = 84 + gap + 1
+      pointer.placeGhost()
+      expect(pointer.placement.value?.command).toMatchObject({ x: 84, floor: 1 })
+    }
+  })
+  it('follows the money while the ghost stays in place', async () => {
+    const answer = () => new Promise((resolve) => setTimeout(resolve))
+    ;[price, money] = [500, 400]
+    const receive = async (amount: number) => {
+      pointer.followMoney((money = amount))
+      await answer()
+    }
+    ui.tool = { kind: 'room', room: 'office' }
+    pointer.placeGhost(90, 1, true)
+    await answer()
+    expect(pointer.placement.value).toMatchObject({ canConfirm: false, error: 'not-enough-money' })
+    await receive(500)
+    expect(pointer.placement.value).toMatchObject({ canConfirm: true, error: undefined })
+    expect(pointer.ghost?.isAllowed).toBe(true)
+    await receive(499)
+    expect(pointer.placement.value).toMatchObject({ canConfirm: false, error: 'not-enough-money' })
+    pointer.clearGhost()
+    at('pointermove', 90, 1, 'mouse')
+    await answer()
+    expect(ui.hint?.isError).toBe(true)
+    await receive(600)
+    expect(ui.hint?.isError, 'under a mouse that does not move').toBe(false)
+    expect(pointer.ghost?.isAllowed).toBe(true)
   })
   it('selects the room behind inner stairs, never them', () => {
     building.value = buildingView(newTower([room('cafe', 80, 1), room('cafe', 80, 2)]))

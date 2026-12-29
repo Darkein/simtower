@@ -326,3 +326,12 @@ Limites connues :
 - Avec douze grands lieux dans une très grande tour, une image prend 2 à 5 ms de plus, mesuré sans carte graphique.
 - Sur un téléphone très petit couché (568 × 320), l'aperçu d'un grand lieu est serré.
 - Aucun essai sur un vrai téléphone.
+
+## Corrections : achat au téléphone et lignes dans le ciel (29 décembre 2026)
+
+| Défaut | Cause | Correction |
+|---|---|---|
+| « Construire » restait grisé une fois l'argent gagné | Le prix n'était demandé que lorsque l'aperçu bougeait | L'aperçu suit l'argent et l'étoile, au doigt comme à la souris (`followMoney`) |
+| Le local suivant était proposé une case trop loin | Demi-case arrondie vers le haut pour les largeurs impaires : chambre, suite, auberge | Il touche le précédent. Une place qui laisserait un vide de 1 ou 2 cases passe après une place contre un local |
+| Lignes noires dans le ciel à certains zooms | Deux bandes voisines arrondies chacune de son côté | Même arrondi pour un bord commun (`snapEdge`) |
+| « Annuler » semblait défaire la construction | | « Fermer », qui ferme le tiroir en un seul appui |
