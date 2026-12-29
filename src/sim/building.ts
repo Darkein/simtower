@@ -85,7 +85,7 @@ const CROSSABLE = 1
 const SOLID = 2
 
 export class Building {
-  readonly size: WorldSize
+  size: WorldSize
   readonly levels: number
   readonly groundLevel: number
   /** Demolished items stay in place so that ids never change. */
@@ -99,7 +99,7 @@ export class Building {
   /** Worked out from the rooms and the flights, once for each version. */
   private links: { version: number; blocks: Map<Room, Block<Room>>; innerStairs: Map<number, InnerStairs> } | undefined
   /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
-  private readonly cells: Uint8Array
+  private cells: Uint8Array
 
   constructor(size: WorldSize) {
     this.size = size
@@ -108,6 +108,15 @@ export class Building {
     this.slabStart = new Int16Array(this.levels).fill(size.width)
     this.slabEnd = new Int16Array(this.levels)
     this.cells = new Uint8Array(this.levels * size.width)
+  }
+
+  /** Adds free ground on the right: everything that stands keeps its place. */
+  widen(width: number): void {
+    this.size = { ...this.size, width }
+    for (let level = 0; level < this.levels; level++) if (this.slabEnd[level] === 0) this.slabStart[level] = width
+    this.cells = new Uint8Array(this.levels * width)
+    this.markCells()
+    this.version++
   }
 
   /** Those that visitors may take, and that count in what they expect. */

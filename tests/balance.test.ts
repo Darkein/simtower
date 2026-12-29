@@ -3,10 +3,11 @@ import { expect, test } from 'vitest'
 import { ROOMS, SHAFTS } from '../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
+import type { Command } from '../src/sim/commands.ts'
 import { groundHalls } from '../src/sim/hall.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import type { Shaft } from '../src/sim/shaft.ts'
-import { Simulation } from '../src/sim/simulation.ts'
+import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import { playGame, type Period } from '../tools/bots/game.ts'
 import { Bot, type Style } from '../tools/bots/planner.ts'
@@ -146,4 +147,20 @@ test('while the player saves for another express, no other elevator is bought', 
   expect(world.money).toBe(400_000)
   world.money = 5_000_000
   expect(playAt(12)).toEqual(['standard', 'express', 'express'])
+})
+
+test('in a high tower, the staff gets a second elevator right above the first one', () => {
+  const simulation = newTower([], { ...defaultConfig(1, 'city'), hasTutorial: false, money: 100_000_000, star: 3 })
+  const { building } = simulation.world
+  for (const command of [
+    ...[0, 15, 30, 45].map((floor): Command => ({ type: 'buildShaft', kind: 'standard', x: 21, bottom: floor && floor + 1, top: floor + 15, cars: 4 })),
+    ...[15, 30, 45].map((floor) => room('hall', 23, floor)),
+    { type: 'buildShaft', kind: 'express', x: 15, bottom: 0, top: 45, cars: 4 } as const,
+    ...[2, 3, 4, 5].map((floor) => room('janitor', 35, floor)),
+  ]) expect(simulation.apply(command)).toBeUndefined()
+  simulation.world.tick = 8 * 60
+  const bot = new Bot(simulation, 'business')
+  for (let hour = 0; hour < 3; hour++) bot.play()
+  const lifts = building.shafts.filter(({ kind }) => kind === 'service').map(({ x, bottom, top }) => [x, building.toFloor(bottom), building.toFloor(top)])
+  expect(lifts).toEqual([[5, 0, 45], [5, 46, 60]])
 })

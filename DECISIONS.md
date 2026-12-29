@@ -39,7 +39,7 @@
 | Arrêt 1 | Levé | Le propriétaire a demandé de continuer en autonomie |
 | Mise en ligne | Dépôt public `Darkein/simtower` et GitHub Pages | Demande du propriétaire, prioritaire sur la règle « ne rien publier » de la spec |
 | Mise en ligne automatique | À chaque changement de `main`, après les tests, avec le même script que la mise en ligne à la main | La branche `gh-pages` et l'aperçu restent comme avant, sans réglage à changer sur GitHub |
-| Largeur du centre-ville | 56 cases au lieu de 48 | À 48, la tour pleine plafonnait à 2 374 personnes, sous les 2 500 de la 5e étoile |
+| Largeur du centre-ville | 56 cases au lieu de 48 | À 48, la tour pleine plafonnait à 2 374 personnes, sous les 2 500 de la 5e étoile. Passée depuis à 64, voir plus bas |
 | Prix des travaux | +25 %, +80 %, +155 %, +200 % de la 2e à la 5e étoile | Sans cela, les parties finissaient vers le jour 90, et l'argent débordait dès la 4e étoile |
 | Vocation de prédilection | Les pièces d'une vocation rapportent 25 % de plus dans « son » lieu : affaires en ville, tourisme à la mer, culture à la montagne | La vocation la plus rapide ne changeait de lieu en lieu que par hasard |
 | Prix du grand projet | 1 600 000 € avant majoration, au lieu de 3 000 000 € | Au-delà, le joueur attendait 12 jours sans rien d'utile à faire |
@@ -270,3 +270,13 @@
 | Fauteuils roulants | Jamais sur une marche ni un siège surélevé ; une place à plat est marquée au cinéma | Un fauteuil sur des gradins ne tient pas debout |
 | Carte verrouillée | Un appui dit la condition entière, sur l'écran d'ordinateur aussi | Au doigt, une infobulle ne se lit pas |
 | « Voir » sur une demande | Le local ou l'ascenseur concerné est encadré 4 s ; tout l'étage pour une coupure de courant, un tapage ou une opportunité sans visiteurs | Demande du joueur : la vue se déplaçait sans dire de quel local il s'agissait |
+
+### Centre-ville élargi
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Largeur | 64 cases au lieu de 56 | Avec les ascenseurs de service et les express, 18 cases sur 56 partaient en gaines. En tourisme, la tour touchait le 79e et dernier étage dans les deux parties mesurées |
+| Pas plus large | 72 cases essayées, puis écartées | La tour s’arrêtait au 52e ou au 59e étage, avec 1 ou 2 express : le lieu perdait son caractère |
+| Côté ajouté | 8 cases à droite, le hall ne bouge pas | Rien à déplacer dans une ancienne partie |
+| Anciennes parties | Élargies au chargement (`adoptWidth`), une fois la somme de contrôle vérifiée | L'élargissement change l'état, donc la somme |
+| Robot | Pose un ascenseur de service en ville aussi, et un second au-dessus du premier dès que 15 étages sont hors de sa portée | Le lieu était réglé sans lui ; sa portée est de 45 étages, la tour en compte jusqu'à 90 |

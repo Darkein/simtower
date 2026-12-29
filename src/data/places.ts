@@ -26,7 +26,7 @@ export interface Place {
 
 export const PLACES: Record<PlaceId, Place> = {
   city: {
-    id: 'city', width: 56, floors: 80, basements: 10, hallX: 23, streetNoiseUpTo: 5, upkeepPercent: 100,
+    id: 'city', width: 64, floors: 80, basements: 10, hallX: 23, streetNoiseUpTo: 5, upkeepPercent: 100,
     favoredPercent: { executive: 130, student: 130 }, localVocation: 'business',
   },
   sea: {

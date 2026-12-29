@@ -230,7 +230,7 @@ Le projet occupe 10 cases de large sur 3 étages. Le chantier, visible, demande 
 
 | | Centre-ville | Bord de mer | Montagne |
 |---|---|---|---|
-| Largeur × étages | 48 × 80 | 140 × 30 | 100 × 45 |
+| Largeur × étages | 64 × 80 | 140 × 30 | 100 × 45 |
 | Sous-sols | 10 | 2 | 5 |
 | Publics favorisés (+30 %) | Cadres, étudiants | Touristes, familles | Artistes, retraités |
 | Contrainte | Terrain étroit : chaque gaine coûte de la place ; bruit de rue moyen du 1er au 5e étage | Tour basse et large : longues marches ; saisons de 5 cycles : touristes ×1,4 puis ×0,6 | Charges +15 % ; tempêtes |

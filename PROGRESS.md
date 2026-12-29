@@ -335,3 +335,29 @@ Limites connues :
 | Le local suivant était proposé une case trop loin | Demi-case arrondie vers le haut pour les largeurs impaires : chambre, suite, auberge | Il touche le précédent. Une place qui laisserait un vide de 1 ou 2 cases passe après une place contre un local |
 | Lignes noires dans le ciel à certains zooms | Deux bandes voisines arrondies chacune de son côté | Même arrondi pour un bord commun (`snapEdge`) |
 | « Annuler » semblait défaire la construction | | « Fermer », qui ferme le tiroir en un seul appui |
+
+## Centre-ville élargi à 64 cases (29 décembre 2026)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 546 réussis |
+| Parties dans Chrome | 15 essais réussis |
+| Joueur appliqué en ville, 9 parties | Fin au jour 147 en moyenne (139 à 154), contre 148 à 56 cases (143 à 159) |
+| Autres lieux, 9 parties chacun | Bord de mer : 138 (133 à 144). Montagne : 149 (144 à 152). Rien n'y change |
+| Tous les types de joueurs en ville, 121 parties | Critères tenus, sauf les deux ci-dessous |
+| Anciennes parties | S'ouvrent, gagnent 8 cases à droite, rien ne bouge |
+
+Même robot, ascenseurs éparpillés de la même façon partout, 3 parties par ligne :
+
+| Lieu | Bien rangé | Éparpillé |
+|---|---|---|
+| Centre-ville, 56 cases (bien rangé : sans ascenseur de service, comme avant) | 149 | 162 |
+| Centre-ville, 64 cases | 148 | 152 |
+| Montagne | 148 | 145 |
+| Bord de mer | 139 | 144, 132 et 196 : l'humeur des cadres y a retenu une partie 60 jours |
+
+Limites connues :
+
+- Une partie appliquée compte 41 % d'appartements, pour 35 % au plus. Déjà 39 % à 56 cases.
+- Avec le grand magasin pour seul local dès son ouverture, une partie sur trois atteint la 5e étoile, de justesse (2 504 personnes). Il s'ouvre vers le jour 115, dans une tour déjà variée.
+- La piscine s'ouvre parfois 4 jours après son étoile au bord de mer, pour 5 au moins. Déjà le cas avant.

@@ -3,7 +3,7 @@ import type { Public, RoomType } from '../data/catalog.ts'
 import type { FeatRoom } from '../data/feats.ts'
 import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
 import type { GuideStep } from '../data/guide.ts'
-import type { Place } from '../data/places.ts'
+import { PLACES, type Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
@@ -126,7 +126,7 @@ export type GameEvent =
 
 /** Everything that defines a game. Plain data only, so that it can be saved as it is. */
 export class World {
-  readonly config: WorldConfig
+  config: WorldConfig
   readonly building: Building
   readonly people: People
   readonly rng: Rng
@@ -206,6 +206,15 @@ export class World {
     this.rng = new Rng(config.seed)
     this.star = config.star
     this.money = config.money
+  }
+
+  /** A game saved when its place was narrower. Only once its checksum is checked: this changes it. */
+  adoptWidth(): void {
+    const { place } = this.config
+    const { width } = PLACES[place.id]
+    if (place.width >= width) return
+    this.config = { ...this.config, place: { ...place, width } }
+    this.building.widen(width)
   }
 
   get reputation(): number {
