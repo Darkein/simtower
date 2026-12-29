@@ -7,7 +7,7 @@ import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import { hash } from './hash.ts'
 
 /** A hall has the materials of its place, and one plan for the ground floor. */
-const HALL_SCHEMES: Record<PlaceId, number> = { city: 0, sea: 1, mountain: 2 }
+const HALL_SCHEMES: Record<PlaceId, number> = { city: 0, sea: 1, mountain: 2, desert: 3 }
 
 /** A room of the building with the furniture it got. */
 export interface PlacedRoom {

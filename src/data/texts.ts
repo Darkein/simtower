@@ -2,6 +2,7 @@ import type { CommandError, Priority } from '../sim/commands.ts'
 import type { Condition } from '../sim/progress.ts'
 import type { LinkSide } from '../sim/links.ts'
 import type { RepairState } from '../sim/repairs.ts'
+import type { Season } from '../sim/weather.ts'
 import type { Breakdown, LedgerLine, MoodCause } from '../sim/world.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { MoraleFactor, Overlay } from '../worker/protocol.ts'
@@ -9,8 +10,9 @@ import { MOOD, type Price } from './balance.ts'
 import type { Sought } from './tastes.ts'
 import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
 import { FEATS, type FeatRoom } from './feats.ts'
+import { rulesOf, type Strictness } from './demanding.ts'
 import type { FigureName } from './figures.ts'
-import type { PlaceId } from './places.ts'
+import { COOLING_CELLS, PLACES, type PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
 import { BREAK_ROOM, CONTRACTOR, MORALE, PAY_CHANGE_HOUR, RECEPTION, STRIKE, WEAR, type Job, type Pay, type Trade } from './staff.ts'
 
@@ -26,6 +28,8 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   breakRoom: { name: 'Salle de repos', plural: 'Salles de repos', about: `${BREAK_ROOM.people} employés y prennent leur pause, à ${BREAK_ROOM.floors} étages au plus : moral +${MORALE.breakRoom}.` },
   garden: { name: 'Jardin intérieur', plural: 'Jardins intérieurs', about: 'Apaise jusqu’à 5 étages au-dessus et au-dessous. Plaît aux retraités, aux familles et aux artistes.' },
   parking: { name: 'Parking', plural: 'Parkings', about: '8 places pour les cadres et les familles. En sous-sol seulement.' },
+  cooling: { name: 'Climatisation', plural: 'Climatisations', about: `Du froid pour ${COOLING_CELLS} cases de pièces, partout dans la tour. En sous-sol seulement, et il faut pouvoir y accéder.` },
+  foundation: { name: 'Fondations', plural: 'Fondations', about: `${PLACES.desert.foundations!.floorsEach} étages de plus pour toute la tour. En sous-sol seulement, sans ascenseur ni escalier.` },
   office: { name: 'Bureau', plural: 'Bureaux', about: '6 cadres. Ils détestent l’attente et le bruit.' },
   apartment: { name: 'Appartement', plural: 'Appartements', about: '3 habitants : retraités, étudiants ou famille, selon la demande.' },
   headquarters: { name: 'Siège d’entreprise', plural: 'Sièges d’entreprise', about: '40 cadres au même étage. Prévois les ascenseurs.' },
@@ -88,7 +92,7 @@ export const STAIRS_TEXTS = {
   tip: 'Astuce : un ascenseur qui saute des étages fait moins attendre, si un escalier les dessert.',
 }
 /** A tall room that people come into: in its preview while its lower floor is not served, and in its sheet. */
-export const entryText = (floor: number) => (floor > 0 ? `On entre par ${theFloor(floor)} : c’est lui qu’il faut desservir.` : `On entre par ${theFloor(floor)}.`)
+export const entryText = (floor: number) => (floor !== 0 ? `On entre par ${theFloor(floor)} : c’est lui qu’il faut desservir.` : `On entre par ${theFloor(floor)}.`)
 export const OUT_OF_REACH = 'Il faut un ascenseur, ou 3 volées d’escalier au plus.'
 export const UNREACHABLE_TEXTS = {
   nothing: 'Personne ne peut venir ici : il faut un ascenseur, ou 3 volées d’escalier au plus.',
@@ -140,10 +144,13 @@ export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
 export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
 export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
 /** While no card is chosen, for the families that have such rooms. */
-export const LINK_RULES = {
+const LINK_RULES = {
   client: 'Au même prix, deux cafés voisins ou superposés se relient.',
   service: 'Côte à côte ou superposées, deux pièces identiques se relient.',
 }
+/** The same, where rooms of the place never link: « …, sauf climatisations et fondations. » */
+export const linkRule = (family: keyof typeof LINK_RULES, unlinked: readonly RoomType[]): string =>
+  unlinked.length === 0 ? LINK_RULES[family] : LINK_RULES[family].replace(/\.$/, `, sauf ${enumerate(unlinked.map((type) => ROOM_TEXTS[type].plural.toLowerCase()))}.`)
 const WORKER_NAMES: Record<Job, string> = { cleaner: 'agent', technician: 'technicien', guard: 'agent', receptionist: 'réceptionniste', server: 'serveur', clerk: 'hôte' }
 /** Where « hôte » would be the wrong word. */
 const WORKERS_OF_ROOM: Partial<Record<RoomType, string>> = {
@@ -238,6 +245,7 @@ export const OVERLAY_TEXTS: Record<Overlay, { name: string; levels: [string, str
   profit: { name: 'Rentabilité', levels: ['Rentable', 'Rapporte peu', 'À perte'] },
   noise: { name: 'Bruit', levels: ['Calme', 'Bruit moyen', 'Bruit fort'] },
   dirt: { name: 'Propreté', levels: ['Propre', 'À nettoyer bientôt', 'Sale'] },
+  cool: { name: 'Fraîcheur', levels: ['Frais', 'Tiède', 'Trop chaud'] },
 }
 
 export const VOCATION_NAMES: Record<Vocation, string> = { business: 'Affaires', tourism: 'Tourisme', culture: 'Culture' }
@@ -262,7 +270,7 @@ export const PROJECT_ENDINGS: Record<Vocation, string> = {
 export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: string[] }> = {
   city: {
     name: 'Centre-ville', about: 'Néons, pluie et circulation. Un terrain étroit où tout se joue en hauteur.',
-    perks: ['80 étages, 10 sous-sols', 'Cadres et étudiants : +30 %', 'Pièces d’affaires : revenus +25 %', 'Bruit de la rue du 1er au 5e étage'],
+    perks: ['80 étages, 10 sous-sols', 'Cadres et étudiants : +30 %', 'Pièces d’affaires : revenus +25 %', 'Bruit de la rue du 1er au {streetNoiseUpTo}e étage'],
   },
   sea: {
     name: 'Bord de mer', about: 'Une plage, des mouettes et une tour basse, mais très large.',
@@ -272,18 +280,55 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
     name: 'Montagne', about: 'De la neige, des sapins et un air qui fait du bien.',
     perks: ['45 étages, 5 sous-sols', 'Artistes et retraités : +30 %', 'Pièces de culture : revenus +25 %', 'Air pur : humeur +5 pour les habitants', 'Charges +15 %, et des tempêtes'],
   },
+  desert: {
+    name: 'Désert', about: 'Du sable, un soleil de plomb et un sous-sol trop petit pour tout ce qu’il faudrait y mettre.',
+    perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', 'Du sable : il faut des fondations dès le 11e étage', 'Charges +10 %'],
+  },
 }
-export const PLACE_LOCKS: Record<PlaceId, string> = {
-  city: '', sea: 'S’ouvre après une tour terminée', mountain: 'S’ouvre après deux tours terminées',
+export const placePerks = (place: PlaceId, game: Strictness): string[] =>
+  PLACE_TEXTS[place].perks.map((perk) => perk.replace('{streetNoiseUpTo}', String(rulesOf(game).streetNoiseUpTo)))
+export const placeLock = (towers: number) => `S’ouvre après ${towers === 1 ? 'une tour terminée' : `${towers} tours terminées`}`
+export const HARD_PLACE = 'Difficile'
+
+/** The choice before a new game, with what it changes. */
+export const STRICTNESS_TEXTS = {
+  relaxed: { name: 'Détendue', about: 'Les règles habituelles : une erreur se rattrape.' },
+  demanding: { name: 'Exigeante', about: 'Les erreurs coûtent plus cher, et les lieux sont plus rudes.' },
 }
-export const SEASON_TEXTS = {
-  high: { name: 'Haute saison', short: 'Haute saison : touristes 20 % plus nombreux.', about: 'Les touristes viennent 20 % plus nombreux.' },
-  low: { name: 'Basse saison', short: 'Basse saison : touristes 60 % moins nombreux.', about: 'Les touristes sont 60 % moins nombreux.' },
+/** At the top of the screen, then inside a list. */
+export const DEMANDING_GAME = { name: 'Partie exigeante', short: 'exigeante' }
+/** The golden mark on the card of a place. */
+export const DEMANDING_MARK = 'Fini en exigeante'
+export const RELAX_TEXTS = {
+  name: 'Passer en partie détendue…',
+  confirm: 'Confirmer : passer en détendue',
+  about: `Les règles s’adoucissent aussitôt, ta dette reste. Tu ne pourras pas revenir en arrière, et cette tour ne donnera plus la marque « ${DEMANDING_MARK} ».`,
 }
-export const STORM_TEXTS = {
-  coming: { name: 'Tempête demain', short: 'Tempête demain : moitié moins de visiteurs.', about: 'Moitié moins de visiteurs demain. Les occupants resteront et dépenseront deux fois plus sur place.' },
-  now: { name: 'Tempête', short: 'Tempête : moitié moins de visiteurs.', about: 'Moitié moins de visiteurs. Les occupants restent et dépensent deux fois plus sur place.' },
+
+interface WeatherText {
+  name: string
+  short: string
+  about: string
 }
+export function seasonText(season: Season, game: Strictness): WeatherText {
+  if (season === 'high') return { name: 'Haute saison', short: 'Haute saison : touristes 20 % plus nombreux.', about: 'Les touristes viennent 20 % plus nombreux.' }
+  const fewer = `${100 - rulesOf(game).lowSeasonPercent} % moins nombreux.`
+  return { name: 'Basse saison', short: `Basse saison : touristes ${fewer}`, about: `Les touristes sont ${fewer}` }
+}
+/** « moitié moins de visiteurs », « 65 % de visiteurs en moins ». */
+export function fewerVisitors(game: Strictness): string {
+  const lost = 100 - rulesOf(game).stormVisitorsPercent
+  return lost === 50 ? 'moitié moins de visiteurs' : `${lost} % de visiteurs en moins`
+}
+export function stormText(storm: 'coming' | 'now', game: Strictness): WeatherText {
+  const fewer = fewerVisitors(game)
+  const start = fewer[0].toUpperCase() + fewer.slice(1)
+  if (storm === 'now') return { name: 'Tempête', short: `Tempête : ${fewer}.`, about: `${start}. Les occupants restent et dépensent deux fois plus sur place.` }
+  return { name: 'Tempête demain', short: `Tempête demain : ${fewer}.`, about: `${start} demain. Les occupants resteront et dépenseront deux fois plus sur place.` }
+}
+
+export const loanText = (game: Strictness) => `Prêt de relance : revenir à ${formatMoney(rulesOf(game).loanTarget)}`
+export const debtText = (debt: string, game: Strictness) => `Dette restante : ${debt} (${rulesOf(game).loanRepayPercent} % des revenus la remboursent).`
 
 export const LEDGER_NAMES: Record<LedgerLine, string> = {
   rents: 'Loyers', hotel: 'Hôtel', clients: 'Clients', rewards: 'Récompenses', loan: 'Prêt', wages: 'Salaires', upkeep: 'Charges et réparations',
@@ -300,6 +345,8 @@ export const ERROR_TEXTS: Record<CommandError, string> = {
   'too-many-shafts': 'Trop d’ascenseurs.',
   'too-many-rooms': 'Trop de pièces.',
   locked: 'Pas encore débloqué.',
+  'needs-foundation': 'Le sable ne porte pas si haut : il faut une fondation.',
+  'holds-tower': 'Cette fondation porte les étages du haut : démolis-les d’abord.',
   'not-enough-money': 'Pas assez d’argent.',
   'nothing-to-undo': 'Rien à défaire. On défait la dernière construction en pause, ou un ascenseur que tu viens d’étirer.',
   unavailable: 'Ce n’est pas possible maintenant.',
@@ -314,7 +361,7 @@ export const CAUSE_NAMES: Record<MoodCause, string> = {
   shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
-  seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
+  heat: 'Trop chaud', cool: 'Fraîcheur', seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
 }
 
 /** {minutes} is replaced by the longest wait of the day. */
@@ -337,6 +384,11 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   gallery: ['Une galerie dans l’immeuble, et je crée deux fois plus.', 'Je croise des tableaux en allant chercher mon courrier.'],
   skyBar: ['Un verre là-haut au coucher du soleil, et tout va mieux.', 'Le bar vaut le voyage à lui seul.'],
   show: ["Au spectacle en pantoufles, ou presque.", 'Trois rappels hier soir. Et mon lit à dix étages.'],
+  heat: [
+    'J’ai fondu avant d’avoir fini ma phrase.', 'Il fait plus chaud dedans que dehors, et dehors c’est le désert.', 'J’ai demandé un verre d’eau. Puis la carafe. Puis la sortie.',
+    'Mes chaussures ont collé au sol, je crois.', 'On se croirait dans un four, l’odeur du pain en moins.', 'Un éventail à l’entrée, ce serait un début.',
+  ],
+  cool: ['Dehors, on cuit. Ici, j’ai gardé mon gilet.', 'De l’air frais en plein désert : je ne bouge plus.'],
   seaView: ['La mer au réveil. Je ne veux plus partir.', 'J’ai compté les voiliers depuis mon lit.'],
   cleanAir: ['Cet air ! J’ai dix ans de moins.', 'On respire, enfin.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
@@ -353,7 +405,7 @@ export const GOOD_SERVICE_TEXTS = ['Accueilli avec le sourire, et un vrai.', 'Un
 /** Added to a rather good review: what this person noticed, never what to do about it. */
 export const REGRET_TEXTS: Partial<Record<MoodCause, string>> = {
   wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé des traces partout.', noise: 'Mais quel vacarme, par moments.',
-  highPrice: 'Mais mon portefeuille s’en souvient.', lowPrice: 'Mais ce n’est pas donné.', shortTrips: 'Mais quel voyage pour venir jusqu’ici.',
+  highPrice: 'Mais mon portefeuille s’en souvient.', heat: 'Mais quelle chaleur !', lowPrice: 'Mais ce n’est pas donné.', shortTrips: 'Mais quel voyage pour venir jusqu’ici.',
   cafe: 'Mais j’ai cherché un café en vain.', restaurant: 'Mais il a fallu sortir pour dîner.', parking: 'Mais j’ai tourné une heure pour me garer.', highRoom: 'Mais ma fenêtre donnait sur le mur d’en face.',
   calm: 'Mais on n’y est jamais vraiment tranquille.', garden: 'Mais pas un brin de verdure.', shop: 'Mais pas une vitrine à regarder.', workspace: 'Mais nulle part où ouvrir mes cahiers.',
   gallery: 'Mais nulle part où accrocher mes toiles.', skyBar: 'Mais où voir le soleil se coucher ?', show: 'Mais les soirées sont longues, sans spectacle.',
@@ -483,9 +535,10 @@ export const featProgressText = ({ value, goal }: { value: number; goal: number 
 export const formatMinutes = (minutes: number) => minutes.toFixed(1).replace('.', ',')
 export const formatFloor = (floor: number) => (floor < 0 ? `−${-floor}` : String(floor))
 export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : floor < 0 ? `Sous-sol ${-floor}` : `Étage ${floor}`)
-/** Of a room: « Étages 4 et 5 », « Rez-de-chaussée et étage 1 », « Étages 70 à 72 ». */
+/** Of a room: « Étages 4 et 5 », « Rez-de-chaussée et étage 1 », « Étages 70 à 72 », « Sous-sols 4 et 3 ». */
 export function floorsName(bottom: number, top: number): string {
-  if (top <= bottom || bottom < 0) return floorName(bottom)
+  if (top <= bottom) return floorName(bottom)
+  if (bottom < 0) return `Sous-sols ${-bottom} ${top === bottom + 1 ? 'et' : 'à'} ${-top}`
   if (top === bottom + 1) return bottom === 0 ? 'Rez-de-chaussée et étage 1' : `Étages ${bottom} et ${top}`
   return `${bottom === 0 ? 'Rez-de-chaussée à étage' : `Étages ${bottom} à`} ${top}`
 }

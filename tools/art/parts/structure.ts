@@ -26,6 +26,10 @@ const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
     day: { wall: '#8e7f6c', slab: '#a67b50', slabTop: '#d8b080', slabUnder: '#4e3522' },
     night: { wall: '#16120f', slab: '#3b2a1c', slabTop: '#614730', slabUnder: '#100b08' },
   },
+  desert: {
+    day: { wall: '#b5ab98', slab: '#ebe4d2', slabTop: '#fffcf0', slabUnder: '#8f8570' },
+    night: { wall: '#1a1714', slab: '#443f37', slabTop: '#6d6658', slabUnder: '#14110f' },
+  },
 }
 
 const HALL_SLAB = { day: { base: '#c0914a', top: '#f3d28a' }, night: { base: '#c0914a', top: '#f3d28a' } }
@@ -94,7 +98,7 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
 }
 
 const PARTITION_PX = 6
-const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e' }
+const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#e0d6bf' }
 
 /** The edge of the wall between two rooms, laid over the line where they meet. */
 export function paintPartition(place: PlaceId, isNight: boolean): Pixels {

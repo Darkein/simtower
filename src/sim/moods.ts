@@ -2,10 +2,13 @@ import {
   ANGRY_MOOD, ANGRY_REVIEW_PERCENT, BREAKDOWN_MOOD, DIRTY_FROM, HIGH_FLOOR, MOOD, PRICES, RATING_WEIGHT, REVIEW_PERCENT, SHORT_TRIP_MINUTES, START_RATING, ratingFrom,
 } from '../data/balance.ts'
 import { HOMES, PUBLICS, roomSpec } from '../data/catalog.ts'
+import { BAD_RATING, rulesOf } from '../data/demanding.ts'
 import { FIGURES, FIGURE_BONUS } from '../data/figures.ts'
+import { COOL_REVIEW_ONE_IN } from '../data/places.ts'
 import { RECEPTION, STRIKE, TRADES } from '../data/staff.ts'
 import { AMENITIES, TASTES, type Amenity, type Rejected, type Sought } from '../data/tastes.ts'
 import type { Room } from './building.ts'
+import { heatPenalty, isPleasantlyCool } from './cooling.ts'
 import { servicePoints } from './morale.ts'
 import { Parking, Role } from './people.ts'
 import { isUnlocked } from './progress.ts'
@@ -38,6 +41,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     penalty('dirt', room.dirt >= DIRTY_FROM ? MOOD.dirty : 0),
     penalty('noise', MOOD.noise[currentNoise(world, room)]),
     room.price === 'high' ? penalty('highPrice', -PRICES.high.mood) : { cause: 'lowPrice', points: PRICES[room.price].mood },
+    penalty('heat', heatPenalty(world, room)),
     ...placeFactors(world, room),
     { cause: 'trouble', points: breakdownOf(world, room.id) || room.closedUntil > world.tick ? BREAKDOWN_MOOD : 0 },
     { cause: 'reception', points: -receptionPenalty(world, person) },
@@ -129,17 +133,21 @@ export function maybeReview(world: World, person: number, room: Room, mood: numb
   const establishment = world.establishmentOf(room)
   const figure = people.figure[person]
   const isCritic = figure === FIGURES.indexOf('viktor') + 1 && rating > START_RATING && world.bonuses.includes('viktor')
-  establishment.rating += RATING_WEIGHT * (isCritic ? FIGURE_BONUS.criticWeight : 1) * (rating - establishment.rating)
+  const weight = rating < BAD_RATING ? rulesOf(world.config).badReviewWeight : RATING_WEIGHT
+  establishment.rating += weight * (isCritic ? FIGURE_BONUS.criticWeight : 1) * (rating - establishment.rating)
   establishment.reviewCount++
 
   const isUnhappy = mood < MOOD.start
   const variant = rng.next() % 1000
   const strongest = factors.reduce((most, { points }) => (isUnhappy ? Math.min(most, points) : Math.max(most, points)), 0)
   const causes = strongest === 0 ? [] : factors.filter(({ points }) => points === strongest).map(({ cause }) => cause)
-  const regret = isUnhappy ? undefined : regretOf(world, person, room, factors, variant)
+  const isCool = isPleasantlyCool(world, room)
+  const praisesCoolness = !isUnhappy && isCool && Math.floor(variant / 100) % COOL_REVIEW_ONE_IN === 0
+  // A cool room may still cost a point or two: too little to regret the heat beside a praise of the coolness.
+  const regret = isUnhappy ? undefined : regretOf(world, person, room, isCool ? factors.filter(({ cause }) => cause !== 'heat') : factors, variant)
   world.reviews.unshift({
     tick: world.tick, room: room.id, public: PUBLICS[people.public[person]], figure: figure <= FIGURES.length ? figure : 0,
-    rating, cause: causes.length > 0 ? pick(causes, variant) : 'neutral', minutes: people.longestWait[person], variant,
+    rating, cause: praisesCoolness ? 'cool' : causes.length > 0 ? pick(causes, variant) : 'neutral', minutes: people.longestWait[person], variant,
     // A missing field and an undefined one are the same in a file, not in the checksum of the game.
     ...(regret && { regret }),
   })

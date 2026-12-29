@@ -1,7 +1,7 @@
 import { DEMAND, PRICES, RATING_DEMAND, REPUTATION_DEMAND, VISITORS_FOOD_PERCENT, WEEKEND_VISITORS_PERCENT } from '../data/balance.ts'
 import { OCCUPANTS, PUBLICS, ROOM_TYPES, roomSpec, type Public, type RoomType } from '../data/catalog.ts'
+import { rulesOf } from '../data/demanding.ts'
 import { FAMILY_ROLES, FIGURES, FIGURE_BONUS, FIGURE_SPECS } from '../data/figures.ts'
-import { STORM_VISITORS_PERCENT } from '../data/places.ts'
 import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS } from '../data/policies.ts'
 import { TEAMS, TRADE_OF_JOB } from '../data/staff.ts'
 import type { Room } from './building.ts'
@@ -219,7 +219,7 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
   const next = openings.filter(([, to]) => at(to) > now)
   PUBLICS.forEach((audience, publicIndex) => {
     const weekPercent = isWeekend(dayOf(tick)) ? WEEKEND_VISITORS_PERCENT[audience] : 100
-    const dayPercent = isStormy(world) ? (weekPercent * STORM_VISITORS_PERCENT) / 100 : weekPercent
+    const dayPercent = isStormy(world) ? (weekPercent * rulesOf(world.config).stormVisitorsPercent) / 100 : weekPercent
     let carried = rng.between(0, 99) / 100
     for (const room of rooms) {
       const expected = demandFor(world, room, audience, sharedBetween, reputation) * partOfDay * (dayPercent / 100) + carried

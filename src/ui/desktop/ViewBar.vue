@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { useUi } from '../context.ts'
+import { useStatus, useUi } from '../context.ts'
 import ViewLegend from '../content/ViewLegend.vue'
 import { passFocus } from '../keyboardFocus.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import { OVERLAY_TEXTS } from '../../data/texts.ts'
-import { OVERLAYS } from '../../worker/protocol.ts'
+import { overlaysOf } from '../../worker/protocol.ts'
 
 /** One bar chooses the view and explains its marks. */
 const { game, vCover } = useUi()
+const status = useStatus()
 function close(event: MouseEvent): void {
   game.setOverlay('none')
   game.openPanel(undefined)
@@ -19,7 +20,7 @@ function close(event: MouseEvent): void {
   <section v-cover="'bottom'" class="walnut flat bar" aria-label="Vues" data-test="view-bar">
     <b class="title">Vue</b>
     <div class="choices" role="group" aria-label="Vue">
-      <button v-for="overlay in OVERLAYS" :key="overlay" class="button" :data-test="`view-${overlay}`" :aria-pressed="game.ui.overlay === overlay" @click="game.setOverlay(overlay)">{{ OVERLAY_TEXTS[overlay].name }}</button>
+      <button v-for="overlay in overlaysOf(status)" :key="overlay" class="button" :data-test="`view-${overlay}`" :aria-pressed="game.ui.overlay === overlay" @click="game.setOverlay(overlay)">{{ OVERLAY_TEXTS[overlay].name }}</button>
     </div>
     <ViewLegend class="legend" />
     <button class="button bare" aria-label="Revenir à la vue normale" data-test="close-views" @click="close"><AppIcon name="close" /></button>

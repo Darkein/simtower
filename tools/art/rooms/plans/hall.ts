@@ -29,6 +29,7 @@ const FINISHES: readonly HallFinish[] = [
   { stone: '#d3c19a', joint: '#bba87f', rim: '#e2d3b0', pillar: '#c4b189', floor: '#b7a47e', isWooden: false, desk: '#8a5630', panel: '#744628', bench: BURGUNDY, pot: BRASS },
   { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
   { stone: '#aca08d', joint: '#8f8371', rim: '#c4b9a6', pillar: '#8a5c36', floor: '#93643a', isWooden: true, desk: '#6f4526', panel: '#8f5e36', bench: GREEN, pot: COPPER },
+  { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
 ]
 
 function hallWalls(s: Scene, finish: HallFinish): void {

@@ -1,7 +1,6 @@
-import {
-  DEMOLITION_REFUND_PERCENT, LOAN_DELAY_DAYS, LOAN_MAX_DEBT, LOAN_REPAY_PERCENT, LOAN_TARGET, OVERDRAFT_LIMIT, PRICES, WORKS_PERCENT,
-} from '../data/balance.ts'
+import { DEMOLITION_REFUND_PERCENT, LOAN_MAX_DEBT, OVERDRAFT_LIMIT, PRICES, WORKS_PERCENT } from '../data/balance.ts'
 import { SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
+import { rulesOf } from '../data/demanding.ts'
 import { FIGURE_BONUS } from '../data/figures.ts'
 import { LOCAL_INCOME_PERCENT } from '../data/places.ts'
 import { POLICIES } from '../data/policies.ts'
@@ -15,7 +14,7 @@ export function earn(world: World, line: LedgerLine, amount: number, room?: Room
   world.money += amount
   world.ledgers[0][line] += amount
   if (room) room.revenueToday += amount
-  const repaid = Math.min(world.debt, Math.floor((amount * LOAN_REPAY_PERCENT) / 100))
+  const repaid = Math.min(world.debt, Math.floor((amount * rulesOf(world.config).loanRepayPercent) / 100))
   if (repaid === 0) return
   world.debt -= repaid
   world.money -= repaid
@@ -83,13 +82,14 @@ export function settleDay(world: World): void {
 }
 
 export function canTakeLoan(world: World): boolean {
-  const isDelayOver = world.lastLoanTick === -1 || world.tick - world.lastLoanTick >= LOAN_DELAY_DAYS * TICKS_PER_DAY
+  const isDelayOver = world.lastLoanTick === -1 || world.tick - world.lastLoanTick >= rulesOf(world.config).loanDelayDays * TICKS_PER_DAY
   return world.money < 0 && isDelayOver
 }
 
 export function takeLoan(world: World): void {
-  const amount = LOAN_TARGET - world.money
-  world.money = LOAN_TARGET
+  const { loanTarget } = rulesOf(world.config)
+  const amount = loanTarget - world.money
+  world.money = loanTarget
   world.ledgers[0].loan += amount
   world.debt = Math.min(LOAN_MAX_DEBT, world.debt + amount)
   world.lastLoanTick = world.tick

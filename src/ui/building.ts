@@ -1,7 +1,8 @@
 import { computed, nextTick, ref } from 'vue'
-import { ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
+import { LINKED_ROOMS, ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
+import { PLACES, hasRoomType } from '../data/places.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { LINK_RULES, POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, FEAT_DONE, featProgressText, featText, floorName, floorsName } from '../data/texts.ts'
+import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, FEAT_DONE, featProgressText, featText, floorName, floorsName, linkRule } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
@@ -49,8 +50,8 @@ export const familyOf = (type: RoomType): FamilyId => {
 export const sortItems = <Item extends Pick<BuildItem, 'lock' | 'star'>>(items: Item[]): Item[] =>
   items.toSorted((one, two) => Number(one.lock !== undefined) - Number(two.lock !== undefined) || one.star - two.star)
 
-/** A tall room that people come into, by its lower floor only. The great projects are works to look at. */
-export const hasEntranceFloor = (type: RoomType): boolean => heightOf(type) > 1 && roomSpec(type).use !== 'project'
+/** A tall room that people come into, by its lower floor only. The great projects are works to look at, and nobody goes into what is buried. */
+export const hasEntranceFloor = (type: RoomType): boolean => heightOf(type) > 1 && roomSpec(type).use !== 'project' && !roomSpec(type).isBuried
 
 export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON.stringify(one) === JSON.stringify(two)
 
@@ -110,12 +111,14 @@ export function useBuildItems() {
   }
 
   function itemsOf(id: FamilyId): BuildItem[] {
-    const rooms = ROOM_TYPES.filter((type) => familyOf(type) === id).map(roomItem)
+    const rooms = ROOM_TYPES.filter((type) => familyOf(type) === id && hasRoomType(PLACES[status.value.place], type)).map(roomItem)
     if (id !== 'move') return sortItems(rooms)
     const [firstShaft, ...otherShafts] = (Object.keys(SHAFTS) as ShaftKind[]).map(shaftItem)
     return sortItems([firstShaft, stairsItem(), ...rooms, ...otherShafts])
   }
 
+  /** Rooms of this place alone that stay apart, although their family says how the others are linked. */
+  const unlinkedIn = (id: FamilyId) => PLACES[status.value.place].ownRooms?.filter((type) => familyOf(type) === id && !LINKED_ROOMS.includes(type)) ?? []
   const families = computed(() => FAMILIES.map((one) => ({ ...one, items: itemsOf(one.id) })))
   const chosen = computed(() => families.value.flatMap(({ items }) => items).find(({ tool }) => isSameTool(tool, game.ui.tool)))
   return {
@@ -127,7 +130,7 @@ export function useBuildItems() {
       const canUnlock = status.value.availablePolicies.length > 0 && (family.value === 'client' || family.value === 'rental')
       if (chosen.value) return chosen.value.about
       if (canUnlock) return 'Choisis une politique pour débloquer une de ces pièces.'
-      return family.value === 'client' || family.value === 'service' ? LINK_RULES[family.value] : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
+      return family.value === 'client' || family.value === 'service' ? linkRule(family.value, unlinkedIn(family.value)) : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
     }),
     choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
     /** Opens the tray on these rooms, of the same family. A single one is ready to be placed, if there is enough money. */

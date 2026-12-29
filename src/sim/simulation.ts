@@ -1,20 +1,22 @@
 import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
-import { PUBLICS, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { PUBLICS, SHAFTS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
-import { PLACES, type PlaceId } from '../data/places.ts'
+import { PLACES, coolingGroupOf, type PlaceId } from '../data/places.ts'
 import { PAY_CHANGE_HOUR } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { closeDay } from './closeDay.ts'
 import { callContractor, runContractors } from './contractor.ts'
+import { coolingOf, coolingWith, forgetCooling, isKeptAway, setCoolingFirst } from './cooling.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
 import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isAttended, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
 import { canTakeLoan, clientIncome, earn, refundFor, spend, takeLoan, worksPrice } from './economy.ts'
 import { settleFigures } from './figures.ts'
+import { highestFloor, holdsTower } from './foundations.ts'
 import { answerGuide, runGuide, seeSight, startGuide, takeBackSteps } from './guide.ts'
 import { isInLine, isNewcomer, joinLine, receive } from './hall.ts'
 import { hashBuffers } from './hash.ts'
 import { maybeReview, moodFactors, moodFrom, waitPenalty, type MoodFactor } from './moods.ts'
-import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Phase, Role, isStaff } from './people.ts'
+import { DEFAULT_MAX_PEOPLE, NOBODY, OUTSIDE_ROOM, Parking, PersonState, Phase, Role, isInvited, isStaff } from './people.ts'
 import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
 import { REQUEST_CHECK_MINUTES, answerRequest, cancelRequests, closeRooms, runRequests } from './requests.ts'
 import { plainState } from './save.ts'
@@ -127,7 +129,10 @@ export class Simulation implements TrafficListener {
     if (time % REQUEST_CHECK_MINUTES === 0) {
       runContractors(world)
       runWear(world, this.traffic)
+      // Breakdowns and leaks only start or end above and below: the requests must not read the cold of before, which the display may have asked for.
+      forgetCooling(world)
       runRequests(world, this.traffic)
+      forgetCooling(world)
       hireStaff(world)
     }
     if (time % GUIDE_CHECK_MINUTES === 0) runGuide(world)
@@ -147,17 +152,38 @@ export class Simulation implements TrafficListener {
   quote(command: BuildCommand | ResizeCommand): Quote {
     if (command.type === 'resizeShaft') return this.quoteResize(command)
     const { building } = this.world
-    const refusal = this.isLocked(command) ? 'locked' : building.check(command)
+    const refusal = this.isLocked(command) ? 'locked' : (building.check(command) ?? this.checkGround(building.topFloorOf(command)))
     if (refusal) return { cost: 0, error: refusal, cutOffRooms: 0 }
     const cost = worksPrice(building.cost(command), this.world.star)
     const error = cost > this.world.money ? 'not-enough-money' : undefined
-    if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0 }
+    const basement = this.describeBasement(command)
+    if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0, ...basement }
     const level = building.toLevel(command.floor)
     // Asked before the trial: the router keeps the routes that it finds.
     const isReached = this.traffic.router.isReachable({ type: command.room, level })
     // The stairs of its block may be the only way to it.
     const { link, answer: isReachable } = building.tryRoom(command.room, command.x, level, (room) => isReached || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
-    return { cost, error, cutOffRooms: isReachable ? 0 : 1, link }
+    return { cost, error, cutOffRooms: isReachable ? 0 : 1, link, ...basement, ...this.describeCoolness(command.room, isReachable) }
+  }
+
+  /** Does the ground carry this floor? */
+  private checkGround(topFloor: number): CommandError | undefined {
+    return topFloor > highestFloor(this.world) ? 'needs-foundation' : undefined
+  }
+
+  private describeBasement(command: BuildCommand): Pick<Quote, 'basementCellsLeft'> {
+    const { building, config } = this.world
+    const isBelow = command.type === 'buildShaft' ? command.bottom < 0 : command.type === 'buildRoom' && command.floor < 0
+    return config.place.foundations && isBelow ? { basementCellsLeft: building.freeCellsUnderground(command) } : {}
+  }
+
+  private describeCoolness(type: RoomType, isReachable: boolean): Pick<Quote, 'coolness' | 'coolnessChange'> {
+    const { world } = this
+    const group = coolingGroupOf(type)
+    if (!world.config.place.heat || !(group || type === 'cooling')) return {}
+    this.refresh()
+    const { coolness: after } = coolingWith(world, type, isReachable)
+    return group ? { coolness: after[group] } : { coolnessChange: { before: coolingOf(world).coolness, after } }
   }
 
   private quoteResize({ shaft: id, bottom: bottomFloor, top: topFloor }: ResizeCommand): Quote {
@@ -166,7 +192,7 @@ export class Simulation implements TrafficListener {
     if (!shaft || shaft.isDemolished) return { cost: 0, error: 'invalid-target', cutOffRooms: 0 }
     const bottom = building.toLevel(bottomFloor)
     const top = building.toLevel(topFloor)
-    const error = building.checkResize(shaft, bottom, top)
+    const error = building.checkResize(shaft, bottom, top) ?? this.checkGround(topFloor)
     if (error) return { cost: 0, error, cutOffRooms: 0 }
     const { added, removed } = building.resizeValues(shaft, bottom, top)
     const cost = worksPrice(added, star) - refundFor(removed)
@@ -225,6 +251,15 @@ export class Simulation implements TrafficListener {
         if (!canTakeLoan(world)) return 'unavailable'
         takeLoan(world)
         return undefined
+      case 'relax':
+        if (!world.config.isDemanding) return 'unavailable'
+        world.config = { ...world.config, isDemanding: false }
+        // The noise of the street changes, although the building does not.
+        this.surveyedVersion = -1
+        this.refresh()
+        return undefined
+      case 'setCoolingFirst':
+        return setCoolingFirst(world, command.group) ? undefined : 'unavailable'
       case 'setPay':
         return setPay(world, command.trade, command.pay) ? undefined : 'unavailable'
       case 'setTeam':
@@ -316,6 +351,7 @@ export class Simulation implements TrafficListener {
   private demolish(target: Target): CommandError | undefined {
     const { world } = this
     if (!this.isDemolishable(target)) return 'invalid-target'
+    if (target.kind === 'room' && holdsTower(world, world.building.rooms[target.id])) return 'holds-tower'
     const refund = refundFor(world.building.valueOf(target))
     this.remove(target)
     spend(world, 'construction', -refund)
@@ -394,6 +430,7 @@ export class Simulation implements TrafficListener {
     if (this.surveyedVersion === building.version) return
     surveyRooms(this.world, this.traffic.router)
     this.parkingPlaces = reachableRooms(this.world, 'parking').length * PARKING_PLACES
+    forgetCooling(this.world)
     this.surveyedVersion = building.version
     this.hasNewRooms = true
   }
@@ -417,10 +454,25 @@ export class Simulation implements TrafficListener {
       return
     }
     const isEntering = people.state[person] === PersonState.Outside
+    if (isEntering && people.role[person] === Role.Visitor && this.isLostToHeat(person)) {
+      people.remove(person)
+      return
+    }
     if (isEntering && people.role[person] !== Role.Leaving) this.parkCar(person)
     const destination = this.nextDestination(person)
     if (isEntering && destination === OUTSIDE_ROOM) this.onLeftTower(person)
     else this.traffic.sendTo(person, destination)
+  }
+
+  /** A room that would not have let them in loses nobody to the heat. */
+  private isLostToHeat(person: number): boolean {
+    const { world } = this
+    const room = world.building.rooms[world.people.home[person]]
+    return this.isServing(room) && isKeptAway(world, room, !isInvited(world.people, person))
+  }
+
+  private isServing(room: Room): boolean {
+    return !room.isDemolished && room.closedUntil <= this.world.tick && isAttended(this.world, room)
   }
 
   private parkCar(person: number): void {
@@ -479,7 +531,7 @@ export class Simulation implements TrafficListener {
           return findClientRoom(world, people.level[person], false)
         }
         const target = building.rooms[home]
-        if (target.isDemolished || target.closedUntil > world.tick || !isAttended(world, target)) return OUTSIDE_ROOM
+        if (!this.isServing(target)) return OUTSIDE_ROOM
         if (!hasFreeSeat(world, target) && !this.findOtherSeat(person, target)) return OUTSIDE_ROOM
         phase[person] = rng.chance(SECOND_VISIT_PERCENT) ? Phase.Out : Phase.Leaving
         return people.home[person]

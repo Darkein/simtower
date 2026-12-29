@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { OVERLAY_TEXTS, formatMoney, formatSigned } from '../../data/texts.ts'
+import { DEMANDING_GAME, OVERLAY_TEXTS, formatMoney, formatSigned } from '../../data/texts.ts'
 import type { Panel } from '../../game.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useShownMoney } from '../guide/celebrations.ts'
@@ -59,9 +59,10 @@ const doors = computed((): { name: string; icon: IconName; label: string; title:
 <template>
   <header v-cover="'top'" class="walnut flat bar" aria-label="Commandes" data-test="top-bar">
     <div class="line">
-      <p class="group moment" :title="`${place}, ${weekPart}`">
+      <p class="group moment" :title="[place, status.isDemanding && DEMANDING_GAME.name.toLowerCase(), weekPart].filter(Boolean).join(', ')">
         <DigitText :text="clock" data-test="clock" />
         <span class="day"><span data-test="day">Jour {{ day }}</span><span class="soft week">, {{ weekPart }}</span></span>
+        <span v-if="status.isDemanding" class="demanding" data-test="demanding"><AppIcon name="demanding" :size="20" /><span class="hidden-text">{{ DEMANDING_GAME.name }}</span></span>
       </p>
       <SpeedButtons class="group" />
       <p class="group money" :title="moneyNote">
@@ -105,6 +106,7 @@ const doors = computed((): { name: string; icon: IconName; label: string; title:
 .moment > .digits { --t: var(--n-l); }
 .day { font: 400 var(--t-title-xs)/1 var(--title); }
 .week { font: 500 var(--t-text)/1 var(--text); }
+.demanding { align-self: center; color: var(--lamp); }
 .weather { font-weight: 600; }
 /* Without any large digit, a hidden one gives the same baseline as the money. */
 .fame::before, .weather::before, .doors .door::before, .bar :deep(.face)::before { content: '0'; width: 0; margin-right: calc(-1 * var(--s-s)); visibility: hidden; font: 600 var(--n-m)/var(--lh-digits) var(--digits); }

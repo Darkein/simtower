@@ -1,11 +1,14 @@
 import { DIRTY_FROM } from '../data/balance.ts'
 import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS, ROOM_TYPES, roomSpec } from '../data/catalog.ts'
+import { COOLNESS_LEVELS } from '../data/places.ts'
 import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
 import type { Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
+import { coolingOf, coolnessOf } from '../sim/cooling.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
+import { highestFloor, highestFloorWithoutOne, holdsTower } from '../sim/foundations.ts'
 import { breakdownOf, missingFor, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
 import { assignBreakRooms, averageMorale, forecastMorale, teamMorale } from '../sim/morale.ts'
 import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
@@ -30,7 +33,7 @@ import { dailyWages, isOnStrike, nextPayOf, tradeOf, wagesOf } from '../sim/trad
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
 import {
-  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CrewView, type Detail, type GameStatus, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
+  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CoolingView, type CrewView, type Detail, type GameStatus, type GroundView, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
   type TradeView,
 } from './protocol.ts'
 
@@ -73,11 +76,14 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     population: world.population,
     reputation: world.reputation,
     place: world.config.place.id,
+    isDemanding: world.config.isDemanding === true,
     conditions: starGoals.length > 0 || isFinished || !project ? starGoals : projectConditions(world),
     vocation: vocationOf(world),
     project: project && { room: project, isStarted: world.building.activeRooms(project).length > 0, days: world.projectDays },
     isFinished,
     bonuses: world.bonuses,
+    cooling: viewCooling(world),
+    ground: viewGround(world),
     season: seasonOf(world),
     storm: isStormy(world) ? 'now' : world.stormDay === dayOf(world.tick) + 1 ? 'coming' : undefined,
     policies: world.policies,
@@ -110,6 +116,15 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
     events,
   }
 }
+
+function viewCooling(world: World): CoolingView | undefined {
+  if (!world.config.place.heat) return undefined
+  const { supply, cells, coolness } = coolingOf(world)
+  return { supply, cells, coolness, first: world.coolingFirst }
+}
+
+const viewGround = (world: World): GroundView | undefined =>
+  world.config.place.foundations && { highestFloor: highestFloor(world), basementCellsLeft: world.building.freeCellsUnderground() }
 
 const roomOfEstablishment = (world: World, key: string) =>
   world.building.rooms.findIndex((room) => !room.isDemolished && establishmentKey(room) === key)
@@ -164,7 +179,8 @@ function roomFlags(world: World, room: Room, cleanings: Tasks, repairs: Tasks, h
     (cleanings.get(room.id) ? RoomFlag.Cleaning : 0) |
     (repairs.get(room.id) ? RoomFlag.Repairing : 0) |
     (isNeglected ? RoomFlag.Neglected : 0) |
-    (isUnderstaffed(world, room, members) ? RoomFlag.Understaffed : 0)
+    (isUnderstaffed(world, room, members) ? RoomFlag.Understaffed : 0) |
+    (room.type === 'cooling' && !coolingOf(world).atWork.has(room.id) ? RoomFlag.Stopped : 0)
   )
 }
 
@@ -233,6 +249,10 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     clientsOnTheWay: world.comingTo[room.id],
     refusedToday: room.refusedToday ?? 0,
     refusedYesterday: room.refusedYesterday ?? 0,
+    coolness: coolnessOf(world, room),
+    lostToHeatToday: room.lostToHeatToday ?? 0,
+    lostToHeatYesterday: room.lostToHeatYesterday ?? 0,
+    foundation: room.type === 'foundation' ? { highestFloorWithout: highestFloorWithoutOne(world), isNeeded: holdsTower(world, room) } : undefined,
     crew: describeCrew(world, room, members),
     reception: groundHalls(world).includes(room) ? viewReception(world, room) : undefined,
     wear: room.wear,
@@ -377,6 +397,10 @@ const NOISE_LEVEL = { low: 1, medium: 2, high: 3 }
 function overlayLevels(world: World, overlay: Overlay): Uint8Array {
   const { rooms, levels, publicShafts } = world.building
   if (overlay === 'noise') return Uint8Array.from(rooms, (room) => (roomSpec(room.type).income > 0 ? NOISE_LEVEL[currentNoise(world, room)] : 0))
+  if (overlay === 'cool') return Uint8Array.from(rooms, (room) => {
+    const coolness = room.isDemolished ? undefined : coolnessOf(world, room)
+    return coolness === undefined ? 0 : coolness < COOLNESS_LEVELS.mild ? 3 : coolness < COOLNESS_LEVELS.cool ? 2 : 1
+  })
   if (overlay === 'dirt') return Uint8Array.from(rooms, ({ dirt }) => (dirt >= DIRTY_FROM ? 3 : dirt > 0 ? 2 : 1))
   if (overlay === 'rating') return Uint8Array.from(rooms, (room) => {
     // The level of the number in the sheet: 3.96 reads « 4,0 ».

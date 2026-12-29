@@ -11,6 +11,7 @@ import { buildingView } from '../src/worker/writeStatus.ts'
 import type { Price } from '../src/data/balance.ts'
 import { ROOMS, type RoomType } from '../src/data/catalog.ts'
 import { FEAT_ROOMS } from '../src/data/feats.ts'
+import { PLACES } from '../src/data/places.ts'
 import { cutOffText } from '../src/data/texts.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { Router } from '../src/sim/routing.ts'
@@ -396,6 +397,25 @@ describe('what is under the pointer', () => {
     await receive(600)
     expect(ui.hint?.isError, 'under a mouse that does not move').toBe(false)
     expect(pointer.ghost?.isAllowed).toBe(true)
+  })
+  it.each(['mouse', 'touch'])('puts a tall room of the basements just under the ground floor (%s)', async (type) => {
+    const answer = () => new Promise((resolve) => setTimeout(resolve))
+    const tower = newTower([], { place: PLACES.desert })
+    building.value = buildingView(tower)
+    for (const tool of ['cooling', 'foundation'] as const) {
+      ui.tool = { kind: 'room', room: tool }
+      for (const [pointed, floor] of [[-1, -2], [-2, -2], [-4, -4]]) {
+        pointer.clearGhost()
+        if (type === 'mouse') at('pointermove', 20, pointed, 'mouse')
+        else pointer.placeGhost(20, pointed, true)
+        await answer()
+        expect(pointer.ghost, `${tool} on ${pointed}`).toMatchObject({ bottomFloor: floor, topFloor: floor + 1 })
+      }
+    }
+    pointer.clearGhost()
+    at('pointermove', 20, 0, 'mouse')
+    await answer()
+    expect(pointer.ghost, 'refused above the ground').toMatchObject({ bottomFloor: 0 })
   })
   it('selects the room behind inner stairs, never them', () => {
     building.value = buildingView(newTower([room('cafe', 80, 1), room('cafe', 80, 2)]))

@@ -55,10 +55,12 @@ async function visitTitle({ page, isTouch, isPhone, show, press }: Stage): Promi
     await press('install')
     await show('title-install')
   }
-  for (const place of isPhone ? ['sea', 'mountain'] : []) {
+  for (const place of isPhone ? ['sea', 'mountain', 'desert'] : []) {
     await press(`about-${place}`)
     await show(`title-${place}`)
   }
+  await press('choose-demanding')
+  await show('title-demanding')
   await page.evaluate(() => (window.testApi.game.ui.isSaveDamaged = true))
   await show('title-damaged')
 }
@@ -487,6 +489,9 @@ async function visitDialogs({ page, isTouch, show, press, reveal, fake, clear, o
   await fake(RICH)
   await openDialog('menu')
   await show('menu')
+  await press('relax')
+  await reveal('relax-about')
+  await show('menu-relax', true)
   await press('save-slot1')
   await reveal('save-slot1')
   await show('menu-overwrite', true)

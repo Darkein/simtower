@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue'
+import type { PlaceId } from '../data/places.ts'
 import { storageName } from './storageName.ts'
 
 const KEY = storageName('tower-game-settings')
@@ -18,6 +19,8 @@ const DEFAULTS = {
   isPlanOpen: true,
   /** Opens the other places. */
   finishedTowers: 0,
+  /** Where a tower was finished in a demanding game: their cards keep a golden mark. */
+  demandingPlaces: [] as PlaceId[],
 }
 
 function readStored(): Partial<typeof DEFAULTS> {

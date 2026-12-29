@@ -37,7 +37,7 @@ onmessage = ({ data }: MessageEvent<ToWorker>) => {
   switch (data.type) {
     case 'newGame':
       noteAutoSave(data.autoSavedAt)
-      start(Simulation.create({ ...defaultConfig(data.seed, data.place), hasTutorial: data.hasTutorial }), false)
+      start(Simulation.create({ ...defaultConfig(data.seed, data.place), hasTutorial: data.hasTutorial, isDemanding: data.isDemanding }), false)
       return
     case 'loadGame':
       loadGame(data)
@@ -118,7 +118,7 @@ function store(current: Simulation, { id, slot, view, speed }: Extract<ToWorker,
   const { world } = current
   const { tick, star, money, population, config } = world
   const game: SavedGame = {
-    data: saveWorld(world), checksum: current.hash(), savedAt: Date.now(), summary: { tick, star, money, population, place: config.place.id }, view, speed,
+    data: saveWorld(world), checksum: current.hash(), savedAt: Date.now(), summary: { tick, star, money, population, place: config.place.id, isDemanding: config.isDemanding }, view, speed,
   }
   lastStore = lastStore.then(async () => send({ type: 'stored', id, result: await write(slot, game) }))
 }

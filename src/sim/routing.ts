@@ -1,4 +1,4 @@
-import { STAIRS } from '../data/catalog.ts'
+import { STAIRS, roomSpec } from '../data/catalog.ts'
 import { isStaffRoom, type Building, type Flight, type Room } from './building.ts'
 import { isForStaffOnly, type InnerStairs } from './links.ts'
 import { MAX_LEGS, UNITS_PER_CELL, isStaff, type People } from './people.ts'
@@ -85,6 +85,7 @@ export class Router {
 
   /** From the entrance, by those who use the room: only the staff goes to its own rooms. */
   isReachable({ type, level }: Pick<Room, 'type' | 'level'>): boolean {
+    if (roomSpec(type).isBuried) return true
     const { groundLevel } = this.building
     const network = isStaffRoom(type) ? this.staffNetwork : this.publicNetwork
     return level === groundLevel || this.routesBetween(network, groundLevel, level).length > 0

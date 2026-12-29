@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InstallButton from '../content/InstallButton.vue'
+import RelaxRow from '../content/RelaxRow.vue'
 import SaveList from '../content/SaveList.vue'
 import SettingsForm from '../content/SettingsForm.vue'
 import { useUi } from '../context.ts'
@@ -19,7 +20,7 @@ const SHORTCUTS = [
   <DeskDialog label="Menu" title="Menu" :width="1180">
     <div class="parts">
       <div><h2>Sauvegardes</h2><SaveList /></div>
-      <div><h2>Réglages</h2><SettingsForm /><GuideMenuItem class="guide" /></div>
+      <div><h2>Réglages</h2><SettingsForm /><GuideMenuItem class="guide" /><RelaxRow /></div>
       <div><h2>Raccourcis</h2><dl><div v-for="[keys, effect] in SHORTCUTS" :key="keys"><dt>{{ keys }}</dt><dd>{{ effect }}</dd></div></dl></div>
     </div>
     <footer>

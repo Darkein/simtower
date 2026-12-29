@@ -35,6 +35,12 @@ export const roleOf = (job: Job): number => Role.Cleaner + JOBS.indexOf(job)
 /** Where the public is in its day. The staff has its own phases. Visitors and guests are Away until they are received in the hall. */
 export const Phase = { Away: 0, Home: 1, Out: 2, Afternoon: 3, Leaving: 4 } as const
 
+/** Those of a crowd or a congress, who have booked nothing. Visitors have no mood to sum. */
+export const markInvited = (people: People, person: number) => {
+  people.moodDays[person] = 1
+}
+export const isInvited = (people: People, person: number): boolean => people.moodDays[person] === 1
+
 /** Structure of arrays: one slot per person, reused once the person is gone. */
 export class People {
   /** Number of slots ever used; free slots below it have the Free state. */
@@ -77,7 +83,7 @@ export class People {
   readonly mood: Uint8Array
   /** For the staff, the wait penalty of the last whole service. For visitors and guests, the minutes waited in the hall. */
   readonly moodSum: Int16Array
-  /** Days in the sum. For a cleaner, rooms done since the cart was filled. */
+  /** Days in the sum. For a cleaner, rooms done since the cart was filled. For a visitor, see isInvited(). */
   readonly moodDays: Uint8Array
 
   constructor(capacity: number) {

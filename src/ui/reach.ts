@@ -1,5 +1,5 @@
 import type { Price } from '../data/balance.ts'
-import type { RoomType } from '../data/catalog.ts'
+import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { cutOffText } from '../data/texts.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
@@ -41,7 +41,7 @@ export function isFlightUseful(legs: (number | undefined)[], bottom: number): bo
 
 /** Could people come to a new room there? The stairs of its block may be the only way. */
 export const isPlaceReached = (view: BuildingView, type: RoomType, x: number, level: number): boolean =>
-  legsFromGround(withRoom(view, type, x, level), isStaffRoom(type))[level] !== undefined
+  roomSpec(type).isBuried || legsFromGround(withRoom(view, type, x, level), isStaffRoom(type))[level] !== undefined
 
 /** Said before something is demolished, when rooms can be reached only that way. */
 export function cutOffWarning(view: BuildingView, { kind, id }: Target): string | undefined {
@@ -55,7 +55,7 @@ export const priceWarning = (view: BuildingView, id: number, price: Price): stri
 function compare(before: BuildingView, after: BuildingView): string | undefined {
   const [wasReached, isReached] = [before, after].map((building) => {
     const [visitorLegs, staffLegs] = [legsFromGround(building, false), legsFromGround(building, true)]
-    return ({ type, level }: RoomView) => (isStaffRoom(type) ? staffLegs : visitorLegs)[level] !== undefined
+    return ({ type, level }: RoomView) => roomSpec(type).isBuried || (isStaffRoom(type) ? staffLegs : visitorLegs)[level] !== undefined
   })
   const cutOff = after.rooms.filter((room) => wasReached(room) && !isReached(room)).length
   return cutOff > 0 ? cutOffText(cutOff) : undefined

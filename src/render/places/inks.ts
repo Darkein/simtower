@@ -501,6 +501,7 @@ export const INKS: Record<PlaceId, Inks> = {
   city: { ...CITY, ...FALLING },
   sea: { ...SEA, ...FALLING },
   mountain: { ...MOUNTAIN, ...FALLING },
+  desert: { ...SEA, ...FALLING },
 }
 
 /** Number of each ink in the sheet of a place. */

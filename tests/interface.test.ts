@@ -205,6 +205,10 @@ describe('where clients come', () => {
     expect(store.floors).toBe('4-6')
     expect(store.about).toContain('On entre par l’étage 4 : c’est lui qu’il faut desservir. Ouvert de ')
     expect((await sheetOf({ ...ROOM, type: 'palace', floor: 76 }, {})).about, 'people only look at it').not.toContain('On entre')
+    const [cooling, foundation] = await Promise.all((['cooling', 'foundation'] as const).map((type) => sheetOf({ ...ROOM, type, floor: -4 }, {})))
+    expect([cooling.floors, foundation.floors]).toEqual(['−4/−3', '−4/−3'])
+    expect(cooling.about).toMatch(/ On entre par le sous-sol 4 : c’est lui qu’il faut desservir\.$/)
+    expect(foundation.about, 'nobody goes into it').not.toContain('On entre')
   })
 })
 

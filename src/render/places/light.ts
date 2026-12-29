@@ -81,6 +81,7 @@ const OUTSIDE: Record<PlaceId, Hours> = {
   city: ['#3c5a66', '#e6c4ac', '#ffffff', '#cf9068'],
   sea: ['#405468', '#f2ccb8', '#ffffff', '#eea472'],
   mountain: ['#485a7c', '#f4d0c8', '#ffffff', '#eca890'],
+  desert: ['#405468', '#f2ccb8', '#ffffff', '#eea472'],
 }
 
 export function outsideLight(place: PlaceId, tick: number): number {

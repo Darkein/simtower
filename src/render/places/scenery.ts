@@ -1,3 +1,4 @@
+import { SUN_HOURS } from '../../data/places.ts'
 import type { Season } from '../../sim/weather.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../../sim/time.ts'
 import { CELL_PX } from '../atlas/types.ts'
@@ -8,7 +9,6 @@ import { chance, type Viewpoint } from './viewpoint.ts'
 const SKY_DEPTH = 0.05
 const STARS = 150
 const STAR_FIELD_PX = 1100
-const SUN_HOURS = { rise: at(5, 45), set: at(20, 30) }
 const MOON_HOURS = { rise: at(20, 20), set: at(30, 30) }
 const LAMP_HEAD = { x: 22, y: 84 }
 

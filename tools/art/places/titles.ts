@@ -34,7 +34,7 @@ interface TitlePicture {
 const at1 = (brush: Brush, name: string, x: number, bottom: number, isFlipped = false) =>
   brush.picture(name, x, bottom - brush.sizeOf(name).height, 1, { isFlipped })
 
-const TITLES: Record<PlaceId, TitlePicture> = {
+const PICTURES: Record<Exclude<PlaceId, 'desert'>, TitlePicture> = {
   city: {
     tick: at(22, 10), tower: 92, walls: { dark: '#060f14', face: '#0b1a21', rim: '#2f6068' },
     drawBehind(brush, moment) {
@@ -111,6 +111,9 @@ const TITLES: Record<PlaceId, TitlePicture> = {
     },
   },
 }
+
+/** Provisional: the desert has no picture of its own yet. */
+const TITLES: Record<PlaceId, TitlePicture> = { ...PICTURES, desert: PICTURES.sea }
 
 /** The finished tower from far away: one row of windows per floor, a bright line at each hall. */
 function drawTower(pixels: Pixels, place: PlaceId, { tower: width, walls }: TitlePicture): void {

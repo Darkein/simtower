@@ -1,5 +1,5 @@
 import { reactive, shallowRef } from 'vue'
-import { ERROR_TEXTS, STORM_TEXTS, UNPAID_TEXT, peaceText, resignedText } from './data/texts.ts'
+import { ERROR_TEXTS, UNPAID_TEXT, peaceText, resignedText, stormText } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
@@ -140,12 +140,12 @@ export class Game {
     this.ui.dialog = 'title'
   }
 
-  async newGame(place: PlaceId): Promise<void> {
+  async newGame(place: PlaceId, isDemanding?: boolean): Promise<void> {
     const left = await this.latestSave()
     await this.keepAsPrevious(left)
     this.startView = undefined
     this.speedBeforePause = 1
-    this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial, autoSavedAt: left?.savedAt })
+    this.send({ type: 'newGame', place, seed: Math.floor(Math.random() * 2 ** 31) + 1, hasTutorial: settings.hasTutorial, isDemanding, autoSavedAt: left?.savedAt })
   }
 
   startStress(stress: StressOptions): void {
@@ -468,6 +468,8 @@ export class Game {
 
   private finish(): void {
     settings.finishedTowers++
+    const { place, isDemanding } = this.status.value!
+    if (isDemanding && !settings.demandingPlaces.includes(place)) settings.demandingPlaces = [...settings.demandingPlaces, place]
     settleGains()
     this.setSpeed(0)
     this.ui.dialog = 'finished'
@@ -490,7 +492,10 @@ export class Game {
     // Two of them may come at the same midnight: each one is heard when it is seen.
     if (event.type === 'star' || event.type === 'feat') openMoment(event)
     else this.sound.play(event)
-    if (event.type === 'storm') this.toast(`${STORM_TEXTS.coming.name}. ${STORM_TEXTS.coming.about}`)
+    if (event.type === 'storm') {
+      const { name, about } = stormText('coming', this.status.value!)
+      this.toast(`${name}. ${about}`)
+    }
     if (event.type === 'wagesUnpaid') this.toast(UNPAID_TEXT, true)
     if (event.type === 'peace') this.toast(peaceText(event))
     if (event.type === 'finished') this.finish()

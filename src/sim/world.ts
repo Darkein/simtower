@@ -3,12 +3,13 @@ import type { Public, RoomType } from '../data/catalog.ts'
 import type { FeatRoom } from '../data/feats.ts'
 import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
 import type { GuideStep } from '../data/guide.ts'
-import { PLACES, type Place } from '../data/places.ts'
+import { PLACES, type CoolingGroup, type Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
 import { Building, MAX_ROOMS, type Room } from './building.ts'
 import type { Target } from './commands.ts'
+import type { Cooling } from './cooling.ts'
 import type { GuideProgress } from './guide.ts'
 import { People } from './people.ts'
 import type { ClosedRequest, FigureProgress, Request } from './requestTypes.ts'
@@ -24,6 +25,8 @@ export interface WorldConfig {
   /** 100 in a normal game; benchmarks raise it to fill every room. */
   demandPercent: number
   hasTutorial: boolean
+  /** Mistakes cost more. Missing in the older games, which are relaxed. It may be turned off, never on again. */
+  isDemanding?: boolean
 }
 
 export type LedgerLine = 'rents' | 'hotel' | 'clients' | 'rewards' | 'loan' | 'wages' | 'upkeep' | 'construction' | 'repayment'
@@ -41,7 +44,7 @@ export interface Establishment {
 
 export type MoodCause =
   | 'wait' | 'walk' | 'dirt' | 'noise' | 'highPrice' | 'lowPrice'
-  | Sought | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'service' | 'neutral'
+  | Sought | 'heat' | 'cool' | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'service' | 'neutral'
 
 export interface Review {
   tick: number
@@ -172,6 +175,8 @@ export class World {
   feats: { values: Record<FeatRoom, number>; done: FeatRoom[] } | undefined
   /** For the feat of the museum. Missing until the first one that counts, for the same reason. */
   satisfiedRequests: number | undefined
+  /** Served before the others by the coolings. Missing when all are served alike. */
+  coolingFirst: CoolingGroup | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Clients on their way to each room. Not saved: counted again from the people. */
@@ -180,6 +185,8 @@ export class World {
   staff: number[] = []
   /** Members of the team of each room who are in it now, or on their break. Not saved: counted again from the people. */
   readonly staffIn = new Int32Array(MAX_ROOMS)
+  /** Not saved: worked out again when it is missing. */
+  cooling: Cooling | undefined
   /** Not saved: lets the display react, then emptied. */
   events: GameEvent[] = []
   /** Not saved: only valid while the game stays paused, and a little longer for an elevator whose ends moved. */

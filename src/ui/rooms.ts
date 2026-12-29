@@ -244,10 +244,10 @@ export function useRoom(detail: () => RoomDetail) {
       return work ? `${plural(crew.jobsToday, ...work)} aujourd’hui, ${formatCount(crew.jobsYesterday)} hier` : place.value
     }),
     place,
-    /** « 4 », or « 4-5 » for a tall room. */
+    /** « 4 », or « 4-5 » for a tall room. Under the ground, a hyphen would look like one more minus sign: « −4/−3 ». */
     floorNumber: computed(() => {
       const { type, floor } = detail()
-      return heightOf(type) > 1 ? `${floor}-${floor + heightOf(type) - 1}` : formatFloor(floor)
+      return heightOf(type) > 1 ? [floor, floor + heightOf(type) - 1].map(formatFloor).join(floor < 0 ? '/' : '-') : formatFloor(floor)
     }),
     /** What happens at the desk of a hall on the ground floor. */
     hallFacts: computed<Fact[]>(() => {

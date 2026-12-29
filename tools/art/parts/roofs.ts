@@ -182,6 +182,7 @@ export const ROOF_ORNAMENTS: Record<PlaceId, Record<string, (isNight: boolean) =
   city: { tank: waterTank, antenna: radioMast, vent: airUnit, skylight },
   sea: { tank: parasol, antenna: flagMast, vent: pergola, skylight },
   mountain: { tank: chimney, antenna: weatherVane, vent: dormer, skylight: dormer },
+  desert: { tank: parasol, antenna: flagMast, vent: pergola, skylight },
 }
 
 /** The machinery above a shaft: a hut, its door and the wheel behind a grille. The box is one level high. */
@@ -189,7 +190,7 @@ export function paintShaftTop(kind: ShaftKind, place: PlaceId, isNight: boolean)
   const width = SHAFTS[kind].width * CELL_PX
   const p = new Pixels(width, LEVEL_PX)
   if (kind === 'service') return paintServiceHut(p, place)
-  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42' }[place])
+  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42', desert: '#ebe4d2' }[place])
   const top = 24
   p.rect(1, top, width - 2, LEVEL_PX - top, wall.base).rect(1, top, 2, LEVEL_PX - top, wall.light).rect(width - 4, top, 3, LEVEL_PX - top, wall.dark)
   if (place === 'mountain') for (let y = top + 5; y < LEVEL_PX; y += 6) p.rect(1, y, width - 2, 1, wall.dark)

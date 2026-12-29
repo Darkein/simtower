@@ -6,6 +6,7 @@ import { MORALE, RECEPTION, TRADES } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
+import { highestFloor } from './foundations.ts'
 import { deskWait, groundHalls } from './hall.ts'
 import { averageMorale } from './morale.ts'
 import { PersonState, isStaff } from './people.ts'
@@ -138,7 +139,7 @@ function openStep(world: World, guide: GuideProgress): void {
   const step = GUIDE_STEPS[guide.step]?.name
   if (step === 'stretch') {
     const floor = progressOf(world, guide, 'stretch')!.value
-    guide.stretchTo = Math.min(GUIDE_GOALS.tallEnough, Math.max(floor, GUIDE_GOALS.liftFloor) + GUIDE_GOALS.addedFloors)
+    guide.stretchTo = Math.min(GUIDE_GOALS.tallEnough, highestFloor(world), Math.max(floor, GUIDE_GOALS.liftFloor) + GUIDE_GOALS.addedFloors)
   }
   if (step === 'requests' && world.requests.length === 0) openDemand(world)
 }

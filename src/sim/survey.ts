@@ -1,9 +1,10 @@
 import { GARDEN_FLOORS, NOISE_CELLS } from '../data/balance.ts'
 import { ROOMS, roomSpec, type Noise } from '../data/catalog.ts'
+import { rulesOf } from '../data/demanding.ts'
 import { AMENITIES, AMENITY_NAMES } from '../data/tastes.ts'
 import { isCrossed, isOnLevel, levelsOf, type Room } from './building.ts'
 import type { Router } from './routing.ts'
-import type { World } from './world.ts'
+import type { World, WorldConfig } from './world.ts'
 
 const NOISE_LEVELS: Noise[] = ['low', 'medium', 'high']
 
@@ -26,6 +27,10 @@ export function surveyRooms(world: World, router: Router): void {
   }
 }
 
+/** Highest floor that suffers from the street, 0 when no floor does. */
+export const streetNoiseUpTo = (config: Pick<WorldConfig, 'place' | 'isDemanding'>): number =>
+  config.isDemanding && config.place.streetNoiseUpTo > 0 ? rulesOf(config).streetNoiseUpTo : config.place.streetNoiseUpTo
+
 /** Loudest neighbour, the street or the stairs in front, one step lower when a garden is near. Only quiet rooms suffer from noise. */
 function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear: boolean): Noise {
   if (roomSpec(room.type).noise !== 'low') return 'low'
@@ -33,7 +38,7 @@ function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear:
   const { width } = ROOMS[room.type]
   const levels = levelsOf(room)
   const [bottom, top] = [room.level, levels.at(-1)!]
-  const hasStreet = levels.map((level) => building.toFloor(level)).some((floor) => floor >= 1 && floor <= config.place.streetNoiseUpTo)
+  const hasStreet = levels.map((level) => building.toFloor(level)).some((floor) => floor >= 1 && floor <= streetNoiseUpTo(config))
   const hasStairs = isCrossed(building.stairs, { x: room.x, width, bottom, top })
   let loudest = hasStreet || hasStairs ? 1 : 0
   const end = room.x + width

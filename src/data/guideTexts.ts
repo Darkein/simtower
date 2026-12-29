@@ -174,7 +174,7 @@ export const ADVISED_ROOM_NAMES: Partial<Record<string, string>> = {
   office: 'un bureau', apartment: 'un appartement', hotelRoom: 'une chambre d’hôtel', shop: 'une boutique', cafe: 'un café', bakery: 'une boulangerie', studio: 'un atelier',
 }
 
-/** `line` is what a folded card says. */
+/** `line` is what a folded card says. {fewerVisitors} depends on the game. */
 export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body: string }> = {
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
@@ -186,7 +186,7 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   secondHall: { title: 'Pense au deuxième hall', line: 'Garde 10 cases libres en bas.', body: 'Un hall complet suffit pour 2 800 visiteurs par jour, et il en viendra davantage. Garde 10 cases libres au rez-de-chaussée, ou démolis-y une pièce, pour un deuxième hall.' },
   queue: { title: 'On fait la queue', line: 'Ajoute une cabine ou un ascenseur.', body: 'Le bon remède : une cabine de plus, ou un deuxième ascenseur. Le matin, tu peux aussi donner la priorité à la montée.' },
   dirt: { title: 'Une pièce sale', line: 'Il manque un agent, ou un local plus proche.', body: 'Un agent fait une quinzaine de pièces par jour, moins s’il va loin. Ajoute un agent au local, construis-en un autre près d’ici, ou un ascenseur de service.' },
-  storm: { title: 'Une tempête arrive', line: 'Demain, moitié moins de visiteurs.', body: 'Demain, moitié moins de visiteurs. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
+  storm: { title: 'Une tempête arrive', line: 'Demain, {fewerVisitors}.', body: 'Demain, {fewerVisitors}. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
   season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
   project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },
 }

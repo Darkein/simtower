@@ -40,6 +40,7 @@ const LAYOUTS: Record<PlaceId, Layout> = {
   city: { locals: [21, 19], express: [15, 11, 7], service: 5, secondHall: 33, isNarrow: true, reach: 64, farReach: 64 },
   sea: { locals: [63, 75, 61, 77], express: [57, 79], service: 55, secondHall: 83, reach: 40, farReach: 70 },
   mountain: { locals: [43, 55, 41, 57], express: [37, 59], service: 35, secondHall: 63, reach: 40, farReach: 50 },
+  desert: { locals: [38, 50, 36, 52], express: [32, 54], service: 30, secondHall: 58, reach: 40, farReach: 50 },
 }
 
 const ZONE_FLOORS = HALL_LEVEL_STEP

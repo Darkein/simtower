@@ -1,6 +1,7 @@
 import { STAR_RULES, TECHNICAL_ROOM_CARS } from '../data/balance.ts'
 import { roomSpec, type Public, type RoomType } from '../data/catalog.ts'
 import { featOf } from '../data/feats.ts'
+import { hasRoomType } from '../data/places.ts'
 import {
   POLICIES, PROJECTS, PROJECT_DAYS, PROJECT_PEOPLE, VOCATIONS, type PolicyId, type Vocation,
 } from '../data/policies.ts'
@@ -33,6 +34,7 @@ export const isRoomUsed = (room: Room): boolean =>
   !room.isDemolished && room.isReachable && (roomSpec(room.type).use === 'client' || room.occupants > 0)
 
 export function isUnlocked(world: World, type: RoomType): boolean {
+  if (!hasRoomType(world.config.place, type)) return false
   const { star, policy, use } = roomSpec(type)
   if (star > world.star || (featOf(type) && !world.feats?.done.some((room) => room === type))) return false
   if (use === 'project') return type === projectType(world) && world.building.activeRooms(type).length === 0

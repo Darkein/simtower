@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { debtText } from '../../data/texts.ts'
+import { useStatus } from '../context.ts'
 import DigitText from '../parts/DigitText.vue'
 import { useReport } from '../report.ts'
 
 const { days, lines, totals, debt } = useReport()
+const status = useStatus()
 </script>
 
 <template>
@@ -14,7 +17,7 @@ const { days, lines, totals, debt } = useReport()
       <tr class="total"><th scope="row">Total</th><td v-for="(amount, index) in totals" :key="index"><DigitText :text="amount.text" :class="{ loss: amount.isLoss }" /></td></tr>
     </tbody>
   </table>
-  <p v-if="debt" class="debt">Dette restante : {{ debt }} (20 % des revenus la remboursent).</p>
+  <p v-if="debt" class="debt">{{ debtText(debt, status) }}</p>
 </template>
 
 <style scoped>

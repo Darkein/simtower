@@ -386,4 +386,4 @@ const MOUNTAIN: Score = {
   },
 }
 
-export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN }
+export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN, desert: SEA }

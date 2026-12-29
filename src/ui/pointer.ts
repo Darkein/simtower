@@ -561,7 +561,7 @@ export class PointerControls {
           this.isPlaceFree(command, floorsAbove) && beside.some((other) => isBuilt(other, left, width))
         const nearness = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
         if (!isPossible || (best && nearness >= best.distance)) continue
-        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
+        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && !roomSpec(command.room).isBuried && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
         const distance = nearness + (isUseless ? OUT_OF_REACH_WEIGHT : 0) + (this.leavesLostGap(command) ? LOST_GAP_WEIGHT : 0)
         if (!best || distance < best.distance) best = { command, distance }
       }
@@ -599,8 +599,9 @@ export class PointerControls {
     const { tool } = this.game.ui
     if (tool?.kind === 'room') {
       const { floors } = this.game.building.value!.size
-      // Pointed too near the top of the ground, a tall room goes just under it.
-      const floor = cell.floor < floors ? Math.min(cell.floor, floors - heightOf(tool.room)) : cell.floor
+      // Pointed too near the top of the ground, a tall room goes just under it. The same under the ground floor for one that belongs there.
+      const isUnder = cell.floor < 0 && roomSpec(tool.room).floors === 'basement'
+      const floor = cell.floor < floors ? Math.min(cell.floor, (isUnder ? 0 : floors) - heightOf(tool.room)) : cell.floor
       return { type: 'buildRoom', room: tool.room, x: cell.x - Math.floor(ROOMS[tool.room].width / 2), floor }
     }
     if (tool?.kind === 'stairs') return { type: 'buildStairs', x: cell.x - 1, floor: cell.floor }
@@ -745,7 +746,7 @@ const hallFloorBelow = (floor: number) => Math.max(0, Math.floor(floor / HALL_LE
 function followsFloorRule(command: BuildCommand): boolean {
   if (command.type !== 'buildRoom') return true
   const { floors } = roomSpec(command.room)
-  return { any: true, ground: command.floor >= 0, above: command.floor > 0, basement: command.floor < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
+  return { any: true, ground: command.floor >= 0, above: command.floor > 0, basement: command.floor + heightOf(command.room) - 1 < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
 }
 
 function sentence(command: BuildCommand, cost: number, error: CommandError | undefined): string {

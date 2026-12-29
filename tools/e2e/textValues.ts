@@ -109,7 +109,7 @@ export const STRIKES = [CONFLICTS[1], requestOf(923, 'conflict', 'strike', { tra
 
 export const RICH: Fake = {
   ledgers: Array.from({ length: 4 }, () => BUSY_DAY),
-  debt: 500_000, averageWait: 12.3, requests: [], closedRequests: [], project: { room: 'palace', isStarted: true, days: 8 }, staff: STAFF,
+  debt: 500_000, averageWait: 12.3, requests: [], closedRequests: [], project: { room: 'palace', isStarted: true, days: 8 }, staff: STAFF, isDemanding: true,
 }
 const DIRTY_ROOMS = 120
 const DIRTY_FLAG = 4
@@ -125,7 +125,7 @@ export const poorFake = (troubled: Fake): Fake => ({
 /* ---------- sheets ---------- */
 
 export const ROOM: RoomDetail = {
-  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0,
+  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0, lostToHeatToday: 0, lostToHeatYesterday: 0,
   revenueToday: 123_456, revenueYesterday: 123_456, rating: 4.5, reviewCount: 1234, dirt: 1, mood: 38,
   factors: [{ cause: 'workspace', points: -12 }, { cause: 'restaurant', points: 12 }, { cause: 'noise', points: -8 }, { cause: 'wait', points: -15 }],
   profitYesterday: -123_456, missing: ['shortTrips', 'cafe', 'parking'],
