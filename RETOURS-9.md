@@ -150,7 +150,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | **Trouvailles** | Combien, le minimum par bâtiment, le montant quand on les cède, l'effet sur les voisins | 15 par partie |
 | **Effet sur ce qui touche** | Humeur et public en plus ou en moins, avec un maximum | Déblais (−) et trouvailles (+) |
 
-- **Chaque brique marche seule**, sans les autres : des déblais dans une tour ordinaire, un bâtiment figé à côté d'une tour qui monte, deux tours neuves sur un même terrain.
+- **Chaque brique marche seule**, sans les autres (sauf les trouvailles, qui se cachent sous des déblais) : des déblais dans une tour ordinaire, un bâtiment figé à côté d'une tour qui monte, deux tours neuves sur un même terrain.
 - Les briques se règlent par bâtiment quand cela a un sens, pas seulement pour tout le lieu.
 - **Le dessin suit la même idée** : couleur des murs, toit, sorte de déblais et de trouvailles sont des données. La façade qui revit dépend de la part déblayée, dans n'importe quel lieu qui a des déblais.
 - **Les textes des règles ne nomment pas le lieu** : « Hors des murs », « Déblaie d'abord ».
@@ -162,7 +162,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 - **Trajet trop long** : on ne prend pas plus de trois ascenseurs ou escaliers de suite. D'un bâtiment à l'autre, le trajet se calcule en deux fois, avant et après la rue.
 - **Affichage** : un étage est aujourd'hui une seule bande continue. Il en faudra une par bâtiment, partout où elle est lue (murs, toits, vue de loin, plan, files d'attente, pluie, numéros d'étage).
 - **Déblais** : une liste à part dans la sauvegarde, et non des locaux, pour ne pas ralentir le jeu ni grossir les sauvegardes. Absente des autres lieux.
-- **Choix du hall** : il tient compte de la marche dans ce lieu seulement ; ailleurs, rien ne change.
+- **Choix du hall** : il tient compte de la marche dès qu'un lieu a plusieurs bâtiments ; dans les lieux à un seul bâtiment, rien ne change.
 - **Tirage des trouvailles** : au départ, avec un tirage à part, tiré de la graine.
 - Les quatre lieux actuels gardent exactement la même empreinte, et les anciennes parties s'ouvrent sans changement.
 - Une fois le lieu en ligne, un bâtiment ne pourra plus que grandir : le réduire laisserait des locaux hors des murs.
