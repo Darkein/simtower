@@ -7,7 +7,7 @@ import type { Room } from './building.ts'
 import { closeDay } from './closeDay.ts'
 import { callContractor, runContractors } from './contractor.ts'
 import { coolingOf, coolingWith, coolnessFromSunrise, forgetCooling, isKeptAway, setCoolingFirst, startSunnyDay, type ByGroup } from './cooling.ts'
-import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
+import type { BuildCommand, BuiltTarget, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
 import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isAttended, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
 import { canTakeLoan, clientIncome, earn, refundFor, spend, takeLoan, worksPrice } from './economy.ts'
 import { settleFigures } from './figures.ts'
@@ -21,6 +21,7 @@ import { availablePolicies, isUnlocked, reachableRooms } from './progress.ts'
 import { REQUEST_CHECK_MINUTES, answerRequest, cancelRequests, closeRooms, runRequests } from './requests.ts'
 import { plainState } from './save.ts'
 import { Router } from './routing.ts'
+import { demolishHeap, describeTouched, layRubble, touchedBy } from './rubble.ts'
 import type { Shaft } from './shaft.ts'
 import { showEnd, teamOf } from './shifts.ts'
 import { adoptStaff, directStaff, hireStaff, onStaffOut, setTeam, startTask } from './staff.ts'
@@ -73,7 +74,7 @@ export class Simulation implements TrafficListener {
     this.traffic = new Traffic(world, this)
   }
 
-  /** A new game: only the entrance, and what the buildings of the place have from the start. */
+  /** A new game: only the entrance, and what the place has from the start. */
   static create(config: WorldConfig): Simulation {
     const simulation = new Simulation(new World(config))
     const { world } = simulation
@@ -83,6 +84,7 @@ export class Simulation implements TrafficListener {
       if (error) throw new Error(`${config.place.id}: ${error} ${JSON.stringify(command)}`)
       world.building.build(command, world.tick)
     }
+    layRubble(world)
     simulation.traffic.refreshRoutes()
     const odette = world.addPerson(Role.Figure, PUBLICS.indexOf('retiree'), 0)
     world.people.figure[odette] = ODETTE_FIGURE
@@ -167,14 +169,15 @@ export class Simulation implements TrafficListener {
     if (refusal) return { cost: 0, error: refusal, cutOffRooms: 0 }
     const cost = worksPrice(building.cost(command), this.world.star)
     const error = cost > this.world.money ? 'not-enough-money' : undefined
-    const basement = this.describeBasement(command)
-    if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0, ...basement }
+    const space = this.describeSpace(command)
+    if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0, ...space }
     const level = building.toLevel(command.floor)
     // Asked before the trial: the router keeps the routes that it finds.
     const isReached = this.traffic.router.isReachable({ type: command.room, x: command.x, level })
     // The stairs of its block may be the only way to it.
     const { link, answer: isReachable } = building.tryRoom(command.room, command.x, level, (room) => isReached || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
-    return { cost, error, cutOffRooms: isReachable ? 0 : 1, link, ...basement, ...this.describeCoolness(command.room, isReachable) }
+    const touched = describeTouched(this.world, touchedBy(building, { type: command.room, x: command.x, level }))
+    return { cost, error, cutOffRooms: isReachable ? 0 : 1, link, ...space, ...(touched && { touched }), ...this.describeCoolness(command.room, isReachable) }
   }
 
   /** Does the ground carry this floor? */
@@ -182,8 +185,11 @@ export class Simulation implements TrafficListener {
     return topFloor > highestFloor(this.world) ? 'needs-foundation' : undefined
   }
 
-  private describeBasement(command: BuildCommand): Pick<Quote, 'basementCellsLeft'> {
+  /** The place left, where it is counted. */
+  private describeSpace(command: BuildCommand): Pick<Quote, 'basementCellsLeft' | 'cellsLeft'> {
     const { building, config } = this.world
+    const cellsLeft = building.freeCellsAround(command)
+    if (cellsLeft !== undefined) return { cellsLeft }
     const isBelow = command.type === 'buildShaft' ? command.bottom < 0 : command.type === 'buildRoom' && command.floor < 0
     return config.place.foundations && isBelow ? { basementCellsLeft: building.freeCellsUnderground(command) } : {}
   }
@@ -210,12 +216,14 @@ export class Simulation implements TrafficListener {
     const { added, removed } = building.resizeValues(shaft, bottom, top)
     const cost = worksPrice(added, star) - refundFor(removed)
     const isTooExpensive = cost > 0 && cost > money
-    return { cost, error: isTooExpensive ? 'not-enough-money' : undefined, cutOffRooms: this.countCutOffRooms(shaft, bottom, top), ...this.describeStretch(shaft, bottom) }
+    return { cost, error: isTooExpensive ? 'not-enough-money' : undefined, cutOffRooms: this.countCutOffRooms(shaft, bottom, top), ...this.describeStretch(shaft, bottom, top) }
   }
 
-  /** Only when the lower end moves under the ground. */
-  private describeStretch({ kind, bottom: before }: Shaft, bottom: number): Pick<Quote, 'basementCellsLeft'> {
+  /** Under the ground, only when the lower end moves there. */
+  private describeStretch({ kind, x, bottom: before, top: topBefore }: Shaft, bottom: number, top: number): Pick<Quote, 'basementCellsLeft' | 'cellsLeft'> {
     const { building, config } = this.world
+    const free = building.freeCellsOf(x)
+    if (free !== undefined) return { cellsLeft: free - (top - bottom - topBefore + before) * SHAFTS[kind].width }
     const floorsUnder = (level: number) => Math.max(0, building.groundLevel - level)
     const added = floorsUnder(bottom) - floorsUnder(before)
     return config.place.foundations && added !== 0 ? { basementCellsLeft: building.freeCellsUnderground() - added * SHAFTS[kind].width } : {}
@@ -371,6 +379,11 @@ export class Simulation implements TrafficListener {
 
   private demolish(target: Target): CommandError | undefined {
     const { world } = this
+    if (target.kind === 'heap') {
+      const error = demolishHeap(world, target.id)
+      if (!error) world.lastBuild = undefined
+      return error
+    }
     if (!this.isDemolishable(target)) return 'invalid-target'
     if (target.kind === 'room' && holdsTower(world, world.building.rooms[target.id])) return 'holds-tower'
     const refund = refundFor(world.building.valueOf(target))
@@ -381,7 +394,7 @@ export class Simulation implements TrafficListener {
     return undefined
   }
 
-  private isDemolishable({ kind, id }: Target): boolean {
+  private isDemolishable({ kind, id }: BuiltTarget): boolean {
     const { building } = this.world
     if (kind === 'shaft') return building.shafts[id]?.isDemolished === false
     if (kind === 'stairs') return building.stairs[id]?.isDemolished === false
@@ -423,7 +436,7 @@ export class Simulation implements TrafficListener {
   }
 
   /** Demolishes an item and sends away the people who depend on it. */
-  private remove(target: Target): void {
+  private remove(target: BuiltTarget): void {
     const { building, people } = this.world
     if (target.kind === 'shaft') {
       this.traffic.releasePassengers(building.shafts[target.id], 0, () => building.demolish(target))

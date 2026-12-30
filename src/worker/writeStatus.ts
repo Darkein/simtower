@@ -3,7 +3,7 @@ import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS, ROOM_TYPES, roomSp
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
-import type { Room } from '../sim/building.ts'
+import { isKeptFind, isRubble, type Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
 import { coolingOf, coolnessFromSunrise, coolnessOf } from '../sim/cooling.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
@@ -24,6 +24,7 @@ import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
 import { helperOf, neglectedRooms, repairPlace, repairState } from '../sim/repairs.ts'
 import { isAnswered } from '../sim/requests.ts'
+import { clearedPercents, clearingCost, countNeighbours, describeTouched } from '../sim/rubble.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { isOpenHour, postsOf, postsOnShift, teamOf } from '../sim/shifts.ts'
 import { picketsOf } from '../sim/strikes.ts'
@@ -34,7 +35,7 @@ import { dailyWages, isOnStrike, nextPayOf, tradeOf, wagesOf } from '../sim/trad
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
 import {
-  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CoolingView, type CrewView, type Detail, type GameStatus, type GroundView, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
+  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CoolingView, type CrewView, type Detail, type GameStatus, type FindDetail, type GroundView, type HeapView, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
   type TradeView,
 } from './protocol.ts'
 
@@ -56,9 +57,24 @@ export function buildingView({ world }: Simulation): BuildingView {
     shafts: shafts.filter(({ isDemolished }) => !isDemolished).map(({ id, kind, x, bottom, top, carCount, served }) => ({
       id, kind, x, bottom, top, carCount, served: Array.from(served, (value) => value === 1),
     })),
+    ...(building.heaps && {
+      heaps: viewHeaps(world),
+      clearedPercent: clearedPercents(building),
+      freeAtStart: (world.config.place.rubble?.free ?? []).map((area) => ({ ...area, bottom: building.toLevel(area.bottom), top: building.toLevel(area.top) })),
+    }),
     spans,
     slabs: spans.map((each) => (each.length === 0 ? { start: size.width, end: 0 } : { start: each[0].start, end: each.at(-1)!.end })),
   }
+}
+
+function viewHeaps(world: World): HeapView[] {
+  const { building } = world
+  const neighbours = countNeighbours(building)
+  return building.heaps!.flatMap((heap, id) => {
+    if (!isRubble(heap) && !isKeptFind(heap)) return []
+    const { x, level, width, find } = heap
+    return [{ id, x, level, width, cost: clearingCost(world, heap), neighbours: neighbours[id], ...(isKeptFind(heap) && { find }) }]
+  })
 }
 
 export function gameStatus(simulation: Simulation, selected: Target | undefined, overlay: Overlay): GameStatus {
@@ -214,8 +230,16 @@ function describe(world: World, { kind, id }: Target, repairs: Tasks, members: R
     const shaft = building.shafts[id]
     return shaft && !shaft.isDemolished ? describeShaft(world, shaft) : undefined
   }
+  if (kind === 'heap') return describeFind(world, id)
   const room = building.rooms[id]
   return room && !room.isDemolished ? describeRoom(world, room, repairs, members.get(id) ?? []) : undefined
+}
+
+function describeFind(world: World, id: number): FindDetail | undefined {
+  const { building } = world
+  const heap = building.heaps?.[id]
+  if (!heap || !isKeptFind(heap)) return undefined
+  return { kind: 'find', id, find: heap.find!, floor: building.toFloor(heap.level), gift: -clearingCost(world, heap), neighbours: countNeighbours(building)[id] }
 }
 
 function describeRoom(world: World, room: Room, repairs: Tasks, members: number[]): RoomDetail {
@@ -272,6 +296,7 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     reviewCount: world.establishments[establishmentKey(room)]?.reviewCount ?? 0,
     dirt: room.dirt,
     mood: users === 0 ? undefined : Math.round(moods / users),
+    touched: describeTouched(world, room.touched),
     factors: factors.filter(({ points }) => points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
     missing: Array.from(lacks).filter(([, count]) => count * MISSING_ONE_IN >= users).sort(([, a], [, b]) => b - a).map(([sought]) => sought),
   }

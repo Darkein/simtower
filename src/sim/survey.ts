@@ -4,6 +4,7 @@ import { rulesOf } from '../data/demanding.ts'
 import { AMENITIES, AMENITY_NAMES } from '../data/tastes.ts'
 import { isCrossed, isOnLevel, levelsOf, type Room } from './building.ts'
 import type { Router } from './routing.ts'
+import { touchedBy } from './rubble.ts'
 import type { World, WorldConfig } from './world.ts'
 
 const NOISE_LEVELS: Noise[] = ['low', 'medium', 'high']
@@ -24,6 +25,7 @@ export function surveyRooms(world: World, router: Router): void {
     room.isReachable = router.isReachable(room)
     room.amenities = offers.filter(({ levels, floors }) => isWithin(levels, room.level, floors)).map(({ name }) => name)
     room.noise = noiseAround(world, room, byLevel, isWithin(gardens, room.level, GARDEN_FLOORS))
+    if (building.heaps) room.touched = touchedBy(building, room)
   }
 }
 

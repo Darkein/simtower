@@ -3,7 +3,7 @@ import { IMPATIENT_AFTER_TICKS, roomSpec, type RoomType } from '../data/catalog.
 import { STORY_STEPS } from '../data/figures.ts'
 import { DESERT_ADVICE, GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, OPENING_NOTES, guideStepIndex, type GuideStep, type Novelty, type Sight } from '../data/guide.ts'
 import { MORALE, RECEPTION, TRADES } from '../data/staff.ts'
-import type { Room } from './building.ts'
+import { isRubble, type Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
 import { highestFloor } from './foundations.ts'
@@ -261,6 +261,9 @@ function isHeldBackByRatings(world: World): boolean {
   return missing.length === 1 && missing[0].name === 'reputation' && missing[0].goal - missing[0].value <= DESERT_ADVICE.reputationGap
 }
 
+const hasRubble = ({ building }: World): boolean => building.heaps?.some(isRubble) === true
+const hasProject = ({ building }: World): boolean => building.rooms.some(({ type, isDemolished }) => roomSpec(type).use === 'project' && !isDemolished)
+
 function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
   switch (novelty) {
     // How to begin: too late for a tower that has grown without her.
@@ -268,6 +271,12 @@ function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
       return world.config.place.heat !== undefined && world.building.activeRooms('cooling').length === 0 && world.building.rooms.length < DESERT_ADVICE.roomsBeforeCooling
     case 'basement':
       return world.config.place.foundations !== undefined && world.building.activeRooms('foundation').length === 0
+    case 'rubble':
+      return hasRubble(world)
+    case 'finds':
+      return world.config.place.finds !== undefined && hasRubble(world)
+    case 'keepPlace':
+      return world.star >= GUIDE_GOALS.keepPlaceStar && world.config.place.outlines?.every(({ isFixed }) => isFixed) === true && !hasProject(world)
     case 'farewell':
       return guide.step >= GUIDE_STEPS.length
     case 'policy':

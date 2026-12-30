@@ -22,7 +22,7 @@ export function contractorView(world: World, broken: Request | Breakdown): Contr
 /** For what is broken in this room, or in this elevator. */
 export function callContractor(world: World, { kind, id }: Target): CommandError | undefined {
   const place = kind === 'shaft' ? shaftDestination(id) : id
-  const broken = kind === 'stairs' ? undefined : brokenAt(world, place)
+  const broken = kind === 'room' || kind === 'shaft' ? brokenAt(world, place) : undefined
   if (!broken || broken.contractorAt !== undefined || isUnderRepair(world, place)) return 'unavailable'
   const { price } = contractorView(world, broken)
   if (price > world.money) return 'not-enough-money'

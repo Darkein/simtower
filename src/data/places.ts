@@ -28,6 +28,49 @@ export interface Outline {
   shafts?: readonly StartOf<'buildShaft'>[]
 }
 
+/** In cells from the left of the ground, and in floors. */
+export interface FloorArea {
+  x: number
+  width: number
+  bottom: number
+  top: number
+}
+
+/** What something does to the rooms that touch it, by a side, from above or from below. */
+export interface TouchEffect {
+  /** Points for each one that touches the room, then the most that they do together. */
+  mood: number
+  moodLimit: number
+  /** Share of the usual demand of these publics, once, however many touch the room. */
+  demandPercent?: Partial<Record<Public, number>>
+}
+
+/** Heaps one floor high that fill the ground and the floors that stand at the start, except where something is built. Nothing is built on them. */
+export interface Rubble {
+  width: { min: number; max: number }
+  /** To clear a cell on the ground floor or lower, then for each floor above. The star changes nothing: it would pay to clear all before the next one. */
+  costPerCell: number
+  costPerFloor: number
+  /** In a relaxed game. */
+  effect: TouchEffect
+  /** Without rubble at the start. */
+  free: readonly FloorArea[]
+}
+
+export const FIND_KINDS = ['fresco', 'fireplace', 'vault'] as const
+export type FindKind = (typeof FIND_KINDS)[number]
+
+/** Hidden under some heaps. All kinds do the same. */
+export interface Finds {
+  count: number
+  minPerOutline: number
+  /** One of them is under one of so many heaps, the nearest to the entrance. */
+  nearEntrance: number
+  /** What the town gives for one of them, whatever the star. */
+  gift: number
+  effect: TouchEffect
+}
+
 export interface Place {
   id: PlaceId
   width: number
@@ -54,6 +97,9 @@ export interface Place {
   cars?: { mood: number }
   /** Floors that the ground carries over the ground floor, then those that each foundation adds. */
   foundations?: { freeFloors: number; floorsEach: number }
+  rubble?: Rubble
+  /** Only under rubble. */
+  finds?: Finds
   /** Rooms that cannot be built in the places that do not list them. */
   ownRooms?: readonly RoomType[]
   /** Towers to finish, anywhere, before building here. */
@@ -65,6 +111,9 @@ export interface Place {
 const oldBuilding = (x: number, width: number, floors: number, basements: number, doorX = x + width / 2): Outline => ({
   x, width, floors, basements, doorX, standing: { bottom: -basements, top: floors }, isFixed: true,
 })
+
+/** As wide as an elevator. */
+const stairwell = (x: number, floors: number, basements: number): FloorArea => ({ x, width: 2, bottom: -basements, top: floors })
 
 export const PLACES: Record<PlaceId, Place> = {
   city: {
@@ -93,6 +142,15 @@ export const PLACES: Record<PlaceId, Place> = {
       // Palazzo, with the entrance hall, then hospice and convent.
       oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
     ],
+    rubble: {
+      width: { min: 4, max: 6 }, costPerCell: 350, costPerFloor: 100, effect: RELAXED_RULES.rubble,
+      free: [
+        // The old stairwells, on the side of the palazzo, then its ground floor.
+        stairwell(42, 4, 1), stairwell(71, 10, 1), stairwell(88, 14, 0), stairwell(95, 11, 3), stairwell(130, 12, 2), stairwell(165, 9, 2),
+        { x: 97, width: 28, bottom: 0, top: 0 },
+      ],
+    },
+    finds: { count: 15, minPerOutline: 2, nearEntrance: 4, gift: 25_000, effect: { mood: 8, moodLimit: 8, demandPercent: { tourist: 140 } } },
   },
 }
 

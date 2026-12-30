@@ -4,8 +4,8 @@ import type { Amenity } from '../data/tastes.ts'
 import {
   HALL_LEVEL_STEP, LINKED_ROOMS, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
 } from '../data/catalog.ts'
-import type { Outline } from '../data/places.ts'
-import type { BuildCommand, CommandError, Target, WorldSize } from './commands.ts'
+import type { FindKind, Outline } from '../data/places.ts'
+import type { BuildCommand, BuiltTarget, CommandError, Touched, WorldSize } from './commands.ts'
 import { adoptPrice, blocksOf, innerStairsOf, linkSide, takesStairsAway, type Block, type InnerStairs, type LinkSide } from './links.ts'
 import { countOutlines, hasUpperHallsAt, isInsideWalls, isSameOutline, outlineAt, storeyAt, wallsOf, zoneAt, type Area, type Span } from './outlines.ts'
 import { MAX_SHAFTS, Shaft } from './shaft.ts'
@@ -69,6 +69,8 @@ export interface Room {
   isReachable: boolean
   noise: Noise
   amenities: Amenity[]
+  /** The same. Missing when it touches neither rubble nor a find. */
+  touched?: Touched
 }
 
 export interface Stairs {
@@ -77,10 +79,25 @@ export interface Stairs {
   isDemolished: boolean
 }
 
+/** Rubble one floor high: not a room, and people walk through it. */
+export interface Heap {
+  x: number
+  level: number
+  width: number
+  isCleared?: true
+  /** Hidden until the heap is cleared, then kept there until it is given up. */
+  find?: FindKind
+}
+
+export const isRubble = ({ isCleared }: Heap): boolean => !isCleared
+export const isKeptFind = ({ isCleared, find }: Heap): boolean => isCleared === true && find !== undefined
+export const areaOfHeap = ({ x, level, width }: Heap): Area => ({ x, width, bottom: level, top: level })
+
 const FREE = 0
 /** A room of one floor: a flight of stairs may pass in front of it. */
 const CROSSABLE = 1
 const SOLID = 2
+const RUBBLE = 3
 
 export class Building {
   size: WorldSize
@@ -92,6 +109,8 @@ export class Building {
   rooms: Room[] = []
   shafts: Shaft[] = []
   stairs: Stairs[] = []
+  /** Those of the start, in the same order for ever. Missing where there were none. */
+  heaps: Heap[] | undefined
   /** Incremented by every change that affects routes, surroundings or the display. */
   version = 0
   /** Floors of each building, by storey: see storeyAt(). */
@@ -101,7 +120,9 @@ export class Building {
   private links: { version: number; blocks: Map<Room, Block<Room>>; innerStairs: Map<number, InnerStairs> } | undefined
   /** The rooms that stand, sorted out once for each version. */
   private active: { version: number; lists: Map<RoomType | 'opening', readonly Room[]> } | undefined
-  /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
+  /** The heaps and the finds that stand on each level, by their ids, until one of them goes. */
+  private standing: number[][] | undefined
+  /** What rooms, shafts and heaps take. Stairs take nothing. Not saved: marked again from them. */
   private cells: Uint8Array
 
   constructor(size: WorldSize, outlines?: readonly Outline[]) {
@@ -243,9 +264,10 @@ export class Building {
     // An express elevator would find no hall upstairs.
     if (command.type === 'buildShaft' && command.kind === 'express' && !hasUpperHallsAt(this, area.x)) return 'invalid-target'
     if (command.type !== 'buildStairs') return this.checkCells(area, command.type === 'buildRoom' ? markOf(command.room) : SOLID)
+    if (this.isFilled(area, SOLID, RUBBLE)) return 'occupied'
     const flight = { x: area.x, bottom: area.bottom }
-    const isTaken = this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) || takesStairsAway(this.currentLinks.blocks.values(), this.stairs, flight)
-    return isTaken ? 'occupied' : undefined
+    if (!isStairwellFree(this.stairs, area.x, area.bottom) || takesStairsAway(this.currentLinks.blocks.values(), this.stairs, flight)) return 'occupied'
+    return this.hasRubble(area) ? 'rubble' : undefined
   }
 
   topFloorOf(command: BuildCommand): number {
@@ -255,16 +277,72 @@ export class Building {
   /** Free cells under the ground, once this is built. */
   freeCellsUnderground(command?: BuildCommand): number {
     let free = 0
-    for (let outline = 0; outline < countOutlines(this); outline++) {
-      const walls = wallsOf(this, outline)
-      for (let level = walls.bottom; level < this.groundLevel; level++) {
-        const start = level * this.size.width + walls.x
-        free += this.cells.subarray(start, start + walls.width).reduce((sum, mark) => sum + Number(mark === FREE), 0)
-      }
-    }
+    for (let outline = 0; outline < countOutlines(this); outline++) free += this.freeCellsIn({ ...wallsOf(this, outline), top: this.groundLevel - 1 })
     if (!command || command.type === 'buildStairs') return free
     const { width, bottom, top } = this.areaOf(command)
     return free - width * Math.max(0, Math.min(top, this.groundLevel - 1) - bottom + 1)
+  }
+
+  /** Free cells of the building where this stands, once it is built. Missing where the building may still grow. */
+  freeCellsAround(command: BuildCommand): number | undefined {
+    const area = this.areaOf(command)
+    const free = this.freeCellsOf(area.x)
+    return free === undefined || command.type === 'buildStairs' ? free : free - area.width * (area.top - area.bottom + 1)
+  }
+
+  /** The same for what stands already. */
+  freeCellsOf(x: number): number | undefined {
+    const outline = outlineAt(this, x)
+    return this.outlines?.[outline]?.isFixed ? this.freeCellsIn(wallsOf(this, outline)) : undefined
+  }
+
+  private freeCellsIn({ x, width, bottom, top }: Area): number {
+    let free = 0
+    for (let level = bottom; level <= top; level++) {
+      const start = level * this.size.width + x
+      free += this.cells.subarray(start, start + width).reduce((sum, mark) => sum + Number(mark === FREE), 0)
+    }
+    return free
+  }
+
+  isCellFree(x: number, level: number): boolean {
+    return this.cells[level * this.size.width + x] === FREE
+  }
+
+  /** The heaps and the finds that stand on a level, by their ids. */
+  heapsOn(level: number): readonly number[] {
+    if (!this.heaps) return []
+    if (!this.standing) {
+      const levels: number[][] = Array.from({ length: this.levels }, () => [])
+      this.heaps.forEach((heap, id) => {
+        if (isRubble(heap) || isKeptFind(heap)) levels[heap.level].push(id)
+      })
+      this.standing = levels
+    }
+    return this.standing[level] ?? []
+  }
+
+  /** Before the first minute, where nothing stands. */
+  layHeaps(heaps: Heap[]): void {
+    this.heaps = heaps
+    this.standing = undefined
+    this.markHeaps()
+    this.version++
+  }
+
+  /** For good. A find that was hidden there stays, and still takes the place. */
+  clearHeap(heap: Heap): void {
+    heap.isCleared = true
+    this.standing = undefined
+    this.mark(areaOfHeap(heap), isKeptFind(heap) ? SOLID : FREE)
+    this.version++
+  }
+
+  giveFind(heap: Heap): void {
+    heap.find = undefined
+    this.standing = undefined
+    this.mark(areaOfHeap(heap), FREE)
+    this.version++
   }
 
   cost(command: BuildCommand): number {
@@ -272,7 +350,7 @@ export class Building {
   }
 
   /** Builds a command already accepted by check(). */
-  build(command: BuildCommand, tick: number): Target {
+  build(command: BuildCommand, tick: number): BuiltTarget {
     const area = this.areaOf(command)
     this.extendSlabs(area)
     this.version++
@@ -369,14 +447,14 @@ export class Building {
   }
 
   /** Price paid for the item itself, without slabs. */
-  valueOf(target: Target): number {
+  valueOf(target: BuiltTarget): number {
     if (target.kind === 'room') return roomSpec(this.rooms[target.id].type).cost
     if (target.kind === 'stairs') return STAIRS.cost
     const { kind, bottom, top, carCount } = this.shafts[target.id]
     return shaftCost(kind, top - bottom + 1, carCount)
   }
 
-  demolish(target: Target): void {
+  demolish(target: BuiltTarget): void {
     this.version++
     if (target.kind === 'room') {
       const room = this.rooms[target.id]
@@ -400,6 +478,11 @@ export class Building {
     this.cells.fill(FREE)
     for (const room of this.rooms) if (!room.isDemolished) this.mark(areaOfRoom(room), markOf(room.type))
     for (const shaft of this.shafts) if (!shaft.isDemolished) this.mark(areaOfShaft(shaft), SOLID)
+    this.markHeaps()
+  }
+
+  private markHeaps(): void {
+    for (const heap of this.heaps ?? []) if (isRubble(heap) || isKeptFind(heap)) this.mark(areaOfHeap(heap), isRubble(heap) ? RUBBLE : SOLID)
   }
 
   refreshServedLevels(shaft: Shaft): void {
@@ -436,9 +519,14 @@ export class Building {
     for (const shaft of this.shafts) if (shaft.kind === 'express') this.refreshServedLevels(shaft)
   }
 
-  /** For a room or a shaft: what is SOLID cannot stand behind a flight. */
+  /** For a room or a shaft: what is SOLID cannot stand behind a flight. 'rubble' when the place only has to be cleared. */
   private checkCells(area: Area, mark: number): CommandError | undefined {
-    return this.isFilled(area, CROSSABLE) || (mark === SOLID && isCrossed(this.stairs, area)) ? 'occupied' : undefined
+    if (this.isFilled(area, CROSSABLE, RUBBLE) || (mark === SOLID && isCrossed(this.stairs, area))) return 'occupied'
+    return this.hasRubble(area) ? 'rubble' : undefined
+  }
+
+  private hasRubble(area: Area): boolean {
+    return this.heaps !== undefined && this.isFilled(area, RUBBLE)
   }
 
   private checkWalls(area: Area): CommandError | undefined {
@@ -450,11 +538,12 @@ export class Building {
     return x >= 0 && x + width <= this.size.width && bottom >= 0 && top < this.levels
   }
 
-  /** Is there something of this mark, or of a higher one? */
-  private isFilled({ x, width, bottom, top }: Area, lowestMark: number): boolean {
+  /** Is there something of this mark, or of a higher one under the limit? */
+  private isFilled({ x, width, bottom, top }: Area, lowestMark: number, limit = Infinity): boolean {
     for (let level = bottom; level <= top; level++) {
       for (let cell = x; cell < x + width; cell++) {
-        if (this.cells[level * this.size.width + cell] >= lowestMark) return true
+        const mark = this.cells[level * this.size.width + cell]
+        if (mark >= lowestMark && mark < limit) return true
       }
     }
     return false
@@ -508,7 +597,7 @@ export const isOnLevel = ({ type, level: bottom }: Pick<Room, 'type' | 'level'>,
 export const levelsOf = ({ type, level }: Pick<Room, 'type' | 'level'>): number[] => Array.from({ length: heightOf(type) }, (_, step) => level + step)
 
 const markOf = (type: RoomType) => (heightOf(type) === 1 ? CROSSABLE : SOLID)
-const areaOfRoom = ({ type, x, level }: Room): Area => ({ x, width: ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1 })
+export const areaOfRoom = ({ type, x, level }: Pick<Room, 'type' | 'x' | 'level'>): Area => ({ x, width: ROOMS[type].width, bottom: level, top: level + heightOf(type) - 1 })
 const areaOfShaft = ({ kind, x, bottom, top }: Shaft): Area => ({ x, width: SHAFTS[kind].width, bottom, top })
 
 export type Flight = Pick<Stairs, 'x' | 'bottom'> & { isDemolished?: boolean }

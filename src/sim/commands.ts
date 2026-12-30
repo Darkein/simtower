@@ -1,7 +1,7 @@
 import type { Price } from '../data/balance.ts'
 import type { RoomType, ShaftKind } from '../data/catalog.ts'
 import type { Sight } from '../data/guide.ts'
-import type { CoolingGroup } from '../data/places.ts'
+import type { CoolingGroup, FindKind } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
 import type { ByGroup } from './cooling.ts'
@@ -9,7 +9,9 @@ import type { LinkSide } from './links.ts'
 
 export type Priority = 'up' | 'down' | 'balanced'
 export type Priorities = [Priority, Priority, Priority, Priority]
-export type Target = { kind: 'room' | 'shaft' | 'stairs'; id: number }
+export type BuiltTarget = { kind: 'room' | 'shaft' | 'stairs'; id: number }
+/** A heap has its position in the list of the building: to demolish it clears the rubble, or gives up the find that stands there. */
+export type Target = BuiltTarget | { kind: 'heap'; id: number }
 
 export type BuildCommand =
   | { type: 'buildRoom'; room: RoomType; x: number; floor: number }
@@ -49,6 +51,8 @@ export type CommandError =
   /** On the ground of the place, but not inside one of its buildings. */
   | 'outside-walls'
   | 'occupied'
+  /** Free, once the rubble is cleared. */
+  | 'rubble'
   | 'invalid-floor'
   | 'invalid-shaft'
   | 'invalid-target'
@@ -62,6 +66,18 @@ export type CommandError =
   | 'not-enough-money'
   | 'nothing-to-undo'
   | 'unavailable'
+
+/** The rubble and the finds that a room touches, by a side, from above or from below. */
+export interface Touched {
+  heaps: number
+  finds: FindKind[]
+}
+
+/** With the points of mood that they take and give. */
+export interface TouchedView extends Touched {
+  rubbleMood: number
+  findMood: number
+}
 
 export interface Quote {
   /** Below zero when it gives money back. */
@@ -79,6 +95,10 @@ export interface Quote {
   fromSunrise?: Pick<Quote, 'coolness' | 'coolnessChange'>
   /** Under the ground, where foundations need some: the free cells that would be left. */
   basementCellsLeft?: number
+  /** In a building that takes no other floor: its free cells that would be left. Rubble is not free. */
+  cellsLeft?: number
+  /** Only for a room that people pay for, and that would touch some. */
+  touched?: TouchedView
 }
 
 export interface WorldSize {

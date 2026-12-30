@@ -3,12 +3,12 @@ import type { Public, RoomType } from '../data/catalog.ts'
 import type { FeatRoom } from '../data/feats.ts'
 import { FIGURE_BONUS, type FigureName } from '../data/figures.ts'
 import type { GuideStep } from '../data/guide.ts'
-import { PLACES, type CoolingGroup, type Place } from '../data/places.ts'
+import { PLACES, type CoolingGroup, type FindKind, type Place } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
 import { Building, MAX_ROOMS, type Room } from './building.ts'
-import type { Target } from './commands.ts'
+import type { BuiltTarget, Target } from './commands.ts'
 import type { Cooling } from './cooling.ts'
 import type { GuideProgress } from './guide.ts'
 import { People } from './people.ts'
@@ -44,7 +44,7 @@ export interface Establishment {
 
 export type MoodCause =
   | 'wait' | 'walk' | 'dirt' | 'noise' | 'highPrice' | 'lowPrice'
-  | Sought | 'heat' | 'cool' | 'seaView' | 'cleanAir' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'service' | 'neutral'
+  | Sought | 'heat' | 'cool' | 'seaView' | 'cleanAir' | 'rubble' | 'find' | 'event' | 'trouble' | 'full' | 'reception' | 'strike' | 'service' | 'neutral'
 
 export interface Review {
   tick: number
@@ -116,6 +116,9 @@ export interface Breakdown {
 
 export type GameEvent =
   | { type: 'built' | 'demolished' | 'refused' | 'request' | 'incident' | 'income' | 'dayEnd' | 'finished' | 'storm' | 'guideNote' }
+  /** By the player. `find`: what was under this heap, kept until it is given up. */
+  | { type: 'cleared'; heap: number; find?: FindKind }
+  | { type: 'findGiven'; heap: number }
   /** `moreWages`: what the going rate adds to a day. */
   | { type: 'star'; star: number; moreWages: number }
   /** The great places that open, all at once. */
@@ -196,7 +199,7 @@ export class World {
   /** Not saved: only valid while the game stays paused, and a little longer for an elevator whose ends moved. */
   lastBuild:
     | {
-        target: Target
+        target: BuiltTarget
         tick: number
         cost: number
         moneyBefore: number
@@ -223,10 +226,10 @@ export class World {
   adoptPlace(): void {
     const { width, outlines } = this.config.place
     const place = PLACES[this.config.place.id]
-    // Its walls stay where they were: others could leave rooms outside.
+    // Its walls stay where they were: others could leave rooms outside. So does what the rubble left free.
     if (outlines) {
-      const { floors, basements, hallX } = this.config.place
-      this.config = { ...this.config, place: { ...place, width, floors, basements, hallX, outlines } }
+      const { floors, basements, hallX, rubble } = this.config.place
+      this.config = { ...this.config, place: { ...place, width, floors, basements, hallX, outlines, ...(rubble && { rubble: { ...rubble, ...place.rubble, free: rubble.free } }) } }
       return
     }
     this.config = { ...this.config, place: { ...place, width: Math.max(width, place.width) } }

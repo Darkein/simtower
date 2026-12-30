@@ -6,6 +6,7 @@ import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS } from '../data/p
 import { TEAMS, TRADE_OF_JOB } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { NOBODY, OUTSIDE_ROOM, PersonState, Role } from './people.ts'
+import { touchPercent } from './rubble.ts'
 import { isOpenHour } from './shifts.ts'
 import { employees } from './tasks.ts'
 import { TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
@@ -39,7 +40,7 @@ function servedRooms(world: World, type: RoomType): Room[] {
 export const isAttended = ({ staffIn }: World, { id, type }: Room): boolean => roomSpec(type).use !== 'client' || staffIn[id] > 0
 
 /** A room, or the idea of one not built yet. */
-type RatedRoom = Pick<Room, 'type' | 'price' | 'id'>
+type RatedRoom = Pick<Room, 'type' | 'price' | 'id' | 'touched'>
 
 /** People of a public who want this very room, before its capacity is applied. */
 export function demandFor(world: World, room: RatedRoom, audience: Public, sharedBetween: number, reputation: number): number {
@@ -52,6 +53,7 @@ export function demandFor(world: World, room: RatedRoom, audience: Public, share
     ((favoredPercent[audience] ?? 100) / 100) *
     (bonusPercent(world, room.type, audience) / 100) *
     (seasonPercent(world, audience) / 100) *
+    (touchPercent(world, room, audience) / 100) *
     (world.config.demandPercent / 100)
   return (base * factors) / sharedBetween
 }

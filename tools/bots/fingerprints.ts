@@ -165,7 +165,7 @@ function uncoveredFields(simulation: Simulation): string[] {
   return [
     ...unknown(world, 'World', ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn', 'cooling'], (key) => key in plain),
     ...unknown(people, 'People', ['count', 'freeSlots', 'capacity'], (_, value) => ArrayBuffer.isView(value)),
-    ...unknown(building, 'Building', ['size', 'outlines', 'levels', 'groundLevel', 'rooms', 'shafts', 'stairs', 'version', 'slabStart', 'slabEnd', 'links', 'active', 'cells']),
+    ...unknown(building, 'Building', ['size', 'outlines', 'levels', 'groundLevel', 'rooms', 'shafts', 'stairs', 'heaps', 'version', 'slabStart', 'slabEnd', 'links', 'active', 'standing', 'cells']),
     ...unknown(world.rng, 'Rng', ['state']),
     ...unknown(simulation, 'Simulation', ['world', 'traffic', 'surveyedVersion', 'hasNewRooms', 'parkingPlaces']),
     ...unknown((simulation as unknown as { traffic: object }).traffic, 'Traffic', ['router', 'world', 'listener', 'entranceX']),

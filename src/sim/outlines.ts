@@ -68,6 +68,15 @@ export function isInsideWalls(ground: Ground, { x, width, bottom, top }: Area): 
   return x >= walls.x && x + width <= walls.x + walls.width && bottom >= walls.bottom && top <= walls.top
 }
 
+/** Side by side, or one right above the other. Corners do not count. */
+export function touches(one: Area, other: Area): boolean {
+  const isLevel = one.bottom <= other.top && other.bottom <= one.top
+  const isAligned = one.x < other.x + other.width && other.x < one.x + one.width
+  const isBeside = one.x + one.width === other.x || other.x + other.width === one.x
+  const isOver = one.top + 1 === other.bottom || other.top + 1 === one.bottom
+  return (isLevel && isBeside) || (isAligned && isOver)
+}
+
 /** Highest floor that the building of this cell has or may have. */
 export const topFloorAt = (ground: Ground, x: number): number => wallsOf(ground, nearestOutline(ground, x)).top - ground.size.basements
 

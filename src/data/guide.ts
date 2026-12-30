@@ -23,10 +23,10 @@ export const guideStepIndex = (step: GuideStep) => GUIDE_STEPS.findIndex(({ name
 export type Sight = Extract<GuideStep, 'sheet' | 'reviews' | 'noise' | 'requests'>
 
 /** What Odette says before the first step, where the place needs it. */
-export const OPENING_NOTES = ['heat', 'basement'] as const
+export const OPENING_NOTES = ['heat', 'basement', 'rubble', 'finds'] as const
 /** Then what she comes back for once the steps are nearly over, once each. */
 export const NOVELTIES = [
-  ...OPENING_NOTES, 'farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project', 'parking', 'lastStar',
+  ...OPENING_NOTES, 'farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project', 'keepPlace', 'parking', 'lastStar',
 ] as const
 export type Novelty = (typeof NOVELTIES)[number]
 
@@ -41,6 +41,8 @@ export const GUIDE_GOALS = {
   tallEnough: 12,
   /** The star from which a second hall on the ground floor has to be planned. */
   secondHallStar: 3,
+  /** The star from which a place has to be kept for the great project, where nothing goes higher. */
+  keepPlaceStar: 4,
 }
 /** What the bots measured in the desert. */
 export const DESERT_ADVICE = {
