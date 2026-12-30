@@ -31,8 +31,7 @@ export type Command =
   | { type: 'takeLoan' }
   /** Turns a demanding game into a relaxed one, for good. */
   | { type: 'relax' }
-  /** Without a group, all are served alike. */
-  /** From the next sunrise on. */
+  /** From the next sunrise on. Without a group, all are served alike. */
   | { type: 'setCoolingFirst'; group: CoolingGroup | undefined }
   /** From the next morning. */
   | { type: 'setPay'; trade: Trade; pay: Pay }
