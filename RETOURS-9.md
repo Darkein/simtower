@@ -11,7 +11,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Terrain | Plusieurs bâtiments anciens côte à côte. Pas de tour neuve. On ne construit rien hors de leurs murs : ni étage de plus, ni agrandissement |
 | Allure | Six bâtiments serrés, de 4 à 14 étages, sur 205 cases |
 | Différence entre eux | Leur forme seulement, aucun avantage propre |
-| Départ | Tous au joueur, tous en ruine |
+| Départ | Tous au joueur, tous en ruine. Seulement des déblais, avec parfois une trouvaille dessous |
 | Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires. Plus l'étage est haut, plus c'est cher ; le prix ne dépend pas des étoiles |
 | Déblais laissés en place | Ils gênent les locaux qui les touchent. On peut les traverser à pied |
 | Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux qui la touchent. Cédée, elle rapporte de l'argent et libère la place |
@@ -20,7 +20,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Public | Vocation culture ; touristes et artistes plus nombreux |
 | Décor | Vieille ville italienne |
 
-**Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles, nettoyage automatique en construisant.
+**Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles, nettoyage automatique en construisant, locaux anciens à rénover, déblais propres à chaque bâtiment.
 **Gardé pour un autre lieu** : les passerelles entre bâtiments.
 
 Les décisions de `RETOURS-8.md` restent valables : peu d'idées, jamais de game over, même durée de partie, partie exigeante au choix, ouverture après une tour terminée, le joueur juge à la fin.
@@ -123,11 +123,16 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 
 ## 5. Décor et son
 
-- Façades ocre, rose, crème, brique et pierre, volets verts, arcades, toits de tuiles. Collines, cyprès et pins parasols, dôme et clochers au loin. Linge aux fenêtres, fontaine, lanternes.
+- Façades ocre, rose, crème, brique et pierre, volets verts, arcades, toits de tuiles. Collines, cyprès et pins parasols, dôme et clochers au loin. Fontaine, lanternes.
 - **Chaque bâtiment se reconnaît de loin** à sa forme et à son toit : flèche, loggia, clocheton, balustrade.
 - **Rues piétonnes**, avec quelques Vespa et vélos : on voit bien les gens traverser.
 - Un peu de pluie, sans aucun effet sur le jeu.
-- Déblais : un tas bas au fond de l'étage, gravats, poutres et tuiles, avec de quoi passer devant.
+- **Déblais** : un tas bas au fond de l'étage, gravats, poutres et tuiles, avec de quoi passer devant. Les mêmes dans tous les bâtiments.
+- **La façade revit** : plus un bâtiment est déblayé, plus il embellit. Enduit repeint, volets remis, fleurs aux fenêtres, linge qui sèche. On voit de loin où l'on en est.
+- **La nature a poussé** : lierre sur les murs, herbes et petit figuier dans les étages en ruine. Tout disparaît quand on déblaie.
+- **Des animaux** : pigeons qui s'envolent quand on déblaie, chats endormis sur les tas, chauves-souris qui sortent des caves le soir.
+- **Lumière et poussière** : rayons de soleil par les trous des murs, poussière qui flotte, nuage de poussière quand un tas disparaît. Rien de cela ne bouge quand le joueur a demandé moins d'animations.
+- Tout cela ne change aucune règle.
 - Un morceau de 6 parties, avec mandoline et guitare. Ambiance : cloches, martinets, fontaine, grillons la nuit.
 - Quatre heures du jour, encres du lieu (255 au plus), image du choix de lieu, capture pour le README.
 
