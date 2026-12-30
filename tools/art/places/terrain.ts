@@ -67,6 +67,8 @@ export class Terrain {
   readonly width: number
   readonly depth: number
   private readonly heights: Float32Array
+  /** Rolling ground under the dunes. */
+  private readonly base: Float32Array
   private readonly warpX: Float32Array
   private readonly warpZ: Float32Array
   private readonly couloir: (along: number, z: number) => number
@@ -77,6 +79,7 @@ export class Terrain {
     this.depth = depth
     this.next = random(seed)
     this.heights = new Float32Array(width * depth)
+    this.base = new Float32Array(width * depth)
     this.couloir = noise(seed + 5, 4096, 24)
     const [wideX, wideZ, fineX, fineZ] = [noise(seed + 1, width, 86), noise(seed + 2, width, 86), noise(seed + 3, width, 21), noise(seed + 4, width, 21)]
     this.warpX = new Float32Array(width * depth)
@@ -164,6 +167,57 @@ export class Terrain {
       }
     }
     this.raise(points, flanks)
+  }
+
+  /** Rolling ground, to call before any dune. `height` must repeat with the terrain. */
+  roll(height: (x: number, z: number) => number): void {
+    for (let z = 0; z < this.depth; z++) for (let x = 0; x < this.width; x++) this.base[z * this.width + x] = Math.max(0, height(x, z))
+    this.heights.set(this.base)
+  }
+
+  /**
+   * A sand dune laid on the rolling ground: from its crest, a long slope towards the wind, on our left and on our side, and a short steep
+   * one behind it. Each piece of ground belongs to the nearest piece of the crest, or the bends of the crest would raise needles.
+   */
+  dune(points: readonly CrestPoint[], { windward, lee }: { windward: number; lee: number }): void {
+    const margin = Math.ceil(Math.max(...points.map(({ height }) => height)) / Math.min(windward, lee))
+    const left = Math.floor(Math.min(...points.map(({ x }) => x))) - margin
+    const right = Math.ceil(Math.max(...points.map(({ x }) => x))) + margin
+    for (let z = 0; z < this.depth; z++) {
+      for (let x = left; x <= right; x++) {
+        let [nearest, crest, isLee] = [Infinity, 0, false]
+        for (let index = 1; index < points.length; index++) {
+          const [from, to] = [points[index - 1], points[index]]
+          const [dx, dz, px, pz] = [to.x - from.x, to.z - from.z, x - from.x, z - from.z]
+          const share = Math.max(0, Math.min(1, (px * dx + pz * dz) / (dx * dx + dz * dz || 1)))
+          const away = (px - dx * share) ** 2 + (pz - dz * share) ** 2
+          if (away >= nearest) continue
+          nearest = away
+          crest = from.height + (to.height - from.height) * share
+          isLee = dx * pz - dz * px > 0
+        }
+        const fall = Math.min(1, (Math.sqrt(nearest) * (isLee ? lee : windward)) / Math.max(1, crest))
+        const cell = z * this.width + (((x % this.width) + this.width) % this.width)
+        const height = this.base[cell] + crest * (1 - fall) ** (isLee ? 1.1 : 1.25)
+        if (height > this.heights[cell]) this.heights[cell] = height
+      }
+    }
+  }
+
+  /** Rounds the ground over `radius` pixels. */
+  smooth(radius: number): void {
+    for (const isAcross of [true, false, true, false]) {
+      const before = this.heights.slice()
+      for (let z = 0; z < this.depth; z++) {
+        for (let x = 0; x < this.width; x++) {
+          let sum = 0
+          for (let step = -radius; step <= radius; step++) {
+            sum += isAcross ? before[z * this.width + ((x + step + this.width) % this.width)] : before[Math.max(0, Math.min(this.depth - 1, z + step)) * this.width + x]
+          }
+          this.heights[z * this.width + x] = sum / (radius * 2 + 1)
+        }
+      }
+    }
   }
 
   /** Slopes are measured on the sunny side and on our side only: measured on both sides, an arête would be flat. */

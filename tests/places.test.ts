@@ -166,3 +166,14 @@ it.each([1, 2.25, 2.625, 2.8125, 3.5])('leaves no line between the bands of the 
     expect(edges.slice(2).filter(({ top }, index) => top !== edges[index + 1].bottom), `zoom ${step}, y ${y}, bands of ${band}`).toEqual([])
   }
 })
+
+it('makes the hot air of the desert tremble by day only, and never without motion', () => {
+  const placesOfStrips = (tick: number, calmMotion: number) => {
+    const brush = new ListBrush('desert')
+    SCENES.desert.drawBackdrop(brush, { ...momentOf('desert', 1, 4, tick), motion: calmMotion, calmMotion })
+    return new Set(brush.drawn.filter(({ name }) => name.startsWith('mesas/')).map(({ x }) => ((x % 1500) + 1500) % 1500)).size
+  }
+  expect(placesOfStrips(at(13), 123_456)).toBeGreaterThan(20)
+  expect(placesOfStrips(at(23), 123_456)).toBe(1)
+  expect(placesOfStrips(at(13), 0)).toBe(1)
+})
