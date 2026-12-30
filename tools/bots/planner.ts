@@ -54,6 +54,7 @@ const PROJECT_FLOORS = [ZONE_FLOORS + 1, ZONE_FLOORS + 2, ZONE_FLOORS + 3]
 /** Where the height has its price, no floor is empty when the last great places open: this is kept for them. */
 const GREAT_PLACES = { x: 62, width: 12, floors: [31, 32, 33, 34, 35] }
 const CASH_RESERVE = 25_000
+const TALLEST = Math.max(...ROOM_TYPES.map(heightOf))
 const CHEAPEST_WORKS = Math.min(...ROOM_TYPES.map((type) => ROOMS[type].cost))
 const MAX_WAIT_MINUTES = 2
 /** From this wait, another express comes before anything else. */
@@ -691,8 +692,8 @@ export class Bot {
     const top = floor + heightOf(type) - 1
     return building.rooms.some((other: Room) => {
       const otherFloor = building.toFloor(other.level)
-      // Most rooms are too far above: no need to know how tall they are.
-      if (other.isDemolished || otherFloor - top > 1) return false
+      // Most rooms are too far above or below: no need to know how tall they are.
+      if (other.isDemolished || otherFloor - top > 1 || floor - otherFloor > TALLEST) return false
       const distance = Math.max(0, otherFloor - top, floor - (otherFloor + heightOf(other.type) - 1))
       if (distance > 1 || (roomSpec(other.type).noise === 'low') === isQuiet) return false
       if (!isQuiet && !suffers(other.type)) return false
