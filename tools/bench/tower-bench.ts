@@ -1,4 +1,4 @@
-/** A real 5-star tower, played by the bot, at its busiest time: on a computer, then on a phone with a slow processor. */
+/** A real 5-star tower, played by the bot, at its busiest time: on a computer, then on a phone with a slow processor. SAVE=<file> measures another one. */
 import type { Page } from '@playwright/test'
 import { goToTime, isSmooth, loadSave, measureFrames, openGame } from './openGame.ts'
 
@@ -50,7 +50,7 @@ async function measureZoom(page: Page, screen: string): Promise<boolean> {
 let isPassed = true
 for (const screen of ['desktop', 'phone'] as const) {
   const { page, errors, close } = await openGame('', screen)
-  await loadSave(page, 'sauvegardes/grand-projet.json')
+  await loadSave(page, process.env.SAVE ?? 'sauvegardes/grand-projet.json')
   console.log('tick over a working day', await page.evaluate(() => window.testApi.measureDay()))
   // The imported game is paused: the page only learns the new time once it runs.
   await page.evaluate(() => window.testApi.setSpeed(1))

@@ -138,9 +138,11 @@ export const showsText = (openings: readonly (readonly [number, number])[]) => `
 /** The doors are closed, and the audience is still there. */
 export const SHOW_TAG = 'En séance'
 /** Small breakdowns: the room stays open. */
-export const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
+const BREAKDOWN_NAMES: Record<Breakdown['kind'], string> = {
   tap: 'Robinet qui goutte', bulb: 'Ampoule grillée', socket: 'Prise en panne', heating: 'Chauffage en panne',
 }
+/** A machine has no tap nor heating of its own: it is the whole of it that stops. */
+export const breakdownName = (kind: Breakdown['kind'], room: RoomType) => (room === 'cooling' ? 'Machine en panne' : BREAKDOWN_NAMES[kind])
 export const STAFF_NEWS = 'Du nouveau : tes employés ont une paie et un moral.'
 export const LINK_NEWS = 'Du nouveau : des pièces relient deux étages.'
 /** While no card is chosen, for the families that have such rooms. */

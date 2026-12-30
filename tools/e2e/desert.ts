@@ -10,6 +10,7 @@ import type { Command } from '../../src/sim/commands.ts'
 import { saveWorld, toSaveFile } from '../../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at } from '../../src/sim/time.ts'
+import type { World } from '../../src/sim/world.ts'
 import { loadSave, openGame } from '../bench/openGame.ts'
 
 const { CAPTURES } = process.env
@@ -22,12 +23,14 @@ const room = (type: Room, x: number, floor: number): Command => ({ type: 'buildR
 const row = (type: Room, floor: number, count: number, width: number) => Array.from({ length: count }, (_, index) => room(type, 52 + index * width, floor))
 
 /** A tower of its time, one foundation high, with less cold than it needs. */
-function desertSave(rooms: Command[], days: number): string {
+function desertSave(rooms: Command[], days: number, change?: (world: World) => void): string {
   const simulation = Simulation.create({ ...defaultConfig(3, 'desert'), hasTutorial: false })
   const { world } = simulation
   world.money = 5_000_000
   for (const command of [{ type: 'buildShaft', kind: 'standard', x: 50, bottom: -2, top: 10, cars: 4 } as const, ...rooms]) assert.equal(simulation.apply(command), undefined, JSON.stringify(command))
   while (simulation.tick < days * TICKS_PER_DAY + at(18)) simulation.step()
+  change?.(world)
+  while (change && simulation.tick < days * TICKS_PER_DAY + at(18) + 10) simulation.step()
   world.events.length = 0
   return toSaveFile(saveWorld(world), simulation.hash())
 }
@@ -36,6 +39,14 @@ const TOWER = desertSave([
   ...[1, 5, 6].flatMap((floor) => row('office', floor, 9, 4)), ...row('apartment', 7, 9, 4), ...row('office', 2, 9, 4), ...row('hotelRoom', 3, 12, 3), ...row('cafe', 4, 4, 5), room('janitor', 40, 1), room('office', 38, freeFloors),
   { type: 'buildShaft', kind: 'standard', x: 36, bottom: 0, top: freeFloors, cars: 2 },
 ], 3)
+/** Three cafés on a hot afternoon: without any cold, then with all they need. */
+const CAFES = [...row('cafe', 1, 3, 5), room('janitor', 40, 1)]
+const HOT = desertSave(CAFES, 2)
+const COOL = desertSave([room('cooling', 52, -2), ...CAFES], 2)
+/** Its only cooling has just stopped, and nobody can repair it. */
+const BROKEN = desertSave([room('cooling', 52, -2), ...CAFES], 2, (world) => {
+  world.breakdowns = [{ room: world.building.activeRooms('cooling')[0].id, kind: 'heating', since: world.tick }]
+})
 /** Nothing to cool yet. */
 const EMPTY = desertSave([], 0)
 
@@ -182,6 +193,10 @@ async function visit(browser: Browser, address: string, screen: keyof typeof SCR
   await page.waitForTimeout(500)
   assert.equal((await status()).ground!.highestFloor, CARRIED + floorsEach)
   await dropTool()
+  await takeTool('rental', 'office')
+  await point(60, CARRIED + 1)
+  assert.doesNotMatch(await textOf('quote'), /fondation/, 'the floor refused a moment ago is now allowed')
+  await dropTool()
 
   // ---- An elevator that stops where the ground does.
   const lift = await page.evaluate(() => window.testApi.game.building.value!.shafts[1].id)
@@ -204,6 +219,18 @@ async function visit(browser: Browser, address: string, screen: keyof typeof SCR
     await page.mouse.up()
   }
 
+  // ---- The same limit in its sheet, with what would raise it.
+  await page.evaluate(([id, top]) => window.testApi.game.command({ type: 'resizeShaft', shaft: id, bottom: 10, top }), [lift, CARRIED + floorsEach])
+  await page.evaluate((id) => window.testApi.game.select({ kind: 'shaft', id }), lift)
+  await page.waitForTimeout(500)
+  if (isPhone) await press('fold')
+  await part('shaft-foundation').scrollIntoViewIfNeeded()
+  await picture('lift-too-high')
+  await press('shaft-foundation')
+  await page.waitForTimeout(500)
+  assert.deepEqual(await page.evaluate(() => ({ ...window.testApi.game.ui.tool })), { kind: 'room', room: 'foundation' })
+  await dropTool()
+
   // ---- A foundation that carries the tower stays.
   await page.evaluate((x) => window.testApi.game.command({ type: 'resizeShaft', shaft: window.testApi.game.building.value!.shafts[1].id, bottom: 0, top: x }), CARRIED + 1)
   await page.evaluate((id) => window.testApi.game.select({ kind: 'room', id }), (await roomOf('foundation')).id)
@@ -212,6 +239,27 @@ async function visit(browser: Browser, address: string, screen: keyof typeof SCR
   assert.match(await textOf('demolish-refusal'), new RegExp(`redescends d’abord à l’étage ${CARRIED}`))
   await part('demolish-refusal').scrollIntoViewIfNeeded()
   await picture('foundation-needed')
+
+  // ---- An afternoon in a hot café, then in a cool one.
+  const heatNotes: number[] = []
+  for (const save of [HOT, COOL]) {
+    await open(save)
+    await page.evaluate((id) => window.testApi.game.select({ kind: 'room', id }), (await roomOf('cafe')).id)
+    await page.waitForTimeout(400)
+    if (isPhone) await press('fold')
+    heatNotes.push(await page.locator('[data-test="note-heat"]').count())
+  }
+  assert.deepEqual(heatNotes, [1, 0])
+
+  // ---- A cooling that has stopped says so, and its cold is lost.
+  await open(BROKEN)
+  assert.equal((await status()).cooling!.coolness.clients, 0)
+  await page.evaluate((id) => window.testApi.game.select({ kind: 'room', id }), (await roomOf('cooling')).id)
+  await page.waitForTimeout(500)
+  assert.equal(await textOf('open-tag'), 'Arrêtée')
+  if (isPhone) await press('fold')
+  assert.match(await textOf('sheet'), /Machine en panne/)
+  await picture('broken-cooling')
 
   // ---- Nothing to cool: the preview says it before the money is spent.
   await open(EMPTY)

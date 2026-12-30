@@ -4,7 +4,7 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
@@ -133,7 +133,7 @@ export function useRoom(detail: () => RoomDetail) {
       const isNeglected = breakdown.repair === 'nobody' && breakdown.contractor.arrivesAt === undefined
       const advice = isNeglected ? adviceFor('technician') : undefined
       const state = breakdown.repair === 'nobody' && !isNeglected ? undefined : `${repairText(breakdown.repair, 'technician')}.`
-      found.push({ name: 'breakdown', sign: isNeglected ? 'breakdown' : undefined, icon: 'services', text: [`${BREAKDOWN_NAMES[breakdown.kind]}.`, state, advice].filter(Boolean).join(' ') })
+      found.push({ name: 'breakdown', sign: isNeglected ? 'breakdown' : undefined, icon: 'services', text: [`${breakdownName(breakdown.kind, type)}.`, state, advice].filter(Boolean).join(' ') })
     }
     if (refusedToday + refusedYesterday > 0) {
       const refused = (count: number) => plural(count, 'client refusé', 'clients refusés')
@@ -192,10 +192,10 @@ export function useRoom(detail: () => RoomDetail) {
   }
   /** A note in a few words. */
   function shortText({ name, text }: Note): string {
-    const { breakdown, crew, refusedToday, refusedYesterday } = detail()
+    const { type, breakdown, crew, refusedToday, refusedYesterday } = detail()
     switch (name) {
       case 'breakdown':
-        return `${BREAKDOWN_NAMES[breakdown!.kind]}. ${expectedText(breakdown!.contractor) || `${repairText(breakdown!.repair, 'technician')}.`}`
+        return `${breakdownName(breakdown!.kind, type)}. ${expectedText(breakdown!.contractor) || `${repairText(breakdown!.repair, 'technician')}.`}`
       case 'full':
         return `${plural(refusedToday || refusedYesterday, 'client refusé', 'clients refusés')} ${refusedToday > 0 ? 'aujourd’hui' : 'hier'}, faute de place.`
       case 'queue':

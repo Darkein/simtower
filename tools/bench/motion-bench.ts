@@ -239,7 +239,7 @@ let isPassed = true
 const [asked] = process.argv.slice(2)
 for (const screen of ['desktop', 'phone', 'phone120'].filter((each) => !asked || each === asked)) {
   const { page, errors, close } = await openGame('', screen === 'desktop' ? 'desktop' : 'phone')
-  await loadSave(page, 'sauvegardes/grand-projet.json')
+  await loadSave(page, process.env.SAVE ?? 'sauvegardes/grand-projet.json')
   await page.evaluate(() => window.testApi.setSpeed(1))
   await page.waitForTimeout(500)
   await goToTime(page, 12 * 60 + 30)
