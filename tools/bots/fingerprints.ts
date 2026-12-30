@@ -22,7 +22,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Worker, isMainThread, parentPort } from 'node:worker_threads'
-import { PLACES } from '../../src/data/places.ts'
+import { PLACES, PLACE_IDS } from '../../src/data/places.ts'
 import { VOCATIONS } from '../../src/data/policies.ts'
 import type { Building } from '../../src/sim/building.ts'
 import type { Command } from '../../src/sim/commands.ts'
@@ -32,7 +32,7 @@ import { fromSaveFile, loadWorld, plainState, saveWorld, toSaveFile } from '../.
 import { Simulation } from '../../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at, dayOf, timeOfDay } from '../../src/sim/time.ts'
 import { playGame, type GameOptions } from './game.ts'
-import { Bot, PLAYED_PLACES } from './planner.ts'
+import { Bot } from './planner.ts'
 
 const PRINT_TIME = at(12, 30)
 const LONGEST_DAY = 300
@@ -62,7 +62,10 @@ const player = (options: Partial<BotGame> & Pick<BotGame, 'style' | 'place' | 'v
   return { name, isShort: false, bot: { lastDay: LONGEST_DAY, ...options } }
 }
 
-const CAREFUL = PLAYED_PLACES.flatMap((place) => VOCATIONS.flatMap((vocation) => [
+/** The places whose prints were taken first. */
+const TOWERS = PLACE_IDS.filter((id) => !PLACES[id].outlines)
+
+const CAREFUL = TOWERS.flatMap((place) => VOCATIONS.flatMap((vocation) => [
   player({ style: 'careful', place, vocation, seed: 1 }),
   player({ style: 'careful', place, vocation, seed: 2, isDemanding: true }),
 ]))

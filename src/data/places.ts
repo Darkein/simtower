@@ -143,7 +143,7 @@ export const PLACES: Record<PlaceId, Place> = {
       oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
     ],
     rubble: {
-      width: { min: 4, max: 6 }, costPerCell: 350, costPerFloor: 100, effect: RELAXED_RULES.rubble,
+      width: { min: 4, max: 6 }, costPerCell: 800, costPerFloor: 300, effect: RELAXED_RULES.rubble,
       free: [
         // The old stairwells, on the side of the palazzo, then its ground floor.
         stairwell(42, 4, 1), stairwell(71, 10, 1), stairwell(88, 14, 0), stairwell(95, 11, 3), stairwell(130, 12, 2), stairwell(165, 9, 2),

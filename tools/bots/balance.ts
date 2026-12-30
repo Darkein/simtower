@@ -12,13 +12,13 @@
 import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec } from '../../src/data/catalog.ts'
 import { FEAT_ROOMS, type FeatRoom } from '../../src/data/feats.ts'
-import { PLACES, type PlaceId } from '../../src/data/places.ts'
+import { PLACES, PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
 import type { Period } from './game.ts'
 import { FOLDER_NAME, KeptResults } from './kept.ts'
-import { HOT_STYLES, LATEST_ROOMS, PLAYED_PLACES } from './planner.ts'
+import { HOT_STYLES, LATEST_ROOMS } from './planner.ts'
 import { Players, THREADS } from './players.ts'
-import { KINDS, RECOVERY_DAYS, RUIN, USES, WRECK_DAYS, lastDayOf, type Game, type Kind, type Result } from './trial.ts'
+import { CURVE_DAYS, KINDS, RECOVERY_DAYS, RUIN, USES, WRECK_DAYS, lastDayOf, type Game, type Kind, type Result } from './trial.ts'
 
 /** When a hard place must let its careful players finish. */
 const HARD_PLACE_END = { from: 133, to: 163 }
@@ -63,8 +63,12 @@ function check(name: string, passes: (margin: Margin) => boolean, detail: string
 /** The games that never open the great project come last. */
 const endOf = ({ isFinished, day, stopDay }: Result) => (isFinished ? day : stopDay ? TOO_LATE + stopDay : Infinity)
 const dayText = (day: number) => (day > TOO_LATE && day < Infinity ? `${day - TOO_LATE}+` : `${day}`)
-const describe = ({ place, vocation, seed, isFinished, stopDay, day, star, starDays, isDemanding, basement, coolness, cells, below }: Result) =>
-  `${isDemanding ? 'demanding ' : ''}${place} ${vocation} s${seed}: ${starDays.join('/')} ${isFinished ? `end ${day}` : stopDay ? `too late, stopped on day ${stopDay} at ${star}*` : `stays at ${star}*`}${basement === undefined ? '' : `, basement ${basement} % full, coolness ${coolness} %, ${cells} cells, ${below} foundations/coolings/car parks`}`
+const describeTown = ({ people, cleared, heaps, kept, given, used, built, demolished, money, moods, hotel }: NonNullable<Result['town']>) => [
+  `${people} people`, `${used} % of the cells used`, `${cleared} heaps of ${heaps} cleared`, `finds ${kept} kept ${given} given`, `${demolished} rooms of ${built} demolished`,
+  `money every ${CURVE_DAYS} days ${money.map((value) => `${Math.round(value / 1000)}k`).join(' ')}`, `moods ${Object.entries(moods).map(([audience, mood]) => `${audience} ${mood}`).join(' ')}`, `hotels ${hotel.toFixed(1)}`,
+].join(', ')
+const describe = ({ place, vocation, seed, isFinished, stopDay, day, star, starDays, isDemanding, basement, coolness, cells, below, town }: Result) =>
+  `${isDemanding ? 'demanding ' : ''}${place} ${vocation} s${seed}: ${starDays.join('/')} ${isFinished ? `end ${day}` : stopDay ? `too late, stopped on day ${stopDay} at ${star}*` : `stays at ${star}*`}${basement === undefined ? '' : `, basement ${basement} % full, coolness ${coolness} %, ${cells} cells, ${below} foundations/coolings/car parks`}${town ? `, ${describeTown(town)}` : ''}`
 
 /** Days between the star of a great place and its feat, below zero when the feat came first. */
 const featDelay = ({ featDays, starDays }: Result, room: FeatRoom) => (featDays[room] ?? Infinity) - starDays[ROOMS[room].star - 2]
@@ -100,9 +104,9 @@ function duels(games: Result[], careful: Result[]) {
   }
 }
 
-/** The share of the basement and of the cold: what each other way to play costs. */
+/** What a hard place expects of its careful player, then, where it is hot, what each other way to share the basement and the cold costs. */
 function reportHardPlaces(of: GamesOf, places: readonly PlaceId[]): void {
-  for (const place of places.filter((each) => PLACES[each].heat)) {
+  for (const place of places.filter((each) => PLACES[each].isHard)) {
     const here = (kind: Kind, vocation?: Vocation) => of(kind).filter((game) => game.place === place && (!vocation || game.vocation === vocation))
     const careful = here('careful')
     if (careful.length === 0) continue
@@ -111,6 +115,13 @@ function reportHardPlaces(of: GamesOf, places: readonly PlaceId[]): void {
     const secondStar = (games: Result[]) => median(games.map(({ starDays }) => starDays[0] ?? Infinity))
     const inCity = of('careful').filter((game) => game.place === 'city')
     if (inCity.length > 0) check(`${place}, careful: second star at most 5 days after the city`, ({ limit }) => secondStar(careful) <= (secondStar(inCity) + 5) * (1 + limit), `day ${secondStar(careful)}, city ${secondStar(inCity)}`)
+    const towns = careful.flatMap(({ town = [] }) => town)
+    if (towns.length > 0) {
+      check(`${place}, careful: at most 10 % of the rooms demolished`, ({ limit }) => towns.every(({ demolished, built }) => demolished <= built * (0.1 + limit)), towns.map(({ demolished, built }) => `${demolished}/${built}`).join(' '))
+      const used = towns.map((town) => town.used)
+      check(`${place}, careful: at least 85 % of the cells used in the end (median)`, ({ limit }) => median(used) >= 85 * (1 - limit), used.join(' '))
+    }
+    if (!PLACES[place].heat) continue
     check(`${place}, careful: basement at least 85 % full in the end`, ({ limit }) => careful.every(({ basement = 0 }) => basement >= 85 * (1 - limit)), careful.map(({ basement }) => basement).join(' '))
     check(`${place}, careful: average coolness between 40 and 90 % in the end`, ({ limit }) => careful.every(({ coolness = 0 }) => coolness >= 40 * (1 - limit) && coolness <= 90 * (1 + limit)), careful.map(({ coolness }) => coolness).join(' '))
     const isLaterBy = (percent: number, { limit }: Margin) => ({ day, usual }: { day: number; usual: number }) => day > usual * (1 - limit) && day >= usual * (1 + percent / 100 - limit)
@@ -276,7 +287,7 @@ const words = process.argv.slice(2)
 const options = words.filter((word) => word.startsWith('--'))
 const unknown = options.filter((option) => !OPTIONS.includes(option))
 if (unknown.length > 0) throw new Error(`${unknown.join(', ')}: the options are ${OPTIONS.join(', ')}`)
-const [kindList = KINDS.join(), seedCount = '5', placeList = PLAYED_PLACES.join(), mode = 'both', firstSeed = '1'] = words.filter((word) => !word.startsWith('--'))
+const [kindList = KINDS.join(), seedCount = '5', placeList = PLACE_IDS.join(), mode = 'both', firstSeed = '1'] = words.filter((word) => !word.startsWith('--'))
 const kinds = kindList.split(',') as Kind[]
 const places = placeList.split(',') as PlaceId[]
 /** The rooms of the first star that can feed a tower on their own, then the latest ones. */

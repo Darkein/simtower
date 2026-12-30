@@ -1,0 +1,496 @@
+import { LAST_STAR, STAR_RULES, VISITORS_FOOD_PERCENT } from '../../src/data/balance.ts'
+import { ROOMS, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
+import type { Outline, Place } from '../../src/data/places.ts'
+import { FEAT_ROOMS } from '../../src/data/feats.ts'
+import { POLICIES, POLICY_IDS, PROJECTS, type Vocation } from '../../src/data/policies.ts'
+import { heightOf, isKeptFind, isRubble, type Heap, type Room } from '../../src/sim/building.ts'
+import { worksPrice } from '../../src/sim/economy.ts'
+import { groundHalls } from '../../src/sim/hall.ts'
+import { clearingCost, countNeighbours } from '../../src/sim/rubble.ts'
+import type { Shaft } from '../../src/sim/shaft.ts'
+import type { Simulation } from '../../src/sim/simulation.ts'
+import type { World } from '../../src/sim/world.ts'
+
+/** In cells and floors. */
+interface Area {
+  x: number
+  width: number
+  bottom: number
+  top: number
+}
+
+/** One of the buildings, as its player shares it out. */
+interface House {
+  walls: Area
+  doorX: number
+  /** Columns of the elevators, in building order. The first one is the free one, where there is one. */
+  lifts: number[]
+  /** Kept on the ground floor, for the visitors who would walk too far from another hall. */
+  hallX?: number
+}
+
+export interface Plan {
+  x: number
+  floor: number
+  /** Heaps to clear first, by their ids. */
+  heaps: number[]
+  clearing: number
+}
+
+/** What fills a cell, besides the heap that it names from 0 on. */
+const FREE = -1
+const TAKEN = -2
+/** Kept finds, from this number down. */
+const FIND = -3
+
+/** Cells above the ground that an elevator serves well. */
+const CELLS_PER_LIFT = 250
+/** Farther from its door, a building wants a hall of its own. */
+const HALL_CELLS = 30
+/** From this width on, a room finds no place in a building where the smaller ones came first. */
+const WIDE = 12
+/** Star from which a player counts the cells left: before it, only the money is short, and homes pay better. */
+const SHORT_FROM = 3
+/** Too narrow for any room. */
+const NARROW = Math.min(...Object.values(ROOMS).map(({ width }) => width))
+/** The population counts a quarter of the visitors. */
+const PEOPLE_PER_CLIENT = 1 / 4
+/** More people than the last star asks for: some leave, some rooms are not full. */
+const PEOPLE_MARGIN = 1.1
+
+/** What a player gives for each of these, in euros. Another player only needs other numbers: without `relief`, rubble bothers nobody; with a huge or an empty `find`, all of them are kept or given. */
+export interface Worth {
+  /** A floor better placed for this room. */
+  floor: number
+  /** A cell nearer to the elevator. */
+  walk: number
+  /** A cell that nothing could fill any more. */
+  lostCell: number
+  /** Beside something that stands, a room breaks no wide place. */
+  flush: number
+  /** Rubble that no longer bothers a room. */
+  relief: number
+  /** A find beside a room, for those who receive tourists, then for the others. */
+  findForTourists: number
+  find: number
+}
+
+export const CAREFUL_WORTH: Worth = { floor: 600, walk: 60, lostCell: 8_000, flush: 3_000, relief: 2_500, findForTourists: 14_000, find: 8_000 }
+/** Share of what the cells cleared beside a room will save to the next one. */
+const CLEARED_SHARE = 0.6
+/** A neighbour that is not there yet, beside one that is. */
+const HOPED_SHARE = 0.6
+/** For each cell farther from the entrance, a building is so much dearer to open, by cell. */
+const DISTANCE_PRICE = 5
+/** Paying rooms that receive clients or guests before a building deserves its hall. */
+const ROOMS_FOR_HALL = 3
+/** Cells of a room above a find, or below. */
+const CELLS_PER_NEIGHBOUR = 4
+
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
+const overlaps = (one: Area, other: Area) => one.x < other.x + other.width && other.x < one.x + one.width && one.bottom <= other.top && other.bottom <= one.top
+const hallArea = (x: number): Area => ({ x, width: ROOMS.hall.width, bottom: 0, top: 0 })
+const isPaid = (type: RoomType) => roomSpec(type).income > 0
+const receivesTourists = (type: RoomType) => type === 'hotelRoom' || type === 'suite' || roomSpec(type).use === 'client'
+
+/** People that a full room adds to the population, for each of its cells. */
+export function peoplePerCell(type: RoomType): number {
+  const { width, capacity, use, isFood } = roomSpec(type)
+  const people = use === 'client' ? capacity * PEOPLE_PER_CLIENT * (isFood ? VISITORS_FOOD_PERCENT / 100 : 1) : capacity
+  return people / (width * heightOf(type))
+}
+
+/** An elevator goes where the cells are free from the lowest floor to the highest one, or else against the wall nearest to the entrance. */
+function houseOf({ x, width, floors, basements, doorX }: Outline, { rubble, hallX }: Place): House {
+  const walls = { x, width, bottom: -basements, top: floors }
+  const { width: lift } = SHAFTS.standard
+  const shaft = rubble?.free.find((area) => area.x >= x && area.x + area.width <= x + width && area.width >= lift && area.bottom <= walls.bottom && area.top >= walls.top)
+  const first = shaft?.x ?? (hallX > x + width / 2 ? x + width - lift : x)
+  const step = first - x < width / 2 ? lift : -lift
+  const count = Math.ceil((width * floors) / CELLS_PER_LIFT)
+  const isAcrossHall = (column: number) => column < hallX + ROOMS.hall.width && hallX < column + lift
+  const lifts = range(0, width / lift).map((index) => first + index * step).filter((column) => column >= x && column + lift <= x + width && !isAcrossHall(column)).slice(0, count)
+  const isFar = Math.abs(hallX + ROOMS.hall.width / 2 - doorX) > HALL_CELLS
+  const last = lifts.at(-1)!
+  return { walls, doorX, lifts, ...(isFar && { hallX: step > 0 ? last + lift : last - ROOMS.hall.width }) }
+}
+
+/**
+ * A player in a place whose buildings are already there: which one to open, what to clear, what to keep, and where each room goes.
+ * The planner decides what to build, and this answers where. Everything comes from Place.outlines and Place.rubble.
+ */
+export class Town {
+  readonly houses: House[]
+  private readonly simulation: Simulation
+  private readonly worth: Worth
+  /** Kept free for the first room of each of these types: the great project, the great places, and the wide rooms of the vocation. */
+  private readonly reserved = new Map<RoomType, Area>()
+  /** Worked out for one version of the building. */
+  private map: { version: number; cells: Int16Array; neighbours: number[]; plans: Map<string, Plan | undefined> } | undefined
+
+  constructor(simulation: Simulation, vocation: Vocation, worth = CAREFUL_WORTH) {
+    this.simulation = simulation
+    this.worth = worth
+    const { place } = simulation.world.config
+    this.houses = place.outlines!.map((outline) => houseOf(outline, place))
+    const { room: project } = PROJECTS[vocation]
+    const ofPolicies = POLICY_IDS.filter((id) => POLICIES[id].vocation === vocation).map((id) => POLICIES[id].unlocks).filter((type) => ROOMS[type].width >= WIDE)
+    this.reserve(project, true)
+    // The widest first: they have the least choice.
+    for (const type of [...ofPolicies, ...FEAT_ROOMS].toSorted((a, b) => ROOMS[b].width - ROOMS[a].width)) this.reserve(type, false)
+  }
+
+  private get world(): World {
+    return this.simulation.world
+  }
+
+  // ---- The ground
+
+  /** Halls of today and of tomorrow. */
+  private get hallAreas(): Area[] {
+    return [this.world.config.place.hallX, ...this.houses.flatMap(({ hallX = [] }) => hallX)].map(hallArea)
+  }
+
+  /** Where it is the cheapest to clear, against the wall away from the elevators. For a place kept until the end, the cells that it wastes beside it count first. */
+  private reserve(type: RoomType, isUntilTheEnd: boolean): void {
+    const { building } = this.world
+    const { width, floors } = roomSpec(type)
+    const height = heightOf(type)
+    const places = this.houses.flatMap(({ walls, lifts }) => {
+      const isRightward = lifts[0] - walls.x < walls.width / 2
+      const room = walls.width - lifts.length * SHAFTS.standard.width
+      const starts = range(0, Math.floor(room / width) - 1).map((index) => (isRightward ? walls.x + walls.width - (index + 1) * width : walls.x + index * width))
+      return starts.flatMap((x) => range(floors === 'above' ? 1 : 0, walls.top - height + 1).map((bottom) => ({ x, width, bottom, top: bottom + height - 1, waste: isUntilTheEnd ? room - width : 0 })))
+    }).filter((area) => ![...this.reserved.values()].some((other) => overlaps(area, other)) && !this.hallAreas.some((hall) => overlaps(area, hall)))
+    const costs = new Map(places.map((place) => [place, (building.heaps ?? []).reduce((sum, heap) => sum + (overlaps(place, { ...heap, bottom: building.toFloor(heap.level), top: building.toFloor(heap.level) }) ? clearingCost(this.world, heap) : 0), 0)]))
+    const [best] = places.sort((a, b) => a.waste - b.waste || costs.get(a)! - costs.get(b)!)
+    if (best) this.reserved.set(type, { x: best.x, width, bottom: best.bottom, top: best.top })
+  }
+
+  private get current() {
+    const { building } = this.world
+    if (this.map?.version === building.version) return this.map
+    const { width } = building.size
+    const cells = new Int16Array(building.levels * width).fill(TAKEN)
+    for (const { walls } of this.houses) {
+      for (const floor of range(walls.bottom, walls.top)) {
+        const level = building.toLevel(floor)
+        for (let x = walls.x; x < walls.x + walls.width; x++) if (building.isCellFree(x, level)) cells[level * width + x] = FREE
+      }
+    }
+    building.heaps?.forEach((heap, id) => {
+      const start = heap.level * width + heap.x
+      if (isRubble(heap)) cells.fill(id, start, start + heap.width)
+      else if (isKeptFind(heap)) cells.fill(FIND - id, start, start + heap.width)
+    })
+    const keep = (area: Area) => {
+      for (const floor of range(area.bottom, area.top)) {
+        const start = building.toLevel(floor) * width + area.x
+        for (let cell = start; cell < start + area.width; cell++) if (cells[cell] >= FREE) cells[cell] = TAKEN
+      }
+    }
+    for (const [type, area] of this.reserved) if (building.activeRooms(type).length === 0) keep(area)
+    for (const hall of this.hallAreas) keep(hall)
+    for (const { walls, lifts } of this.houses) for (const x of lifts) keep({ x, width: SHAFTS.standard.width, bottom: walls.bottom, top: walls.top })
+    this.map = { version: building.version, cells, neighbours: building.heaps ? countNeighbours(building) : [], plans: new Map() }
+    return this.map
+  }
+
+  private isIn({ walls }: House, x: number): boolean {
+    return x >= walls.x && x < walls.x + walls.width
+  }
+
+  private liftsOf(house: House): Shaft[] {
+    return this.world.building.publicShafts.filter((shaft) => !shaft.isDemolished && this.isIn(house, shaft.x))
+  }
+
+  private get openHouses(): House[] {
+    return this.houses.filter((house) => this.liftsOf(house).length > 0)
+  }
+
+  /** Cells where a room could still go, once cleared. */
+  private cellsLeftIn({ walls }: House): number {
+    const { building } = this.world
+    const { cells } = this.current
+    return range(walls.bottom, walls.top).reduce((sum, floor) => {
+      const start = building.toLevel(floor) * building.size.width + walls.x
+      return sum + cells.subarray(start, start + walls.width).filter((cell) => cell >= FREE).length
+    }, 0)
+  }
+
+  // ---- What to build where
+
+  /**
+   * How much a room deserves its cells: 1 where it brings as many people as the last star asks from each cell left, less under that.
+   * With space to spare, everything is worth building; once it runs short, the rooms open to visitors come first.
+   * `least`: for those that are needed for something else than their number.
+   */
+  interestOf(type: RoomType, least: number): number {
+    const cells = this.houses.reduce((sum, house) => sum + this.cellsLeftIn(house), 0)
+    const wanted = STAR_RULES[LAST_STAR].population * PEOPLE_MARGIN - this.world.population
+    if (wanted <= 0 || this.world.star < SHORT_FROM) return 1
+    return Math.min(1, Math.max(least, (peoplePerCell(type) / (wanted / Math.max(1, cells))) ** 2))
+  }
+
+  /** Once nothing is free: where this room would bring the most people more than what stands there. The homes of the `spared` publics stay. */
+  bestSwap(type: RoomType, floors: readonly number[], people: number, leastGain: number, spared: readonly Public[]): { plan: Plan; rooms: number[] } | undefined {
+    const { building } = this.world
+    const { width } = ROOMS[type]
+    const height = heightOf(type)
+    const standing = building.rooms.filter((room) => !room.isDemolished)
+    let best: { plan: Plan; rooms: number[] } | undefined
+    let bestGain = leastGain
+    for (const house of this.openHouses) {
+      const { walls } = house
+      for (const floor of floors) {
+        if (floor < walls.bottom || floor + height - 1 > walls.top) continue
+        const near = standing.filter((room) => this.isIn(house, room.x) && building.toFloor(room.level) <= floor + height - 1 && building.toFloor(room.level) + heightOf(room.type) > floor)
+        for (let x = walls.x; x + width <= walls.x + walls.width; x++) {
+          const there = near.filter((room) => room.x < x + width && x < room.x + ROOMS[room.type].width)
+          if (there.length === 0 || !there.every((room) => isPaid(room.type) && ROOMS[room.type].width < WIDE && !(room.audience && spared.includes(room.audience)))) continue
+          const gain = people - there.reduce((sum, room) => sum + (roomSpec(room.type).use === 'client' ? Math.max(room.clientsToday, room.clientsYesterday) * PEOPLE_PER_CLIENT : room.occupants), 0)
+          if (gain <= bestGain || !this.isOnlyRooms(x, width, floor, height, there)) continue
+          const plan = this.planAt(x, width, floor, height)
+          bestGain = gain
+          best = { plan, rooms: there.map(({ id }) => id) }
+        }
+      }
+    }
+    return best
+  }
+
+  /** Neither an elevator, nor a find, nor a place kept. */
+  private isOnlyRooms(x: number, width: number, floor: number, height: number, rooms: Room[]): boolean {
+    const { building } = this.world
+    return range(floor, floor + height - 1).every((each) => range(x, x + width - 1).every((cell) => {
+      if (this.current.cells[building.toLevel(each) * building.size.width + cell] >= FREE) return true
+      return rooms.some((room) => cell >= room.x && cell < room.x + ROOMS[room.type].width && each >= building.toFloor(room.level) && each < building.toFloor(room.level) + heightOf(room.type))
+    }))
+  }
+
+  /** The best place for a room on these floors, the best ones first. The others are dearer to clear, farther to walk, or bothered by their neighbours. */
+  find(type: RoomType, floors: readonly number[], name: string, isAccepted: (x: number, floor: number) => boolean): Plan | undefined {
+    const { plans } = this.current
+    const key = `${type} ${name} ${floors.join()}`
+    if (!plans.has(key)) plans.set(key, this.search(type, floors, isAccepted))
+    return plans.get(key)
+  }
+
+  private search(type: RoomType, floors: readonly number[], isAccepted: (x: number, floor: number) => boolean): Plan | undefined {
+    const { building } = this.world
+    const { width } = ROOMS[type]
+    const height = heightOf(type)
+    let best: Plan | undefined
+    let bestScore = Infinity
+    for (const house of this.openHouses) {
+      const { walls } = house
+      const lifts = this.liftsOf(house)
+      for (const [rank, floor] of floors.entries()) {
+        if (floor < walls.bottom || floor + height - 1 > walls.top || !lifts.some(({ served }) => served[building.toLevel(floor)])) continue
+        for (let x = walls.x; x + width <= walls.x + walls.width; x++) {
+          const area = { x, width, bottom: floor, top: floor + height - 1 }
+          const heaps = this.heapsIn(area)
+          if (!heaps) continue
+          const clearing = heaps.reduce((sum, id) => sum + clearingCost(this.world, building.heaps![id]), 0)
+          const walk = Math.min(...lifts.map((lift) => Math.abs(lift.x + 1 - x - width / 2)))
+          const score = rank * this.worth.floor + walk * this.worth.walk + clearing + this.sideEffects(type, area, heaps)
+          if (score >= bestScore || !isAccepted(x, floor)) continue
+          best = { x, floor, heaps, clearing }
+          bestScore = score
+        }
+      }
+    }
+    return best
+  }
+
+  /** The heaps in the way, or nothing where something else stands. */
+  private heapsIn({ x, width, bottom, top }: Area): number[] | undefined {
+    const { building } = this.world
+    const { cells } = this.current
+    const heaps: number[] = []
+    for (let floor = bottom; floor <= top; floor++) {
+      const start = building.toLevel(floor) * building.size.width + x
+      for (let cell = start; cell < start + width; cell++) {
+        if (cells[cell] < FREE) return undefined
+        if (cells[cell] !== FREE && !heaps.includes(cells[cell])) heaps.push(cells[cell])
+      }
+    }
+    return heaps
+  }
+
+  /** What surrounds an area: the ids of the heaps and of the finds that touch it, and the free cells beside it. */
+  private around({ x, width, bottom, top }: Area): { heaps: Set<number>; finds: Set<number>; free: number } {
+    const { building } = this.world
+    const { cells } = this.current
+    const around = { heaps: new Set<number>(), finds: new Set<number>(), free: 0 }
+    const look = (cellX: number, floor: number) => {
+      const level = building.toLevel(floor)
+      if (cellX < 0 || cellX >= building.size.width || level < 0 || level >= building.levels) return
+      const cell = cells[level * building.size.width + cellX]
+      if (cell >= 0) around.heaps.add(cell)
+      else if (cell <= FIND) around.finds.add(FIND - cell)
+      else if (cell === FREE) around.free++
+    }
+    for (let cell = x; cell < x + width; cell++) for (const floor of [bottom - 1, top + 1]) look(cell, floor)
+    for (let floor = bottom; floor <= top; floor++) for (const cell of [x - 1, x + width]) look(cell, floor)
+    return around
+  }
+
+  private sideEffects(type: RoomType, area: Area, cleared: number[]): number {
+    const { building } = this.world
+    const { neighbours } = this.current
+    let cost = 0
+    for (const id of cleared) {
+      const heap = building.heaps![id]
+      const used = Math.max(0, Math.min(area.x + area.width, heap.x + heap.width) - Math.max(area.x, heap.x))
+      cost -= clearingCost(this.world, heap) * (1 - used / heap.width) * CLEARED_SHARE + neighbours[id] * this.worth.relief
+    }
+    for (const floor of range(area.bottom, area.top)) {
+      const gaps = [this.gapFrom(area.x - 1, floor, -1), this.gapFrom(area.x + area.width, floor, 1)]
+      for (const gap of gaps) if (gap < NARROW) cost += gap * this.worth.lostCell
+      if (gaps.includes(0)) cost -= this.worth.flush
+    }
+    if (!isPaid(type)) return cost
+    const { heaps, finds } = this.around(area)
+    for (const id of heaps) if (!cleared.includes(id)) cost += this.worth.relief
+    return finds.size > 0 ? cost - (receivesTourists(type) ? this.worth.findForTourists : this.worth.find) : cost
+  }
+
+  /** Cells up to the next thing that stands, no farther than what a room needs. */
+  private gapFrom(x: number, floor: number, step: number): number {
+    const { building } = this.world
+    const start = building.toLevel(floor) * building.size.width
+    let gap = 0
+    while (gap < NARROW && x + gap * step >= 0 && x + gap * step < building.size.width && this.current.cells[start + x + gap * step] >= FREE) gap++
+    return gap
+  }
+
+  /** Clears what a plan needs. False when a find was kept in its place: it needs another plan. */
+  clearFor({ heaps }: Pick<Plan, 'heaps'>, mustGive = false): boolean {
+    return heaps.map((id) => this.clear(id, mustGive)).every((isGone) => isGone)
+  }
+
+  /** Clears a heap, then keeps or gives what it hid. False when something still stands there. */
+  private clear(id: number, mustGive = false): boolean {
+    const heap = this.world.building.heaps![id]
+    if (this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })) return false
+    if (!isKeptFind(heap)) return true
+    if (!mustGive && this.isWorthKeeping(heap)) return false
+    return !this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+  }
+
+  /** A find is worth what it gives to the rooms around it, those of today and those that the place around allows. */
+  private isWorthKeeping({ x, width, level }: Heap): boolean {
+    const { building, config } = this.world
+    const floor = building.toFloor(level)
+    const area = { x, width, bottom: floor, top: floor }
+    const touching = building.rooms.filter((room) => !room.isDemolished && isPaid(room.type) && room.x <= x + width && room.x + ROOMS[room.type].width >= x &&
+      room.level <= level + 1 && room.level + heightOf(room.type) >= level).map(({ type }) => type)
+    const { heaps, free } = this.around(area)
+    const hoped = heaps.size + free / CELLS_PER_NEIGHBOUR
+    const worth = touching.reduce((sum, type) => sum + (receivesTourists(type) ? this.worth.findForTourists : this.worth.find), 0) + hoped * HOPED_SHARE * this.worth.find
+    return worth > config.place.finds!.gift
+  }
+
+  /** Clears what bothers the most rooms for its price, as long as it is worth it. */
+  tidy(budget: number): void {
+    const { building } = this.world
+    if (!building.heaps) return
+    const { neighbours } = this.current
+    const bothersome = building.heaps.map((heap, id) => ({ id, cost: isRubble(heap) ? clearingCost(this.world, heap) : Infinity, worth: neighbours[id] * this.worth.relief }))
+      .filter(({ cost, worth }) => cost < worth).sort((a, b) => a.cost / a.worth - b.cost / b.worth)
+    let left = budget
+    for (const { id, cost } of bothersome) {
+      if (cost > left) return
+      left -= cost
+      this.clear(id)
+    }
+  }
+
+  // ---- Elevators and halls
+
+  /** Columns for one more elevator in the same building. */
+  columnsBeside(shaft: Shaft): number[] {
+    return this.houses.find((house) => this.isIn(house, shaft.x))?.lifts ?? []
+  }
+
+  /** The building to open next: the least to pay for each cell, the first elevator, the hall and the rubble all counted. */
+  nextHouse(): { x: number; bottom: number; top: number } | undefined {
+    const { building, config } = this.world
+    const entrance = config.place.hallX + ROOMS.hall.width / 2
+    const closed = this.houses.filter((house) => this.liftsOf(house).length === 0)
+    const costOf = (house: House) => {
+      const { walls, hallX } = house
+      const works = SHAFTS.standard.cost + SHAFTS.standard.costPerFloor * (walls.top - walls.bottom + 1) + (hallX === undefined ? 0 : ROOMS.hall.cost)
+      const heaps = building.heaps?.filter((heap) => isRubble(heap) && this.isIn(house, heap.x)) ?? []
+      const rubble = heaps.reduce((sum, heap) => sum + clearingCost(this.world, heap), 0)
+      return (worksPrice(works, this.world.star) + rubble) / Math.max(1, this.cellsLeftIn(house)) + DISTANCE_PRICE * Math.abs(house.doorX - entrance)
+    }
+    const isEntrance = (house: House) => Number(this.isIn(house, config.place.hallX))
+    const [next] = closed.toSorted((a, b) => isEntrance(b) - isEntrance(a) || costOf(a) - costOf(b))
+    return next && { x: next.lifts[0], bottom: next.walls.bottom, top: next.walls.top }
+  }
+
+  /** Part of the open buildings that can still take rooms. */
+  get openShare(): number {
+    const open = this.openHouses
+    const all = open.reduce((sum, { walls }) => sum + walls.width * (walls.top - walls.bottom + 1), 0)
+    return open.reduce((sum, house) => sum + this.cellsLeftIn(house), 0) / Math.max(1, all)
+  }
+
+  /** Where visitors come and have no hall near. */
+  hallWanted(): Plan | undefined {
+    const { building } = this.world
+    const halls = groundHalls(this.world)
+    const isServed = (house: House) => halls.some((hall) => this.isIn(house, hall.x))
+    const hosts = (house: House) => building.rooms.filter(({ type, x, isDemolished }) => !isDemolished && (roomSpec(type).use === 'client' || roomSpec(type).use === 'hotel') && this.isIn(house, x)).length
+    const [house] = this.openHouses.filter((each) => each.hallX !== undefined && !isServed(each) && hosts(each) >= ROOMS_FOR_HALL).sort((a, b) => hosts(b) - hosts(a))
+    return house && this.planAt(house.hallX!, ROOMS.hall.width, 0, 1)
+  }
+
+  planOfShaft(x: number, bottom: number, top: number): Plan {
+    return this.planAt(x, SHAFTS.standard.width, bottom, top - bottom + 1)
+  }
+
+  /** Nothing once a first room of this type stands there. */
+  placeReservedFor(type: RoomType): Plan | undefined {
+    const area = this.reserved.get(type)
+    return area && this.world.building.activeRooms(type).length === 0 ? this.planAt(area.x, area.width, area.bottom, heightOf(type)) : undefined
+  }
+
+  private planAt(x: number, width: number, floor: number, height: number): Plan {
+    const { building } = this.world
+    const heaps = (building.heaps ?? []).flatMap((heap, id) => {
+      const isIn = (isRubble(heap) || isKeptFind(heap)) && heap.x < x + width && x < heap.x + heap.width && building.toFloor(heap.level) >= floor && building.toFloor(heap.level) < floor + height
+      return isIn ? [id] : []
+    })
+    return { x, floor, heaps, clearing: heaps.reduce((sum, id) => sum + Math.max(0, clearingCost(this.world, building.heaps![id])), 0) }
+  }
+}
+
+/** What became of the buildings, their rubble and their finds. */
+export interface TownReport {
+  people: number
+  heaps: number
+  cleared: number
+  kept: number
+  given: number
+  /** Percent of the cells with a room, an elevator or a find. */
+  used: number
+  built: number
+  demolished: number
+}
+
+export function reportTown({ building, config, population }: World): TownReport {
+  const { outlines = [], finds } = config.place
+  const { heaps = [], rooms } = building
+  const all = outlines.reduce((sum, { width, floors, basements }) => sum + width * (floors + basements + 1), 0)
+  const rubble = heaps.filter(isRubble)
+  const free = outlines.reduce((sum, { x }) => sum + (building.freeCellsOf(x) ?? 0), 0)
+  const kept = heaps.filter(isKeptFind).length
+  return {
+    people: population, heaps: heaps.length, cleared: heaps.length - rubble.length, kept, given: (finds?.count ?? 0) - kept - rubble.filter(({ find }) => find).length,
+    used: Math.round((100 * (all - free - rubble.reduce((sum, { width }) => sum + width, 0))) / Math.max(1, all)),
+    built: rooms.length, demolished: rooms.filter(({ isDemolished }) => isDemolished).length,
+  }
+}

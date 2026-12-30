@@ -15,7 +15,7 @@ const RULES = {
     /** In a room without any coolness. */
     heatMood: 12,
     /** For each heap of rubble that touches a room, and in all. */
-    rubble: { mood: -3, moodLimit: -12 },
+    rubble: { mood: -6, moodLimit: -24 },
   },
   demanding: {
     loanTarget: 25_000,
@@ -27,7 +27,7 @@ const RULES = {
     stormInterval: { min: 5, max: 10 },
     stormVisitorsPercent: 35,
     heatMood: 18,
-    rubble: { mood: -4, moodLimit: -18 },
+    rubble: { mood: -8, moodLimit: -36 },
   },
 }
 export const RELAXED_RULES = RULES.relaxed

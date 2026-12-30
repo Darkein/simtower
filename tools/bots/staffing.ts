@@ -24,8 +24,8 @@ type Workshop = keyof typeof WORKSHOPS
 const postsIn = ({ building }: World, room: Room): number => postsOf(room, teamOf(building, room)!)
 
 /** Receptionists needed for the people who came today. To read in the evening. */
-function neededReceptionists(world: World): number {
-  const visitors = groundHalls(world).reduce((sum, { clientsToday, leftToday = 0 }) => sum + clientsToday + leftToday, 0)
+function receptionistsFor(halls: Room[]): number {
+  const visitors = halls.reduce((sum, { clientsToday, leftToday = 0 }) => sum + clientsToday + leftToday, 0)
   return Math.ceil((visitors * VISITORS_MARGIN) / NORMAL_WORK.receptionist)
 }
 
@@ -35,7 +35,7 @@ const GROUND_HALLS = 2
 /** The only hall is at its largest team, and the visitors still wait. */
 export function lacksGroundHall(world: World): boolean {
   const halls = groundHalls(world)
-  return halls.length < GROUND_HALLS && neededReceptionists(world) > TEAMS.hall!.max!
+  return halls.length < GROUND_HALLS && receptionistsFor(halls) > TEAMS.hall!.max!
 }
 
 const workOf = ({ crew }: Room): number => crew?.load ?? 0
@@ -55,8 +55,9 @@ export function relieveTeams(simulation: Simulation): void {
 export function sizeHalls(simulation: Simulation): void {
   const { world } = simulation
   const halls = groundHalls(world)
-  const needed = Math.ceil(neededReceptionists(world) / halls.length)
   for (const hall of halls) {
+    // Among several buildings, visitors take the hall on their way: each one needs a team of its own size.
+    const needed = world.building.outlines ? receptionistsFor([hall]) : Math.ceil(receptionistsFor(halls) / halls.length)
     const size = Math.min(TEAMS.hall!.max!, needed)
     if (size > postsIn(world, hall)) simulation.apply({ type: 'setTeam', room: hall.id, size })
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it, test } from 'vitest'
 import { LAST_STAR } from '../src/data/balance.ts'
 import { PUBLICS, ROOMS, SHAFTS, type Public } from '../src/data/catalog.ts'
+import { rulesOf } from '../src/data/demanding.ts'
 import { GUIDE_STEPS } from '../src/data/guide.ts'
 import { FIND_KINDS, PLACES, PLACE_IDS, type FindKind, type Finds, type Outline, type Place, type Rubble } from '../src/data/places.ts'
 import { isKeptFind, isRubble, type Heap, type Room } from '../src/sim/building.ts'
@@ -159,10 +160,15 @@ describe('what a room touches', () => {
   const AROUND: [number, number][] = [[6, 2], [14, 2], [8, 3], [12, 3], [8, 1], [12, 1]]
   const CORNERS: [number, number][] = [[14, 3], [6, 1]]
   const OFFICE = room('office', 10, 2)
+  /** Those of the invented places in a relaxed game, and those of the rules in a demanding one. */
+  const RELAXED = RUBBLE.effect
+  const DEMANDING = rulesOf({ isDemanding: true }).rubble
 
   it('each heap bothers it, up to a limit, and the corners do not count', () => {
-    for (const [isDemanding, points] of [[false, [0, -3, -6, -9, -12, -12, -12]], [true, [0, -4, -8, -12, -16, -18, -18]]] as const) {
-      points.forEach((expected, count) => {
+    expect([DEMANDING.mood, DEMANDING.moodLimit].every((points, index) => points < [RELAXED.mood, RELAXED.moodLimit][index])).toBe(true)
+    for (const [isDemanding, { mood, moodLimit }] of [[false, RELAXED], [true, DEMANDING]] as const) {
+      for (let count = 0; count <= AROUND.length; count++) {
+        const expected = count === 0 ? 0 : Math.max(mood * count, moodLimit)
         const simulation = withHeaps([...AROUND.slice(0, count), ...CORNERS.slice(0, count === 0 ? 2 : 0)], [], { isDemanding })
         const { touched } = simulation.quote(OFFICE)
         expect(touched, String(count)).toEqual(count === 0 ? undefined : { heaps: count, finds: [], rubbleMood: expected, findMood: 0 })
@@ -170,13 +176,13 @@ describe('what a room touches', () => {
         simulation.refresh()
         expect(pointsIn(simulation, 'rubble'), String(count)).toBe(expected)
         expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject(count === 0 ? { touched: undefined } : { touched })
-      })
+      }
     }
   })
 
   it('a cleared heap bothers nobody any more, even in pause, and a relaxed game is bothered less', () => {
     const simulation = withHeaps(AROUND, [OFFICE], { isDemanding: true })
-    expect(pointsIn(simulation, 'rubble')).toBe(-18)
+    expect(pointsIn(simulation, 'rubble')).toBe(DEMANDING.moodLimit)
     simulation.apply({ type: 'relax' })
     expect(pointsIn(simulation, 'rubble')).toBe(-12)
     for (const id of [0, 1, 2, 3, 4]) simulation.apply(clear(id))
