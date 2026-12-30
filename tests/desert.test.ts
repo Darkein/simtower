@@ -148,14 +148,14 @@ describe('the mood', () => {
   }
 
   it('suffers in proportion, families and retired people more', () => {
-    expect([0, 40, 100].map((coolness) => pointsIn('office', 'executive', coolness, at(22)))).toEqual([-8, -5, 0])
-    expect((['family', 'retiree', 'student'] as const).map((audience) => pointsIn('apartment', audience, 0, at(22)))).toEqual([-12, -12, -8])
-    expect([pointsIn('hotelRoom', 'tourist', 0, at(3), true), pointsIn('apartment', 'family', 0, at(3), true)]).toEqual([-14, -21])
+    expect([0, 40, 100].map((coolness) => pointsIn('office', 'executive', coolness, at(22)))).toEqual([-12, -7, 0])
+    expect((['family', 'retiree', 'student'] as const).map((audience) => pointsIn('apartment', audience, 0, at(22)))).toEqual([-18, -18, -12])
+    expect([pointsIn('hotelRoom', 'tourist', 0, at(3), true), pointsIn('apartment', 'family', 0, at(3), true)]).toEqual([-18, -27])
   })
 
   it('of a client only suffers in daylight', () => {
     const { rise, set } = SUN_HOURS
-    expect([rise - 1, rise, set - 1, set].map((time) => pointsIn('restaurant', 'tourist', 0, time))).toEqual([0, -8, -8, 0])
+    expect([rise - 1, rise, set - 1, set].map((time) => pointsIn('restaurant', 'tourist', 0, time))).toEqual([0, -12, -12, 0])
   })
 
   it('is untouched in the halls, and everywhere else than in the desert', () => {

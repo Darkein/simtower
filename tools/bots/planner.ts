@@ -10,14 +10,17 @@ import { heightOf, type Room } from '../../src/sim/building.ts'
 import type { BuildCommand } from '../../src/sim/commands.ts'
 import { demandBalance } from '../../src/sim/demand.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
+import { highestFloor } from '../../src/sim/foundations.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, tenantsOf, type ConditionName } from '../../src/sim/progress.ts'
 import { Role } from '../../src/sim/people.ts'
 import { helperOf, repairPlace, repairState } from '../../src/sim/repairs.ts'
 import type { Shaft } from '../../src/sim/shaft.ts'
 import type { Simulation } from '../../src/sim/simulation.ts'
+import { streetNoiseUpTo } from '../../src/sim/survey.ts'
 import { tasksOf } from '../../src/sim/tasks.ts'
 import { at, dayOf, timeOfDay } from '../../src/sim/time.ts'
 import type { World } from '../../src/sim/world.ts'
+import { aimOf, averageCoolness, groupAsking, groupToServe, planBasement, type Aim, type Spot } from './basement.ts'
 import { FIRST_BLOCKS, FOOT_FLOORS, STACKED_ROOMS, climbedFloors, completesPair, skipFloors } from './stacking.ts'
 import { areOverworked, floorWithoutBreakRoom, lacksGroundHall, lacksTechnicalRoom, needsWorkshop, payTheLeast, relieveTeams, setPays, sizeHalls } from './staffing.ts'
 
@@ -40,10 +43,12 @@ const LAYOUTS: Record<PlaceId, Layout> = {
   city: { locals: [21, 19], express: [15, 11, 7], service: 5, secondHall: 33, isNarrow: true, reach: 64, farReach: 64 },
   sea: { locals: [63, 75, 61, 77], express: [57, 79], service: 55, secondHall: 83, reach: 40, farReach: 70 },
   mountain: { locals: [43, 55, 41, 57], express: [37, 59], service: 35, secondHall: 63, reach: 40, farReach: 50 },
-  desert: { locals: [38, 50, 36, 52], express: [32, 54], service: 30, secondHall: 58, reach: 40, farReach: 50 },
+  desert: { locals: [38, 50, 36, 52], express: [30, 54], service: 34, secondHall: 58, reach: 40, farReach: 50 },
 }
 
 const ZONE_FLOORS = HALL_LEVEL_STEP
+/** Fewest floors that make a new zone worth its hall and its elevators. */
+const ZONE_START = 3
 /** Kept free for the great project, just above the second hall. */
 const PROJECT_FLOORS = [ZONE_FLOORS + 1, ZONE_FLOORS + 2, ZONE_FLOORS + 3]
 const CASH_RESERVE = 25_000
@@ -76,8 +81,14 @@ const REPUTATION_MARGIN = 0.15
  * stingy: does everything well, with the low pay for everybody.
  * careless: never cleans nor improves the elevators.
  * wrecker: the same, with the highest prices and a single car for each elevator.
+ * Only where it is too hot, all as careful:
+ * uncooled: never builds a cooling.
+ * chilled: wants 100 % of coolness from the first day.
+ * even: never serves a group before the others.
+ * tall, fresh, drivers: the three towers that share the basement in another way, see AIMS.
  */
-export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker'] as const
+export const HOT_STYLES = ['uncooled', 'chilled', 'even', 'tall', 'fresh', 'drivers'] as const
+export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker', ...HOT_STYLES] as const
 export type Style = (typeof STYLES)[number]
 export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex', ...FEAT_ROOMS]
 /** Built before the others, as long as somebody still asks for them. */
@@ -108,14 +119,22 @@ export class Bot {
   private pricesSetOn = -1
   private isSavingForShaft = false
   private reach: number
+  /** How the basement is shared, where the tower needs foundations and coolings. */
+  private readonly aim: Aim
+  private readonly spots: Record<'foundation' | 'cooling', Spot[]> | undefined
 
   constructor(simulation: Simulation, vocation: Vocation, style: Style = 'careful', onlyRoom?: RoomType) {
     this.simulation = simulation
     this.vocation = vocation
     this.style = style
     this.onlyRoom = onlyRoom
-    this.layout = LAYOUTS[simulation.world.config.place.id]
-    this.reach = this.layout.reach
+    const { place } = simulation.world.config
+    this.layout = LAYOUTS[place.id]
+    const aim = aimOf(style, vocation)
+    this.aim = { ...aim, foundations: place.foundations ? aim.foundations : 0, coolings: place.heat ? aim.coolings : 0 }
+    const shafts = [...this.layout.locals.map((x) => ({ x, width: SHAFTS.standard.width })), { x: this.layout.service, width: SHAFTS.service.width }]
+    this.spots = place.foundations || place.heat ? planBasement(place, shafts, this.aim.foundations) : undefined
+    this.reach = this.spots ? this.aim.reach : this.layout.reach
   }
 
   private get world() {
@@ -153,11 +172,12 @@ export class Bot {
     const isOnFoot = this.style === 'stacker' && !this.layout.isNarrow
     if (isOnFoot && world.building.rooms.length === 1) this.startOnFoot()
     if (!isOnFoot && world.building.shafts.length === 0) {
-      this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: -1, top: 8, cars: this.style === 'wrecker' ? 1 : 2 })
+      this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: this.spots ? -2 : -1, top: 8, cars: this.style === 'wrecker' ? 1 : 2 })
     }
     if (world.money < 0) this.simulation.apply({ type: 'takeLoan' })
     const policy = availablePolicies(world).find((candidate) => POLICIES[candidate].vocation === this.vocation)
     if (policy) this.simulation.apply({ type: 'choosePolicy', policy })
+    if (world.config.place.heat && this.style !== 'even') this.shareCold()
     if (this.pricesSetOn !== dayOf(world.tick)) {
       this.setPrices()
       if (this.style === 'stacker') skipFloors(this.simulation)
@@ -221,6 +241,14 @@ export class Bot {
     }
   }
 
+  /** A day of cold given to those who ask for it costs clients: only while a great place waits for satisfied requests. */
+  private shareCold(): void {
+    const { world } = this
+    const needsRequests = this.pendingFeats.some(({ kind }) => kind === 'requests')
+    const group = (needsRequests ? groupAsking(world) : undefined) ?? groupToServe(world, this.vocation)
+    if (group !== world.coolingFirst) this.simulation.apply({ type: 'setCoolingFirst', group })
+  }
+
   /** What still closes the great places of this star. */
   private get pendingFeats(): Feat[] {
     if (!this.isManager) return []
@@ -231,6 +259,7 @@ export class Bot {
     if (!this.isNegligent && this.improveElevators()) return true
     if (this.isSavingForShaft) return true
     if (this.serveStaff()) return true
+    if (this.world.config.place.heat && this.cool()) return true
     if (this.spendable < worksPrice(CHEAPEST_WORKS, this.world.star)) return false
     if (this.isWithoutUpperHall) {
       this.openZone(ZONE_FLOORS)
@@ -252,6 +281,7 @@ export class Bot {
     if (isHungry && this.place(this.tableRoomFor(zone.rooms), zone)) return true
     const wanted = this.nextRooms()
     if (wanted.length === 0) return false
+    if (this.spots && wanted[0] === 'parking' && (this.place('parking') || this.dig(-this.world.config.place.basements))) return true
     const isNearPeople = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar'
     const near = wanted[0] === 'bakery' ? this.busiestZone(residentsPerBakery) : isNearPeople ? zone : undefined
     return (near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.grow() || wanted.some((type) => this.place(type, undefined, false))
@@ -267,6 +297,52 @@ export class Bot {
       if (isInPlace) this.simulation.apply({ type: 'demolish', target: { kind: 'room', id } })
     }
     return this.tryToBuild({ type: 'buildRoom', room: 'hall', x, floor: 0 }) !== 'refused'
+  }
+
+  /** Another cooling when it gets too hot. True while it digs, builds or saves for it. */
+  private cool(): boolean {
+    const { world, aim } = this
+    const { wanted, urgent, firstAt, isStrict, coolings } = aim
+    const count = this.count('cooling')
+    const { percent, cells } = averageCoolness(world, count)
+    if (coolings === 0 || percent >= wanted || cells < firstAt || (isStrict && count >= coolings)) return false
+    return this.settle('cooling', percent < urgent)
+  }
+
+  /** Takes the next place kept in the basement, and digs down to it. */
+  private settle(type: 'foundation' | 'cooling', isUrgent: boolean): boolean {
+    const spot = this.spots?.[type].find(({ x, floor }) => this.isFreeBelow(type, x, floor)) ?? (type === 'foundation' ? this.lastSpot() : undefined)
+    if (!spot) return false
+    const { cost } = roomSpec(type)
+    if (!isUrgent && this.spendable < worksPrice(cost, this.world.star) * 1.2) return false
+    if (type === 'cooling' && spot.floor < this.bottom) return this.dig(spot.floor)
+    return this.tryToBuild({ type: 'buildRoom', room: type, ...spot }) !== 'refused'
+  }
+
+  private isFreeBelow(type: RoomType, x: number, floor: number): boolean {
+    return !this.world.building.check({ type: 'buildRoom', room: type, x, floor })
+  }
+
+  /** One more foundation than expected goes where a cooling would have. */
+  private lastSpot(): Spot | undefined {
+    const { basements, width } = this.world.config.place
+    const { locals, service } = this.layout
+    const size = ROOMS.foundation.width
+    const crosses = (x: number) => [...locals, service].some((column) => x < column + SHAFTS.standard.width && column < x + size)
+    return range(0, width - size).filter((x) => !crosses(x)).flatMap((x) => range(1, Math.floor(basements / 2)).map((layer) => ({ x, floor: -2 * layer })))
+      .find(({ x, floor }) => this.isFreeBelow('foundation', x, floor))
+  }
+
+  private dig(bottom: number): boolean {
+    const { building } = this.world
+    const lowest = this.bottom
+    return this.extendAll(building.shafts.filter((shaft) => !shaft.isDemolished && shaft.kind === 'standard' && building.toFloor(shaft.bottom) === lowest), bottom, undefined)
+  }
+
+  /** The ground must carry the floors to come. True while it builds or saves for a foundation. */
+  private strengthen(): boolean {
+    const { isStrict, foundations } = this.aim
+    return !(isStrict && this.count('foundation') >= foundations) && this.settle('foundation', true)
   }
 
   /** Once a day, or every hour while saving for an express, relieves every elevator with a long wait, the worst first. */
@@ -389,12 +465,20 @@ export class Bot {
     return world.star >= 2 && (lacksTechnicalRoom(world) || (this.isManager && areOverworked(world, 'technical')))
   }
 
+  private get needsParking(): boolean {
+    const { world, aim } = this
+    const count = this.count('parking')
+    if (world.star < 2 || (aim.parkings !== undefined && count >= aim.parkings)) return false
+    const executives = tenantsOf(world, 'executive')
+    const drivers = aim.parkings ? (executives + tenantsOf(world, 'family')) * 0.9 : executives * (this.vocation === 'business' ? 0.9 : 0.2)
+    return count * PARKING_PLACES < drivers
+  }
+
   /** The best room first, then the ones to fall back on when the tower is full. */
   private nextRooms(): RoomType[] {
     const { world } = this
     if (this.isLimited) return [this.onlyRoom!]
-    const drivers = tenantsOf(world, 'executive') * (this.vocation === 'business' ? 0.9 : 0.2)
-    if (world.star >= 2 && this.count('parking') * PARKING_PLACES < drivers && this.hasPlaceFor('parking')) return ['parking']
+    if (this.needsParking && this.hasPlaceFor('parking')) return ['parking']
     const hasEnoughPeople = world.star === 5 || (world.star === 4 && world.population > STAR_RULES[5].population * 1.05)
     const isLargeEnough = hasEnoughPeople && this.publicsToGather().length === 0
     const ofPolicies = isLargeEnough ? [] : world.policies.map((policy) => POLICIES[policy].unlocks)
@@ -485,7 +569,7 @@ export class Bot {
     for (const floor of this.servedFloors(type, near)) {
       for (const x of this.columnsFor(type)) {
         const command: BuildCommand = { type: 'buildRoom', room: type, x, floor }
-        if (this.isReserved(type, x, floor) || this.world.building.check(command)) continue
+        if (this.isReserved(type, x, floor) || this.world.building.check(command) || (this.spots && floor < 0 && !this.isFlush(type, x, floor))) continue
         if (isQuiet && this.disturbs(type, x, floor)) continue
         return this.tryToBuild(command) !== 'refused'
       }
@@ -540,12 +624,29 @@ export class Bot {
     const { width } = ROOMS[type]
     const overlaps = (from: number, size: number) => x < from + size && from < x + width
     const levels = range(floor, floor + heightOf(type) - 1)
+    if (this.spots && floor < 0) return this.isKeptBelow(x, width, floor)
     const isProject = roomSpec(type).use === 'project'
     const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
     const isBlockFloor = this.style === 'stacker' && (levels.includes(ZONE_FLOORS - 1) || levels.includes(ZONE_FLOORS))
     return this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
       this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || overlaps(this.layout.service, SHAFTS.service.width) ||
       (isHallFloor && overlaps(hallX, ROOMS.hall.width)) || ((isBlockFloor || levels.includes(0)) && overlaps(this.layout.secondHall, ROOMS.hall.width))
+  }
+
+  /** The express elevators stop at the ground floor: only the others, the foundations and the coolings to come need places below. */
+  private isKeptBelow(x: number, width: number, floor: number): boolean {
+    const { locals, service } = this.layout
+    const { foundation, cooling } = this.spots!
+    const overlaps = (from: number, size: number) => x < from + size && from < x + width
+    const isKept = (spots: Spot[], size: number) => spots.some((spot) => (floor === spot.floor || floor === spot.floor + 1) && overlaps(spot.x, size))
+    return [...locals, service].some((column) => overlaps(column, SHAFTS.standard.width)) ||
+      isKept(foundation, ROOMS.foundation.width) || isKept(cooling.slice(0, this.aim.coolings), ROOMS.cooling.width)
+  }
+
+  /** Against something that stands or will stand: a hole too narrow for a car would be lost. */
+  private isFlush(type: RoomType, x: number, floor: number): boolean {
+    const isTaken = (from: number) => this.isReserved(type, from, floor) || !this.isFreeBelow(type, from, floor)
+    return isTaken(x - 1) || isTaken(x + 1)
   }
 
   /** Would this room annoy a quiet neighbour, or be annoyed by a noisy one? */
@@ -574,12 +675,11 @@ export class Bot {
 
   private usualFloors(type: RoomType): number[] {
     const { floors, use, noise } = roomSpec(type)
-    const { streetNoiseUpTo } = this.world.config.place
-    const quietFrom = Math.max(1, streetNoiseUpTo + 1)
-    /** The business tower keeps its basements for the cars. */
-    const below = this.vocation === 'business' && this.world.star >= 3 && use === 'client' ? [] : range(this.bottom, -1).reverse()
+    const quietFrom = Math.max(1, streetNoiseUpTo(this.world.config) + 1)
+    /** The business tower keeps its basements for the cars, and everybody a basement that the foundations and the coolings need. */
+    const below = this.spots || (this.vocation === 'business' && this.world.star >= 3 && use === 'client') ? [] : range(this.bottom, -1).reverse()
     const low = floors === 'above' ? [] : [0]
-    if (floors === 'basement') return range(this.bottom, -1)
+    if (floors === 'basement') return this.spots ? range(this.bottom, -1).reverse() : range(this.bottom, -1)
     if (type === 'hostel') return range(1, this.top)
     const isHome = HOMES.includes(type) || type === 'familyRoom'
     if ((use === 'hotel' && !isHome) || type === 'skyBar') return [...range(10, this.top), ...range(quietFrom, 9).reverse()]
@@ -603,27 +703,38 @@ export class Bot {
     }
     const zone = Math.floor(top / ZONE_FLOORS)
     const zoneTop = Math.min(floors - 1, (zone + 1) * ZONE_FLOORS - 1)
+    const highest = highestFloor(this.world)
     const locals = building.shafts.filter((shaft) => !shaft.isDemolished && shaft.kind === 'standard' && building.toFloor(shaft.top) === top)
     if (top < zoneTop) {
-      return this.extendAll(locals, undefined, Math.min(zoneTop, top + 4))
+      if (top < highest) return this.extendAll(locals, undefined, Math.min(zoneTop, highest, top + 4))
+      return (!this.widens() && this.strengthen()) || this.fillUp()
     }
-    if (bottom > -basements) {
+    if (!this.spots && bottom > -basements) {
       const first = building.shafts.filter((shaft) => shaft.kind === 'standard' && building.toFloor(shaft.bottom) === bottom)
       return this.extendAll(first, bottom - 1, undefined)
     }
     const hallFloor = zoneTop + 1
-    if (hallFloor >= floors) {
-      this.reach = this.layout.farReach
-      return false
-    }
+    if (hallFloor >= floors) return this.fillUp()
     if (star < SHAFTS.express.star) return this.style === 'stacker' && hallFloor === ZONE_FLOORS && this.openZoneOnFoot()
     return this.openZone(hallFloor)
+  }
+
+  /** Past the foundations that it expected, a tower first gets wider. */
+  private widens(): boolean {
+    return this.count('foundation') >= this.aim.foundations && this.reach < this.layout.farReach
+  }
+
+  /** The tower cannot grow any more: people walk farther. */
+  private fillUp(): false {
+    this.reach = this.layout.farReach
+    return false
   }
 
   /** The stairs of a block, then an elevator that starts from its upper floor: neither a hall nor an express. */
   private openZoneOnFoot(): boolean {
     const { building, star } = this.world
     const { cost, costPerFloor, costPerCar } = SHAFTS.standard
+    if (highestFloor(this.world) < ZONE_FLOORS + ZONE_START) return this.strengthen()
     if (this.spendable < worksPrice(cost + costPerFloor * 7 + costPerCar * 3 + 120_000, star)) return true
     const floors = [ZONE_FLOORS - 1, ZONE_FLOORS]
     const room = (type: RoomType, floor: number): BuildCommand => ({ type: 'buildRoom', room: type, x: this.layout.secondHall, floor })
@@ -632,7 +743,7 @@ export class Bot {
       floors.every((floor) => !building.check(room(candidate, floor)) && !this.simulation.quote(room(candidate, floor)).link))
     if (!type) return false
     for (const floor of floors) this.simulation.apply(room(type, floor))
-    return !this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: ZONE_FLOORS, top: ZONE_FLOORS + 6, cars: 3 })
+    return !this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: ZONE_FLOORS, top: Math.min(highestFloor(this.world), ZONE_FLOORS + 6), cars: 3 })
   }
 
   private extendAll(shafts: Shaft[], bottom: number | undefined, top: number | undefined): boolean {
@@ -646,6 +757,7 @@ export class Bot {
   private openZone(hallFloor: number): boolean {
     const { building, config } = this.world
     const { costPerFloor, cost, costPerCar } = SHAFTS.express
+    if (highestFloor(this.world) < Math.min(config.place.floors - 1, hallFloor + ZONE_START)) return (!this.widens() && this.strengthen()) || this.fillUp()
     const works = ROOMS.hall.cost + cost + costPerFloor * hallFloor + costPerCar * 2 + 120_000
     const budget = worksPrice(works, this.world.star)
     if (this.spendable < budget) return true
@@ -654,7 +766,7 @@ export class Bot {
       this.simulation.apply({ type: 'buildShaft', kind: 'express', x: this.layout.express[0], bottom: 0, top: hallFloor, cars: 2 })
     } else this.extendAll(express, undefined, hallFloor)
     this.simulation.apply({ type: 'buildRoom', room: 'hall', x: config.place.hallX, floor: hallFloor })
-    const top = Math.min(config.place.floors - 1, hallFloor + 6)
+    const top = Math.min(highestFloor(this.world), hallFloor + 6)
     return !this.simulation.apply({ type: 'buildShaft', kind: 'standard', x: this.layout.locals[0], bottom: hallFloor, top, cars: 3 })
   }
 }

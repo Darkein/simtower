@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { ROOMS, SHAFTS } from '../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
+import { PLACES } from '../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { groundHalls } from '../src/sim/hall.ts'
@@ -9,6 +10,7 @@ import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import type { Shaft } from '../src/sim/shaft.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
+import { planBasement } from '../tools/bots/basement.ts'
 import { playGame, type Period } from '../tools/bots/game.ts'
 import { Bot, type Style } from '../tools/bots/planner.ts'
 import { LIFT, newTower, room } from './towers.ts'
@@ -64,6 +66,30 @@ test('a stacker starts without any elevator, then has them skip the floors that 
   expect(starDays[1]).toBeGreaterThan(25)
   expect(world.stats.strandedTrips).toBeLessThan(20)
   expect(countOf('strike', periods)).toBe(0)
+})
+
+test('in the desert, a careful player digs for the cold and the foundations, and builds the rest above', () => {
+  const { simulation, starDays } = playGame({ seed: 1, place: 'desert', vocation: 'business', style: 'careful', isDemanding: true, lastDay: 114 })
+  const { building, coolingFirst, config } = simulation.world
+  simulation.refresh()
+  expect(config.isDemanding).toBe(true)
+  expect(starDays).toHaveLength(3)
+  expect(building.activeRooms('foundation').length).toBeGreaterThan(0)
+  expect(building.activeRooms('cooling').length).toBeGreaterThan(1)
+  expect(building.activeRooms('cooling').every(({ isReachable }) => isReachable)).toBe(true)
+  expect(coolingFirst).toBe('clients')
+  const below = building.rooms.filter(({ level, isDemolished }) => level < building.groundLevel && !isDemolished).map(({ type }) => type)
+  expect(new Set(below)).toEqual(new Set(['cooling', 'foundation', 'parking']))
+})
+
+test.each([[3, 11], [5, 9]])('the basement of the desert holds %i foundations and %i coolings, apart from each other and from the elevators', (foundations, coolings) => {
+  const shafts = [36, 38, 50, 52].map((x) => ({ x, width: SHAFTS.standard.width }))
+  const plan = planBasement(PLACES.desert, [...shafts, { x: 34, width: SHAFTS.service.width }], foundations)
+  expect(plan.foundation).toHaveLength(foundations)
+  expect(plan.cooling).toHaveLength(coolings)
+  const cells = (['foundation', 'cooling'] as const).flatMap((type) => plan[type].flatMap(({ x, floor }) => Array.from({ length: ROOMS[type].width }, (_, index) => `${floor} ${x + index}`)))
+  expect(new Set(cells).size).toBe(cells.length)
+  for (const { x } of shafts) for (const floor of [-2, -4]) for (const cell of [x, x + 1]) expect(cells).not.toContain(`${floor} ${cell}`)
 })
 
 test('low pay for everybody brings a strike, even with break rooms', () => {

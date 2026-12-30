@@ -13,7 +13,7 @@ const RULES = {
     stormInterval: { min: 8, max: 16 },
     stormVisitorsPercent: 50,
     /** In a room without any coolness. */
-    heatMood: 8,
+    heatMood: 12,
   },
   demanding: {
     loanTarget: 25_000,
@@ -24,7 +24,7 @@ const RULES = {
     lowSeasonPercent: 25,
     stormInterval: { min: 5, max: 10 },
     stormVisitorsPercent: 35,
-    heatMood: 14,
+    heatMood: 18,
   },
 }
 export const RELAXED_RULES = RULES.relaxed

@@ -15,6 +15,7 @@ export interface GameOptions {
   vocation: Vocation
   style: Style
   onlyRoom?: RoomType
+  isDemanding?: boolean
   lastDay: number
   /** From this day, the player becomes a careful one. */
   reformedOn?: number
@@ -43,8 +44,8 @@ export interface GameLog {
 }
 
 /** Plays a whole game without Odette, and notes what goes wrong. */
-export function playGame({ seed, place, vocation, style, onlyRoom, lastDay, reformedOn, onHour }: GameOptions): GameLog {
-  const simulation = Simulation.create({ ...defaultConfig(seed, place), hasTutorial: false })
+export function playGame({ seed, place, vocation, style, onlyRoom, isDemanding, lastDay, reformedOn, onHour }: GameOptions): GameLog {
+  const simulation = Simulation.create({ ...defaultConfig(seed, place), isDemanding, hasTutorial: false })
   const { world } = simulation
   let bot = new Bot(simulation, vocation, style, onlyRoom)
   const starDays: number[] = []
