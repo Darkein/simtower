@@ -68,7 +68,7 @@ async function visit(browser: Browser, address: string, screen: keyof typeof SCR
     await part(name)[isPhone ? 'tap' : 'click']()
     await page.waitForTimeout(250)
   }
-  const textOf = async (name: string) => (await part(name).innerText()).replaceAll('\u00a0', ' ').replaceAll('\u200b', '')
+  const textOf = async (name: string) => (await part(name).innerText()).replaceAll('\u00a0', ' ').replace(/[\u200b\u2060]/g, '')
   const picture = (name: string) => CAPTURES && page.screenshot({ path: `${CAPTURES}/${screen}-${name}.png` })
   const status = () => page.evaluate(() => {
     const { cooling, ground, tick } = window.testApi.game.status.value!
