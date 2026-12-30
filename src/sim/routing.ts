@@ -15,9 +15,17 @@ interface Route {
   rideTicks: number
 }
 
+interface Transfer {
+  level: number
+  /** No hall there: the trip may only go on by stairs. */
+  mustUseStairs: boolean
+}
+
 /** The links that some people may take, and the routes already found between two levels. */
 interface Network {
   linksAt: number[][]
+  /** Where one may change from each link to another one, from the lowest level up. */
+  transfersOf: Map<number, Transfer[]>
   cache: (Route[] | undefined)[]
 }
 
@@ -77,7 +85,22 @@ export class Router {
       if (!isDemolished) addFlight(stairsLink(index), bottom)
     })
     for (const { room, bottom } of innerStairs) addFlight(innerLink(room), bottom)
-    return { linksAt, cache: new Array(levels * levels) }
+    return { linksAt, transfersOf: this.transfersIn(linksAt), cache: new Array(levels * levels) }
+  }
+
+  private transfersIn(linksAt: number[][]): Map<number, Transfer[]> {
+    const transfersOf = new Map<number, Transfer[]>()
+    linksAt.forEach((links, level) => {
+      const hasStairs = links.some((link) => link < 0)
+      for (const link of links) {
+        const canChangeLift = link < 0 || this.hallLevels[level]
+        if (!canChangeLift && !hasStairs) continue
+        const transfers = transfersOf.get(link) ?? []
+        transfers.push({ level, mustUseStairs: !canChangeLift })
+        transfersOf.set(link, transfers)
+      }
+    })
+    return transfersOf
   }
 
   /** Nothing when a change of the block has taken its stairs away. */
@@ -185,12 +208,12 @@ export class Router {
     return [...routes.sort((a, b) => a.rideTicks - b.rideTicks).slice(0, MAX_CANDIDATES), ...this.climbs(network.linksAt, from, to)]
   }
 
-  private search({ linksAt }: Network, from: number, to: number, maxLegs: number): Route[] {
+  private search(network: Network, from: number, to: number, maxLegs: number): Route[] {
     const routes: Route[] = []
     for (let legs = 1; legs <= maxLegs; legs++) {
       const hasShorterRoute = routes.length > 0
       if (legs === MAX_LEGS && hasShorterRoute) break
-      this.extend(linksAt, routes, from, to, [], [], legs, false)
+      this.extend(network, routes, from, to, [], [], legs, false)
     }
     return routes
   }
@@ -233,7 +256,7 @@ export class Router {
   }
 
   private extend(
-    linksAt: number[][],
+    network: Network,
     routes: Route[],
     from: number,
     to: number,
@@ -243,18 +266,15 @@ export class Router {
     mustUseStairs: boolean,
   ): void {
     const level = exits.at(-1) ?? from
-    for (const link of linksAt[level]) {
+    for (const link of network.linksAt[level]) {
       if (links.includes(link) || (mustUseStairs && link >= 0)) continue
       if (legsLeft === 1) {
         if (this.serves(link, to)) routes.push(this.makeRoute(from, [...links, link], [...exits, to]))
         continue
       }
-      for (let transfer = 0; transfer < this.building.levels; transfer++) {
-        if (transfer === level || transfer === to || !this.serves(link, transfer)) continue
-        const canChangeLift = link < 0 || this.hallLevels[transfer]
-        const hasStairs = linksAt[transfer].some((other) => other < 0)
-        if (!canChangeLift && !hasStairs) continue
-        this.extend(linksAt, routes, from, to, [...links, link], [...exits, transfer], legsLeft - 1, !canChangeLift)
+      for (const transfer of network.transfersOf.get(link) ?? []) {
+        if (transfer.level === level || transfer.level === to) continue
+        this.extend(network, routes, from, to, [...links, link], [...exits, transfer.level], legsLeft - 1, transfer.mustUseStairs)
       }
     }
   }
