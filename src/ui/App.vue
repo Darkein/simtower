@@ -15,6 +15,7 @@ import ElsewhereVeil from './ElsewhereVeil.vue'
 import CelebrationLayer from './guide/CelebrationLayer.vue'
 import { moment } from './guide/celebrations.ts'
 import FeatMoment from './guide/FeatMoment.vue'
+import GroundLine from './GroundLine.vue'
 import GoldRain from './guide/GoldRain.vue'
 import GuideReports from './guide/GuideReports.vue'
 import GuideSpotlight from './guide/GuideSpotlight.vue'
@@ -71,7 +72,7 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
       <NoticeList class="title-notices" :notices="game.ui.toasts" />
     </div>
   </template>
-  <template v-else-if="game.status.value"><ShaftHandles /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
+  <template v-else-if="game.status.value"><ShaftHandles /><GroundLine /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
     <GuideReports />
     <GuideSpotlight />
     <GoldRain v-if="game.ui.dialog === 'finished'" />
@@ -88,7 +89,7 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
 .symbols { position: absolute; }
 #ui { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 #ui > * { pointer-events: auto; }
-#ui > :is(.desktop, .phone-layout, .shaft-handles) { pointer-events: none; }
+#ui > :is(.desktop, .phone-layout, .shaft-handles, .ground-line) { pointer-events: none; }
 .title-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .title-layer { position: relative; flex: 1; min-height: 0; container-type: size; }
 /* A band above the page, which makes room for it: it never covers a button. */

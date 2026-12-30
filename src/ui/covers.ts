@@ -123,9 +123,10 @@ export function createCovers(view: ViewApi) {
     const isUpright = area.y >= free.top - 1 && (area.y + area.height <= free.bottom + 1 || area.height > free.bottom - free.top)
     /** A shaft has its label beside it. A room has it under its arrows or above them, or beside when the screen is too low. */
     const isShaft = command.type === 'buildShaft'
-    const canHoldLabel = area.height + 2 * ARROWS_PX + LABEL_PX <= bottom - top
+    const labelHeight = Math.max(LABEL_PX, document.querySelector<HTMLElement>('.handles .note')?.offsetHeight ?? 0)
+    const canHoldLabel = area.height + 2 * ARROWS_PX + labelHeight <= bottom - top
     const canHoldSideLabel = area.width + SIDE_LABEL_PX <= free.right - free.left
-    const hasRoom = Math.max(area.y - top, bottom - area.y - area.height) >= ARROWS_PX + LABEL_PX - 1
+    const hasRoom = Math.max(area.y - top, bottom - area.y - area.height) >= ARROWS_PX + labelHeight - 1
     const hasSideRoom = Math.max(area.x - free.left, free.right - area.x - area.width) >= SIDE_LABEL_PX
     if (isAcross && isUpright && (isShaft || (canHoldLabel ? hasRoom : hasSideRoom || !canHoldSideLabel))) return
     const cell = view.screenOf(1, 1)
@@ -133,7 +134,7 @@ export function createCovers(view: ViewApi) {
     const level = (y: number) => (y - origin.y) / (cell.y - origin.y)
     /** A label beside the ghost goes at its right. */
     const labelCells = isShaft ? 2.5 : !canHoldLabel && canHoldSideLabel ? SIDE_LABEL_PX / 2 / (cell.x - origin.x) : 0
-    const labelRoom = !isShaft && canHoldLabel ? LABEL_PX : 0
+    const labelRoom = !isShaft && canHoldLabel ? labelHeight : 0
     lookAt(() => view.centerOn(command.x + area.width / (cell.x - origin.x) / 2 + labelCells, level(area.y + (Math.min(area.height, free.bottom - free.top) + labelRoom) / 2)))
   }
 

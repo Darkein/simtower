@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { HALL_LEVEL_STEP, IMPATIENT_AFTER_TICKS, SHAFTS } from '../data/catalog.ts'
-import { ERROR_TEXTS, HALL_FLOOR_RULE, PRIORITY_NAMES, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes, shaftLimitRule } from '../data/texts.ts'
+import { ERROR_TEXTS, HALL_FLOOR_RULE, PRIORITY_NAMES, SHAFT_NAMES, SLOT_HOURS, SLOT_NAMES, adviceText, floorName, formatMinutes, refusalText, shaftLimitRule } from '../data/texts.ts'
 import type { Priorities, Priority } from '../sim/commands.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
 import type { ShaftEnd } from '../render/viewApi.ts'
@@ -96,7 +96,7 @@ export function useEndMoves(detail: () => ShaftDetail) {
     const isStretched = ends.top - ends.bottom > top - bottom
     const { cost, error, cutOffRooms } = await game.quote({ type: 'resizeShaft', shaft, ...ends })
     const isUnderHalls = shaftKind === 'express' && floor < 0
-    const reason = error === 'invalid-shaft' && isStretched ? shaftLimitRule(shaftKind) : error && ERROR_TEXTS[error]
+    const reason = error === 'invalid-shaft' && isStretched ? shaftLimitRule(shaftKind) : error && refusalText(error, status.value.ground)
     // The money changes all the time: it is compared later.
     const refusal = isUnderHalls ? HALL_FLOOR_RULE : error === 'not-enough-money' ? undefined : reason
     return { id: `${end}-${direction}`, end, direction, ...ends, cost, cutOffRooms, refusal }

@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, SHAFTS } from '../data/catalog.ts'
-import { ERROR_TEXTS, HALL_FLOOR_RULE, SHAFT_SHORTEST_RULE, shaftLimitRule } from '../data/texts.ts'
+import { ERROR_TEXTS, HALL_FLOOR_RULE, SHAFT_SHORTEST_RULE, groundLimitText, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
@@ -8,6 +8,7 @@ import type { Ghost } from '../render/towerView.ts'
 import type { HoveredShaft, PulledShaft, ScreenRect, ShaftEnd } from '../render/viewApi.ts'
 import type { BuildingView, ShaftView } from '../worker/protocol.ts'
 import { isAreaFree } from './building.ts'
+import { highestFloorIn } from './ground.ts'
 
 /** Side of the square that grabs an end, in CSS pixels. A shaft wider than that is grabbed on its whole width. */
 export const END_SIZE = { mouse: 14, touch: 44 }
@@ -102,8 +103,8 @@ export class ShaftResizer {
 
   private async quote(pulled: PulledShaft, shaft: ShaftView, view: BuildingView): Promise<void> {
     const number = ++this.quoteNumber
-    const { cost, error, cutOffRooms } = await this.game.quote({ type: 'resizeShaft', shaft: pulled.shaft, bottom: pulled.bottom, top: pulled.top })
-    if (number === this.quoteNumber) this.show({ ...pulled, limit: this.pulled.value?.limit, cost, error, cutOffRooms }, shaft, view)
+    const { cost, error, cutOffRooms, basementCellsLeft } = await this.game.quote({ type: 'resizeShaft', shaft: pulled.shaft, bottom: pulled.bottom, top: pulled.top })
+    if (number === this.quoteNumber) this.show({ ...pulled, limit: this.pulled.value?.limit, cost, error, cutOffRooms, basementCellsLeft }, shaft, view)
   }
 
   private show(pulled: PulledShaft, shaft: ShaftView, { size }: BuildingView): void {
@@ -183,6 +184,8 @@ function limitAt(shaft: ShaftView, end: ShaftEnd, floor: number, view: BuildingV
   const level = floor + basements
   const span = end === 'top' ? level - shaft.bottom : shaft.top - level
   if (floor >= floors || floor < -basements) return ERROR_TEXTS['out-of-bounds']
+  const highest = highestFloorIn(view)
+  if (floor > highest) return groundLimitText(highest)
   if (shaft.kind === 'express' && floor < 0) return HALL_FLOOR_RULE
   if (span < 1) return SHAFT_SHORTEST_RULE
   if (span > maxSpan) return shaftLimitRule(shaft.kind)

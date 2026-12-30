@@ -278,6 +278,9 @@ export interface CoolingView {
 /** What the ground carries, only where the height depends on foundations. */
 export interface GroundView {
   highestFloor: number
+  /** With one foundation less, and whether something stands higher. */
+  highestFloorWithoutOne: number
+  needsEveryFoundation: boolean
   /** Free cells under the ground. */
   basementCellsLeft: number
 }

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { RoomDetail } from '../../worker/protocol.ts'
 import ContractorOffer from '../content/ContractorOffer.vue'
+import CoolingChoice from '../content/CoolingChoice.vue'
 import CrewBlock from '../content/CrewBlock.vue'
 import PriceChoice from '../content/PriceChoice.vue'
 import RoomKeys from '../content/RoomKeys.vue'
@@ -31,6 +32,7 @@ const conflict = computed(() => incident.value?.conflict)
     <button v-if="conflict" class="button outlined" data-test="conflict-staff" @click="openTrade(conflict.trade)"><AppIcon name="staff" />Voir le personnel</button>
     <ContractorOffer v-else-if="urgentCall" :contractor="urgentCall.view" :target="urgentCall.target" :is-pressing="incident?.isPressing" is-short />
     <PriceChoice v-else-if="spec.income > 0" :detail="detail" is-short />
+    <CoolingChoice v-else-if="detail.type === 'cooling'" />
     <CrewBlock v-else-if="detail.crew?.limits" :detail="detail" is-short />
   </div>
 </template>

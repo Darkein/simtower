@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { formatMoney } from '../../data/texts.ts'
 import type { RoomDetail } from '../../worker/protocol.ts'
+import CoolingChoice from '../content/CoolingChoice.vue'
 import CrewBlock from '../content/CrewBlock.vue'
 import DemolishRow from '../content/DemolishRow.vue'
 import HallFacts from '../content/HallFacts.vue'
@@ -25,7 +26,7 @@ import SheetHead from './SheetHead.vue'
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { game } = useUi()
 const { spec, name, place, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
-const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
+const { isConfirming, warning, refusal, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 const isUnfolded = ref(false)
 watch(() => detail.id, () => (isUnfolded.value = false))
 /** The warning is at the end of the unfolded sheet. */
@@ -44,6 +45,7 @@ function showNoise(): void {
       <template v-if="isUnfolded">
         <p class="second"><FineText :text="about" /></p>
         <RoomProblems :detail="detail" />
+        <CoolingChoice v-if="detail.type === 'cooling'" is-titled />
         <HallFacts :detail="detail" />
         <CrewBlock :detail="detail" />
         <MoodBlock :detail="detail" />
@@ -52,7 +54,7 @@ function showNoise(): void {
         <RoomFacts :detail="detail" />
         <PriceChoice v-if="spec.income > 0" :detail="detail" />
         <RoomReviews :room="detail.id" />
-        <DemolishRow v-if="refund !== undefined && !isConfirming" :refund="refund" :is-confirming="false" @demolish="demolish" />
+        <DemolishRow v-if="refund !== undefined && !isConfirming" :refund="refund" :is-confirming="false" :refusal="refusal" @demolish="demolish" />
       </template>
       <RoomGlance v-else :detail="detail" />
       <p v-if="warning" class="loss warning" role="alert" data-test="cut-off">{{ warning }}</p>

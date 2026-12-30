@@ -120,6 +120,8 @@ export interface PulledShaft {
   error?: CommandError
   /** Rooms that nobody could reach any more. */
   cutOffRooms: number
+  /** Free cells that would be left under the ground, where they are counted. */
+  basementCellsLeft?: number
   /** Released, but some rooms would be cut off: the player has to say so. */
   isConfirming?: boolean
 }

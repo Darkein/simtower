@@ -23,7 +23,7 @@ defineProps<{ floor?: string; icon?: IconName }>()
 .digits { --t: var(--n-l); margin-bottom: 8px; }
 .digits.long { --t: var(--n-m); margin-bottom: 9px; }
 /* « 12-13 », the floors of a tall room. */
-.wide { width: 58px; }
+.wide { width: 60px; }
 .wide .digits { --t: var(--n-s); margin-bottom: 11px; }
 .icon { width: 25px; height: 25px; margin-bottom: 6px; }
 </style>
