@@ -47,14 +47,15 @@ const OFFERS_BESIDE_ODETTE_FROM_PX = 1200
 const hasRoomForOdette = computed(() => !isBoardOpen.value && !detail.value && game.ui.panel !== 'goals' && (layout.width >= OFFERS_BESIDE_ODETTE_FROM_PX || !(canChoosePolicy.value || canTakeLoan.value)))
 
 const EDGE = 12
-const PLAN = { width: 50, miniatureWidth: 16 }
+/** `wideShare`: of the screen, what the offers that hang from the bar leave to a wide plan. */
+const PLAN = { width: 50, miniatureWidth: 16, wideShare: 0.21 }
 /** « Construire » never leaves the corner: what opens at the right ends above it. */
 const BUILD = { width: 182, height: 52 }
 /** The plan of a wide ground hangs under the bar, over the sky, instead of standing at the right. */
 const isWide = computed(() => game.building.value !== undefined && isWideGround(game.building.value.size))
 const planArea = computed(() => (settings.isPlanOpen && !isWide.value ? PLAN.width + EDGE : EDGE))
 /** The miniature fills the height, but for the four buttons and the margins. */
-const planSize = computed(() => (isWide.value ? widePlanSize(game.building.value!.size, layout.width / 2, false) : { width: PLAN.miniatureWidth, height: layout.height - TOP_BAR - 4 * layout.buttonHeight - 20 }))
+const planSize = computed(() => (isWide.value ? widePlanSize(game.building.value!.size, layout.width * PLAN.wideShare, false) : { width: PLAN.miniatureWidth, height: layout.height - TOP_BAR - 4 * layout.buttonHeight - 20 }))
 const planBand = computed(() => (settings.isPlanOpen && isWide.value ? Math.max(planSize.value.height + 16, 2 * layout.buttonHeight) : 0))
 
 /** The reviews take a second column only when the first one would be cut. */

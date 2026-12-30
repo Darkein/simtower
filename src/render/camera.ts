@@ -3,6 +3,7 @@ import type { SavedView } from '../storage/saves.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Insets, ScreenRect } from './viewApi.ts'
+import { isWideGround } from './wideGround.ts'
 
 /** Device pixels per art pixel where the drawing is crisp. */
 const CRISP_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24]
@@ -22,6 +23,8 @@ const ROOF_PX = 40
 const SKY_LEVELS = 6
 const REVEAL_MARGIN_PX = 60
 const GROUND_FROM_BOTTOM_SHARE = 0.24
+/** On a phone, a wide town is only a strip: seen whole, it stands higher than the messages. */
+const STRIP_FROM_BOTTOM_SHARE = 0.42
 const SETTLE_AFTER_MS = 170
 const GLIDE_MS = 90
 const ARRIVED = 0.001
@@ -107,8 +110,13 @@ export class Camera implements View {
 
   /** Screen pixels between the ground and the bottom of the screen in the first view of a game. */
   get groundFromBottom(): number {
+    return this.fromBottom(GROUND_FROM_BOTTOM_SHARE)
+  }
+
+  /** Screen pixels between the bottom of the screen and a height in the free area, as a share of it. */
+  private fromBottom(share: number): number {
     const { y, height } = this.freeArea
-    return this.screen.height - y - height * (1 - GROUND_FROM_BOTTOM_SHARE)
+    return this.screen.height - y - height * (1 - share)
   }
 
   private get largestZoom(): number {
@@ -271,7 +279,8 @@ export class Camera implements View {
     const view = this.viewAround(((left + right) / 2) * CELL_PX, middleY, zoom)
     // A low tower stands at the bottom, under its sky, rather than in the middle of the earth.
     const free = this.freeArea
-    const withGroundLow = this.size.floors * LEVEL_PX - (this.screen.height - this.groundFromBottom) / zoom
+    const isStrip = isWideGround(this.size) && free.height > free.width
+    const withGroundLow = this.size.floors * LEVEL_PX - (this.screen.height - this.fromBottom(isStrip ? STRIP_FROM_BOTTOM_SHARE : GROUND_FROM_BOTTOM_SHARE)) / zoom
     const withFootSeen = foot - (free.y + free.height * FIT_SHARE) / zoom
     view.y = Math.min(view.y, Math.max(withGroundLow, withFootSeen))
     this.glideTo(view, true)
