@@ -21,7 +21,9 @@ export const PersonState = {
   Repairing: 7,
 } as const
 
-export const Parking = { None: 0, Parked: 1, UsedToday: 2 } as const
+/** In vain: somebody who looked for a place, where people come by car. Elsewhere, they do without. */
+export const Parking = { None: 0, Parked: 1, UsedToday: 2, InVain: 3 } as const
+export const hasParked = ({ parking }: Pick<People, 'parking'>, person: number): boolean => parking[person] === Parking.Parked || parking[person] === Parking.UsedToday
 
 /** The staff comes last, in the order of JOBS. */
 export const Role = {

@@ -3,10 +3,10 @@ import { PUBLICS, roomSpec, type Public, type RoomType } from '../src/data/catal
 import { COOLING_CELLS, PLACES, SUN_HOURS, type CoolingGroup } from '../src/data/places.ts'
 import { GOALS } from '../src/data/requests.ts'
 import type { BuildCommand, Command } from '../src/sim/commands.ts'
-import { coolingOf, isKeptAway } from '../src/sim/cooling.ts'
+import { coolingOf, isKeptAway, startSunnyDay } from '../src/sim/cooling.ts'
 import { createGoal, isGoalDone } from '../src/sim/goals.ts'
 import { maybeReview, moodFactors } from '../src/sim/moods.ts'
-import { Role } from '../src/sim/people.ts'
+import { Parking, Role } from '../src/sim/people.ts'
 import { openDemand, openTrouble } from '../src/sim/requests.ts'
 import type { Simulation } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../src/sim/time.ts'
@@ -36,7 +36,13 @@ function sharesOf(simulation: Simulation): number[] {
   const { clients, offices, hotel, homes } = coolingOf(simulation.world).coolness
   return [clients, offices, hotel, homes]
 }
-const serveFirst = (simulation: Simulation, group: CoolingGroup | undefined) => simulation.apply({ type: 'setCoolingFirst', group })
+const choose = (simulation: Simulation, group: CoolingGroup | undefined) => simulation.apply({ type: 'setCoolingFirst', group })
+/** Chosen, then in force: the clock stays where it is. */
+function serveFirst(simulation: Simulation, group: CoolingGroup | undefined) {
+  const error = choose(simulation, group)
+  startSunnyDay(simulation.world)
+  return error
+}
 const breakDown = (world: World, id: number) => {
   world.breakdowns = [{ room: id, kind: 'tap', since: world.tick }]
 }
@@ -272,20 +278,180 @@ describe('the clients of the afternoon', () => {
     expect(cinema.bookedToday).toBe(capacity)
   })
 
-  it('come back as soon as their group is served first', () => {
-    const simulation = newDesert([LIFT, COOLING, ...ROOMS, ...row('office', 9, 10, 4)])
-    serveFirst(simulation, 'offices')
-    expect(sharesOf(simulation)[0]).toBe(0)
-    serveFirst(simulation, 'clients')
-    expect(coolingOf(simulation.world).coolness.clients).toBe(100)
+  it('only come back the day after their group was chosen', () => {
+    const simulation = newDesert([LIFT, COOLING, ...SHOPS.slice(1), ...[1, 2, 3, 4].flatMap((floor) => row('office', floor, 10, 4))])
+    const { world } = simulation
+    const lostOn = (day: number) => {
+      runTo(simulation, day, at(23))
+      return world.building.activeRooms('shop').reduce((sum, { lostToHeatToday = 0 }) => sum + lostToHeatToday, 0)
+    }
+    choose(simulation, 'offices')
+    runTo(simulation, 1, at(12))
+    choose(simulation, 'clients')
+    expect([lostOn(1) > 5, lostOn(2)]).toEqual([true, 0])
+  })
+})
+
+describe('a new first group', () => {
+  const { rise, set } = SUN_HOURS
+  const setUp = () => {
+    const simulation = newDesert([LIFT, COOLING, ...ROOMS])
+    choose(simulation, 'hotel')
+    runTo(simulation, 1, at(12))
+    return simulation
+  }
+
+  it('waits for the next sunrise, today or tomorrow', () => {
+    const simulation = setUp()
+    choose(simulation, 'homes')
+    runTo(simulation, 2, rise - 1)
+    expect(sharesOf(simulation)).toEqual([30, 30, 100, 30])
+    run(simulation, 1)
+    expect(sharesOf(simulation)).toEqual([39, 39, 39, 100])
+    expect(simulation.world.coolingUntilSunrise).toBeUndefined()
+    // In the night, the sunrise is a few hours away.
+    runTo(simulation, 3, at(3))
+    choose(simulation, undefined)
+    runTo(simulation, 3, rise - 1)
+    expect(sharesOf(simulation)).toEqual([39, 39, 39, 100])
+    run(simulation, 1)
+    expect(sharesOf(simulation)).toEqual([47, 47, 47, 47])
+  })
+
+  it('can be taken back before it counts', () => {
+    const simulation = setUp()
+    const before = simulation.hash()
+    choose(simulation, 'offices')
+    expect(simulation.world.coolingUntilSunrise).toEqual({ first: 'hotel' })
+    choose(simulation, undefined)
+    choose(simulation, 'hotel')
+    expect(simulation.world.coolingUntilSunrise).toBeUndefined()
+    expect(simulation.hash()).toBe(before)
+  })
+
+  it('is told by the status and by the quotes, beside the one of today', () => {
+    const simulation = setUp()
+    const today = { first: 'hotel', coolness: { clients: 30, offices: 30, hotel: 100, homes: 30 } }
+    const tomorrow = { first: 'offices', coolness: { clients: 0, offices: 93, hotel: 0, homes: 0 } }
+    expect(statusOf(simulation).cooling).toMatchObject(today)
+    expect(statusOf(simulation).cooling?.next).toBeUndefined()
+    expect(simulation.quote(SECOND_COOLING)).not.toHaveProperty('fromSunrise')
+    choose(simulation, 'offices')
+    expect(statusOf(simulation).cooling).toMatchObject({ ...today, next: tomorrow })
+    expect(simulation.quote(room('hotelRoom', 52, 1))).toMatchObject({ coolness: 100, fromSunrise: { coolness: 0 } })
+    expect(simulation.quote(SECOND_COOLING)).toMatchObject({
+      coolnessChange: { before: today.coolness, after: { clients: 92, hotel: 100 } }, fromSunrise: { coolnessChange: { before: tomorrow.coolness, after: { clients: 88, offices: 100 } } },
+    })
+    choose(simulation, undefined)
+    expect(statusOf(simulation).cooling?.next).toEqual({ first: undefined, coolness: { clients: 47, offices: 47, hotel: 47, homes: 47 } })
+    // From nobody, the status of today says so too.
+    runTo(simulation, 2, at(12))
+    choose(simulation, 'hotel')
+    expect(statusOf(simulation).cooling).toMatchObject({ first: undefined, next: { first: 'hotel' } })
+  })
+
+  it('delays neither a cooling nor a room, built, broken down or repaired', () => {
+    const simulation = setUp()
+    choose(simulation, 'offices')
+    simulation.apply(SECOND_COOLING)
+    expect(sharesOf(simulation)).toEqual([92, 92, 100, 92])
+    simulation.apply(room('hotelRoom', 52, 1))
+    expect(sharesOf(simulation)).toEqual([91, 91, 100, 91])
+    breakDown(simulation.world, roomOf(simulation.world, 'cooling').id)
+    run(simulation, 10)
+    expect(sharesOf(simulation)).toEqual([28, 28, 100, 28])
+  })
+
+  it('never lets the same cold please tenants, guests and clients on one day', () => {
+    // The best clock of all: each group is chosen just before it judges.
+    const clock = (time: number): CoolingGroup => (time >= set || time < rise ? 'homes' : time < at(11) ? 'hotel' : 'clients')
+    const simulation = newDesert([LIFT, COOLING, ...ROOMS, ...[52, 58, 64, 70].map((x) => room('shop', x, 0))])
+    const { world } = simulation
+    const served = new Set<CoolingGroup>()
+    run(simulation, rise - timeOfDay(world.tick))
+    for (let day = 0; day < 3; day++) {
+      served.clear()
+      for (let minute = 0; minute < TICKS_PER_DAY; minute += 30) {
+        const { coolness } = coolingOf(world)
+        for (const group of ['clients', 'hotel', 'homes'] as const) if (coolness[group] === 100) served.add(group)
+        choose(simulation, clock(timeOfDay(world.tick)))
+        run(simulation, 30)
+      }
+      if (day > 0) expect([...served]).toEqual(['homes'])
+    }
+  })
+})
+
+describe('the cars', () => {
+  const { mood } = PLACES.desert.cars!
+  const HOMES_AND_OFFICES = [LIFT, ...row('office', 1, 10, 4), ...row('familyRoom', 2, 5, 6)]
+  const PARKINGS = [...Array.from({ length: 12 }, (_, index) => room('parking', index * 4, -1)), ...Array.from({ length: 12 }, (_, index) => room('parking', index * 4, -2))]
+  const pointsOf = ({ world }: Simulation, type: RoomType) => {
+    const { people } = world
+    const found: number[] = []
+    for (let person = 0; person < people.count; person++) {
+      const home = world.building.rooms[people.home[person]]
+      if (people.phase[person] === 0 && people.parking[person] === Parking.None) continue
+      if (home?.type === type) found.push(moodFactors(world, person, home).find(({ cause }) => cause === 'parking')?.points ?? 0)
+    }
+    return new Set(found)
+  }
+
+  it('without a place cost mood to those who looked for one, and a place still pleases', () => {
+    const [without, withPlaces] = [HOMES_AND_OFFICES, [...HOMES_AND_OFFICES, ...PARKINGS]].map((commands) => {
+      const simulation = newDesert(commands)
+      runTo(simulation, 1, at(21))
+      return simulation
+    })
+    for (const type of ['office', 'familyRoom'] as const) {
+      expect(pointsOf(without, type)).toEqual(new Set([-mood]))
+      expect(pointsOf(withPlaces, type)).toEqual(new Set([8]))
+    }
+    const { id } = without.world.building.activeRooms('office').find(({ occupants }) => occupants > 0)!
+    expect(detailOf(without, id)?.factors).toContainEqual({ cause: 'parking', points: -mood })
+    expect(detailOf(without, id)?.missing).toContain('parking')
+  })
+
+  it('do not matter to the other publics, before car parks are unlocked, or elsewhere', () => {
+    const others = newDesert([LIFT, ...row('hotelRoom', 1, 10, 3), ...row('studio', 2, 5, 4)])
+    const early = newDesert(HOMES_AND_OFFICES.slice(0, 11), { star: 1 })
+    const sea = newTower([{ ...LIFT, bottom: -1 } as Command, ...row('office', 1, 10, 4)], { star: 5 })
+    for (const simulation of [others, early, sea]) runTo(simulation, 1, at(21))
+    for (const [simulation, type] of [[others, 'hotelRoom'], [others, 'studio'], [early, 'office'], [sea, 'office']] as const) {
+      expect(simulation.world.building.activeRooms(type).some(({ occupants }) => occupants > 0)).toBe(true)
+      expect([...pointsOf(simulation, type)].filter((points) => points !== 0)).toEqual([])
+      expect([...simulation.world.people.parking]).not.toContain(Parking.InVain)
+    }
+  })
+
+  it('cost nothing to a tenant who has not come yet', () => {
+    const { world } = newDesert(HOMES_AND_OFFICES)
+    const office = roomOf(world, 'office')
+    const person = world.addPerson(Role.Employee, PUBLICS.indexOf('executive'), office.id)
+    expect(moodFactors(world, person, office).map(({ cause }) => cause)).not.toContain('parking')
+  })
+
+  it('are told in the reviews, as a cause and as a regret', () => {
+    const { world } = newDesert(HOMES_AND_OFFICES)
+    const office = roomOf(world, 'office')
+    const person = world.addPerson(Role.Employee, PUBLICS.indexOf('executive'), office.id)
+    world.people.parking[person] = Parking.InVain
+    world.cooling = { ...coolingOf(world), coolness: { clients: 100, offices: 100, hotel: 100, homes: 100 } }
+    const review = (final: number) => {
+      world.reviews = []
+      for (let visit = 0; visit < 60; visit++) maybeReview(world, person, office, final, moodFactors(world, person, office))
+      return world.reviews
+    }
+    expect(new Set(review(40).map(({ cause }) => cause))).toEqual(new Set(['parking']))
+    expect(new Set(review(80).map(({ regret }) => regret))).toEqual(new Set(['parking']))
   })
 })
 
 describe('the foundations', () => {
-  /** Whose top is the 11th floor. */
+  /** Whose top is the 13th floor. */
   const TOO_HIGH: BuildCommand[] = [
-    room('office', 52, 11), room('duplex', 52, 10), room('cinema', 52, 10), { type: 'buildStairs', x: 60, floor: 10 },
-    { type: 'buildShaft', kind: 'standard', x: 70, bottom: 0, top: 11, cars: 1 }, { type: 'buildShaft', kind: 'service', x: 70, bottom: 2, top: 11, cars: 1 },
+    room('office', 52, 13), room('duplex', 52, 12), room('cinema', 52, 12), { type: 'buildStairs', x: 60, floor: 12 },
+    { type: 'buildShaft', kind: 'standard', x: 70, bottom: 0, top: 13, cars: 1 }, { type: 'buildShaft', kind: 'service', x: 70, bottom: 2, top: 13, cars: 1 },
   ]
   const lower = (command: BuildCommand): BuildCommand => (command.type === 'buildShaft' ? { ...command, top: command.top - 1 } : { ...command, floor: command.floor - 1 })
   const setUp = (commands: Command[] = [], options: Partial<WorldConfig> = {}) => {
@@ -295,17 +461,17 @@ describe('the foundations', () => {
   }
   const demolishFoundation = (simulation: Simulation) => simulation.apply({ type: 'demolish', target: { kind: 'room', id: roomOf(simulation.world, 'foundation').id } })
 
-  it('are needed above the tenth floor, by everything', () => {
+  it('are needed above the twelfth floor, by everything', () => {
     for (const command of TOO_HIGH) {
       const simulation = setUp()
       expect(simulation.quote(lower(command)).error, JSON.stringify(command)).toBeUndefined()
       expect(simulation.quote(command).error, JSON.stringify(command)).toBe('needs-foundation')
       expect(simulation.apply(command)).toBe('needs-foundation')
-      expect(statusOf(simulation).ground).toMatchObject({ highestFloor: 10 })
+      expect(statusOf(simulation).ground).toMatchObject({ highestFloor: 12 })
       expect(simulation.apply(FOUNDATION)).toBeUndefined()
       expect(simulation.apply(command)).toBeUndefined()
       expect(demolishFoundation(simulation)).toBe('holds-tower')
-      expect(detailOf(simulation, roomOf(simulation.world, 'foundation').id)?.foundation).toEqual({ highestFloorWithout: 10, isNeeded: true })
+      expect(detailOf(simulation, roomOf(simulation.world, 'foundation').id)?.foundation).toEqual({ highestFloorWithout: 12, isNeeded: true })
       const { building } = simulation.world
       const built = command.type === 'buildRoom' ? { kind: 'room' as const, id: building.rooms.length - 1 } : command.type === 'buildStairs' ? { kind: 'stairs' as const, id: 0 } : { kind: 'shaft' as const, id: 1 }
       simulation.apply({ type: 'demolish', target: built })
@@ -318,41 +484,41 @@ describe('the foundations', () => {
     const simulation = setUp()
     const { world } = simulation
     world.policies = ['innovation', 'connectedTower', 'businessDistrict']
-    expect(simulation.quote(room('worldSeat', 52, 8)).error).toBeUndefined()
-    expect(simulation.quote(room('worldSeat', 52, 9)).error).toBe('needs-foundation')
+    expect(simulation.quote(room('worldSeat', 52, 10)).error).toBeUndefined()
+    expect(simulation.quote(room('worldSeat', 52, 11)).error).toBe('needs-foundation')
   })
 
   it('carry the ends of an elevator, whose change can be undone', () => {
     const simulation = setUp()
     const stretch = (top: number) => ({ type: 'resizeShaft', shaft: 0, bottom: -4, top }) as const
-    expect(simulation.quote(stretch(11)).error).toBe('needs-foundation')
-    expect(simulation.apply(stretch(11))).toBe('needs-foundation')
+    expect(simulation.quote(stretch(13)).error).toBe('needs-foundation')
+    expect(simulation.apply(stretch(13))).toBe('needs-foundation')
     simulation.apply(FOUNDATION)
-    expect(simulation.apply(stretch(20))).toBeUndefined()
-    expect(simulation.apply(stretch(21))).toBe('needs-foundation')
+    expect(simulation.apply(stretch(24))).toBeUndefined()
+    expect(simulation.apply(stretch(25))).toBe('needs-foundation')
     expect(demolishFoundation(simulation)).toBe('holds-tower')
-    expect(simulation.apply(stretch(10))).toBeUndefined()
+    expect(simulation.apply(stretch(12))).toBeUndefined()
     // The demolition is the last word: nothing stretches the elevator above the sand again.
     expect(demolishFoundation(simulation)).toBeUndefined()
     expect(simulation.apply({ type: 'undo' })).toBe('nothing-to-undo')
     expect(simulation.apply(FOUNDATION)).toBeUndefined()
-    expect(statusOf(simulation).ground?.highestFloor).toBe(20)
+    expect(statusOf(simulation).ground?.highestFloor).toBe(24)
     expect(simulation.apply({ type: 'undo' })).toBeUndefined()
-    expect(statusOf(simulation).ground?.highestFloor).toBe(10)
+    expect(statusOf(simulation).ground?.highestFloor).toBe(12)
   })
 
-  it('carry ten floors each, up to the top of the place', () => {
+  it('carry twelve floors each, up to the top of the place', () => {
     const simulation = setUp()
-    const highest = [0, 12, 24, 52, 64].map((x) => {
+    const highest = [0, 12, 24, 52].map((x) => {
       expect(simulation.apply(room('foundation', x, -2))).toBeUndefined()
       return statusOf(simulation).ground?.highestFloor
     })
-    expect(highest).toEqual([20, 30, 40, 50, 59])
+    expect(highest).toEqual([24, 36, 48, 59])
     expect(simulation.quote(room('office', 52, 59)).error).toBeUndefined()
     expect(simulation.quote(room('office', 52, 60)).error).toBe('out-of-bounds')
     expect(simulation.apply(room('office', 52, 59))).toBeUndefined()
     expect(demolishFoundation(simulation)).toBe('holds-tower')
-    expect(detailOf(simulation, roomOf(simulation.world, 'foundation').id)?.foundation?.highestFloorWithout).toBe(50)
+    expect(detailOf(simulation, roomOf(simulation.world, 'foundation').id)?.foundation?.highestFloorWithout).toBe(48)
   })
 
   it('stand under the ground, out of every way, and need no access', () => {
@@ -458,6 +624,25 @@ describe('the requests about the coolness', () => {
 })
 
 describe('a saved game', () => {
+  it('between the choice and the sunrise, keeps both', () => {
+    const simulation = newDesert([LIFT, COOLING, ...ROOMS])
+    // From nobody, then from a group.
+    for (const [day, group, before] of [[1, 'hotel', undefined], [2, 'homes', 'hotel']] as const) {
+      runTo(simulation, day, at(20))
+      choose(simulation, group)
+      const copy = copyOf(simulation)
+      expect(copy.hash()).toBe(simulation.hash())
+      expect([copy.world.coolingFirst, copy.world.coolingUntilSunrise]).toEqual([group, before ? { first: before } : {}])
+      copy.world.adoptPlace()
+      for (const each of [copy, simulation]) runTo(each, day + 1, SUN_HOURS.rise - 1)
+      expect(sharesOf(copy)).toEqual(before ? [30, 30, 100, 30] : [47, 47, 47, 47])
+      for (const each of [copy, simulation]) run(each, at(4))
+      expect(sharesOf(copy)).toEqual(sharesOf(simulation))
+      expect(coolingOf(copy.world).coolness[group]).toBe(100)
+      expect(copy.hash()).toBe(simulation.hash())
+    }
+  })
+
   it('goes on exactly like the one that was not left', () => {
     const simulation = newDesert([LIFT, FOUNDATION, COOLING, SECOND_COOLING, room('technical', 0, -4), room('janitor', 4, -4), ...ROOMS, ...row('shop', 9, 6, 6)])
     const { world } = simulation

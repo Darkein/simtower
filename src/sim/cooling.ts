@@ -25,7 +25,7 @@ const byGroup = (read: (group: CoolingGroup) => number) => Object.fromEntries(CO
 const percentOf = (supply: number, cells: number) => (supply === 0 ? 0 : Math.min(100, Math.floor((100 * supply) / cells)))
 
 /** The first group takes what it needs, the others share what is left. Without a first one, everybody shares. */
-function share(supply: number, cells: ByGroup, first: CoolingGroup | undefined): ByGroup {
+export function share(supply: number, cells: ByGroup, first: CoolingGroup | undefined): ByGroup {
   const isFirst = (group: CoolingGroup) => !first || group === first
   const sum = (groups: readonly CoolingGroup[]) => groups.reduce((total, group) => total + cells[group], 0)
   const needed = sum(COOLING_GROUPS.filter(isFirst))
@@ -34,7 +34,11 @@ function share(supply: number, cells: ByGroup, first: CoolingGroup | undefined):
   return byGroup((group) => (isFirst(group) ? served : left))
 }
 
-function measure({ building, breakdowns = [], requests, coolingFirst }: World): Cooling {
+/** Served first today. Tenants judge at 22:00, guests in the morning, clients in between: with a choice that counts at once, the same cold would serve them all. */
+const firstToday = ({ coolingFirst, coolingUntilSunrise }: World) => (coolingUntilSunrise ? coolingUntilSunrise.first : coolingFirst)
+
+function measure(world: World): Cooling {
+  const { building, breakdowns = [], requests } = world
   // A leak closes its room until it is repaired. Read from what is open and not from the clock: a loaded game finds the same.
   const stopped = new Set([...breakdowns.map(({ room }) => room), ...requests.filter(({ template }) => template === 'waterLeak').map(({ room }) => room)])
   const atWork = new Set<number>()
@@ -46,16 +50,20 @@ function measure({ building, breakdowns = [], requests, coolingFirst }: World): 
     else if (type === 'cooling' && isReachable && !stopped.has(id)) atWork.add(id)
   }
   const supply = atWork.size * COOLING_CELLS
-  return { atWork, supply, cells, coolness: share(supply, cells, coolingFirst) }
+  return { atWork, supply, cells, coolness: share(supply, cells, firstToday(world)) }
 }
 
 /** Worked out once, until something changes: see forgetCooling(). */
 export const coolingOf = (world: World): Cooling => (world.cooling ??= measure(world))
 
-/** After a change of the building, of a breakdown, of a leak or of the first group. */
+/** After a change of the building, of a breakdown or of a leak, and at the sunrise that brings another first group. */
 export const forgetCooling = (world: World) => {
   world.cooling = undefined
 }
+
+/** What each group will have from the next sunrise on. Missing when no choice waits for it. */
+export const coolnessFromSunrise = (world: World, { supply, cells }: Pick<Cooling, 'supply' | 'cells'> = coolingOf(world)): ByGroup | undefined =>
+  world.coolingUntilSunrise && share(supply, cells, world.coolingFirst)
 
 /** What a room of this type would change, once built. */
 export function coolingWith(world: World, type: RoomType, isReachable: boolean): Pick<Cooling, 'supply' | 'cells' | 'coolness'> {
@@ -63,14 +71,23 @@ export function coolingWith(world: World, type: RoomType, isReachable: boolean):
   const group = coolingGroupOf(type)
   const supply = now.supply + (type === 'cooling' && isReachable ? COOLING_CELLS : 0)
   const cells = byGroup((each) => now.cells[each] + (each === group ? cellsOf(type) : 0))
-  return { supply, cells, coolness: share(supply, cells, world.coolingFirst) }
+  return { supply, cells, coolness: share(supply, cells, firstToday(world)) }
 }
 
+/** Counts from the next sunrise. Until then, the choice can still be taken back. */
 export function setCoolingFirst(world: World, group: CoolingGroup | undefined): boolean {
   if (!world.config.place.heat || (group && !COOLING_GROUPS.includes(group))) return false
+  const first = firstToday(world)
   world.coolingFirst = group
-  forgetCooling(world)
+  world.coolingUntilSunrise = group === first ? undefined : { ...(first && { first }) }
   return true
+}
+
+/** At SUN_HOURS.rise: the choice of the day before counts. */
+export function startSunnyDay(world: World): void {
+  if (!world.coolingUntilSunrise) return
+  world.coolingUntilSunrise = undefined
+  forgetCooling(world)
 }
 
 /** Missing where the heat changes nothing: in the other places, and in the rooms that need no coolness. */

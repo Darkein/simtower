@@ -34,8 +34,8 @@ export const REQUEST_TEXTS: Record<RequestTemplate, RequestText> = {
   familyParking: { title: 'Deux poussettes, un coffre', body: 'Les voitures familiales prennent de la place. Il faudrait {amount} parkings en tout.' },
   cheapStudio: { title: 'Vaches maigres', body: 'Un loyer bas jusqu’à demain pour l’atelier {ofFloor}. On te paiera en tableaux.' },
   galleryNearStudios: { title: 'Montrer notre travail', body: "Une galerie à {amount} étages au plus des ateliers {ofFloor}. Les toiles sont lourdes." },
-  coolHotel: { title: 'Une chambre au frais', body: 'On a marché toute la journée sous le soleil. Toutes les chambres à 100 % de fraîcheur jusqu’à demain, s’il te plaît.' },
-  coolHomes: { title: 'Un après-midi supportable', body: 'À nos âges, la chaleur ne pardonne pas. Il faudrait 100 % de fraîcheur jusqu’à demain dans tous les logements.' },
+  coolHotel: { title: 'Une chambre au frais', body: 'On a marché toute la journée sous le soleil. Demain, toutes les chambres à 100 % de fraîcheur, s’il te plaît.' },
+  coolHomes: { title: 'Un après-midi supportable', body: 'À nos âges, la chaleur ne pardonne pas. Il faudrait 100 % de fraîcheur demain, dans tous les logements.' },
 
   executiveCafe: { title: 'La pause en cinq minutes', body: 'Tous les cadres rêvent d’un café à {amount} étages au plus {ofFloor}.' },
   executiveWait: { title: 'Des matins sans file', body: 'Tous les cadres espèrent {amount} min d’attente moyenne, ou moins.' },

@@ -20,7 +20,7 @@ export type Goal =
   | { kind: 'rating'; room: RoomType; tenths: number }
   | { kind: 'people'; public: Public; count: number }
   | { kind: 'clean' }
-  /** Every room of the group at 100 % of coolness until the next day. */
+  /** Every room of the group at 100 % of coolness, the next day at the earliest. */
   | { kind: 'cool'; group: CoolingGroup }
 
 /** Who asks for a café is as happy with a bakery, not the other way round. The same for a shop and a department store. */

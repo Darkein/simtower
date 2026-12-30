@@ -269,8 +269,10 @@ export interface CoolingView {
   cells: ByGroup
   /** From 0 to 100. */
   coolness: ByGroup
-  /** Served before the others. Missing when all are served alike. */
+  /** Served before the others today. Missing when all are served alike. */
   first: CoolingGroup | undefined
+  /** Chosen for the next sunrise, and what each group will then have. Missing when nothing changes. */
+  next?: { first: CoolingGroup | undefined; coolness: ByGroup }
 }
 
 /** What the ground carries, only where the height depends on foundations. */

@@ -282,7 +282,7 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
   },
   desert: {
     name: 'Désert', about: 'Du sable, un soleil de plomb et un sous-sol trop petit pour tout ce qu’il faudrait y mettre.',
-    perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', 'Du sable : il faut des fondations dès le 11e étage', 'Charges +10 %'],
+    perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', `Du sable : il faut des fondations dès le ${PLACES.desert.foundations!.freeFloors + 1}e étage`, 'Cadres et familles en voiture : il faut des parkings'],
   },
 }
 export const placePerks = (place: PlaceId, game: Strictness): string[] =>
@@ -402,6 +402,8 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
 
 /** Of a team in good spirits. */
 export const GOOD_SERVICE_TEXTS = ['Accueilli avec le sourire, et un vrai.', 'Une équipe adorable, ça change tout.']
+/** Of somebody who came by car, for nothing. */
+export const NO_PARKING_TEXTS = ['Pas une place au sous-sol. Ma voiture cuit au soleil, et moi avec.', 'Trois tours du parking, puis trois tours du quartier. Et je suis en retard.']
 /** Added to a rather good review: what this person noticed, never what to do about it. */
 export const REGRET_TEXTS: Partial<Record<MoodCause, string>> = {
   wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé des traces partout.', noise: 'Mais quel vacarme, par moments.',

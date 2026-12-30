@@ -10,7 +10,7 @@ import { AMENITIES, TASTES, type Amenity, type Rejected, type Sought } from '../
 import type { Room } from './building.ts'
 import { heatPenalty, isPleasantlyCool } from './cooling.ts'
 import { servicePoints } from './morale.ts'
-import { Parking, Role } from './people.ts'
+import { Parking, Role, hasParked } from './people.ts'
 import { isUnlocked } from './progress.ts'
 import { currentNoise } from './survey.ts'
 import { isOnStrike } from './trades.ts'
@@ -43,6 +43,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     room.price === 'high' ? penalty('highPrice', -PRICES.high.mood) : { cause: 'lowPrice', points: PRICES[room.price].mood },
     penalty('heat', heatPenalty(world, room)),
     ...placeFactors(world, room),
+    { cause: 'parking', points: people.parking[person] === Parking.InVain ? -(world.config.place.cars?.mood ?? 0) : 0 },
     { cause: 'trouble', points: breakdownOf(world, room.id) || room.closedUntil > world.tick ? BREAKDOWN_MOOD : 0 },
     { cause: 'reception', points: -receptionPenalty(world, person) },
     { cause: 'strike', points: TRADES.some((trade) => isOnStrike(world, trade)) ? STRIKE.mood : 0 },
@@ -75,7 +76,7 @@ function isFound(world: World, person: number, room: Room, sought: Sought): bool
     case 'shortTrips':
       return world.people.longestTrip[person] <= SHORT_TRIP_MINUTES
     case 'parking':
-      return world.people.parking[person] !== Parking.None
+      return hasParked(world.people, person)
     case 'highRoom':
       return roomSpec(room.type).use === 'hotel' && isHigh(world, room)
     case 'calm':

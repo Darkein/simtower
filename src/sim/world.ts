@@ -175,8 +175,10 @@ export class World {
   feats: { values: Record<FeatRoom, number>; done: FeatRoom[] } | undefined
   /** For the feat of the museum. Missing until the first one that counts, for the same reason. */
   satisfiedRequests: number | undefined
-  /** Served before the others by the coolings. Missing when all are served alike. */
+  /** The group that the player wants served before the others by the coolings. Missing when all are served alike. */
   coolingFirst: CoolingGroup | undefined
+  /** Who is still served first until the next sunrise, or nobody. Missing unless the player has just chosen something else. */
+  coolingUntilSunrise: { first?: CoolingGroup } | undefined
   stats = { boardings: 0, waitTicks: 0, longestWait: 0, trips: 0, strandedTrips: 0 }
 
   /** Clients on their way to each room. Not saved: counted again from the people. */

@@ -58,8 +58,8 @@ export const ROOMS = {
   garden: { ...service, floors: 'above', width: 6, cost: 30_000, upkeep: 300, star: 1 },
   parking: { ...service, floors: 'basement', width: 4, cost: 20_000, upkeep: 100, star: 2 },
   /** Entered by its lower floor. What it gives is in places.ts, like what a foundation carries. */
-  cooling: { ...service, floors: 'basement', width: 10, height: 2, cost: 70_000, upkeep: 1_500, star: 1, isMachine: true },
-  foundation: { ...service, floors: 'basement', width: 12, height: 2, cost: 60_000, upkeep: 0, star: 1, isBuried: true },
+  cooling: { ...service, floors: 'basement', width: 10, height: 2, cost: 50_000, upkeep: 1_000, star: 1, isMachine: true },
+  foundation: { ...service, floors: 'basement', width: 12, height: 2, cost: 50_000, upkeep: 0, star: 1, isBuried: true },
   office: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 24_000, upkeep: 300, star: 1, capacity: 6, income: 1_900 },
   apartment: { use: 'rental', floors: 'above', noise: 'low', width: 4, cost: 22_000, upkeep: 200, star: 1, capacity: 3, income: 1_650 },
   headquarters: { use: 'rental', floors: 'above', noise: 'low', width: 12, cost: 160_000, upkeep: 2_000, star: 4, capacity: 40, income: 15_500, policy: 'businessDistrict' },

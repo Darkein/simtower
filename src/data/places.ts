@@ -26,6 +26,8 @@ export interface Place {
   residentMood?: number
   /** Too hot while the sun is up: points of mood lost in a relaxed game, and share of the clients of the afternoon, in a room without any coolness. */
   heat?: { mood: number; lostClientsPercent: number }
+  /** People come by car: points of mood lost by a car owner who looks for a place in vain, once car parks are unlocked. */
+  cars?: { mood: number }
   /** Floors that the ground carries over the ground floor, then those that each foundation adds. */
   foundations?: { freeFloors: number; floorsEach: number }
   /** Rooms that cannot be built in the places that do not list them. */
@@ -49,9 +51,9 @@ export const PLACES: Record<PlaceId, Place> = {
     favoredPercent: { artist: 130, retiree: 130 }, localVocation: 'culture', hasStorms: true, residentMood: 5,
   },
   desert: {
-    id: 'desert', width: 90, floors: 60, basements: 4, hallX: 40, streetNoiseUpTo: 0, upkeepPercent: 110, opensAfter: 1, isHard: true,
+    id: 'desert', width: 90, floors: 60, basements: 4, hallX: 40, streetNoiseUpTo: 0, upkeepPercent: 100, opensAfter: 1, isHard: true,
     favoredPercent: { executive: 130, tourist: 130 }, localVocation: 'business', ownRooms: ['cooling', 'foundation'],
-    heat: { mood: RELAXED_RULES.heatMood, lostClientsPercent: 50 }, foundations: { freeFloors: 10, floorsEach: 10 },
+    heat: { mood: RELAXED_RULES.heatMood, lostClientsPercent: 50 }, cars: { mood: 8 }, foundations: { freeFloors: 12, floorsEach: 12 },
   },
 }
 

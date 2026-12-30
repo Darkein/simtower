@@ -19,6 +19,8 @@ export interface GameOptions {
   lastDay: number
   /** From this day, the player becomes a careful one. */
   reformedOn?: number
+  /** What is left in the cash box on that day, whatever the first player had earned. */
+  ruinedTo?: number
   /** Called every hour, after the player. */
   onHour?: (simulation: Simulation) => void
 }
@@ -41,10 +43,12 @@ export interface GameLog {
   placeDays: Partial<Record<FeatRoom, number>>
   /** By star, from the first one. */
   periods: Period[]
+  /** Day of each loan. */
+  loanDays: number[]
 }
 
 /** Plays a whole game without Odette, and notes what goes wrong. */
-export function playGame({ seed, place, vocation, style, onlyRoom, isDemanding, lastDay, reformedOn, onHour }: GameOptions): GameLog {
+export function playGame({ seed, place, vocation, style, onlyRoom, isDemanding, lastDay, reformedOn, ruinedTo, onHour }: GameOptions): GameLog {
   const simulation = Simulation.create({ ...defaultConfig(seed, place), isDemanding, hasTutorial: false })
   const { world } = simulation
   let bot = new Bot(simulation, vocation, style, onlyRoom)
@@ -52,11 +56,17 @@ export function playGame({ seed, place, vocation, style, onlyRoom, isDemanding, 
   const featDays: GameLog['featDays'] = {}
   const placeDays: GameLog['placeDays'] = {}
   const periods: Period[] = []
+  const loanDays: number[] = []
   let nextRequestId = 0
   while (dayOf(world.tick) < lastDay && world.finishedAt === -1) {
-    if (world.tick === (reformedOn ?? -1) * TICKS_PER_DAY) bot = new Bot(simulation, vocation)
+    if (world.tick === (reformedOn ?? -1) * TICKS_PER_DAY) {
+      bot = new Bot(simulation, vocation)
+      world.money = ruinedTo ?? world.money
+    }
     if (world.tick % HOUR === HOUR / 2) {
+      const { lastLoanTick } = world
       bot.play()
+      if (world.lastLoanTick !== lastLoanTick) loanDays.push(dayOf(world.tick))
       onHour?.(simulation)
       for (const type of FEAT_ROOMS) {
         if (world.feats?.done.includes(type)) featDays[type] ??= dayOf(world.tick)
@@ -85,5 +95,5 @@ export function playGame({ seed, place, vocation, style, onlyRoom, isDemanding, 
     }
     world.events.length = 0
   }
-  return { simulation, starDays, featDays, placeDays, periods }
+  return { simulation, starDays, featDays, placeDays, periods, loanDays }
 }

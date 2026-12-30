@@ -98,6 +98,8 @@ describe('what a happy client regrets', () => {
     expect(quoteOf({ cause: 'shortTrips', regret: 'parking', variant: 1, minutes: 0, rating: 4.4 })).toBe('Jamais loin, jamais longtemps. J’adore. Mais j’ai tourné une heure pour me garer.')
     expect(quoteOf({ cause: 'service', variant: 0, minutes: 0, rating: 4.7 })).toContain('sourire')
     expect(quoteOf({ cause: 'service', variant: 0, minutes: 0, rating: ratingFrom(MOOD.start - 8) })).toContain('soupir')
+    expect(quoteOf({ cause: 'parking', variant: 0, minutes: 0, rating: 4.7 })).toContain('luxe')
+    expect(quoteOf({ cause: 'parking', variant: 0, minutes: 0, rating: ratingFrom(MOOD.start - 8) })).toContain('Pas une place')
     const wanted = Object.values(TASTES).flatMap(({ seeks, rejects }) => [...seeks, ...rejects])
     for (const cause of wanted) expect(REGRET_TEXTS, cause).toHaveProperty(cause)
   })

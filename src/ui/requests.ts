@@ -6,7 +6,7 @@ import { GOALS, opportunity, roomsMeeting, type Goal, type OpportunityTemplate }
 import { REQUEST_TEXTS, requestBody } from '../data/requestTexts.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, type Job } from '../data/staff.ts'
 import {
-  FIGURE_TEXTS, GOOD_SERVICE_TEXTS, NOTHING_TO_PAY, PUBLIC_NAMES, REGRET_TEXTS, REVIEW_TEXTS, ROOM_TEXTS, TRADE_TEXTS, floorName, formatMoney, formatRating, neededRoomText, plural, repairText, reviewerName, workerName,
+  FIGURE_TEXTS, GOOD_SERVICE_TEXTS, NOTHING_TO_PAY, NO_PARKING_TEXTS, PUBLIC_NAMES, REGRET_TEXTS, REVIEW_TEXTS, ROOM_TEXTS, TRADE_TEXTS, floorName, formatMoney, formatRating, neededRoomText, plural, repairText, reviewerName, workerName,
 } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { Place, ProblemKind } from '../render/viewApi.ts'
@@ -230,7 +230,8 @@ export function useRequests() {
 }
 
 export function quoteOf({ cause, variant, minutes, rating, regret }: Pick<Review, 'cause' | 'variant' | 'minutes' | 'rating' | 'regret'>): string {
-  const texts = cause === 'service' && rating >= ratingFrom(MOOD.start) ? GOOD_SERVICE_TEXTS : REVIEW_TEXTS[cause]
+  const isHappy = rating >= ratingFrom(MOOD.start)
+  const texts = cause === 'service' && isHappy ? GOOD_SERVICE_TEXTS : cause === 'parking' && !isHappy ? NO_PARKING_TEXTS : REVIEW_TEXTS[cause]
   const quote = texts[variant % texts.length].replace('{minutes}', String(minutes))
   return [quote, regret && REGRET_TEXTS[regret]].filter(Boolean).join(' ')
 }

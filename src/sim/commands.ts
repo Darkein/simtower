@@ -32,6 +32,7 @@ export type Command =
   /** Turns a demanding game into a relaxed one, for good. */
   | { type: 'relax' }
   /** Without a group, all are served alike. */
+  /** From the next sunrise on. */
   | { type: 'setCoolingFirst'; group: CoolingGroup | undefined }
   /** From the next morning. */
   | { type: 'setPay'; trade: Trade; pay: Pay }
@@ -73,6 +74,8 @@ export interface Quote {
   coolness?: number
   /** For a cooling: what each group has, and what it would have. */
   coolnessChange?: { before: ByGroup; after: ByGroup }
+  /** The same from the next sunrise on. Missing when no new first group waits for it. */
+  fromSunrise?: Pick<Quote, 'coolness' | 'coolnessChange'>
   /** Under the ground, where foundations need some: the free cells that would be left. */
   basementCellsLeft?: number
 }

@@ -1,4 +1,4 @@
-import { GARDEN_FLOORS, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
+import { GARDEN_FLOORS, LAST_STAR, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
 import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS, type Feat } from '../../src/data/feats.ts'
 import type { PlaceId } from '../../src/data/places.ts'
@@ -20,7 +20,7 @@ import { streetNoiseUpTo } from '../../src/sim/survey.ts'
 import { tasksOf } from '../../src/sim/tasks.ts'
 import { at, dayOf, timeOfDay } from '../../src/sim/time.ts'
 import type { World } from '../../src/sim/world.ts'
-import { aimOf, averageCoolness, groupAsking, groupToServe, planBasement, type Aim, type Spot } from './basement.ts'
+import { aimOf, averageCoolness, carsToPark, groupAsking, groupToServe, groupToSwitchTo, planBasement, type Aim, type Spot } from './basement.ts'
 import { FIRST_BLOCKS, FOOT_FLOORS, STACKED_ROOMS, climbedFloors, completesPair, skipFloors } from './stacking.ts'
 import { areOverworked, floorWithoutBreakRoom, lacksGroundHall, lacksTechnicalRoom, needsWorkshop, payTheLeast, relieveTeams, setPays, sizeHalls } from './staffing.ts'
 
@@ -51,6 +51,8 @@ const ZONE_FLOORS = HALL_LEVEL_STEP
 const ZONE_START = 3
 /** Kept free for the great project, just above the second hall. */
 const PROJECT_FLOORS = [ZONE_FLOORS + 1, ZONE_FLOORS + 2, ZONE_FLOORS + 3]
+/** Where the height has its price, no floor is empty when the last great places open: this is kept for them. */
+const GREAT_PLACES = { x: 62, width: 12, floors: [31, 32, 33, 34, 35] }
 const CASH_RESERVE = 25_000
 const CHEAPEST_WORKS = Math.min(...ROOM_TYPES.map((type) => ROOMS[type].cost))
 const MAX_WAIT_MINUTES = 2
@@ -74,6 +76,7 @@ const REPUTATION_MARGIN = 0.15
  * enthusiast: as careful, and builds the latest rooms before the others, as long as somebody still asks for them.
  * collector: as careful, and builds the great places before anything else, as long as somebody still asks for them.
  * hesitant: as careful, but only looks at the tower four times a day.
+ * distracted: as careful, but only looks at the tower at 8:00 and at 20:00.
  * passive: builds well, and leaves alone the requests, the pay, the teams, the break rooms and the second hall.
  * payer: has the contractor repair everything, until technical rooms are all that a star still asks for.
  * unrepaired: the same, without the contractor.
@@ -85,17 +88,22 @@ const REPUTATION_MARGIN = 0.15
  * uncooled: never builds a cooling.
  * chilled: wants 100 % of coolness from the first day.
  * even: never serves a group before the others.
- * tall, fresh, drivers: the three towers that share the basement in another way, see AIMS.
+ * tall, fresh, drivers: the three towers that give the basement to foundations, to coolings or to cars, see AIMS.
+ * low: spares foundations with a lower and wider tower.
+ * swapped: the basement of another vocation, see SWAPPED.
+ * carless: never builds a car park.
+ * switcher: with fewer coolings, changes the first group as often as it can gain by it.
  */
-export const HOT_STYLES = ['uncooled', 'chilled', 'even', 'tall', 'fresh', 'drivers'] as const
-export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker', ...HOT_STYLES] as const
+export const HOT_STYLES = ['uncooled', 'chilled', 'even', 'tall', 'fresh', 'drivers', 'low', 'swapped', 'carless', 'switcher'] as const
+export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'distracted', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker', ...HOT_STYLES] as const
 export type Style = (typeof STYLES)[number]
 export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex', ...FEAT_ROOMS]
 /** Built before the others, as long as somebody still asks for them. */
 const LOVED_ROOMS: Partial<Record<Style, readonly RoomType[]>> = { enthusiast: LATEST_ROOMS, collector: FEAT_ROOMS }
-const HESITANT_HOURS = [8, 12, 16, 20]
-/** Once the visitors of the day have come. */
-const STAFF_HOUR = 20
+/** When those who do not look every hour do it. */
+const HOURS: Partial<Record<Style, readonly number[]>> = { hesitant: [8, 12, 16, 20], distracted: [8, 20] }
+/** Once the visitors of the day have come: for the staff, and for the cold of the next day. */
+const EVENING_HOUR = 20
 
 type Attempt = 'built' | 'too-expensive' | 'refused'
 
@@ -166,7 +174,8 @@ export class Bot {
     const { world } = this
     const time = timeOfDay(world.tick)
     if (time < at(6) || time > at(21)) return
-    if (this.style === 'hesitant' && !HESITANT_HOURS.includes(Math.floor(time / 60))) return
+    const hour = Math.floor(time / 60)
+    if (HOURS[this.style]?.includes(hour) === false) return
     if (this.style !== 'passive') this.answerRequests()
     if (this.isManager && this.style !== 'unrepaired' && this.style !== 'indifferent') this.callContractors()
     const isOnFoot = this.style === 'stacker' && !this.layout.isNarrow
@@ -177,16 +186,18 @@ export class Bot {
     if (world.money < 0) this.simulation.apply({ type: 'takeLoan' })
     const policy = availablePolicies(world).find((candidate) => POLICIES[candidate].vocation === this.vocation)
     if (policy) this.simulation.apply({ type: 'choosePolicy', policy })
-    if (world.config.place.heat && this.style !== 'even') this.shareCold()
+    if (world.config.place.heat && this.style !== 'even' && hour === EVENING_HOUR) this.shareCold()
     if (this.pricesSetOn !== dayOf(world.tick)) {
       this.setPrices()
       if (this.style === 'stacker') skipFloors(this.simulation)
     }
-    if (this.isManager && Math.floor(time / 60) === STAFF_HOUR) {
+    if (this.isManager && hour === EVENING_HOUR) {
       sizeHalls(this.simulation)
       if (this.style !== 'indifferent') relieveTeams(this.simulation)
       if (this.style === 'stingy') payTheLeast(this.simulation)
       else if (this.style !== 'indifferent') setPays(this.simulation)
+      // Better served, the clients forgive a little heat.
+      if (this.isHeldBackByRatings && this.style !== 'stingy') for (const trade of ['service', 'sales'] as const) this.simulation.apply({ type: 'setPay', trade, pay: 'high' })
     }
     for (let action = 0; action < 3; action++) {
       const { money } = world
@@ -241,11 +252,13 @@ export class Bot {
     }
   }
 
-  /** A day of cold given to those who ask for it costs clients: only while a great place waits for satisfied requests. */
+  /** The choice of the evening counts from the next sunrise. A day given to those who ask for it costs clients: only while a great place waits for satisfied requests. */
   private shareCold(): void {
     const { world } = this
     const needsRequests = this.pendingFeats.some(({ kind }) => kind === 'requests')
-    const group = (needsRequests ? groupAsking(world) : undefined) ?? groupToServe(world, this.vocation)
+    // Held back by its ratings, a player looks at who suffers the most rather than at who pays the most.
+    const isWorriedByRatings = this.style === 'switcher' || this.isHeldBackByRatings
+    const group = (needsRequests ? groupAsking(world) : undefined) ?? (isWorriedByRatings ? groupToSwitchTo : groupToServe)(world, this.vocation)
     if (group !== world.coolingFirst) this.simulation.apply({ type: 'setCoolingFirst', group })
   }
 
@@ -299,14 +312,16 @@ export class Bot {
     return this.tryToBuild({ type: 'buildRoom', room: 'hall', x, floor: 0 }) !== 'refused'
   }
 
+  private get isTooHot(): boolean {
+    const { percent, cells } = averageCoolness(this.world, this.count('cooling'))
+    return percent < this.aim.wanted && cells >= this.aim.firstAt
+  }
+
   /** Another cooling when it gets too hot. True while it digs, builds or saves for it. */
   private cool(): boolean {
-    const { world, aim } = this
-    const { wanted, urgent, firstAt, isStrict, coolings } = aim
-    const count = this.count('cooling')
-    const { percent, cells } = averageCoolness(world, count)
-    if (coolings === 0 || percent >= wanted || cells < firstAt || (isStrict && count >= coolings)) return false
-    return this.settle('cooling', percent < urgent)
+    const { isStrict, coolings, urgent } = this.aim
+    if (coolings === 0 || !this.isTooHot || (isStrict && this.count('cooling') >= coolings)) return false
+    return this.settle('cooling', averageCoolness(this.world, this.count('cooling')).percent < urgent)
   }
 
   /** Takes the next place kept in the basement, and digs down to it. */
@@ -453,6 +468,13 @@ export class Bot {
     return missing.length > 0 && missing.every(({ name }) => name === condition)
   }
 
+  /** In a hot place, the ratings are the hardest part of the last star: looks at them once the tower has nearly enough people. */
+  private get isHeldBackByRatings(): boolean {
+    const { config, star, reputation, population } = this.world
+    const goal = STAR_RULES[LAST_STAR]
+    return config.place.heat !== undefined && star === LAST_STAR - 1 && reputation < goal.reputation && population >= goal.population * 0.9
+  }
+
   private get needsBreakRooms(): boolean {
     if (!this.isManager || !isUnlocked(this.world, 'breakRoom')) return false
     return this.style !== 'indifferent' || this.isOnlyMissing('staffMorale')
@@ -468,10 +490,13 @@ export class Bot {
   private get needsParking(): boolean {
     const { world, aim } = this
     const count = this.count('parking')
-    if (world.star < 2 || (aim.parkings !== undefined && count >= aim.parkings)) return false
-    const executives = tenantsOf(world, 'executive')
-    const drivers = aim.parkings ? (executives + tenantsOf(world, 'family')) * 0.9 : executives * (this.vocation === 'business' ? 0.9 : 0.2)
-    return count * PARKING_PLACES < drivers
+    if (world.star < (world.config.place.cars ? aim.parkFrom : 2) || (aim.parkings !== undefined && count >= aim.parkings)) return false
+    if (world.config.place.cars) {
+      // For its price, a cooling brings far more mood.
+      const waitsForCold = this.isTooHot && this.count('cooling') < aim.coolings
+      return !waitsForCold && count * PARKING_PLACES < carsToPark(world, aim.parkedPercent)
+    }
+    return count * PARKING_PLACES < tenantsOf(world, 'executive') * (this.vocation === 'business' ? 0.9 : 0.2)
   }
 
   /** The best room first, then the ones to fall back on when the tower is full. */
@@ -615,7 +640,9 @@ export class Bot {
     const roomWidth = ROOMS[type].width
     const center = hallX + ROOMS.hall.width / 2
     const walk = (x: number) => Math.abs(x + roomWidth / 2 - center)
-    return range(0, width - roomWidth).filter((x) => walk(x) <= this.reach).sort((a, b) => walk(a) - walk(b))
+    // Nobody works or sleeps below: only the walk to the elevators counts, and every cell is wanted.
+    const reach = this.spots && roomSpec(type).floors === 'basement' ? this.layout.farReach : this.reach
+    return range(0, width - roomWidth).filter((x) => walk(x) <= reach).sort((a, b) => walk(a) - walk(b))
   }
 
   /** Keeps the columns of the elevators, the places of the halls, of the block between two zones and of the great project free. */
@@ -628,7 +655,8 @@ export class Bot {
     const isProject = roomSpec(type).use === 'project'
     const isHallFloor = levels.some((level) => (level > 0 && level % HALL_LEVEL_STEP === 0) || (!isProject && PROJECT_FLOORS.includes(level)))
     const isBlockFloor = this.style === 'stacker' && (levels.includes(ZONE_FLOORS - 1) || levels.includes(ZONE_FLOORS))
-    return this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
+    const isForGreatPlace = this.spots && !(FEAT_ROOMS as readonly RoomType[]).includes(type) && levels.some((level) => GREAT_PLACES.floors.includes(level)) && FEAT_ROOMS.some((each) => this.count(each) === 0)
+    return (isForGreatPlace && overlaps(GREAT_PLACES.x, GREAT_PLACES.width)) || this.layout.locals.some((column) => overlaps(column, SHAFTS.standard.width)) ||
       this.layout.express.some((column) => overlaps(column, SHAFTS.express.width)) || overlaps(this.layout.service, SHAFTS.service.width) ||
       (isHallFloor && overlaps(hallX, ROOMS.hall.width)) || ((isBlockFloor || levels.includes(0)) && overlaps(this.layout.secondHall, ROOMS.hall.width))
   }

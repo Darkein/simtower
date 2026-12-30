@@ -5,7 +5,7 @@ import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../d
 import type { Sought } from '../data/tastes.ts'
 import type { Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
-import { coolingOf, coolnessOf } from '../sim/cooling.ts'
+import { coolingOf, coolnessFromSunrise, coolnessOf } from '../sim/cooling.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
 import { highestFloor, highestFloorWithoutOne, holdsTower } from '../sim/foundations.ts'
@@ -120,7 +120,9 @@ export function gameStatus(simulation: Simulation, selected: Target | undefined,
 function viewCooling(world: World): CoolingView | undefined {
   if (!world.config.place.heat) return undefined
   const { supply, cells, coolness } = coolingOf(world)
-  return { supply, cells, coolness, first: world.coolingFirst }
+  const later = coolnessFromSunrise(world)
+  if (!later) return { supply, cells, coolness, first: world.coolingFirst }
+  return { supply, cells, coolness, first: world.coolingUntilSunrise?.first, next: { first: world.coolingFirst, coolness: later } }
 }
 
 const viewGround = (world: World): GroundView | undefined =>

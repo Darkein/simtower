@@ -1,8 +1,12 @@
-import { OCCUPANTS, ROOMS, type RoomType } from '../../src/data/catalog.ts'
-import { COOLING_CELLS, COOLING_GROUPS, coolingGroupOf, type CoolingGroup, type Place } from '../../src/data/places.ts'
+import { MOOD } from '../../src/data/balance.ts'
+import { OCCUPANTS, ROOMS, roomSpec, type RoomType } from '../../src/data/catalog.ts'
+import { COOLING_CELLS, COOLING_GROUPS, SUN_HOURS, coolingGroupOf, type CoolingGroup, type Place } from '../../src/data/places.ts'
 import { PROJECTS, type Vocation } from '../../src/data/policies.ts'
 import { GOALS } from '../../src/data/requests.ts'
-import { coolingOf } from '../../src/sim/cooling.ts'
+import { TASTES } from '../../src/data/tastes.ts'
+import { coolingOf, share } from '../../src/sim/cooling.ts'
+import { tenantsOf } from '../../src/sim/progress.ts'
+import { at, dayOf, isWeekend } from '../../src/sim/time.ts'
 import type { World } from '../../src/sim/world.ts'
 
 /** What a player wants from a basement too small for everything. */
@@ -17,28 +21,42 @@ export interface Aim {
   urgent: number
   /** Cells to cool before the first one. */
   firstAt: number
-  /** When missing, as many as the executives of the vocation fill. */
+  /** Star from which car parks are worth their price: before it, the money goes to rooms. */
+  parkFrom: number
+  /** Car owners who deserve a place, in percent of those who live, work or sleep in the tower. */
+  parkedPercent: number
+  /** When missing, as many as they need, once the cold is there. */
   parkings?: number
   /** Farthest walk accepted from the entrance: the narrower the tower, the higher it grows. */
   reach: number
 }
 
-/** The business tower has a few more cars to park. The culture tower lives off a public that suffers more from the heat: it buys its cold earlier. */
+/**
+ * Each vocation ends up with a basement of its own. Business: executives come by car, so places for them, paid for by a lower and wider tower.
+ * Tourism: too many rooms for a low tower, and a bit of everything. Culture: a public that suffers more from the heat, so cold before anything else, and bought earlier.
+ */
+const SHARED = { isStrict: true, wanted: 80, urgent: 50, firstAt: 90, reach: 31, parkFrom: 4, parkedPercent: 90 }
 const USUAL: Record<Vocation, Aim> = {
-  business: { foundations: 3, coolings: 10, wanted: 80, urgent: 50, firstAt: 90, reach: 31 },
-  tourism: { foundations: 3, coolings: 11, wanted: 80, urgent: 50, firstAt: 90, reach: 31 },
-  culture: { foundations: 3, coolings: 11, wanted: 100, urgent: 70, firstAt: 90, reach: 31 },
+  business: { ...SHARED, foundations: 2, coolings: 8, reach: 40 },
+  tourism: { ...SHARED, foundations: 3, coolings: 9, wanted: 100, urgent: 70 },
+  culture: { ...SHARED, foundations: 3, coolings: 11, wanted: 100, urgent: 70, parkFrom: 5, parkedPercent: 30 },
 }
-/** Those who aim at something else. The numbers of the last three are the closest ones that this basement holds, once cut into places. */
+/** Those who aim at something else. The towers each give most of the basement to one use, whatever the vocation; the low one does with fewer foundations. */
 export const AIMS = {
   uncooled: { coolings: 0 },
   chilled: { coolings: 11, wanted: 100, urgent: 100, firstAt: 1 },
-  tall: { foundations: 5, coolings: 9, isStrict: true, wanted: 60, parkings: 2, reach: 28 },
-  fresh: { coolings: 11, isStrict: true, wanted: 90, parkings: 6 },
-  drivers: { coolings: 7, isStrict: true, wanted: 60, parkings: 29 },
+  tall: { foundations: 4, coolings: 5, wanted: 80, urgent: 50, parkedPercent: 90, reach: 31, parkFrom: 4 },
+  fresh: { foundations: 3, coolings: 9, wanted: 100, urgent: 50, parkedPercent: 90, reach: 31, parkFrom: 4 },
+  drivers: { foundations: 3, coolings: 5, wanted: 80, urgent: 50, parkedPercent: 90, reach: 31, parkFrom: 4 },
+  low: { foundations: 2, coolings: 9, wanted: 80, urgent: 50, parkedPercent: 90, reach: 40, parkFrom: 4 },
+  carless: { coolings: 11, isStrict: false, parkings: 0 },
+  switcher: { coolings: 6, wanted: 100 },
 } satisfies Record<string, Partial<Aim>>
 
-export const aimOf = (style: string, vocation: Vocation): Aim => ({ ...USUAL[vocation], ...(style in AIMS ? AIMS[style as keyof typeof AIMS] : undefined) })
+/** The basement of the one who listens to the cars where the cold matters, and the other way round. */
+const SWAPPED: Record<Vocation, Vocation> = { business: 'culture', tourism: 'business', culture: 'business' }
+
+export const aimOf = (style: string, vocation: Vocation): Aim => ({ ...USUAL[style === 'swapped' ? SWAPPED[vocation] : vocation], ...(style in AIMS ? AIMS[style as keyof typeof AIMS] : undefined) })
 
 export interface Spot {
   x: number
@@ -82,6 +100,12 @@ export function planBasement({ width, basements, hallX }: Place, shafts: readonl
   return plan
 }
 
+/** Places for the cars that are worth their price, where people come by car. */
+export function carsToPark(world: World, percent: number): number {
+  const guests = world.building.activeRooms('familyRoom').reduce((sum, { occupants }) => sum + occupants, 0)
+  return ((tenantsOf(world, 'executive') + tenantsOf(world, 'family') + guests) * percent) / 100
+}
+
 /** Those of the great project once it is under way, the shops before: they have the most clients to lose. */
 export function groupToServe({ star }: World, vocation: Vocation): CoolingGroup {
   const { moods } = PROJECTS[vocation]
@@ -91,7 +115,39 @@ export function groupToServe({ star }: World, vocation: Vocation): CoolingGroup 
   return coolingGroupOf(home)!
 }
 
-/** The group that a request wants cool until the next day, while there is enough cold for it. */
+/** People of each group who judge the heat on the next day, those who suffer more from it counting more. To read in the evening. */
+function judgesOfTomorrow({ building, tick }: World): Record<CoolingGroup, number> {
+  const judges = { clients: 0, offices: 0, hotel: 0, homes: 0 }
+  for (const { type, isDemolished, occupants, clientsToday, audience } of building.rooms) {
+    const group = isDemolished ? undefined : coolingGroupOf(type)
+    if (!group) continue
+    const { openings = [] } = roomSpec(type)
+    const minutes = (until: number) => openings.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(at(to), until) - at(from)), 0)
+    const weight = audience && TASTES[audience].rejects.includes('heat') ? MOOD.rejectedPercent / 100 : 1
+    judges[group] += group === 'clients' ? (clientsToday * minutes(SUN_HOURS.set)) / Math.max(1, minutes(Infinity)) : occupants * weight
+  }
+  // Nobody is at work.
+  if (isWeekend(dayOf(tick) + 1)) judges.offices = 0
+  return judges
+}
+
+/**
+ * For the one who changes as often as it can gain by it. Once, the clock was enough: tenants for the evening, guests for the morning, then clients.
+ * Now each day has a single group: that of the great project whenever it judges, or else the one that saves the most mood.
+ */
+export function groupToSwitchTo(world: World, vocation: Vocation): CoolingGroup {
+  const judges = judgesOfTomorrow(world)
+  const project = groupToServe(world, vocation)
+  if (world.star === 5 && judges[project] > 0) return project
+  const { supply, cells } = coolingOf(world)
+  const saved = (first: CoolingGroup) => {
+    const coolness = share(supply, cells, first)
+    return COOLING_GROUPS.reduce((sum, group) => sum + judges[group] * coolness[group], 0)
+  }
+  return COOLING_GROUPS.toSorted((a, b) => saved(b) - saved(a))[0]
+}
+
+/** The group that a request wants cool on the next day, while there is enough cold for it. */
 export function groupAsking(world: World): CoolingGroup | undefined {
   const { supply, cells } = coolingOf(world)
   for (const { template } of world.requests) {

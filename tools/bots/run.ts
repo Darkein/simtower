@@ -27,8 +27,9 @@ function describeBasement(world: World): string[] {
   const { heat } = world.config.place
   if (!heat) return []
   const { supply, cells, coolness } = coolingOf(world)
+  const tomorrow = world.coolingUntilSunrise ? `, then ${world.coolingFirst ?? 'nobody'}` : ''
   const groups = COOLING_GROUPS.map((group) => `${group} ${coolness[group]} % of ${cells[group]}`)
-  return [`cold for ${supply} cells, ${world.coolingFirst ?? 'nobody'} first: ${groups.join(', ')} | carries floor ${highestFloor(world)}, basement ${basementFilling(world)} % full`]
+  return [`cold for ${supply} cells, ${(world.coolingUntilSunrise ? world.coolingUntilSunrise.first : world.coolingFirst) ?? 'nobody'} first${tomorrow}: ${groups.join(', ')} | carries floor ${highestFloor(world)}, basement ${basementFilling(world)} % full`]
 }
 
 /** In the evening, once the visitors have come. */

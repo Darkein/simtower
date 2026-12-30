@@ -1,12 +1,12 @@
 import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
 import { PUBLICS, SHAFTS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
-import { PLACES, coolingGroupOf, type PlaceId } from '../data/places.ts'
+import { PLACES, SUN_HOURS, coolingGroupOf, type PlaceId } from '../data/places.ts'
 import { PAY_CHANGE_HOUR } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { closeDay } from './closeDay.ts'
 import { callContractor, runContractors } from './contractor.ts'
-import { coolingOf, coolingWith, forgetCooling, isKeptAway, setCoolingFirst } from './cooling.ts'
+import { coolingOf, coolingWith, coolnessFromSunrise, forgetCooling, isKeptAway, setCoolingFirst, startSunnyDay, type ByGroup } from './cooling.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand, Target } from './commands.ts'
 import { closestClientRoom, countRefusal, findClientRoom, hasFreeSeat, isAttended, isRentalOccupant, openRoom, planDay, sendAway } from './demand.ts'
 import { canTakeLoan, clientIncome, earn, refundFor, spend, takeLoan, worksPrice } from './economy.ts'
@@ -119,6 +119,7 @@ export class Simulation implements TrafficListener {
     this.openNewRooms()
     const time = timeOfDay(world.tick)
     if (time === 0) closeDay(world)
+    if (time === SUN_HOURS.rise) startSunnyDay(world)
     if (time === PAY_CHANGE_TIME) applyPays(world)
     if (time % REQUEST_CHECK_MINUTES === 0) runStrikes(world)
     if (time === PLANNING_TIME) {
@@ -177,13 +178,15 @@ export class Simulation implements TrafficListener {
     return config.place.foundations && isBelow ? { basementCellsLeft: building.freeCellsUnderground(command) } : {}
   }
 
-  private describeCoolness(type: RoomType, isReachable: boolean): Pick<Quote, 'coolness' | 'coolnessChange'> {
+  private describeCoolness(type: RoomType, isReachable: boolean): Pick<Quote, 'coolness' | 'coolnessChange' | 'fromSunrise'> {
     const { world } = this
     const group = coolingGroupOf(type)
     if (!world.config.place.heat || !(group || type === 'cooling')) return {}
     this.refresh()
-    const { coolness: after } = coolingWith(world, type, isReachable)
-    return group ? { coolness: after[group] } : { coolnessChange: { before: coolingOf(world).coolness, after } }
+    const describe = (before: ByGroup, after: ByGroup) => (group ? { coolness: after[group] } : { coolnessChange: { before, after } })
+    const built = coolingWith(world, type, isReachable)
+    const [before, after] = [coolnessFromSunrise(world), coolnessFromSunrise(world, built)]
+    return { ...describe(coolingOf(world).coolness, built.coolness), ...(before && after && { fromSunrise: describe(before, after) }) }
   }
 
   private quoteResize({ shaft: id, bottom: bottomFloor, top: topFloor }: ResizeCommand): Quote {
@@ -479,7 +482,8 @@ export class Simulation implements TrafficListener {
     const { world } = this
     const { people } = world
     if (!CAR_OWNERS.includes(PUBLICS[people.public[person]]) || people.parking[person] === Parking.Parked) return
-    people.parking[person] = Parking.None
+    const isExpected = world.config.place.cars && isUnlocked(world, 'parking')
+    people.parking[person] = isExpected ? Parking.InVain : Parking.None
     if (world.parkedCars >= this.parkingPlaces) return
     people.parking[person] = Parking.Parked
     world.parkedCars++
