@@ -10,6 +10,8 @@ import type { MoodCause, World, WorldConfig } from './world.ts'
 
 /** Two seeds that follow one another must not give the same heaps. */
 const SEED_MIX = 0x9e3779b1
+/** A floor away is as far as so many cells. */
+const CELLS_PER_FLOOR = 5
 
 /** At the very start, once what the place has already is built. Drawn apart: nothing else in the game depends on it. */
 export function layRubble({ building, config }: World): void {
@@ -51,18 +53,26 @@ function cutRow({ x, level, width }: Row, { width: { min, max } }: Rubble, rng: 
   return heaps
 }
 
+/** A building has its share of them, so that none is worth digging more than the others. */
 function hideFinds(building: Building, byOutline: Heap[][], { count, minPerOutline, nearEntrance }: Finds, rng: Rng): void {
   const heaps = byOutline.flat()
   const countIn = (some: Heap[]) => some.filter(({ find }) => find).length
+  /** Under one of these cells: a wide heap costs more to clear, and hides more. */
   const hideUnder = (some: Heap[]) => {
     const bare = some.filter(({ find }) => !find)
-    if (bare.length > 0) bare[rng.next() % bare.length].find = FIND_KINDS[rng.next() % FIND_KINDS.length]
+    let cell = rng.next() % cellsOf(bare)
+    bare.find(({ width }) => (cell -= width) < 0)!.find = FIND_KINDS[rng.next() % FIND_KINDS.length]
   }
-  const distance = ({ x, width, level }: Heap) => Math.abs(level - building.groundLevel) * building.size.width + Math.abs(x + width / 2 - building.entranceX)
-  hideUnder(heaps.toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance))
+  const distance = ({ x, width, level }: Heap) => Math.abs(level - building.groundLevel) * CELLS_PER_FLOOR + Math.abs(x + width / 2 - building.entranceX)
+  if (heaps.length > 0) hideUnder(heaps.toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance))
   for (const own of byOutline) while (countIn(own) < Math.min(minPerOutline, own.length)) hideUnder(own)
-  while (countIn(heaps) < Math.min(count, heaps.length)) hideUnder(heaps)
+  while (countIn(heaps) < Math.min(count, heaps.length)) {
+    const open = byOutline.filter((own) => countIn(own) < own.length)
+    hideUnder(open.reduce((rarest, own) => (countIn(own) / cellsOf(own) < countIn(rarest) / cellsOf(rarest) ? own : rarest)))
+  }
 }
+
+const cellsOf = (heaps: Heap[]): number => heaps.reduce((sum, { width }) => sum + width, 0)
 
 /** To clear a heap. Below zero for a find: what the town gives. */
 export function clearingCost({ building, config }: World, heap: Heap): number {
@@ -97,7 +107,12 @@ const isPaid = ({ type }: Pick<Room, 'type'>): boolean => roomSpec(type).income 
 function heapsAround(building: Building, area: Area): number[] {
   const ids: number[] = []
   for (let level = area.bottom - 1; level <= area.top + 1; level++) {
-    for (const id of building.heapsOn(level)) if (touches(area, areaOfHeap(building.heaps![id]))) ids.push(id)
+    for (const id of building.heapsOn(level)) {
+      const heap = building.heaps![id]
+      // Most of them are far on the same floor.
+      const isNear = heap.x <= area.x + area.width && heap.x + heap.width >= area.x
+      if (isNear && touches(area, areaOfHeap(heap))) ids.push(id)
+    }
   }
   return ids
 }
@@ -150,7 +165,6 @@ export function clearedPercents(building: Building): number[] {
   return Array.from({ length: countOutlines(building) }, (_, outline) => {
     const { x, width } = wallsOf(building, outline)
     const own = building.heaps!.filter((heap) => heap.x >= x && heap.x < x + width)
-    const cells = (heaps: Heap[]) => heaps.reduce((sum, heap) => sum + heap.width, 0)
-    return own.length === 0 ? 100 : Math.round((100 * cells(own.filter(({ isCleared }) => isCleared))) / cells(own))
+    return own.length === 0 ? 100 : Math.round((100 * cellsOf(own.filter(({ isCleared }) => isCleared))) / cellsOf(own))
   })
 }
