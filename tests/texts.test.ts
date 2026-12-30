@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
+import { BAKERY_TEXTS, CLEAR_FIRST, GUIDE_TEXTS, GUIDE_WORDS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../src/data/guideTexts.ts'
 import { REQUEST_TEXTS, requestBody } from '../src/data/requestTexts.ts'
-import { CONTRACTOR_TEXTS, HALL_ABOUT, TRADE_TEXTS, conditionText, entryText, floorsName, formatHour, newPayText, peaceText, resignedText, showsText } from '../src/data/texts.ts'
+import { CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, POLICY_TEXTS, PROJECT_ENDINGS, REGRET_TEXTS, RELAX_TEXTS, REVIEW_TEXTS, ROOM_TEXTS, STAIRS_TEXTS, TRADE_TEXTS, VOCATION_RULE, conditionText, entryText, floorsName, formatHour, newPayText, peaceText, resignedText, showsText } from '../src/data/texts.ts'
 import type { RequestTemplate } from '../src/sim/requestTypes.ts'
 
 const details = { floor: 12, amount: '1', rating: '4,2', room: 'café', public: 'touristes', people: 'serveurs', when: 'après-demain à 6 h', stopped: 'Cafés, restaurants et bars fermés.' }
@@ -71,4 +72,22 @@ test('a new pay says when it starts', () => {
 
 test('the staff of the tower is not promised in the population', () => {
   expect(conditionText({ name: 'population', value: 0, goal: 150, isDone: false }).about).not.toContain('employés')
+})
+
+test('no text read in every place says « la tour »: some have several buildings', () => {
+  // The heat, the cold and the foundations are only told where there is a single one.
+  const { heat: _heat, basement: _basement, ...notes } = NOVELTY_TEXTS
+  const { cooling: _cooling, foundation: _foundation, ...rooms } = ROOM_TEXTS
+  const texts = {
+    GUIDE_TEXTS, GUIDE_WORDS, STAR_ADVICE, STRANDED_TEXTS, CLEAR_FIRST, BAKERY_TEXTS, REQUEST_TEXTS, CAUSE_NAMES, REVIEW_TEXTS, REGRET_TEXTS, POLICY_TEXTS, PROJECT_ENDINGS, VOCATION_RULE, HALL_ABOUT, STAIRS_TEXTS, notes, rooms,
+    relax: [RELAX_TEXTS.name, RELAX_TEXTS.confirm, RELAX_TEXTS.about],
+    conditions: (['population', 'floors', 'people', 'mood'] as const).map((name) => conditionText({ name, value: 0, goal: 1, isDone: false, public: 'artist' })),
+  }
+  for (const [name, text] of Object.entries(texts)) expect(JSON.stringify(text).match(/.{0,40}(?<!\p{L})tours?(?!\p{L}).{0,20}/iu), name).toBeNull()
+})
+
+test('the floors of several buildings are added up', () => {
+  const floors = { name: 'floors', value: 12, goal: 20, isDone: false } as const
+  expect(conditionText(floors, true).about).toContain('tous bâtiments additionnés')
+  expect(conditionText(floors).about).not.toContain('bâtiments')
 })

@@ -26,7 +26,7 @@ useDialogFocus(dialog)
       <p class="story"><span class="second">Histoires menées à terme : {{ storyCount }}</span><b v-if="stories"><FineText :text="`${stories}.`" /></b></p>
       <p v-if="newPlaces" class="new"><AppIcon name="key" /><b><FineText :text="newPlaces" /></b></p>
       <button class="button major medium wide centered" data-test="keep-playing" @click="keepPlaying">Continuer en jeu libre</button>
-      <button class="button outlined wide centered" data-test="build-another" @click="buildAnother">Bâtir une autre tour</button>
+      <button class="button outlined wide centered" data-test="build-another" @click="buildAnother">Bâtir ailleurs</button>
     </section>
   </div>
 </template>

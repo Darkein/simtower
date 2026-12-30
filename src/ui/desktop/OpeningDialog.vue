@@ -23,7 +23,7 @@ const { room, title, ending, facts, policies, storyCount, stories, newPlaces, ke
       <div><dt>Histoires menées à terme</dt><dd>{{ storyCount }}<template v-if="stories"> : {{ stories }}.</template></dd></div>
     </dl>
     <p v-if="newPlaces" class="new"><AppIcon name="key" /><FineText :text="newPlaces" /></p>
-    <footer><button class="button outlined" data-test="build-another" @click="buildAnother">Bâtir une autre tour</button><button class="button major medium" data-test="keep-playing" @click="keepPlaying">Continuer en jeu libre</button></footer>
+    <footer><button class="button outlined" data-test="build-another" @click="buildAnother">Bâtir ailleurs</button><button class="button major medium" data-test="keep-playing" @click="keepPlaying">Continuer en jeu libre</button></footer>
   </DeskDialog>
 </template>
 

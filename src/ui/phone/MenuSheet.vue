@@ -16,7 +16,7 @@ const { game } = useUi()
 const { reputation } = useSummary()
 const { summary: staffSummary, open: openStaff } = useStaff()
 const GESTURES = [
-  ['Glisser', 'se déplacer'], ['Tirer une fiche', 'l’ouvrir en grand, la réduire ou la fermer'], ['Pincer', "zoomer, jusqu’à la tour entière"],
+  ['Glisser', 'se déplacer'], ['Tirer une fiche', 'l’ouvrir en grand, la réduire ou la fermer'], ['Pincer', 'zoomer, ou tout voir de loin'],
   ['Toucher une clé', 'aller au problème, puis au suivant'], ['Toucher la vitesse', 'mettre en pause, puis choisir ×1, ×3 ou ×6'],
 ]
 </script>

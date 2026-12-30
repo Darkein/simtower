@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { DESERT_ADVICE, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
+import { DESERT_ADVICE, GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
 import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, CLEAR_FIRST, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE } from '../src/data/guideTexts.ts'
 import { ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
-import { PLACES, PLACE_IDS } from '../src/data/places.ts'
+import { PLACES, PLACE_IDS, type PlaceId } from '../src/data/places.ts'
 import type { PolicyId } from '../src/data/policies.ts'
 import type { Request } from '../src/sim/requestTypes.ts'
 import { Parking, Role } from '../src/sim/people.ts'
@@ -341,6 +341,23 @@ test('where there is rubble, she says what to do with it, then what may be under
   expect([shaft.x, world.building.toFloor(shaft.top)]).toEqual([95, 3])
   const heap = rubbleToClear('office', buildingView(player.simulation))!
   expect(heap).toMatchObject({ x: 97, level: world.building.toLevel(2) })
+})
+
+test('where nothing can be added, she says early that visitors count too, and not to who has a second star already', () => {
+  const player = new GuidePlayer('oldTown')
+  const { world } = player.simulation
+  while (player.step !== 'janitor') {
+    expect(world.guide!.told).not.toContain('crampedPlace')
+    player.playStep()
+  }
+  expect(world.guide!.note).toBe('crampedPlace')
+  const isTold = (place: PlaceId, star: number) => {
+    const simulation = Simulation.create({ ...defaultConfig(7, place), star })
+    simulation.world.guide = { ...simulation.world.guide!, note: undefined, step: guideStepIndex('hotel'), told: NOVELTIES.filter((note) => note !== 'crampedPlace') }
+    return noteAfterCommand(simulation) === 'crampedPlace'
+  }
+  expect(PLACE_IDS.filter((place) => isTold(place, 1))).toEqual(PLACE_IDS.filter((place) => PLACES[place].outlines?.every(({ isFixed }) => isFixed)))
+  expect(isTold('oldTown', GUIDE_GOALS.star)).toBe(false)
 })
 
 /** Past every step, at the fourth star, with all the usual news already told. */

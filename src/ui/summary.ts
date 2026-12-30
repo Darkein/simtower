@@ -1,4 +1,5 @@
 import { computed } from 'vue'
+import { PLACES } from '../data/places.ts'
 import { PROJECT_DAYS } from '../data/policies.ts'
 import { PLACE_TEXTS, ROOM_TEXTS, conditionText, formatCount, formatRating, plural, seasonText, stormText } from '../data/texts.ts'
 import { dayOf, isWeekend, timeOfDay } from '../sim/time.ts'
@@ -27,14 +28,15 @@ interface Aim {
 const hasReviews = (status: GameStatus) => status.establishments.some(({ reviewCount }) => reviewCount > 0)
 
 const goalLines = (status: GameStatus): GoalLine[] => status.conditions.map((condition) => {
-  const line = { ...conditionText(condition), isDone: condition.isDone }
+  const hasSeveralBuildings = (PLACES[status.place].outlines?.length ?? 1) > 1
+  const line = { ...conditionText(condition, hasSeveralBuildings), isDone: condition.isDone }
   if (condition.name !== 'reputation' || hasReviews(status)) return line
   return { ...line, value: undefined, goal: `pas encore d’avis, ${line.goal}`, isDone: false }
 })
 
 function aimOf(status: GameStatus, goals: GoalLine[]): Aim {
   const { star, project, isFinished, population } = status
-  if (isFinished) return { title: 'Tour achevée, jeu libre', short: 'Tour achevée', details: [`Population ${formatCount(population)}`], isReady: false }
+  if (isFinished) return { title: 'Grand projet achevé, jeu libre', short: 'Projet achevé', details: [`Population ${formatCount(population)}`], isReady: false }
   if (star < 5) return { title: `Vers la ${star + 1}e étoile`, short: `Vers la ${star + 1}e étoile`, details: [], isReady: false }
   if (!project) return { title: 'Grand projet', short: 'Grand projet', details: ['Choisis tes trois politiques pour le lancer.'], isReady: false }
   const { name } = ROOM_TEXTS[project.room]

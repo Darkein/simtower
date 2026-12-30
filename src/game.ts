@@ -257,7 +257,7 @@ export class Game {
     const url = URL.createObjectURL(new Blob([toSaveFile(saved.data, saved.checksum)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `tour-jour-${Math.floor(this.tick / 1440) + 1}.json`
+    link.download = `partie-jour-${Math.floor(this.tick / 1440) + 1}.json`
     link.click()
     URL.revokeObjectURL(url)
   }

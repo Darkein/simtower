@@ -23,7 +23,7 @@ export const guideStepIndex = (step: GuideStep) => GUIDE_STEPS.findIndex(({ name
 export type Sight = Extract<GuideStep, 'sheet' | 'reviews' | 'noise' | 'requests'>
 
 /** What Odette says before the first step, where the place needs it. */
-export const OPENING_NOTES = ['heat', 'basement', 'rubble', 'finds'] as const
+export const OPENING_NOTES = ['heat', 'basement', 'rubble', 'finds', 'crampedPlace'] as const
 /** Then what she comes back for once the steps are nearly over, once each. */
 export const NOVELTIES = [
   ...OPENING_NOTES, 'farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project', 'keepPlace', 'parking', 'lastStar',

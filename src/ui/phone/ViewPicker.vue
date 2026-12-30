@@ -14,7 +14,7 @@ const ICONS: Record<Overlay, IconName> = { none: 'views', traffic: 'move', mood:
 </script>
 
 <template>
-  <section v-cover="'bottom'" class="leather picker" :class="{ landscape: layout.isLandscape, wide: game.ui.overlay === 'cool' }" aria-label="Vue de la tour" data-test="view-bar">
+  <section v-cover="'bottom'" class="leather picker" :class="{ landscape: layout.isLandscape, wide: game.ui.overlay === 'cool' }" aria-label="Vues" data-test="view-bar">
     <div class="read"><ViewLegend class="legend" /><CoolingChoice v-if="game.ui.overlay === 'cool'" class="share" /></div>
     <div class="views" role="group" aria-label="Vue"><button v-for="id in overlaysOf(status)" :key="id" :aria-pressed="game.ui.overlay === id" :data-test="`view-${id}`" @click="game.setOverlay(id)"><AppIcon :name="ICONS[id]" :size="20" />{{ OVERLAY_TEXTS[id].name }}</button></div>
   </section>

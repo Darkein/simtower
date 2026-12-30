@@ -55,9 +55,9 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   pool: { name: 'Piscine', plural: 'Piscines', about: 'Plaît aux familles et aux retraités. L’eau use tout plus vite : garde un technicien.' },
   departmentStore: { name: 'Grand magasin', plural: 'Grands magasins', about: 'Attire touristes et familles. Vaut une boutique pour ceux qui en cherchent une.' },
   museum: { name: 'Musée', plural: 'Musées', about: 'Touristes, retraités et familles viennent de loin pour ses collections.' },
-  worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’une tour d’affaires. Occupe 3 étages.' },
-  palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’une tour de tourisme. Occupe 3 étages.' },
-  opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’une tour de culture. Occupe 3 étages.' },
+  worldSeat: { name: 'Siège mondial', plural: 'Sièges mondiaux', about: 'Le grand projet d’un lieu d’affaires. Occupe 3 étages.' },
+  palace: { name: 'Palace panoramique', plural: 'Palaces panoramiques', about: 'Le grand projet d’un lieu de tourisme. Occupe 3 étages.' },
+  opera: { name: 'Opéra', plural: 'Opéras', about: 'Le grand projet d’un lieu de culture. Occupe 3 étages.' },
 }
 
 /** In the sheet of a hall: what it does there. */
@@ -337,12 +337,12 @@ export function refusalText(error: CommandError, ground: { highestFloor: number;
 }
 
 export const VOCATION_NAMES: Record<Vocation, string> = { business: 'Affaires', tourism: 'Tourisme', culture: 'Culture' }
-export const VOCATION_RULE = 'Deux politiques de la même vocation fixent le grand projet de la tour. Si les trois sont différentes, la dernière choisie décide.'
+export const VOCATION_RULE = 'Deux politiques de la même vocation fixent ton grand projet. Si les trois sont différentes, la dernière choisie décide.'
 export const POLICY_TEXTS: Record<PolicyId, { name: string; about: string }> = {
   innovation: { name: 'Pôle d’innovation', about: 'Des idées, du café et beaucoup de tableaux blancs.' },
   wellness: { name: 'Bien-être', about: 'On vient ici pour se reposer du monde.' },
-  openTower: { name: 'Tour ouverte', about: 'Tout le monde entre, et chacun repart avec une image.' },
-  connectedTower: { name: 'Tour connectée', about: 'Les grands rendez-vous du secteur se tiennent chez toi.' },
+  openTower: { name: 'Portes ouvertes', about: 'Tout le monde entre, et chacun repart avec une image.' },
+  connectedTower: { name: 'Carnet d’adresses', about: 'Les grands rendez-vous du secteur se tiennent chez toi.' },
   grandStanding: { name: 'Grand standing', about: 'L’hôtel vise une clientèle qui ne regarde pas l’addition.' },
   sharedKnowledge: { name: 'Savoir pour tous', about: 'Des livres, des tables et du silence.' },
   businessDistrict: { name: 'Quartier d’affaires', about: 'Des entreprises entières emménagent.' },
@@ -352,7 +352,7 @@ export const POLICY_TEXTS: Record<PolicyId, { name: string; about: string }> = {
 export const PROJECT_ENDINGS: Record<Vocation, string> = {
   business: 'Les drapeaux de trente pays flottent dans le hall. Le siège mondial est inauguré, et tes ascenseurs arrivent à l’heure.',
   tourism: 'Le palace ouvre ses portes. Les réservations sont complètes pour les deux prochaines années, et la vue y est pour quelque chose.',
-  culture: 'Le rideau se lève sur la première. Toute la tour est dans la salle, et ceux qui n’ont pas de place écoutent dans les couloirs.',
+  culture: 'Le rideau se lève sur la première. Tout le monde est dans la salle, et ceux qui n’ont pas de place écoutent dans les couloirs.',
 }
 
 export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: string[] }> = {
@@ -373,7 +373,7 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
     perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', `Du sable : il faut des fondations dès le ${PLACES.desert.foundations!.freeFloors + 1}e étage`, 'Cadres et familles en voiture : il faut des parkings'],
   },
   oldTown: {
-    name: 'Vieille ville', about: 'Des bâtiments anciens, serrés les uns contre les autres. On ne construit rien hors de leurs murs.',
+    name: 'Vieille ville', about: 'Des palais ocre, une fontaine et des siècles de poussière. On ne construit rien hors des murs.',
     perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Étages pleins de déblais : on déblaie avant de construire', 'Parfois une trouvaille, à garder ou à céder'],
   },
 }
@@ -397,7 +397,7 @@ export const DEMANDING_MARK = 'Fini en exigeante'
 export const RELAX_TEXTS = {
   name: 'Passer en partie détendue…',
   confirm: 'Confirmer : passer en détendue',
-  about: `Les règles s’adoucissent aussitôt, ta dette reste. Tu ne pourras pas revenir en arrière, et cette tour ne donnera plus la marque « ${DEMANDING_MARK} ».`,
+  about: `Les règles s’adoucissent aussitôt, ta dette reste. Tu ne pourras pas revenir en arrière, et cette partie ne donnera plus la marque « ${DEMANDING_MARK} ».`,
 }
 
 interface WeatherText {
@@ -456,8 +456,8 @@ export const GROUND_RULE = 'Jamais en sous-sol.'
 export const CAUSE_NAMES: Record<MoodCause, string> = {
   wait: 'Attente à l’ascenseur', walk: 'Trop de marche', dirt: 'Saleté', noise: 'Bruit', highPrice: 'Prix élevé', lowPrice: 'Petit prix',
   shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Parking', highRoom: 'Chambre en hauteur',
-  restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
-  workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
+  restaurant: 'Restaurant sur place', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
+  workspace: 'Un lieu pour travailler', gallery: 'Galerie sur place', skyBar: 'Bar panoramique', show: 'Spectacles sur place',
   heat: 'Trop chaud', cool: 'Fraîcheur', seaView: 'Vue sur la mer', cleanAir: 'Air pur', rubble: 'Déblais à côté', find: 'À côté d’une trouvaille', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
 }
 
@@ -466,19 +466,19 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   wait: ['{minutes} minutes devant l’ascenseur. J’ai eu le temps de lire un roman.', '{minutes} minutes d’attente, on aurait pu monter à pied.', 'L’ascenseur ? {minutes} minutes. Plus jamais.'],
   walk: ['Trop de couloirs, j’ai fait mon sport du mois.', 'Il faut traverser tout le bâtiment à chaque fois.'],
   dirt: ['La poussière avait l’air plus installée que moi.', 'Personne ne passe donc le balai ici ?', 'C’était sale, et on ne pouvait pas le rater.'],
-  noise: ['Ici, on entend vivre toute la tour, hélas.', 'Impossible de s’entendre penser.', 'Prévoyez des bouchons pour les oreilles.'],
+  noise: ['Ici, on entend vivre tous les voisins, hélas.', 'Impossible de s’entendre penser.', 'Prévoyez des bouchons pour les oreilles.'],
   highPrice: ['Correct, mais on paie surtout la façade.', 'À ce tarif, j’attendais des dorures.'],
   lowPrice: ['Une vraie bonne affaire !', 'À ce prix-là, je reviens les yeux fermés.'],
   shortTrips: ['Tout est à deux minutes, un bonheur.', 'Jamais loin, jamais longtemps. J’adore.'],
   cafe: ['Un café chaud juste à côté, ça change la vie.', 'Un expresso à deux étages, que demander de plus ?'],
   parking: ['Ma place de parking au sous-sol : le luxe.', 'Garé en deux minutes, là-haut en cinq.'],
   highRoom: ['Quelle vue ! On voit toute la ville.', 'Réveil au-dessus des toits, magique.'],
-  restaurant: ['Dîner sans sortir de l’immeuble, parfait.', 'Le restaurant à lui seul vaut le détour.'],
-  calm: ['Un calme incroyable pour une tour aussi vivante.', 'On n’entend que les oiseaux. Enfin, presque.'],
-  garden: ['Le jardin est mon coin préféré.', "Un jardin dans une tour, il fallait y penser."],
+  restaurant: ['Dîner à deux pas de sa chambre, parfait.', 'Le restaurant à lui seul vaut le détour.'],
+  calm: ['Un calme incroyable pour un lieu aussi vivant.', 'On n’entend que les oiseaux. Enfin, presque.'],
+  garden: ['Le jardin est mon coin préféré.', 'Un jardin à l’intérieur, il fallait y penser.'],
   shop: ['Tout ce qu’il faut en bas de chez soi.', "Je descends pour une ampoule, je remonte avec trois sacs."],
   workspace: ['Une table, une prise, du silence : mes partiels sont sauvés.', 'Enfin un endroit où travailler sans mon colocataire.'],
-  gallery: ['Une galerie dans l’immeuble, et je crée deux fois plus.', 'Je croise des tableaux en allant chercher mon courrier.'],
+  gallery: ['Une galerie à deux pas, et je crée deux fois plus.', 'Je croise des tableaux en allant chercher mon courrier.'],
   skyBar: ['Un verre là-haut au coucher du soleil, et tout va mieux.', 'Le bar vaut le voyage à lui seul.'],
   show: ["Au spectacle en pantoufles, ou presque.", 'Trois rappels hier soir. Et mon lit à dix étages.'],
   heat: [
@@ -492,11 +492,11 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   find: ['Un morceau d’histoire, juste à côté. J’ai pris douze photos.', 'Trois siècles à un mètre de moi, et personne pour me presser.', 'On vient pour le lieu, on reste pour les vieilles pierres.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
   full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
-  reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait de la tour. Moi aussi, du coup.'],
+  reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait du bâtiment. Moi aussi, du coup.'],
   strike: ['Des pancartes dans le hall, et personne à son poste.', 'Ils ont sûrement raison, mais je suis venu pour rien.'],
   service: ['Accueilli avec un soupir. Un très long soupir.', 'Le personnel avait l’air plus fatigué que moi.'],
   event: ['La direction écoute ses habitants, ça se sent.', 'Ils avaient promis, ils ont tenu parole.'],
-  neutral: ['Rien à redire, rien à applaudir.', 'Une tour comme une autre.'],
+  neutral: ['Rien à redire, rien à applaudir.', 'Un endroit comme un autre.'],
 }
 
 /** Of a team in good spirits. */
@@ -556,7 +556,7 @@ export interface ConditionText {
   about: string
 }
 
-export function conditionText({ name, value, goal, isDone, public: audience, room }: Condition): ConditionText {
+export function conditionText({ name, value, goal, isDone, public: audience, room }: Condition, hasSeveralBuildings = false): ConditionText {
   const group = audience ? PUBLIC_NAMES[audience] : ''
   const quantity = (unit = '') => ({ value: formatCount(Math.floor(value)), goal: isDone ? `il en fallait ${formatCount(goal)}` : `sur ${formatCount(goal)}${unit}` })
   const threshold = (format: (amount: number) => string) => ({ value: format(value), goal: `il faut ${format(goal)}` })
@@ -573,11 +573,11 @@ export function conditionText({ name, value, goal, isDone, public: audience, roo
     case 'staffMorale':
       return { label: 'Moral du personnel', ...threshold((morale) => formatCount(Math.floor(morale))), about: 'Moyenne de tous tes employés, sur 100' }
     case 'floors':
-      return { label: 'Étages occupés', ...quantity(), about: 'Étages au-dessus du sol avec au moins une pièce utilisée' }
+      return { label: 'Étages occupés', ...quantity(), about: `Étages au-dessus du sol avec au moins une pièce utilisée${hasSeveralBuildings ? ', tous bâtiments additionnés' : ''}` }
     case 'people':
-      return { label: group, ...quantity(), about: `${group} installés dans la tour` }
+      return { label: group, ...quantity(), about: `${group} qui vivent ou travaillent chez toi` }
     case 'mood':
-      return { label: `Humeur, ${group.toLowerCase()}`, ...threshold((mood) => formatCount(Math.floor(mood))), about: `Humeur moyenne sur 100 : ${group.toLowerCase()} installés dans la tour` }
+      return { label: `Humeur, ${group.toLowerCase()}`, ...threshold((mood) => formatCount(Math.floor(mood))), about: `Humeur moyenne sur 100 : ${group.toLowerCase()} qui vivent ou travaillent chez toi` }
     case 'hotelGuests':
       return { label: 'Clients d’hôtel', ...quantity(), about: 'Nuits d’hôtel vendues sur les 3 derniers jours' }
     case 'hotelRating':

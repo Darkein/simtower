@@ -27,7 +27,11 @@ export class GuidePlayer {
 
   constructor(place: PlaceId, seed = 1) {
     this.simulation = Simulation.create(defaultConfig(seed, place))
-    // What she says of the place comes first.
+    this.closeNotes()
+  }
+
+  /** What she says of the place comes first. */
+  private closeNotes(): void {
     while (guideView(this.simulation.world)?.note) this.apply({ type: 'guide', action: 'closeNote' })
   }
 
@@ -56,6 +60,7 @@ export class GuidePlayer {
 
   /** Follows the current step until it is done. */
   playStep(): void {
+    this.closeNotes()
     const { simulation } = this
     const { world } = simulation
     const { step } = this

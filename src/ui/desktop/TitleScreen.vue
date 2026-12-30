@@ -26,7 +26,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     <div class="welcome">
       <h1>{{ GAME_NAME }}</h1>
       <p class="tagline">{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p>
-      <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
+      <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle partie.</p>
       <button v-if="game.status.value" class="button major resume" data-test="resume" @click="game.ui.dialog = undefined"><span>Revenir à la partie</span></button>
       <button v-else-if="automatic" class="button major resume" data-test="continue" @click="game.resume()"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="walnut flat saves">

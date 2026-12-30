@@ -262,6 +262,7 @@ function isHeldBackByRatings(world: World): boolean {
 }
 
 const hasRubble = ({ building }: World): boolean => building.heaps?.some(isRubble) === true
+const cannotGrow = ({ config }: World): boolean => config.place.outlines?.every(({ isFixed }) => isFixed) === true
 const hasProject = ({ building }: World): boolean => building.rooms.some(({ type, isDemolished }) => roomSpec(type).use === 'project' && !isDemolished)
 
 function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
@@ -275,8 +276,11 @@ function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
       return hasRubble(world)
     case 'finds':
       return world.config.place.finds !== undefined && hasRubble(world)
+    // Once she has shown what brings visitors in, and before the homes have taken everything.
+    case 'crampedPlace':
+      return world.star < GUIDE_GOALS.star && guide.step > guideStepIndex('cafe') && cannotGrow(world)
     case 'keepPlace':
-      return world.star >= GUIDE_GOALS.keepPlaceStar && world.config.place.outlines?.every(({ isFixed }) => isFixed) === true && !hasProject(world)
+      return world.star >= GUIDE_GOALS.keepPlaceStar && cannotGrow(world) && !hasProject(world)
     case 'farewell':
       return guide.step >= GUIDE_STEPS.length
     case 'policy':

@@ -32,7 +32,7 @@ function choosePolicy(): void {
 <template>
   <MomentSheet :event="{ type: 'star', star, moreWages }" :title="`${star}e étoile !`">
     <template #head><StarRow :star="star" /></template>
-    <p class="lead">La tour change de rang. On en parle en ville.</p>
+    <p class="lead">Tu changes de rang. On en parle en ville.</p>
     <template v-if="openings.length > 0">
       <p class="second">{{ openingsTitle(openings.length) }}</p>
       <ul><li v-for="name in openings" :key="name"><AppIcon name="key" :size="18" />{{ name }}</li></ul>

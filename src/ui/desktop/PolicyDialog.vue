@@ -16,9 +16,9 @@ useDialogFocus(dialog)
 
 <template>
   <div class="veil" @click.self="close">
-    <section ref="dialog" class="walnut flat frame scrolls" role="dialog" aria-modal="true" tabindex="-1" aria-label="Politique de la tour" data-test="dialog">
+    <section ref="dialog" class="walnut flat frame scrolls" role="dialog" aria-modal="true" tabindex="-1" aria-label="Tes politiques" data-test="dialog">
       <div class="leather">
-        <h1>Quelle tour veux-tu bâtir ?</h1>
+        <h1>Quelle voie veux-tu suivre ?</h1>
         <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. {{ VOCATION_RULE }}</p>
         <div class="cards" role="group" aria-label="Politiques">
           <button v-for="{ id, room, name, about, vocation, unlocks, effect, already } in options" :key="id" class="paper card" :aria-pressed="picked === id" :data-test="`policy-${id}`" @click="picked = id">

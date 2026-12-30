@@ -34,7 +34,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   tenants: {
     title: 'Des locataires',
     todo: 'Installe 3 bureaux ou appartements, près de l’ascenseur.',
-    why: 'Ils paient un loyer chaque nuit. Une tour vide, quelle tristesse.',
+    why: 'Ils paient un loyer chaque nuit. Un immeuble vide, quelle tristesse.',
     reminder: 'Des bureaux ou des appartements.',
     done: 'Te voilà propriétaire. Félicitations !',
     already: 'Tu as déjà tes premiers locataires.',
@@ -42,7 +42,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   time: {
     title: 'Ouvre les portes',
     todo: 'Fais passer le temps, et regarde les gens arriver.',
-    why: 'Tu bâtis en pause si tu veux, mais la tour ne vit que quand l’horloge tourne. Les cadres arrivent vers 8 h.',
+    why: 'Tu bâtis en pause si tu veux, mais rien ne vit tant que l’horloge est arrêtée. Les cadres arrivent vers 8 h.',
     waiting: 'Les gens arrivent vers 8 h. Pour aller plus vite, clique sur ×6, sous l’horloge.',
     touchWaiting: 'Les gens arrivent vers 8 h. Pour aller plus vite, touche ×1, puis choisis ×6.',
     waitingReminder: 'Ils arrivent vers 8 h. Plus vite : ×6.',
@@ -93,7 +93,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
     why: 'Un ascenseur s’étire dans les deux sens : pas besoin d’en bâtir un autre à chaque étage.',
     reminder: 'Tire le haut de l’ascenseur à l’étage {goal}.',
     touchReminder: 'Touche l’ascenseur, puis tire sa poignée.',
-    done: 'La tour prend de la hauteur.',
+    done: 'On prend de la hauteur.',
     already: 'Ton ascenseur monte déjà bien haut.',
   },
   car: {
@@ -139,11 +139,11 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
   },
   star: {
     title: 'Vise la 2e étoile',
-    todo: 'Fais vivre 150 personnes dans la tour, avec 3 de réputation.',
+    todo: 'Fais vivre 150 personnes chez toi, avec 3 de réputation.',
     why: 'La population est une moyenne sur 3 jours : laisse le temps passer. Chaque étoile ouvre des pièces nouvelles.',
-    reminder: 'Il faut 150 personnes dans la tour.',
+    reminder: 'Il faut 150 personnes chez toi.',
     done: 'Une 2e étoile ! Je le savais.',
-    already: 'Ta tour a déjà sa 2e étoile.',
+    already: 'Tu as déjà ta 2e étoile.',
   },
   policy: {
     title: 'Choisis ta voie',
@@ -152,7 +152,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
     waitingReminder: 'Elle s’ouvre avec la 2e étoile.',
     why: 'Affaires, tourisme ou culture : elle ouvre une pièce et attire un public. Prends ton temps, c’est définitif.',
     reminder: 'Choisis une politique.',
-    done: 'Beau choix. La tour a trouvé sa voie.',
+    done: 'Beau choix. Tu as trouvé ta voie.',
     already: 'Tu as déjà choisi ta politique.',
   },
 }
@@ -160,7 +160,7 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
 /** What Odette adds before the second star. {room} is a room with its article. */
 export const STAR_ADVICE = {
   build: 'Ce qui manque le plus : {room}.',
-  full: 'La tour est pleine : étire l’ascenseur.',
+  full: 'Tout est plein : étire l’ascenseur.',
   /** The elevator is already as high as the ground carries, then as high as the place allows. */
   foundation: 'Tout est plein : il te faut une fondation.',
   wide: 'Tout est plein : ajoute un ascenseur.',
@@ -192,8 +192,9 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   basement: { title: 'Un sous-sol à partager', line: 'Pas de fondations avant d’en avoir besoin.', body: `Fondations, climatisations et parkings vont tous en dessous, et il n’y a pas la place pour tout. Rien ne presse : le sable porte déjà ${foundations!.freeFloors} étages. Achète ta première fondation quand la tour s’en approche, pas avant.` },
   rubble: { title: 'Des étages à déblayer', line: 'Déblaie d’abord, construis ensuite.', body: 'Choisis un tas et déblaie-le : la place est libre aussitôt. Plus c’est haut, plus c’est cher. Un tas gêne les pièces qui le touchent : finis un coin avant d’aller plus loin.' },
   finds: { title: 'Que cachent ces tas ?', line: 'Une trouvaille se garde ou se cède.', body: `Fresque, cheminée ou voûte : il en dort une sous certains tas. Garde-la, et les pièces qui la touchent plairont davantage, surtout aux touristes. Ou cède-la à la ville, pour {gift}. Mais creuser au hasard coûte plus que cela ne rapporte.` },
+  crampedPlace: { title: 'La place est comptée', line: 'Les visiteurs comptent aussi.', body: 'Ici, on ne pousse pas les murs, et les logements prennent toute la place. Or les visiteurs comptent aussi : à place égale, un café ou une boutique amène bien plus de monde.' },
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
-  policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
+  policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident de ton grand projet.' },
   overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },
   breakdown: { title: 'Une cabine en panne', line: 'Il faut un technicien ou un prestataire.', body: 'Elle ne repart qu’une fois réparée. Les techniciens d’un local technique s’en chargent, et entretiennent le reste avant la panne. Un prestataire coûte cher, et de plus en plus.' },
   reception: { title: 'Ça bouchonne à l’accueil', line: 'Ajoute un réceptionniste au hall.', body: 'Tes visiteurs passent d’abord à l’accueil. Un réceptionniste en reçoit 700 par jour : ouvre la fiche du hall et ajoutes-en un. Au-delà de 30 minutes de file, ils repartent.' },
@@ -204,7 +205,7 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   dirt: { title: 'Une pièce sale', line: 'Il manque un agent, ou un local plus proche.', body: 'Un agent fait une quinzaine de pièces par jour, moins s’il va loin. Ajoute un agent au local, construis-en un autre près d’ici, ou un ascenseur de service.' },
   storm: { title: 'Une tempête arrive', line: 'Demain, {fewerVisitors}.', body: 'Demain, {fewerVisitors}. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
   season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
-  project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },
+  project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et tu entres dans l’histoire.' },
   keepPlace: { title: 'Garde une grande place', line: '10 cases de large, sur 3 étages.', body: 'Ton grand projet prendra 10 cases de large sur 3 étages, au-dessus du rez-de-chaussée. Ici, on ne monte pas plus haut : choisis l’endroit maintenant, et n’y mets rien d’autre.' },
   parking: { title: 'Tes cadres tournent en rond', line: 'Il manque des parkings.', body: `Ici, on vient en voiture. Un cadre qui ne trouve pas de place perd ${cars!.mood} points d’humeur, et le fait savoir. Un parking en gare ${PARKING_PLACES}. Construis-en en sous-sol, mais garde de la place pour le froid.` },
   lastStar: { title: 'Presque la 5e étoile', line: 'Il ne manque qu’un peu de réputation.', body: 'Il ne manque qu’un peu de réputation, et ta caisse déborde. Ouvre « Demandes », puis « Personnel », et passe « Service » et « Commerces et loisirs » en paie haute : bien payé, on est plus aimable. Tu peux aussi changer, dans la vue « Fraîcheur », ceux que tu rafraîchis d’abord.' },
@@ -219,7 +220,7 @@ export const GUIDE_WORDS = {
   close: 'Compris',
   stopped: 'Entendu. Tu me retrouves dans le menu.',
   resume: 'Reprendre le guide d’Odette',
-  about: 'Odette t’explique la tour pas à pas.',
+  about: 'Odette t’explique tout, pas à pas.',
 }
 export const OUTCOME_WORDS = {
   done: 'Réussi', expired: 'Expirée', answered: 'Le gain arrive quand le temps repart.', recent: 'Dernières demandes', expiredGain: 'Trop tard pour cette fois.',
