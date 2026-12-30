@@ -6,7 +6,7 @@ type ChordHit = [beat: number, voices: string, beats: number]
 /** R root, 3 third, 5 fifth, 8 octave, N the step that leads to the next bass note. */
 type BassHit = [beat: number, degree: 'R' | '3' | '5' | '8' | 'N', beats: number]
 
-export type Drums = 'brushes' | 'shaker'
+export type Drums = 'brushes' | 'shaker' | 'frame'
 
 export interface Section {
   /** One line per bar: the chords, then the melody as `note:beats`, `-` for a rest. */
@@ -106,6 +106,25 @@ const VALLEY_WALK: BassHit[][] = [
   [[0, 'R', 1.9], [2, 'N', 0.9]],
   [[0, 'R', 0.9], [1, '3', 0.9], [2, '5', 0.9]],
   [[0, 'R', 1.4], [1.5, '5', 1.3]],
+]
+
+const DUNE_CHORDS: ChordHit[][] = [
+  [[0, '02', 2.5], [2, '13', 1.8]],
+  [[0, '0', 3], [1.5, '12', 2], [3, '3', 1]],
+  [[0, '012', 3.4]],
+  [[0, '01', 3], [2.5, '23', 1.4]],
+]
+const DUNE_ARPEGGIOS: ChordHit[][] = [
+  [[0, '0', 3], [1, '1', 2.5], [1.5, '2', 2], [2.5, '3', 1.5]],
+  [[0, '0', 3], [0.5, '2', 2.5], [1.5, '1', 2], [3, '2', 1]],
+  [[0, '02', 2.5], [1.5, '3', 1.5], [2, '1', 2], [3.5, '2', 0.5]],
+  [[0, '1', 3], [1, '2', 2.5], [2, '3', 2], [2.5, '0', 1.5]],
+]
+const DUNE_BASS: BassHit[][] = [
+  [[0, 'R', 2.3], [2.5, '5', 1.4]],
+  [[0, 'R', 3.6]],
+  [[0, 'R', 1.4], [1.5, 'R', 0.9], [3, '5', 0.9]],
+  [[0, 'R', 2.4], [3, 'N', 0.9]],
 ]
 
 /** F major, a hotel lounge late in the evening. The bridge goes to D flat. */
@@ -386,4 +405,90 @@ const MOUNTAIN: Score = {
   },
 }
 
-export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN, desert: SEA }
+/** Hijaz on D, a lute at the edge of the sand. The melody mostly walks through the wide step of the mode. The bridge rests in B flat, as an oasis. */
+const DESERT: Score = {
+  beatsPerMinute: 76, beatsPerBar: 4, swing: 0.05, chordTone: 'harp', level: 1.08,
+  forms: [
+    ['intro', 'theme', 'rest', 'variation', 'bridge', 'reprise'],
+    ['rest', 'variation', 'bridge', 'theme', 'intro', 'reprise'],
+    ['intro', 'variation', 'theme', 'bridge', 'rest', 'reprise'],
+  ],
+  sections: {
+    intro: {
+      lead: 'oud', chordHits: DUNE_ARPEGGIOS, bassHits: HELD_BASS, hasGlints: true,
+      bars: `
+        Dsus4     | -:4
+        Cm7       | -:4
+        D         | -:2 A4:.5 Bb4:.5 A4:1
+        Gmadd9    | -:4
+        Ebmaj7    | -:2 G4:.5 Bb4:.5 D5:1
+        Dsus4     | -:4`,
+    },
+    theme: {
+      lead: 'oud', chordHits: DUNE_CHORDS, bassHits: DUNE_BASS, drums: 'frame',
+      bars: `
+        D         | -:.5 D5:.5 Eb5:.5 D5:.5 A4:2
+        Gmadd9    | -:.5 Bb4:.5 C5:.5 Bb4:.5 A4:.5 G4:1.5
+        Cm7       | -:1 G4:.5 A4:.5 Bb4:1 C5:1
+        Dsus4     | A4:3 -:1
+        D         | -:.5 D5:.5 Eb5:.5 F#5:.5 G5:.5 F#5:1.5
+        Ebmaj7    | G5:1 F5:.5 Eb5:.5 D5:2
+        Cm9       | -:.5 Eb5:.5 D5:.5 C5:.5 Bb4:1 C5:1
+        D         | A4:2.5 -:1.5
+        Gmadd9    | -:.5 D5:.5 G5:1 F5:.5 D5:1.5
+        Bbmaj9    | F5:1 Eb5:.5 D5:.5 C5:2
+        Ebmaj7 D  | Bb4:.5 A4:.5 G4:1 F#4:1 A4:1
+        Dsus4     | D5:3 -:1`,
+    },
+    variation: {
+      lead: 'flute', chordHits: DUNE_ARPEGGIOS, bassHits: DUNE_BASS, drums: 'frame', hasCounter: true,
+      bars: `
+        Gmadd9    | -:1 D5:1 G5:1.5 A5:.5
+        Ebmaj9    | G5:1.5 A5:.5 Bb5:1 G5:1
+        Cm7       | -:1 G5:.5 F5:.5 Eb5:1 C5:1
+        D         | D5:1 Eb5:.5 F#5:2.5
+        Gmadd9    | -:.5 G5:.5 A5:.5 Bb5:.5 A5:1 G5:1
+        Bbmaj7    | F5:2 D5:1 F5:1
+        Am7b5     | Eb5:1.5 D5:.5 C5:2
+        D7b9      | -:1 A4:1 C5:1 Eb5:1
+        Cm9       | D5:1.5 Eb5:.5 G5:2
+        Ebmaj7    | Bb4:1 D5:1 G5:2
+        Dsus4 D   | G5:1 D5:1 F#5:2
+        Gmadd9    | D5:3 -:1`,
+    },
+    bridge: {
+      lead: 'qanun', chordHits: DUNE_CHORDS, bassHits: HELD_BASS, hasCounter: true,
+      bars: `
+        Bbmaj9    | D5:2 F5:1 A5:1
+        Gm7       | G5:1.5 F5:.5 D5:2
+        Ebmaj9    | -:1 Bb4:1 D5:1 F5:1
+        F9sus     | G5:2 F5:1 C5:1
+        Dm7       | A5:1.5 F5:.5 D5:2
+        Ebmaj7    | G5:1 D5:1 Bb4:2
+        Cm9       | -:1 C5:1 D5:1 G5:1
+        D7b9      | F#5:2 Eb5:.5 D5:.5 C5:1`,
+    },
+    rest: {
+      lead: 'oud', chordHits: DUNE_ARPEGGIOS, bassHits: HELD_BASS, hasGlints: true,
+      bars: `
+        Dsus4     | -:4
+        Cm9       | -:4
+        Ebmaj7    | -:4
+        Dsus4     | -:4`,
+    },
+    reprise: {
+      lead: 'oud', chordHits: DUNE_ARPEGGIOS, bassHits: DUNE_BASS, hasCounter: true,
+      bars: `
+        D         | -:.5 D5:.5 Eb5:.5 D5:.5 A4:2
+        Gmadd9    | -:.5 Bb4:.5 C5:.5 Bb4:.5 A4:.5 G4:1.5
+        Ebmaj7    | -:.5 G4:.5 Bb4:.5 D5:.5 G5:2
+        Cm7       | Eb5:1 D5:.5 C5:2.5
+        Gmadd9    | -:1 D5:.5 C5:.5 Bb4:1 A4:1
+        Am7b5 D7b9 | C5:1 Eb5:.5 D5:.5 C5:1 A4:1
+        Dsus4     | -:.5 Bb4:.5 A4:.5 G4:.5 A4:2
+        D         | -:4`,
+    },
+  },
+}
+
+export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN, desert: DESERT }

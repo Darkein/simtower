@@ -15,9 +15,35 @@ const SLEEP_AFTER_MS = 5000
 const LIFT_BELL_SECONDS = 2.5
 const LIFT_BELLS = [[988, 784], [988, 740], [880, 698], [1047, 784]]
 
-type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain'
+type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain' | 'crickets'
+
+/** How loud the wind is, by day and in full night. */
+const WINDS: Partial<Record<PlaceId, { day: number; night: number }>> = {
+  mountain: { day: 0.16, night: 0.2 },
+  desert: { day: 0.13, night: 0.06 },
+}
+/** Darkness at which the first crickets are heard, and at which all of them sing. */
+const CRICKETS_FROM = 0.25
+const CRICKETS_FULL = 0.75
+const CRICKETS_LEVEL = 0.11
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min)
+
+/** How loud each sound of the outside is. `night` and `fill` go from 0 to 1. */
+export function ambienceLevels(place: PlaceId, night: number, fill: number, weather: Weather): Record<AmbienceName, number> {
+  const isStorm = weather === 'storm'
+  const wind = WINDS[place]
+  return {
+    traffic: place === 'city' ? 0.22 * (1 - night * 0.75) : 0,
+    hum: place === 'city' ? 0.14 + night * 0.08 : 0,
+    waves: place === 'sea' ? 0.17 + night * 0.05 : 0,
+    foam: place === 'sea' ? 0.045 : 0,
+    wind: isStorm ? 0.5 : wind ? wind.day + night * (wind.night - wind.day) : 0,
+    crowd: fill * 0.065 * (1 - night * 0.7),
+    rain: weather === 'rain' ? 0.2 : 0,
+    crickets: place === 'desert' && !isStorm ? CRICKETS_LEVEL * Math.min(1, Math.max(0, (night - CRICKETS_FROM) / (CRICKETS_FULL - CRICKETS_FROM))) : 0,
+  }
+}
 
 /** Everything is synthesized: no audio file. `start` is called once, at the first click, as browsers require. */
 export class Sound {
@@ -28,7 +54,9 @@ export class Sound {
   private effects!: GainNode
   /** Missing until the noises are computed. */
   private noise: AudioBuffer | undefined
-  private ambience: Record<AmbienceName, GainNode> | undefined
+  private ambience: Partial<Record<AmbienceName, GainNode>> = {}
+  /** Missing until the noises are computed, and once the crickets have woken up. */
+  private sleepingCrickets: Recording | undefined
   private neededAt = 0
   private lastElevator = 0
   private ambienceAt = 0
@@ -72,17 +100,9 @@ export class Sound {
     this.place = place
     this.isPaused = isPaused
     this.mood = { ...this.mood, night, fill, weather }
-    const isStorm = weather === 'storm'
-    const levels: Record<AmbienceName, number> = {
-      traffic: place === 'city' ? 0.22 * (1 - night * 0.75) : 0,
-      hum: place === 'city' ? 0.14 + night * 0.08 : 0,
-      waves: place === 'sea' ? 0.17 + night * 0.05 : 0,
-      foam: place === 'sea' ? 0.045 : 0,
-      wind: isStorm ? 0.5 : place === 'mountain' ? 0.16 + night * 0.04 : 0,
-      crowd: fill * 0.065 * (1 - night * 0.7),
-      rain: weather === 'rain' ? 0.2 : 0,
-    }
-    for (const [name, volume] of Object.entries(this.ambience ?? {})) {
+    const levels = ambienceLevels(place, night, fill, weather)
+    if (levels.crickets > 0) this.wakeCrickets()
+    for (const [name, volume] of Object.entries(this.ambience)) {
       volume.gain.setTargetAtTime(isPaused ? 0 : levels[name as AmbienceName], now, isPaused ? 0.3 : 1.2)
     }
     if (!isPaused) this.playPassers(now)
@@ -182,7 +202,7 @@ export class Sound {
     worker.postMessage(this.context!.sampleRate)
   }
 
-  private startAmbience({ plain, crowd, rain }: Noises): void {
+  private startAmbience({ plain, crowd, rain, crickets }: Noises): void {
     const noise = this.noise = this.bufferOf(plain)
     this.ambience = {
       traffic: this.loop(noise, { type: 'lowpass', frequency: 220 }),
@@ -193,6 +213,14 @@ export class Sound {
       crowd: this.loop(this.bufferOf(crowd), { type: 'lowpass', frequency: 1500 }),
       rain: this.loop(this.bufferOf(rain), { type: 'highpass', frequency: 350 }),
     }
+    this.sleepingCrickets = crickets
+  }
+
+  /** Even silent, a loop has to be computed: the places without crickets do not pay for them. */
+  private wakeCrickets(): void {
+    if (!this.sleepingCrickets) return
+    this.ambience.crickets = this.loop(this.bufferOf(this.sleepingCrickets), { type: 'lowpass', frequency: 5200 }, [0.037, 0.053])
+    this.sleepingCrickets = undefined
   }
 
   private bufferOf({ rate, channels }: Recording): AudioBuffer {

@@ -49,6 +49,8 @@ const QUALITIES: Record<string, { third: number; fifth: number; voices: number[]
   '69': { third: 4, fifth: 7, voices: [2, 4, 7, 9] },
   maj7: { third: 4, fifth: 7, voices: [0, 4, 7, 11] },
   maj9: { third: 4, fifth: 7, voices: [2, 4, 7, 11] },
+  m: { third: 3, fifth: 7, voices: [0, 3, 7, 12] },
+  madd9: { third: 3, fifth: 7, voices: [0, 2, 3, 7] },
   m6: { third: 3, fifth: 7, voices: [0, 3, 7, 9] },
   m7: { third: 3, fifth: 7, voices: [0, 3, 7, 10] },
   m9: { third: 3, fifth: 7, voices: [2, 3, 7, 10] },
@@ -310,6 +312,15 @@ class Performer {
     if (drums === 'brushes') {
       for (const beat of [1, 3]) hit('brush', beat, 0.7, 0.4)
       for (const beat of [0, 1.5, 2, 3.5]) if (this.random() < 0.6) hit('brush', beat, 0.32, 0.6)
+      return
+    }
+    if (drums === 'frame') {
+      // A slow pulse over two bars: the middle of the drum, then the rim that answers.
+      hit('drum', 0, 0.75, 0.3)
+      if (index % 2 === 1 && this.random() < 0.75) hit('drum', 2.5, 0.45, 0.5)
+      hit('rim', 3, 0.6, 0.45)
+      for (const beat of index % 2 === 0 ? [1.5] : [1, 1.5]) if (this.random() < 0.7) hit('rim', beat, 0.4, 0.55)
+      for (const beat of [0.5, 2, 3.5]) if (this.random() < 0.3) hit('rim', beat, 0.2, 0.65)
       return
     }
     for (let beat = 0; beat < bar.beats; beat += 0.5) if (this.random() < 0.85) hit('shaker', beat, beat % 2 === 1 ? 0.65 : 0.35, beat % 1 === 0 ? 0.45 : 0.55)
