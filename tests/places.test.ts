@@ -46,7 +46,7 @@ class ListBrush implements Brush {
 function momentOf(place: PlaceId, zoom: number, middleFloor: number, tick: number, side = 0): Moment {
   const size = PLACES[place]
   const camera = { x: size.width * 16 + side - WIDTH / zoom / 2, y: (size.floors - middleFloor) * 64 - HEIGHT / zoom / 2, zoom }
-  return { view: new Viewpoint(camera, size, WIDTH, HEIGHT, 230), tick, motion: 123_456, calmMotion: 123_456, season: 'high', outline: [], groundLevel: size.basements }
+  return { view: new Viewpoint(camera, size, WIDTH, HEIGHT, 230), tick, motion: 123_456, calmMotion: 123_456, season: 'high', standing: [], groundLevel: size.basements }
 }
 
 describe.each(PLACE_IDS)('%s', (place) => {
@@ -125,8 +125,8 @@ it('keeps the whole wall behind the tower at every zoom', () => {
 
 it('lets rain and snow fall outside the building only', () => {
   const { floors, basements, width } = PLACES.city
-  const outline = Array.from({ length: floors + basements }, (_, level) => (level < basements + 6 ? { start: 20, end: 36 } : { start: 0, end: 0 }))
-  const roofs = roofHeights(outline, basements, width)
+  const standing = Array.from({ length: floors + basements }, (_, level) => (level < basements + 6 ? [{ start: 20, end: 36 }] : []))
+  const roofs = roofHeights(standing, basements, width)
   for (const kind of ['rain', 'storm'] as Exclude<Weather, undefined>[]) {
     for (const zoom of [0.5, 1, 2]) {
       const { view } = momentOf('city', zoom, 3, at(12))

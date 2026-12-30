@@ -20,6 +20,9 @@
 | `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |
 | `cooling.fan.0` to `.3`, `cooling.mist` | 50 × 50, 150 × 14 | Over a `cooling` at work, at `COOLING_FANS` of `src/render/atlas/parts.ts`: the fans turn, the mist drifts. Its states without lamps are the ones of a cooling that stopped |
 | `closed`, `closed.sign` | 32 × 58, 43 × 24 | Grille over a closed room, cell by cell; the sign hangs once, in the middle, from row 8 |
+| `rubble.end`, `rubble.0` to `.2` | 32 × 58 | One cell of a heap: its left end, mirrored at the right, and the pieces between. The gloom behind the pile is painted in it. Provisional |
+| `find.fresco`, `find.fireplace`, `find.vault`, `find.glow` | 128 × 58, 192 × 90 | What was under a heap, in the middle of its cells, and the light around it. The night changes nothing. Provisional |
+| `stairwell` | 64 × 58 | One floor of an old stairwell, over the bare floor, mirrored on every other level. Provisional |
 | `site.palace.0` to `.2`, same for `worldSeat` and `opera` | 320 × 186 | The works, from the foundations to the last scaffolding, instead of the room |
 
 ## Rooms

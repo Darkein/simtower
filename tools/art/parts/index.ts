@@ -1,6 +1,6 @@
 import { HALL_LEVEL_STEP, SHAFTS, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
-import { PLACES, PLACE_IDS } from '../../../src/data/places.ts'
-import { COOLING_FAN_TURNS, INNER_STAIRS_STYLES } from '../../../src/render/atlas/parts.ts'
+import { FIND_KINDS, PLACES, PLACE_IDS } from '../../../src/data/places.ts'
+import { COOLING_FAN_TURNS, INNER_STAIRS_STYLES, RUBBLE_MIDDLES } from '../../../src/render/atlas/parts.ts'
 import { atNight, type Pixels } from '../engine.ts'
 import type { Picture } from '../painted.ts'
 import { paintFan, paintMist } from '../rooms/plans/machines.ts'
@@ -8,6 +8,7 @@ import { paintGreenhouse, paintGreenhouseLamps } from './greenhouse.ts'
 import { paintInnerRail, paintInnerStairs } from './innerStairs.ts'
 import { paintClosedSign, paintDirt, paintGrille, paintHallNumber } from './overlays.ts'
 import { ROOF_ORNAMENTS, paintRoof, paintRoofEnd, paintShaftTop } from './roofs.ts'
+import { paintFind, paintFindGlow, paintRubble, paintStairwell } from './rubble.ts'
 import { paintCar, paintShaft } from './shafts.ts'
 import { SITE_STAGES, paintSite } from './sites.ts'
 import { paintStairRail, paintStairs } from './stairs.ts'
@@ -68,6 +69,11 @@ export function paintParts(): Record<string, Picture> {
   add('cooling.mist', paintMist)
   add('closed', (isNight) => (isNight ? atNight(paintGrille(), INSIDE_NIGHT) : paintGrille()))
   add('closed.sign', paintClosedSign)
+  add('rubble.end', (isNight) => paintRubble(undefined, isNight))
+  for (let middle = 0; middle < RUBBLE_MIDDLES; middle++) add(`rubble.${middle}`, (isNight) => paintRubble(middle, isNight))
+  for (const kind of FIND_KINDS) add(`find.${kind}`, () => paintFind(kind))
+  add('find.glow', paintFindGlow)
+  add('stairwell', paintStairwell)
   for (const type of PROJECTS) {
     for (let stage = 0; stage < SITE_STAGES; stage++) add(`site.${type}.${stage}`, (isNight) => paintSite(type, stage, isNight))
   }

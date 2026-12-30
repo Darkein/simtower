@@ -12,7 +12,7 @@ const INSETS = { normal: { top: 40, right: 0, bottom: 50, left: 28 }, whole: { t
 function show({ width, height, density }: typeof PHONE, tower: { cells: number; floors: number }) {
   const camera = new Camera(width, height, density)
   const size = PLACES.city
-  const slabs = Array.from({ length: size.floors + size.basements }, (_, level) => ({ start: 0, end: level >= size.basements && level < size.basements + tower.floors ? tower.cells : 0 }))
+  const spans = Array.from({ length: size.floors + size.basements }, (_, level) => (level >= size.basements && level < size.basements + tower.floors ? [{ start: 0, end: tower.cells }] : []))
   let now = 1000
   let shownWhole: boolean | undefined
   const zooms: number[] = []
@@ -32,7 +32,7 @@ function show({ width, height, density }: typeof PHONE, tower: { cells: number; 
       wait(1)
     }
   }
-  camera.setBuilding({ size, slabs })
+  camera.setBuilding({ size, spans })
   camera.showGround(tower.cells / 2)
   wait(1)
   return { camera, zooms, wait, pinch, devicePixels: () => camera.zoom * density }

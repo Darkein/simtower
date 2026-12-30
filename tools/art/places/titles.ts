@@ -180,7 +180,7 @@ for (const place of PLACE_IDS) {
   const brush = new PictureBrush(WIDTH, HEIGHT, sheet, frames, colors.bytes)
   const size = PLACES[place]
   const view = new Viewpoint({ x: size.width * 16 - WIDTH / 2, y: size.floors * 64 - GROUND, zoom: 1 }, size, WIDTH, HEIGHT, HEIGHT - GROUND)
-  title.drawBehind(brush, { view, tick: title.tick, motion: 0, calmMotion: 0, season: undefined, outline: [], groundLevel: size.basements })
+  title.drawBehind(brush, { view, tick: title.tick, motion: 0, calmMotion: 0, season: undefined, standing: [], groundLevel: size.basements })
   drawTower(brush.pixels, place, title)
   title.drawFront(brush)
   writeFileSync(join(folder, `place-${place}.png`), encodePng(brush.pixels))

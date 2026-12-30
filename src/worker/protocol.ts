@@ -114,8 +114,6 @@ export interface BuildingView {
   freeAtStart?: Area[]
   /** Floors of each level, one span for each building that has some. */
   spans: Span[][]
-  /** From the first floor of each level to the last one, streets included. */
-  slabs: Span[]
 }
 
 /** What weighs on the morale of a trade, on average. */

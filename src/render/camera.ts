@@ -184,9 +184,9 @@ export class Camera implements View {
   }
 
   /** To call after each change of the building. */
-  setBuilding({ size, slabs }: Pick<BuildingView, 'size' | 'slabs'>): void {
+  setBuilding({ size, spans }: Pick<BuildingView, 'size' | 'spans'>): void {
     this.size = size
-    const built = slabs.map((slab, level) => ({ ...slab, level })).filter(({ start, end }) => end > start)
+    const built = spans.flatMap((onLevel, level) => onLevel.map((span) => ({ ...span, level })))
     if (built.length === 0) return
     this.bounds = {
       left: Math.min(...built.map(({ start }) => start)), right: Math.max(...built.map(({ end }) => end)),

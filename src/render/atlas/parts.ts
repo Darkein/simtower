@@ -22,3 +22,9 @@ export const COOLING_FANS = [12, 68, 135, 191].map((x) => ({ x, y: 50 }))
 export const COOLING_FAN_PX = 50
 /** Pictures of a fan, from one blade to the next. */
 export const COOLING_FAN_TURNS = 4
+
+/** Pieces of a heap of rubble, one cell each, between its two ends. */
+export const RUBBLE_MIDDLES = 3
+/** A find is painted for the narrowest heap, and stands in the middle of its own. */
+export const FIND_CELLS = 4
+export const FIND_GLOW_PX = { width: 192, height: 90 }

@@ -1,21 +1,27 @@
 import { Rectangle, Texture } from 'pixi.js'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
+import { isSameOutline, type Span } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
-import { innerStairsStyle, partName } from './atlas/parts.ts'
+import { FIND_CELLS, FIND_GLOW_PX, RUBBLE_MIDDLES, innerStairsStyle, partName } from './atlas/parts.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
+import { wallBrightness } from './clearedShare.ts'
 import { hash } from './hash.ts'
-import { Layer, colorFrom } from './layer.ts'
+import { Layer, WHITE, colorFrom, colorOf } from './layer.ts'
 
 const FLOOR_TILE_CELLS = 2
 const ROOF_ORNAMENTS = ['roof.tank', 'roof.antenna', 'roof.vent', 'roof.skylight']
 /** Cells of roof for one ornament. */
 const ORNAMENT_SPACING = 9
 const ORNAMENT_CELLS = 4
+/** Width of the picture of an old stairwell. */
+const STAIRWELL_CELLS = 2
 /** The day leaves the glass in the last part of the dusk, one over this. */
 const GLASS_FADE = 4
 const PLAIN = { floor: { day: 0xcdc7b9, night: 0x24211e }, slab: { day: 0xfbf5e4, night: 0x5c554c }, shaft: { day: 0x5d5648, night: 0x0c0806 } }
+/** The light around a find breathes, slowly. */
+const GLOW = { ms: 3600, faint: 0.6 }
 
 const Cover = { None: 0, Room: 1, UpperRoom: 2 } as const
 
@@ -27,13 +33,15 @@ interface Cuts {
 
 type Moment = 'day' | 'night'
 
-/** Everything that only changes when something is built: floors, outer walls, roofs, shafts, stairs, greenhouses. */
+/** Everything that only changes when something is built: floors, rubble, outer walls, roofs, shafts, stairs, greenhouses. */
 export class StructureView {
   readonly day = new Layer(true)
   readonly night = new Layer(true)
   /** Walls and roofs, in the light of the sky. */
   readonly outsideDay = new Layer(true)
   readonly outsideNight = new Layer(true)
+  /** Around the finds, day and night. */
+  readonly findLight = new Layer(true)
   /** On two gardens linked one above the other, behind everybody in them. */
   readonly greenhousesDay = new Layer(true)
   readonly greenhousesNight = new Layer(true)
@@ -65,10 +73,15 @@ export class StructureView {
     this.outsideDay.container.tint = sky
   }
 
+  glowFinds(now: number, hasMotion: boolean): void {
+    this.findLight.container.alpha = hasMotion ? 1 - (1 - GLOW.faint) * (0.5 + 0.5 * Math.cos((now / GLOW.ms) * Math.PI * 2)) : 1
+  }
+
   show(view: BuildingView): void {
     this.shownLamps = undefined
     this.paint(this.day, this.outsideDay, view, 'day')
     this.paint(this.night, this.outsideNight, view, 'night')
+    this.paintFindLight(view)
     this.paintOnGardens(this.greenhousesDay, 'greenhouse.day', view)
     this.paintOnGardens(this.greenhousesNight, 'greenhouse.night', view)
     this.paintStairs(this.stairsDay, '', view, 'day')
@@ -78,28 +91,34 @@ export class StructureView {
   }
 
   private paint(layer: Layer, outside: Layer, view: BuildingView, moment: Moment): void {
-    const { size, slabs, shafts, place } = view
+    const { size, spans, shafts, place } = view
     const topLevel = size.floors + size.basements - 1
     const topOf = (level: number) => (topLevel - level) * LEVEL_PX
     const part = (name: string) => this.atlas.part(partName(this.atlas, place, name, moment))
     const covers = coversOf(view)
     layer.clear()
     outside.clear()
-    slabs.forEach(({ start, end }, level) => {
-      if (end <= start) return
+    spans.forEach((onLevel, level) => {
       const floor = level - size.basements
       const y = topOf(level)
       const kind = floor < 0 ? 'floor.basement' : floor % HALL_LEVEL_STEP === 0 ? 'floor.hall' : 'floor'
       const tile = part(kind) ?? part('floor')
-      if (tile) this.paintFloor(layer, tile, start, end, y, covers[level])
-      else {
-        layer.addRectangle(start * CELL_PX, y, (end - start) * CELL_PX, LEVEL_PX, colorFrom(PLAIN.floor[moment]))
-        layer.addRectangle(start * CELL_PX, y + LEVEL_PX - 6, (end - start) * CELL_PX, 1, colorFrom(PLAIN.slab[moment]))
-      }
       const wall = floor < 0 ? (part('wall.basement') ?? part('wall')) : part('wall')
-      if (wall) this.paintEnds(outside, wall, start, end, y)
-      this.paintRoof(outside, part, view, level, y)
+      for (const span of onLevel) {
+        const { start, end } = span
+        if (tile) this.paintFloor(layer, tile, start, end, y, covers[level])
+        else {
+          layer.addRectangle(start * CELL_PX, y, (end - start) * CELL_PX, LEVEL_PX, colorFrom(PLAIN.floor[moment]))
+          layer.addRectangle(start * CELL_PX, y + LEVEL_PX - 6, (end - start) * CELL_PX, 1, colorFrom(PLAIN.slab[moment]))
+        }
+        const brightness = wallBrightness(view, start)
+        const color = brightness === 1 ? WHITE : colorOf(brightness, brightness, brightness)
+        if (wall) this.paintEnds(outside, wall, start, end, y, color)
+        this.paintRoof(outside, part, view, level, span, y, color)
+      }
     })
+    this.paintStairwells(layer, view, covers, moment)
+    this.paintHeaps(layer, view, moment)
     const ground = part('floor')
     for (const { kind, x, bottom, top, served } of shafts) {
       const open = part(`shaft.${kind}`)
@@ -111,10 +130,55 @@ export class StructureView {
         if (!served[level] && ground) this.paintFootbridge(layer, ground, x, SHAFTS[kind].width, topOf(level))
       }
       const machinery = part(`shaft.${kind}.top`)
-      if (machinery && (slabs[top + 1]?.end ?? 0) <= (slabs[top + 1]?.start ?? 0)) outside.addPicture(machinery, x * CELL_PX, topOf(top + 1))
+      if (machinery && !spanAbove(view, x, top)) outside.addPicture(machinery, x * CELL_PX, topOf(top + 1))
     }
     layer.flush()
     outside.flush()
+  }
+
+  /** An old stairwell shows from top to bottom of its building, as long as nothing takes its place. */
+  private paintStairwells(layer: Layer, view: BuildingView, covers: readonly Uint8Array[], moment: Moment): void {
+    const picture = this.atlas.part(partName(this.atlas, view.place, 'stairwell', moment))
+    if (!picture) return
+    const topLevel = view.spans.length - 1
+    for (const { x, width, bottom, top } of view.freeAtStart ?? []) {
+      if (top === bottom) continue
+      for (let level = bottom; level <= top; level++) {
+        for (let cell = x; cell + STAIRWELL_CELLS <= x + width; cell += STAIRWELL_CELLS) {
+          if (covers[level].subarray(cell, cell + STAIRWELL_CELLS).some((cover) => cover !== Cover.None)) continue
+          const y = (topLevel - level) * LEVEL_PX
+          if (level % 2 === 0) layer.addPicture(picture, cell * CELL_PX, y)
+          else layer.addMirrored(picture, cell * CELL_PX, y, STAIRWELL_CELLS * CELL_PX)
+        }
+      }
+    }
+  }
+
+  /** At the back of their floor: people walk in front of them. */
+  private paintHeaps(layer: Layer, view: BuildingView, moment: Moment): void {
+    const part = (name: string) => this.atlas.part(partName(this.atlas, view.place, name, moment))
+    const end = part('rubble.end')
+    for (const { id, x, level, width, find } of view.heaps ?? []) {
+      const [left, y] = [x * CELL_PX, (view.spans.length - 1 - level) * LEVEL_PX]
+      const found = find && part(`find.${find}`)
+      if (found) layer.addPicture(found, left + ((width - FIND_CELLS) * CELL_PX) / 2, y)
+      if (find || !end) continue
+      layer.addPicture(end, left, y)
+      for (let cell = 1; cell < width - 1; cell++) {
+        const middle = part(`rubble.${hash(id, cell) % RUBBLE_MIDDLES}`)
+        if (middle) layer.addPicture(middle, left + cell * CELL_PX, y)
+      }
+      layer.addMirrored(end, left + (width - 1) * CELL_PX, y, CELL_PX)
+    }
+  }
+
+  private paintFindLight(view: BuildingView): void {
+    const glow = this.atlas.part('find.glow.day')
+    this.findLight.clear()
+    for (const { x, level, width, find } of view.heaps ?? []) {
+      if (find && glow) this.findLight.addPicture(glow, (x + width / 2) * CELL_PX - FIND_GLOW_PX.width / 2, (view.spans.length - 0.5 - level) * LEVEL_PX - FIND_GLOW_PX.height / 2)
+    }
+    this.findLight.flush()
   }
 
   /** `piece`: nothing for the steps, or `.rail`. Every other flight is mirrored: people leave one where the next starts. */
@@ -177,32 +241,30 @@ export class StructureView {
   }
 
   /** The picture is drawn for the left end, just outside; the right end is its mirror. */
-  private paintEnds(layer: Layer, end: Picture, startCell: number, endCell: number, y: number): void {
+  private paintEnds(layer: Layer, end: Picture, startCell: number, endCell: number, y: number, color: number): void {
     const outside = end.offsetX + end.width
-    layer.add(end.texture, startCell * CELL_PX - outside, y + end.offsetY)
-    layer.add(end.mirrored, endCell * CELL_PX + (outside - end.width - end.offsetX), y + end.offsetY)
+    layer.add(end.texture, startCell * CELL_PX - outside, y + end.offsetY, color)
+    layer.add(end.mirrored, endCell * CELL_PX + (outside - end.width - end.offsetX), y + end.offsetY, color)
   }
 
   /** Covers the parts of a floor that have nothing above them. */
-  private paintRoof(layer: Layer, part: (name: string) => Picture | undefined, { slabs, size, shafts }: BuildingView, level: number, floorY: number): void {
+  private paintRoof(layer: Layer, part: (name: string) => Picture | undefined, view: BuildingView, level: number, { start, end }: Span, floorY: number, color: number): void {
     const roof = part('roof')
-    if (!roof || level < size.basements) return
-    const { start, end } = slabs[level]
-    const above = slabs[level + 1]
-    const hasAbove = above && above.end > above.start
-    const open: [number, number][] = hasAbove ? [[start, above.start], [above.end, end]] : [[start, end]]
+    if (!roof || level < view.size.basements) return
+    const above = spanAbove(view, start, level)
+    const open: [number, number][] = above ? [[start, above.start], [above.end, end]] : [[start, end]]
     const bottomOf = (picture: Picture) => floorY - picture.offsetY - picture.height
     for (const [from, to] of open) {
       if (to <= from) continue
-      for (let cell = from; cell < to; cell++) layer.addPicture(roof, cell * CELL_PX, bottomOf(roof))
+      for (let cell = from; cell < to; cell++) layer.addPicture(roof, cell * CELL_PX, bottomOf(roof), color)
       const edge = part('roof.end')
-      if (edge) this.paintEnds(layer, edge, from, to, bottomOf(edge))
+      if (edge) this.paintEnds(layer, edge, from, to, bottomOf(edge), color)
       const roofTop = floorY - roof.height
-      const hasMachinery = (cell: number) => shafts.some(({ kind, x, top }) => top === level && x < cell + ORNAMENT_CELLS && x + SHAFTS[kind].width > cell)
+      const hasMachinery = (cell: number) => view.shafts.some(({ kind, x, top }) => top === level && x < cell + ORNAMENT_CELLS && x + SHAFTS[kind].width > cell)
       for (let cell = from + 2; cell + ORNAMENT_CELLS <= to; cell += ORNAMENT_SPACING) {
         if (hasMachinery(cell)) continue
         const ornament = part(ROOF_ORNAMENTS[hash(cell, level) % ROOF_ORNAMENTS.length])
-        if (ornament) layer.add(ornament.texture, cell * CELL_PX, roofTop - ornament.height)
+        if (ornament) layer.add(ornament.texture, cell * CELL_PX, roofTop - ornament.height, color)
       }
     }
   }
@@ -211,9 +273,12 @@ export class StructureView {
 /** The top of what covers a level and the one above it. */
 const topOfPair = ({ floors, basements }: BuildingView['size'], bottom: number) => (floors + basements - 2 - bottom) * LEVEL_PX
 
+/** What is built of the next level, in the building of this cell. */
+const spanAbove = (view: BuildingView, x: number, level: number): Span | undefined => view.spans[level + 1]?.find(({ start }) => isSameOutline(view, start, x))
+
 /** For each level, what stands on each cell. */
-function coversOf({ rooms, slabs, size }: BuildingView): Uint8Array[] {
-  const covers = slabs.map(() => new Uint8Array(size.width))
+function coversOf({ rooms, spans, size }: BuildingView): Uint8Array[] {
+  const covers = spans.map(() => new Uint8Array(size.width))
   for (const { type, x, level } of rooms) {
     for (let step = 0; step < heightOf(type); step++) covers[level + step].fill(step === 0 ? Cover.Room : Cover.UpperRoom, x, x + ROOMS[type].width)
   }

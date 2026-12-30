@@ -1,0 +1,176 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it, vi } from 'vitest'
+import { PLACES, type Outline, type Place } from '../src/data/places.ts'
+import { TowerAtlas, type Picture } from '../src/render/atlas/loadAtlas.ts'
+import { CELL_PX, LEVEL_PX, type Atlas } from '../src/render/atlas/types.ts'
+import { Camera } from '../src/render/camera.ts'
+import { clearedShareAt } from '../src/render/clearedShare.ts'
+import { FarView } from '../src/render/farView.ts'
+import type { Layer } from '../src/render/layer.ts'
+import { Crowd } from '../src/render/people/crowd.ts'
+import { placeRooms } from '../src/render/placedRooms.ts'
+import { layoutPlan } from '../src/render/plan.ts'
+import { isBuilt, type Moment } from '../src/render/places/scenery.ts'
+import { roofHeights } from '../src/render/places/weather.ts'
+import { StructureView } from '../src/render/structureView.ts'
+import { isWideGround } from '../src/render/wideGround.ts'
+import type { Command } from '../src/sim/commands.ts'
+import { buildingView } from '../src/worker/writeStatus.ts'
+import { newTower } from './towers.ts'
+
+interface Drawn { name?: string; x: number; y: number; width: number; height: number; color: number }
+
+/** Keeps what is drawn, without a graphics card. */
+vi.mock('../src/render/layer.ts', async (original) => {
+  class KeptLayer {
+    drawn: Drawn[] = []
+    container = {}
+    clear = () => void (this.drawn = [])
+    flush = () => {}
+    add = ({ frame }: { frame: { width: number; height: number } }, x: number, y: number, color = 0xffffffff) => void this.drawn.push({ x, y, width: frame.width, height: frame.height, color })
+    addPicture = ({ width, height, offsetX, offsetY, name }: Picture & { name?: string }, x: number, y: number, color = 0xffffffff) => void this.drawn.push({ name, x: x + offsetX, y: y + offsetY, width, height, color })
+    addMirrored = ({ width, height, offsetX, offsetY, name }: Picture & { name?: string }, x: number, y: number, boxWidth: number) => void this.drawn.push({ name, x: x + boxWidth - offsetX - width, y: y + offsetY, width, height, color: 0xffffffff })
+    addRectangle = (x: number, y: number, width: number, height: number, color: number) => void this.drawn.push({ x, y, width, height, color })
+  }
+  return { ...(await original<typeof import('../src/render/layer.ts')>()), Layer: KeptLayer }
+})
+vi.mock('../src/render/marks/numbers.ts', () => ({ addNumber: () => {} }))
+vi.mock('pixi.js', async (original) => {
+  const pixi = await original<typeof import('pixi.js')>()
+  return { ...pixi, Container: class { addChild = () => {} } }
+})
+
+const atlas = new TowerAtlas(JSON.parse(readFileSync('src/render/atlas/atlas.json', 'utf8')) as Atlas, new Map())
+for (const name of Object.keys(atlas.data.parts)) Object.assign(atlas.part(name) ?? {}, { name })
+const drawnOn = (layer: Layer) => (layer as unknown as { drawn: Drawn[] }).drawn
+
+/** An invented place: a fixed building of 6 floors with a cellar, a street of 6 cells, then a tower that grows. */
+const OUTLINES: Outline[] = [
+  { x: 0, width: 30, floors: 6, basements: 1, doorX: 15, standing: { bottom: -1, top: 6 }, isFixed: true },
+  { x: 36, width: 64, floors: 20, basements: 1, doorX: 45 },
+]
+const PLACE: Place = { ...PLACES.sea, hasSeasons: false, hallX: 40, outlines: OUTLINES, width: 100, floors: 21, basements: 1 }
+const RUBBLE: Place = { ...PLACE, rubble: { width: { min: 4, max: 6 }, costPerCell: 100, costPerFloor: 0, effect: { mood: -1, moodLimit: -1 }, free: [{ x: 28, width: 2, bottom: -1, top: 6 }] }, finds: { ...PLACES.oldTown.finds!, count: 40, minPerOutline: 1 } }
+const lift = (x: number, bottom: number, top: number): Command => ({ type: 'buildShaft', kind: 'standard', x, bottom, top, cars: 1 })
+const viewOf = (place: Place, commands: Command[] = []) => buildingView(newTower(commands, { place, money: 1e8 }))
+const STREET = { left: 30 * CELL_PX, right: 36 * CELL_PX }
+/** Outer walls and the ends of roofs hang over a street. */
+const OVERHANG_PX = 24
+const inStreet = (drawn: Drawn[]) => drawn.filter(({ x, width }) => x + width > STREET.left + OVERHANG_PX && x < STREET.right - OVERHANG_PX)
+
+const drawFar = (view: ReturnType<typeof viewOf>) => {
+  const far = new FarView()
+  const everywhere = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
+  far.draw({ view, rooms: placeRooms(view, atlas, []), area: everywhere, tick: 720, night: 0, sky: 0xffffff, snapshot: undefined })
+  return drawnOn((far as unknown as { walls: Layer }).walls)
+}
+
+describe('two buildings on one ground', () => {
+  const view = viewOf(PLACE, [lift(37, 0, 4), lift(2, 0, 6)])
+  const structure = new StructureView(atlas)
+  structure.show(view)
+
+  it('nothing is drawn across the street, from near or from far', () => {
+    for (const layer of [structure.day, structure.night, structure.outsideDay, structure.outsideNight]) {
+      expect(drawnOn(layer).length).toBeGreaterThan(50)
+      expect(inStreet(drawnOn(layer))).toEqual([])
+    }
+    expect(inStreet(drawFar(view))).toEqual([])
+  })
+
+  it('each one has its walls and its roof', () => {
+    const outside = drawnOn(structure.outsideDay)
+    const roofs = outside.filter(({ name }) => name?.endsWith('roof.day'))
+    const topOf = (floor: number) => (view.size.floors - 1 - floor) * LEVEL_PX
+    const isOver = (floor: number) => ({ y, height }: Drawn) => y + height === topOf(floor)
+    expect(roofs.filter(isOver(6)).map(({ x }) => x / CELL_PX)).toEqual(Array.from({ length: 30 }, (_, cell) => cell))
+    // The tower has nothing but the floors around its elevator.
+    expect(roofs.filter(isOver(4)).map(({ x }) => x / CELL_PX)).toEqual([37, 38])
+  })
+
+  it('an elevator that ends under the roof of a fixed building has its machinery on it', () => {
+    const tops = drawnOn(structure.outsideDay).filter(({ name }) => name?.includes('shaft.standard.top'))
+    expect(tops.map(({ x }) => Math.floor(x / CELL_PX)).sort((a, b) => a - b)).toEqual([2, 37])
+  })
+
+  it('rain falls in the street, trees stand there and nowhere else', () => {
+    const roofs = roofHeights(view.spans, view.size.basements, view.size.width)
+    expect([roofs[29], roofs[30], roofs[35], roofs[37]].map((height) => Math.floor(height / LEVEL_PX))).toEqual([7, 0, 0, 5])
+    const moment = { standing: view.spans, groundLevel: view.size.basements } as unknown as Moment
+    expect(isBuilt(moment, STREET.left, STREET.right)).toBe(false)
+    expect([isBuilt(moment, STREET.left - 40, STREET.left - 10), isBuilt(moment, 40 * CELL_PX, 41 * CELL_PX)]).toEqual([true, true])
+  })
+
+  it('a queue stops at the wall of its building', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(placeRooms(view, atlas, []), view)
+    const queues = [...(crowd as unknown as { queuePlaces: Map<string, { level: number; left: number; placesLeft: number; placesRight: number }> }).queuePlaces.values()]
+    const upstairs = queues.filter(({ level }) => level === view.size.basements + 2)
+    expect(upstairs.map(({ left, placesLeft }) => [left / CELL_PX, placesLeft])).toEqual([[2, 2], [37, 0]])
+  })
+
+  it('without rubble, they are as good as new', () => {
+    expect(clearedShareAt(view, 5)).toBe(1)
+  })
+
+  it('the whole view holds both', () => {
+    const camera = new Camera(1366, 768, 1)
+    camera.hasMotion = false
+    camera.setBuilding(view)
+    camera.fitTower()
+    camera.update(1000)
+    const [left, right] = [camera.screenOf(0, 0).x, camera.screenOf(39 * CELL_PX, 0).x]
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(1366)
+  })
+})
+
+describe('rubble', () => {
+  const simulation = newTower([], { place: RUBBLE, money: 1e8 })
+  const structure = new StructureView(atlas)
+  const show = () => {
+    const view = buildingView(simulation)
+    structure.show(view)
+    return { view, day: drawnOn(structure.day), outside: drawnOn(structure.outsideDay) }
+  }
+
+  it('fills each heap from end to end, and leaves the old stairwell in sight', () => {
+    const { view, day } = show()
+    const cells = (part: string) => day.filter(({ name }) => name?.startsWith(part)).reduce((sum, { width }) => sum + width / CELL_PX, 0)
+    expect(cells('rubble.')).toBe(view.heaps!.reduce((sum, { width }) => sum + width, 0))
+    const well = day.filter(({ name }) => name?.startsWith('stairwell'))
+    expect(well.map(({ x, y }) => [x / CELL_PX, y / LEVEL_PX])).toEqual(Array.from({ length: 8 }, (_, step) => [28, 21 - step]))
+  })
+
+  it('makes way for a find and its light, and the building comes back to life', () => {
+    const before = show()
+    expect(clearedShareAt(before.view, 5)).toBe(0)
+    expect(drawnOn(structure.findLight)).toEqual([])
+    for (const { id } of before.view.heaps!.slice(0, 20)) expect(simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })).toBeUndefined()
+    const { view, day, outside } = show()
+    const finds = view.heaps!.filter(({ find }) => find)
+    expect(finds.length).toBeGreaterThan(0)
+    expect(day.filter(({ name }) => name?.startsWith('find.'))).toHaveLength(finds.length)
+    expect(drawnOn(structure.findLight)).toHaveLength(finds.length)
+    expect(clearedShareAt(view, 5)).toBeGreaterThan(0)
+    const redAt = (drawn: Drawn[], x: number) => (drawn.find((each) => Math.abs(each.x - x) < 32)!.color & 255)
+    expect(redAt(outside, 0)).toBeGreaterThan(redAt(before.outside, 0))
+  })
+})
+
+describe('the plan', () => {
+  it('is wide where the ground is, and only there', () => {
+    expect(Object.values(PLACES).filter(isWideGround).map(({ id }) => id)).toEqual(['oldTown'])
+  })
+
+  it('tells what is on screen from left to right and from top to bottom', () => {
+    const view = viewOf(PLACE)
+    const camera = new Camera(640, 320, 1)
+    camera.hasMotion = false
+    camera.setBuilding(view)
+    camera.centerOn(50, 11, 1)
+    camera.update(1000)
+    const { visible } = layoutPlan(200, 88, { view, problems: [] }, camera)
+    expect(visible).toEqual({ x: 80, y: expect.closeTo(32), width: 40, height: expect.closeTo(20) })
+  })
+})

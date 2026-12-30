@@ -1,7 +1,7 @@
 import { CELL_PX, LEVEL_PX } from '../atlas/types.ts'
 import type { Brush } from './brush.ts'
 import type { Weather } from './light.ts'
-import type { Outline } from './scenery.ts'
+import type { Standing } from './scenery.ts'
 import { chance, type Viewpoint } from './viewpoint.ts'
 
 const ROOF_PX = 8
@@ -27,10 +27,10 @@ const FALLS: Record<Exclude<Weather, undefined>, Fall> = {
 }
 
 /** Height of the roof over each cell, in art pixels above the ground line: 0 where nothing is built. */
-export function roofHeights(outline: Outline, groundLevel: number, cells: number): Float32Array {
+export function roofHeights(standing: Standing, groundLevel: number, cells: number): Float32Array {
   const heights = new Float32Array(cells)
-  outline.forEach(({ start, end }, level) => {
-    if (level >= groundLevel && end > start) heights.fill((level - groundLevel + 1) * LEVEL_PX + ROOF_PX, start, end)
+  standing.forEach((spans, level) => {
+    if (level >= groundLevel) for (const { start, end } of spans) heights.fill((level - groundLevel + 1) * LEVEL_PX + ROOF_PX, start, end)
   })
   return heights
 }

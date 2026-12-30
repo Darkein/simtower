@@ -40,7 +40,7 @@ interface Marks {
   /** Every room takes the colour of its level, instead of a pattern on the average and bad ones. */
   isTinted: boolean
   rooms: readonly PlacedRoom[]
-  slabs: BuildingView['slabs']
+  spans: BuildingView['spans']
   /** Where they stand on the highest floor of the room. */
   peopleIn: (room: number) => number[]
   zoom: number
@@ -83,12 +83,12 @@ export class MarksView {
   }
 
   /** To call only when something changed: problems, view levels or zoom. */
-  showProblems({ problems, repairs, levels, isTinted, rooms, slabs, peopleIn, zoom, farShare }: Marks): void {
+  showProblems({ problems, repairs, levels, isTinted, rooms, spans, peopleIn, zoom, farShare }: Marks): void {
     const line = Math.min(2, Math.max(1, zoom)) / zoom
     this.frames.clear()
     this.signs.clear()
     const hasLevels = levels.length > 0
-    if (hasLevels) this.showLevels(levels, isTinted, rooms, slabs, line, zoom)
+    if (hasLevels) this.showLevels(levels, isTinted, rooms, spans, line, zoom)
     else {
       const block = colorFrom(ALERT_RGB, farShare)
       for (const { area } of problems) {
@@ -103,9 +103,9 @@ export class MarksView {
     this.signs.flush()
   }
 
-  private showLevels(levels: Uint8Array, isTinted: boolean, rooms: readonly PlacedRoom[], slabs: BuildingView['slabs'], line: number, zoom: number): void {
+  private showLevels(levels: Uint8Array, isTinted: boolean, rooms: readonly PlacedRoom[], spans: BuildingView['spans'], line: number, zoom: number): void {
     const size = signSize(zoom)
-    this.dimQuietParts(rooms.filter(({ id }) => levels[id] >= (isTinted ? 1 : 2)), slabs)
+    this.dimQuietParts(rooms.filter(({ id }) => levels[id] >= (isTinted ? 1 : 2)), spans)
     for (const { id, x, y, width, height } of rooms) {
       const level = levels[id]
       const inside = { x: x + line, y: y + line, width: width - line * 2, height: height - line * 2 - 6 }
@@ -120,20 +120,19 @@ export class MarksView {
     }
   }
 
-  /** Darkens the whole tower around the rooms that matter. */
-  private dimQuietParts(loudRooms: readonly PlacedRoom[], slabs: BuildingView['slabs']): void {
-    slabs.forEach(({ start, end }, level) => {
-      if (end <= start) return
-      const y = (slabs.length - 1 - level) * LEVEL_PX
+  /** Darkens everything built around the rooms that matter. */
+  private dimQuietParts(loudRooms: readonly PlacedRoom[], spans: BuildingView['spans']): void {
+    spans.forEach((onLevel, level) => onLevel.forEach(({ start, end }) => {
+      const y = (spans.length - 1 - level) * LEVEL_PX
       let cell = start
       const veilUntil = (next: number) => next > cell && this.frames.addRectangle(cell * CELL_PX, y, (next - cell) * CELL_PX, LEVEL_PX, QUIET_VEIL)
-      const here = loudRooms.filter((room) => level >= room.level && level < room.level + room.levels).sort((a, b) => a.cell - b.cell)
+      const here = loudRooms.filter((room) => level >= room.level && level < room.level + room.levels && room.cell >= start && room.cell < end).sort((a, b) => a.cell - b.cell)
       for (const room of here) {
         veilUntil(room.cell)
         cell = room.cell + room.cells
       }
       veilUntil(end)
-    })
+    }))
   }
 
   private addHatch({ x, y, width, height }: ScreenRect, isBad: boolean, color: number): void {

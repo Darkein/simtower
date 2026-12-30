@@ -4,6 +4,7 @@ import { at, timeOfDay } from '../sim/time.ts'
 import type { BuildingView, Snapshot } from '../worker/protocol.ts'
 import { MAX_CARS_PER_SHAFT } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
+import { wallBrightness } from './clearedShare.ts'
 import { hash } from './hash.ts'
 import { Layer, colorOf } from './layer.ts'
 import type { PlacedRoom } from './placedRooms.ts'
@@ -13,6 +14,10 @@ type Color = readonly [number, number, number]
 
 const WALLS: { day: Color; night: Color } = { day: [0.85, 0.81, 0.71], night: [0.102, 0.075, 0.063] }
 const SHAFT: { day: Color; night: Color } = { day: [0.36, 0.34, 0.28], night: [0.047, 0.031, 0.024] }
+/** Heaps are dark, the old stairwells that lead up between them are light. */
+const RUBBLE: { day: Color; night: Color } = { day: [0.4, 0.33, 0.26], night: [0.055, 0.042, 0.036] }
+const STAIRWELL: { day: Color; night: Color } = { day: [0.95, 0.91, 0.81], night: [0.26, 0.21, 0.155] }
+const FIND: { day: Color; night: Color } = { day: [1, 0.76, 0.33], night: [1, 0.78, 0.4] }
 const FLIGHT: { day: Color; night: Color } = { day: [0.97, 0.94, 0.86], night: [0.5, 0.42, 0.33] }
 const INNER_FLIGHT: { day: Color; night: Color } = { day: [0.63, 0.5, 0.33], night: [0.4, 0.3, 0.2] }
 const CAR: { day: Color; night: Color } = { day: [0.9, 0.83, 0.66], night: [0.73, 0.55, 0.31] }
@@ -34,6 +39,8 @@ const WALL_PX = 12
 const OUTLINE_PX = 8
 const FLOOR_LINE_PX = 4
 const HALL_LINE_PX = 6
+/** A heap and the next one can be told apart. */
+const HEAP_GAP_PX = 3
 const FLIGHT_STEPS = 8
 const FLIGHT_STEP_PX = LEVEL_PX / FLIGHT_STEPS
 
@@ -67,26 +74,27 @@ export class FarView {
     const topLevel = view.size.floors + view.size.basements - 1
     const topOf = (level: number) => (topLevel - level) * LEVEL_PX
     const wall = lit(between(WALLS, night), air)
-    const wallColor = colorOf(...wall)
     const hallColor = colorOf(...lit(between(HALL_LINE, night), air))
     const floorColor = colorOf(...lit(between(FLOOR_LINE, night), air))
     const shaftColor = colorOf(...lit(between(SHAFT, night), air))
     const outlineColor = colorOf(...OUTLINE)
     this.walls.clear()
     this.rooms.clear()
-    const built = view.slabs.map((slab, level) => ({ ...slab, level })).filter(({ start, end }) => end > start)
+    const built = view.spans.flatMap((onLevel, level) => onLevel.map((span) => ({ ...span, level })))
     const outer = WALL_PX + OUTLINE_PX
     for (const { start, end, level } of built) {
       this.walls.addRectangle(start * CELL_PX - outer, topOf(level) - OUTLINE_PX, (end - start) * CELL_PX + outer * 2, LEVEL_PX + OUTLINE_PX * 2, outlineColor)
     }
     for (const { start, end, level } of built) {
-      this.walls.addRectangle(start * CELL_PX - WALL_PX, topOf(level), (end - start) * CELL_PX + WALL_PX * 2, LEVEL_PX, wallColor)
+      const brightness = wallBrightness(view, start)
+      this.walls.addRectangle(start * CELL_PX - WALL_PX, topOf(level), (end - start) * CELL_PX + WALL_PX * 2, LEVEL_PX, colorOf(wall[0] * brightness, wall[1] * brightness, wall[2] * brightness))
       const floor = level - view.size.basements
       const isHall = floor >= 0 && floor % HALL_LEVEL_STEP === 0
       const thickness = isHall ? HALL_LINE_PX : FLOOR_LINE_PX
       const lines = isHall ? this.rooms : this.walls
       lines.addRectangle(start * CELL_PX, topOf(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
     }
+    this.drawHeaps(view, topOf, [STAIRWELL, RUBBLE, FIND].map((color) => colorOf(...lit(between(color, night), air))))
     for (const { kind, x, bottom, top } of view.shafts) {
       this.walls.addRectangle(x * CELL_PX, topOf(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
     }
@@ -117,6 +125,13 @@ export class FarView {
         this.rooms.addRectangle(x + left, top, WINDOW_PX.width, WINDOW_PX.height, colorOf(...WINDOW, light * (0.65 + luck / 180)))
       }
     }
+  }
+
+  private drawHeaps({ freeAtStart = [], heaps = [] }: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find]: number[]): void {
+    for (const { x, width, bottom, top } of freeAtStart) {
+      if (top > bottom) this.walls.addRectangle(x * CELL_PX, topOf(top), width * CELL_PX, (top - bottom + 1) * LEVEL_PX - FLOOR_LINE_PX, stairwell)
+    }
+    for (const heap of heaps) this.walls.addRectangle(heap.x * CELL_PX + HEAP_GAP_PX, topOf(heap.level), heap.width * CELL_PX - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
   }
 
   private drawFlights(flights: readonly { x: number; bottom: number }[], topOf: (level: number) => number, color: number): void {

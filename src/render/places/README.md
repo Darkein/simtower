@@ -21,7 +21,7 @@ const place = new PlaceView()
 
 /** Once per place, and again when the building changes: a new game, a new floor. `sheet` is the atlas part `place.<id>`. */
 place.showPlace(placeId, view.size, sheet)
-place.setOutline(view.slabs)
+place.setStanding(view.spans)
 
 /** Once per frame, before app.render(). */
 place.update({ tick, elapsed, speed, camera, screenWidth, screenHeight, weather, season: status?.season, groundFromBottom })
@@ -30,7 +30,7 @@ place.hasMotion = !reduceMotion
 
 - `sheet: { source: TextureSource; frame: Frame }`: the page of the atlas and the frame of the part `place.city`, `place.sea`, `place.mountain` or `place.desert`. Until it is given, the place shows a plain sky.
 - `camera: { x, y, zoom }`: art pixels at the top left corner of the screen, (0, 0) being the top left corner of the highest floor; `zoom` in CSS pixels per art pixel, any value. `tick` may have decimals: the light then has no steps at all.
-- `outline`: the `slabs` of `BuildingView`, one `{ start, end }` in cells per level, the deepest basement first. This is the mask of the weather, and trees keep out of it.
+- `standing`: the `spans` of `BuildingView`: for each level, the deepest basement first, one `{ start, end }` in cells per building that has a floor there. This is the mask of the weather, and trees keep out of it.
 - `groundFromBottom` (default 230): CSS pixels between the ground line and the bottom of the screen in the normal view of the ground. The landscape is composed for that view, then goes down more slowly than the tower when the camera climbs.
 - `weatherOf(placeId, tick, isStormy)` and `darkness(tick)` keep their signatures.
 

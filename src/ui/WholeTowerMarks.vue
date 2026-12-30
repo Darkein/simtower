@@ -5,6 +5,7 @@ import { HALL_LEVEL_STEP } from '../data/catalog.ts'
 import { PROJECT_DAYS } from '../data/policies.ts'
 import { PROBLEM_NAMES, ROOM_TEXTS, floorName, formatFloor, plural } from '../data/texts.ts'
 import type { FloorMark, ProblemGroup } from '../render/viewApi.ts'
+import { isWideGround } from '../render/wideGround.ts'
 import { useStatus, useUi } from './context.ts'
 import { TOP_BAR, layout } from './layout.ts'
 import AppIcon from './parts/AppIcon.vue'
@@ -27,23 +28,25 @@ const areRequestsOpen = computed(() => !isPhone.value && game.ui.panel === 'requ
 const FLAGS_BESIDE_BOARD_FROM_PX = 1480
 const hasFlags = computed(() => !areRequestsOpen.value || (layout.width >= FLAGS_BESIDE_BOARD_FROM_PX && groups.value.length > 0))
 const FLAG_GAP = 14
+/** A wide town has no place at its side: its problems are named over its roofs. */
+const isWide = computed(() => game.building.value !== undefined && isWideGround(game.building.value.size))
 /** Room kept for the aim above the labels, and for the buttons below. */
 const PHONE_MARGINS = { top: 190, bottom: 190 }
 const LANDSCAPE_MARGINS = { top: 70, bottom: 34 }
 const DESKTOP_MARGINS = { top: TOP_BAR + 40, bottom: 95 }
 const flagHeight = computed(() => (isPhone.value ? 50 : 58))
 
-const edges = ref({ left: 0, right: 0, ground: 0, floorHeight: 1, bottom: 0, top: 0 })
+const edges = ref({ left: 0, right: 0, ground: 0, floorHeight: 1, roofs: 0 })
 const floors = ref<FloorMark[]>([])
 function update(): void {
   const building = game.building.value
   if (!building) return
-  const slabs = building.slabs.filter(({ start, end }) => end > start)
-  const start = Math.min(...slabs.map((slab) => slab.start))
-  const end = Math.max(...slabs.map((slab) => slab.end))
+  const spans = building.spans.flat()
+  const start = Math.min(...spans.map((span) => span.start))
+  const end = Math.max(...spans.map((span) => span.end))
   const [ground, above] = [view.screenOf(0, 0).y, view.screenOf(0, 1).y]
   const cell = view.screenOf(1, 0).x - view.screenOf(0, 0).x
-  edges.value = { left: view.screenOf(start, 0).x - cell / 2, right: view.screenOf(end, 0).x - cell / 2, ground, floorHeight: ground - above, bottom: ground, top: 0 }
+  edges.value = { left: view.screenOf(start, 0).x - cell / 2, right: view.screenOf(end, 0).x - cell / 2, ground, floorHeight: ground - above, roofs: view.screenOf(0, building.spans.findLastIndex((onLevel) => onLevel.length > 0) + 1).y }
   floors.value = view.floorMarks().filter(({ floor }) => floor % HALL_LEVEL_STEP === 0)
 }
 let stop = () => {}
@@ -72,7 +75,11 @@ function spread<Item extends { level: number }>(items: Item[], height: number) {
   const overflow = (placed.at(-1)?.y ?? 0) - limit
   return overflow > 0 ? placed.map((item) => ({ ...item, y: item.y - overflow, shift: item.shift + overflow })) : placed
 }
-const flags = computed(() => spread(groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level })), flagHeight.value))
+const flags = computed(() => {
+  const named = groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level }))
+  if (!isWide.value || areRequestsOpen.value) return spread(named, flagHeight.value)
+  return named.map((flag, index) => ({ ...flag, y: edges.value.roofs - (named.length - index - 0.5) * flagHeight.value, shift: 0 }))
+})
 const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.kind !== 'conflict' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
 const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { '--left': `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
 
@@ -92,7 +99,7 @@ const project = computed(() => {
     <i v-if="!isPhone" v-cover="'bottom'" class="at-foot"></i>
     <span v-for="{ floor, bottom, height } in isPhone ? floors : []" :key="floor" class="floor" :style="{ left: `${edges.left - 34}px`, top: `${bottom - height / 2}px` }" aria-hidden="true"><DigitText :text="formatFloor(floor)" /></span>
     <div v-if="hasFlags" role="group" aria-label="Problèmes">
-      <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? 'at-left' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
+      <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? 'at-left' : isWide ? 'over' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
         <ProblemSign :kind="group.kind" :size="isPhone ? 24 : 28" /><DigitText :text="formatFloor(group.problems[0].floor)" /><span><b>{{ PROBLEM_NAMES[group.kind] }}</b><span>{{ describeShortly(group) }}</span></span>
       </button>
     </div>
@@ -120,6 +127,8 @@ button { pointer-events: auto; }
 .flag b { display: block; font: 400 var(--t-title-s)/var(--lh-title) var(--title); }
 .flag > span > span { display: block; line-height: var(--lh-label); }
 .flag::before { content: ''; position: absolute; top: calc(50% - 7px + clamp(-20px, var(--shift), 20px)); width: 14px; height: 14px; background: inherit; rotate: 45deg; }
+.over { left: 50%; transform: translate(-50%, -50%); }
+.over::before { content: none; }
 /* Beside the tower, or over its edge rather than out of the screen. */
 .at-right { left: var(--left); transform: translate(min(0px, 100vw - var(--float-right, 8px) - var(--left) - 100%), -50%); }
 .at-right::before { left: -6px; }

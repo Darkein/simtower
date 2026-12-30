@@ -63,7 +63,6 @@ export function buildingView({ world }: Simulation): BuildingView {
       freeAtStart: (world.config.place.rubble?.free ?? []).map((area) => ({ ...area, bottom: building.toLevel(area.bottom), top: building.toLevel(area.top) })),
     }),
     spans,
-    slabs: spans.map((each) => (each.length === 0 ? { start: size.width, end: 0 } : { start: each[0].start, end: each.at(-1)!.end })),
   }
 }
 

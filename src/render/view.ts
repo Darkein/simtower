@@ -233,7 +233,7 @@ export class View implements ViewApi {
   }
 
   pointAt(place: Place): void {
-    const area = place.kind === 'floor' ? this.tower?.areaOfFloor(place.level) : this.tower?.areaOf(place)
+    const area = place.kind === 'floor' ? this.tower?.areaOfFloor(place) : this.tower?.areaOf(place)
     if (area) this.tower?.marks.startGlow(area, performance.now(), true)
   }
 

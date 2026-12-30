@@ -1,4 +1,5 @@
 import { SUN_HOURS } from '../../data/places.ts'
+import type { Span } from '../../sim/outlines.ts'
 import type { Season } from '../../sim/weather.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../../sim/time.ts'
 import { CELL_PX } from '../atlas/types.ts'
@@ -12,8 +13,8 @@ const STAR_FIELD_PX = 1100
 const MOON_HOURS = { rise: at(20, 20), set: at(30, 30) }
 const LAMP_HEAD = { x: 22, y: 84 }
 
-/** Where the tower stands, in cells, one entry per level from the deepest basement. */
-export type Outline = readonly { start: number; end: number }[]
+/** What is built, in cells: the spans of each level, from the deepest basement. */
+export type Standing = readonly (readonly Span[])[]
 
 /** What a place needs to know to draw one frame. */
 export interface Moment {
@@ -24,7 +25,7 @@ export interface Moment {
   /** The same for what must not hurry when the game goes fast. */
   calmMotion: number
   season: Season | undefined
-  outline: Outline
+  standing: Standing
   /** Number of basements: the level of the ground floor. */
   groundLevel: number
 }
@@ -177,11 +178,9 @@ export function drawTraffic(brush: Brush, { view, motion }: Moment, { vehicles, 
   }
 }
 
-/** True when the ground floor of the tower covers this part of the ground. */
-export function isBuilt({ outline, groundLevel }: Moment, left: number, right: number): boolean {
-  const hall = outline[groundLevel]
-  return hall !== undefined && hall.end > hall.start && right > hall.start * CELL_PX && left < hall.end * CELL_PX
-}
+/** True when a ground floor covers this part of the ground. */
+export const isBuilt = ({ standing, groundLevel }: Moment, left: number, right: number): boolean =>
+  standing[groundLevel]?.some(({ start, end }) => right > start * CELL_PX && left < end * CELL_PX) ?? false
 
 export interface Planting {
   /** Distance between two lamps. */
@@ -190,7 +189,7 @@ export interface Planting {
   trees: { name: string; x: number }[]
 }
 
-/** Lamps all along the street; trees everywhere except in front of the tower, where they would hide people. */
+/** Lamps all along the street; trees everywhere except in front of a building, where they would hide people. */
 export function drawPlanting(brush: Brush, moment: Moment, { step, trees }: Planting): void {
   const { view } = moment
   const [first, last] = view.worldSlots(step, 0, 200)

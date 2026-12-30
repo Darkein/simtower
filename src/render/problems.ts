@@ -1,6 +1,7 @@
 import { IMPATIENT_AFTER_TICKS, SHAFTS, roomSpec } from '../data/catalog.ts'
 import type { ConflictTemplate, IncidentTemplate } from '../data/requests.ts'
 import { isOnLevel } from '../sim/building.ts'
+import { isSameOutline } from '../sim/outlines.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { MAX_CARS_PER_SHAFT, RoomFlag, UNHAPPY_UNDER, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
@@ -62,7 +63,7 @@ export function findProblems(situation: Situation): TowerProblem[] {
       const problem = brokenCar(situation, request, topLevel)
       if (problem) add({ ...problem, ...details })
     } else if (kind) {
-      const hit = roomsHit(request, rooms, status)
+      const hit = roomsHit(request, situation)
       // One sign where the technician goes says enough for the whole floor.
       for (const room of isInHand ? hit.slice(0, 1) : hit) addRoom(kind, room, details)
     }
@@ -94,16 +95,17 @@ export function findProblems(situation: Situation): TowerProblem[] {
   return [...problems.values()]
 }
 
-/** A power cut closes a floor, a noisy neighbour makes the quiet rooms of a floor unhappy, the others hit one room. */
-function roomsHit({ template, room, level }: Request, rooms: readonly PlacedRoom[], { roomLooks, roomMoods }: GameStatus): PlacedRoom[] {
+/** A power cut closes a floor of a building, a noisy neighbour makes the quiet rooms of its floor unhappy, the others hit one room. */
+function roomsHit({ template, room, level }: Request, { rooms, view, status: { roomLooks, roomMoods } }: Situation): PlacedRoom[] {
   const first = rooms.filter(({ id }) => id === room)
-  if (template === 'powerCut') return [...first, ...rooms.filter((other) => isOnLevel(other, level) && other.id !== room && (roomLooks[other.id] & (RoomFlag.Closed | RoomFlag.Understaffed)) === RoomFlag.Closed)]
+  const others = rooms.filter((other) => other.id !== room && isOnLevel(other, level) && first.every(({ cell }) => isSameOutline(view, cell, other.cell)))
+  if (template === 'powerCut') return [...first, ...others.filter((other) => (roomLooks[other.id] & (RoomFlag.Closed | RoomFlag.Understaffed)) === RoomFlag.Closed)]
   if (template !== 'noiseComplaint') return first
   const isDisturbed = ({ id, type }: PlacedRoom) => {
     const { use, noise } = roomSpec(type)
     return noise === 'low' && (use === 'rental' || use === 'hotel') && roomMoods[id] < UNHAPPY_UNDER
   }
-  return [...first, ...rooms.filter((other) => isOnLevel(other, level) && other.id !== room && isDisturbed(other))]
+  return [...first, ...others.filter(isDisturbed)]
 }
 
 function brokenCar({ status, view, snapshot }: Situation, { shaft: id }: Request, topLevel: number): TowerProblem | undefined {
