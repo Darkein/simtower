@@ -5,13 +5,15 @@ import { TowerAtlas, type Picture } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, type Atlas } from '../src/render/atlas/types.ts'
 import { Camera } from '../src/render/camera.ts'
 import { clearedShareAt } from '../src/render/clearedShare.ts'
+import { CROWNS, EAVES_PX, FACE_PX, Face, faceOf } from '../src/render/facades.ts'
 import { FarView } from '../src/render/farView.ts'
 import type { Layer } from '../src/render/layer.ts'
 import { Crowd } from '../src/render/people/crowd.ts'
 import { placeRooms } from '../src/render/placedRooms.ts'
-import { layoutPlan } from '../src/render/plan.ts'
+import { layoutPlan, levelOnPlan, planLevels } from '../src/render/plan.ts'
 import { isBuilt, type Moment } from '../src/render/places/scenery.ts'
 import { roofHeights } from '../src/render/places/weather.ts'
+import { RuinLife, linesOf } from '../src/render/ruinLife.ts'
 import { StructureView } from '../src/render/structureView.ts'
 import { isWideGround } from '../src/render/wideGround.ts'
 import type { Command } from '../src/sim/commands.ts'
@@ -59,7 +61,7 @@ const OVERHANG_PX = 24
 const inStreet = (drawn: Drawn[]) => drawn.filter(({ x, width }) => x + width > STREET.left + OVERHANG_PX && x < STREET.right - OVERHANG_PX)
 
 const drawFar = (view: ReturnType<typeof viewOf>) => {
-  const far = new FarView()
+  const far = new FarView(atlas)
   const everywhere = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
   far.draw({ view, rooms: placeRooms(view, atlas, []), area: everywhere, tick: 720, night: 0, sky: 0xffffff, snapshot: undefined })
   return drawnOn((far as unknown as { walls: Layer }).walls)
@@ -158,7 +160,95 @@ describe('rubble', () => {
   })
 })
 
+describe('old fronts', () => {
+  const simulation = newTower([], { place: PLACES.oldTown, money: 1e9 })
+  const structure = new StructureView(atlas)
+  const show = () => {
+    const view = buildingView(simulation)
+    structure.show(view)
+    return { view, day: drawnOn(structure.day), outside: drawnOn(structure.outsideDay) }
+  }
+  const named = (drawn: Drawn[], part: string) => drawn.filter(({ name }) => name?.startsWith(part))
+  const clear = (isChosen: (x: number) => boolean) => {
+    for (const { id, x } of buildingView(simulation).heaps ?? []) if (isChosen(x)) expect(simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })).toBeUndefined()
+  }
+  const outlines = PLACES.oldTown.outlines!
+  const [, merchant, campanile] = outlines
+
+  it('comes back from the street up, step by step', () => {
+    expect([0, 0.2, 0.4, 0.6, 1].map((share) => faceOf(share, 0))).toEqual([Face.Ruin, Face.Clean, Face.Painted, Face.Shutters, Face.Flowers])
+    expect(faceOf(1, 1)).toBe(Face.Flowers)
+    expect(faceOf(0.5, 0)).toBeGreaterThan(faceOf(0.5, 1))
+  })
+
+  it('each building has its crown, and nothing hangs further than the eaves', () => {
+    const { view, outside } = show()
+    expect(named(outside, 'crown.').filter(({ name }) => name?.endsWith('.wall'))).toHaveLength(outlines.length)
+    const streets = outlines.slice(1).map(({ x }, index) => [(outlines[index].x + outlines[index].width) * CELL_PX, x * CELL_PX])
+    const reach = FACE_PX + EAVES_PX
+    for (const [left, right] of streets) expect(outside.filter(({ x, width }) => x + width > left + reach && x < right - reach)).toEqual([])
+    const camera = new Camera(1366, 768, 1)
+    camera.hasMotion = false
+    camera.setBuilding(view)
+    camera.fitTower()
+    camera.update(1000)
+    expect(camera.screenOf(0, -CROWNS.spire.height).y, 'the spire is seen whole').toBeGreaterThanOrEqual(0)
+  })
+
+  it('in ruin it has no shutters, and life comes back to the building that is cleared, and to no other', () => {
+    const before = show()
+    const windowsOf = (drawn: Drawn[], { x, width }: Outline) => new Set(named(drawn, 'front.window').filter((each) => each.x > (x - 2) * CELL_PX && each.x < (x + width + 2) * CELL_PX).map(({ name }) => name))
+    expect([...windowsOf(before.outside, merchant)]).toEqual(['front.window.0'])
+    expect(linesOf(before.view)).toEqual([])
+    clear((x) => x >= merchant.x && x < merchant.x + merchant.width)
+    const halfway = show()
+    expect([...windowsOf(halfway.outside, merchant)]).toEqual(['front.window.4'])
+    expect([...windowsOf(halfway.outside, campanile)]).toEqual(['front.window.0'])
+    expect(linesOf(halfway.view), 'clothes need both sides of the street').toEqual([])
+    clear((x) => x >= campanile.x && x < campanile.x + campanile.width)
+    const lines = linesOf(show().view)
+    expect(lines.length).toBeGreaterThan(0)
+    for (const { left, right } of lines) expect([left, right]).toEqual([(merchant.x + merchant.width) * CELL_PX + FACE_PX, campanile.x * CELL_PX - FACE_PX])
+  })
+
+  it('a spire holds the machinery of the elevators', () => {
+    expect(simulation.apply({ type: 'buildShaft', kind: 'standard', x: campanile.x + campanile.width - 2, bottom: 0, top: campanile.floors, cars: 1 })).toBeUndefined()
+    expect(simulation.apply({ type: 'buildShaft', kind: 'standard', x: merchant.x + merchant.width - 2, bottom: 0, top: merchant.floors, cars: 1 })).toBeUndefined()
+    expect(named(show().outside, 'oldTown.shaft.standard.top').map(({ x }) => Math.floor(x / CELL_PX))).toEqual([merchant.x + merchant.width - 2])
+  })
+
+  it('a cleared heap raises dust, but nothing moves for those who asked for less motion', () => {
+    const life = new RuinLife(atlas)
+    const before = buildingView(simulation)
+    life.show(before, 0)
+    const left = before.heaps!.find(({ find }) => !find)!
+    expect(simulation.apply({ type: 'demolish', target: { kind: 'heap', id: left.id } })).toBeUndefined()
+    const view = buildingView(simulation)
+    const area = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
+    const picturesAt = (now: number, hasMotion: boolean) => {
+      life.draw({ view, area, tick: 20 * 60 + 30, now, elapsed: 100, night: 0.6, hasMotion })
+      return JSON.stringify([drawnOn(life.behind), drawnOn(life.front)])
+    }
+    life.show(view, 1000)
+    const moving = [1100, 1200].map((now) => picturesAt(now, true))
+    expect(moving[0]).not.toEqual(moving[1])
+    life.show(view, 2000)
+    const still = [2100, 2200].map((now) => picturesAt(now, false))
+    expect(still[0]).toEqual(still[1])
+    expect(still[0]).not.toContain('bat.')
+  })
+})
+
 describe('the plan', () => {
+  it('keeps room for the crowns, and a finger still finds its floor', () => {
+    const view = viewOf(PLACES.oldTown)
+    const levels = view.spans.length
+    expect(planLevels(view)).toBeGreaterThan(levels)
+    expect(planLevels(viewOf(PLACES.city))).toBe(viewOf(PLACES.city).spans.length)
+    const share = (planLevels(view) - 0.5) / planLevels(view)
+    expect(levelOnPlan(view, share)).toBeCloseTo(0)
+  })
+
   it('is wide where the ground is, and only there', () => {
     expect(Object.values(PLACES).filter(isWideGround).map(({ id }) => id)).toEqual(['oldTown'])
   })

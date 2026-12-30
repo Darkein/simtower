@@ -2,6 +2,7 @@ import type { WorldSize } from '../sim/commands.ts'
 import type { SavedView } from '../storage/saves.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
+import { crownRoom } from './facades.ts'
 import type { Insets, ScreenRect } from './viewApi.ts'
 import { isWideGround } from './wideGround.ts'
 
@@ -66,6 +67,8 @@ export class Camera implements View {
   private density: number
   private size: WorldSize = { width: 0, floors: 0, basements: 0 }
   private bounds: TowerBounds = { left: 0, right: 1, bottom: 0, top: 1 }
+  /** Over the highest floor. */
+  private roofPx = ROOF_PX
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
   private target: View | undefined
   /**
@@ -179,7 +182,7 @@ export class Camera implements View {
 
   /** The zoom at which so many cells and levels fill an area. */
   private zoomFor(area: { width: number; height: number }, { cells, levels } = this.towerSize): number {
-    return Math.min((area.width * FIT_SHARE) / (cells * CELL_PX), (area.height * FIT_SHARE) / (levels * LEVEL_PX + ROOF_PX))
+    return Math.min((area.width * FIT_SHARE) / (cells * CELL_PX), (area.height * FIT_SHARE) / (levels * LEVEL_PX + this.roofPx))
   }
 
   private get towerSize(): { cells: number; levels: number } {
@@ -192,7 +195,9 @@ export class Camera implements View {
   }
 
   /** To call after each change of the building. */
-  setBuilding({ size, spans }: Pick<BuildingView, 'size' | 'spans'>): void {
+  setBuilding(view: Pick<BuildingView, 'size' | 'spans'> & Partial<Pick<BuildingView, 'place' | 'outlines'>>): void {
+    const { size, spans } = view
+    this.roofPx = Math.max(ROOF_PX, crownRoom(view))
     this.size = size
     const built = spans.flatMap((onLevel, level) => onLevel.map((span) => ({ ...span, level })))
     if (built.length === 0) return
@@ -274,7 +279,7 @@ export class Camera implements View {
   fitTower(): void {
     const { left, right, bottom, top } = this.bounds
     const foot = (this.topLevel - bottom + 1) * LEVEL_PX
-    const middleY = ((this.topLevel - top) * LEVEL_PX - ROOF_PX + foot) / 2
+    const middleY = ((this.topLevel - top) * LEVEL_PX - this.roofPx + foot) / 2
     const zoom = this.fitZoom
     const view = this.viewAround(((left + right) / 2) * CELL_PX, middleY, zoom)
     // A low tower stands at the bottom, under its sky, rather than in the middle of the earth.

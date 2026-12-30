@@ -15,6 +15,7 @@ import { Crowd } from './people/crowd.ts'
 import { placeRooms, usualPictures, type PlacedRoom } from './placedRooms.ts'
 import { findProblems, type TowerProblem } from './problems.ts'
 import { RoomsView, type VisibleArea } from './roomsView.ts'
+import { RuinLife } from './ruinLife.ts'
 import { StructureView } from './structureView.ts'
 import type { ScreenRect } from './viewApi.ts'
 
@@ -66,7 +67,8 @@ export class TowerView {
   private readonly structure: StructureView
   private readonly roomsView: RoomsView
   private readonly crowd: Crowd
-  private readonly far = new FarView()
+  private readonly ruinLife: RuinLife
+  private readonly far: FarView
   private readonly cars = new Layer()
   private readonly planes = [new Layer(), new Layer(), new Layer(), new Layer()]
   private readonly numbers = new Layer()
@@ -87,12 +89,14 @@ export class TowerView {
     this.structure = new StructureView(atlas)
     this.roomsView = new RoomsView(atlas)
     this.crowd = new Crowd(atlas)
+    this.ruinLife = new RuinLife(atlas)
+    this.far = new FarView(atlas)
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
-      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.structure.findLight.container, this.floorNumbers.inShafts.container, this.cars.container,
-      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.structure.greenhouseLamps.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.structure.findLight.container, this.structure.rays.container, this.ruinLife.behind.container, this.floorNumbers.inShafts.container, this.cars.container,
+      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.arcadesDay.container, this.structure.arcadesNight.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.structure.greenhouseLamps.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
       this.planes[1].container, this.planes[2].container,
-      this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
+      this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container, this.ruinLife.front.container,
     )
     this.world.addChild(this.near, this.far.container)
     this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, ...this.ghostRoom, this.marks.container)
@@ -111,12 +115,14 @@ export class TowerView {
     this.status = undefined
     this.crowd.reset()
     this.roomsView.reset()
+    this.ruinLife.reset()
   }
 
   showBuilding(view: BuildingView): void {
     this.view = view
     this.rooms = placeRooms(view, this.atlas, this.rooms)
     this.structure.show(view)
+    this.ruinLife.show(view, performance.now())
     this.roomsView.show(this.rooms, view.place)
     this.crowd.showRooms(this.rooms, view)
     this.lastSnapshot = undefined
@@ -173,6 +179,7 @@ export class TowerView {
     this.structure.glowFinds(frame.now, this.hasMotion)
     this.roomsView.hasMotion = this.hasMotion
     this.roomsView.draw(area, night, frame.ticksPerSecond === 0 ? 0 : frame.elapsed)
+    this.ruinLife.draw({ view, area, tick: frame.tick, now: frame.now, elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, night, hasMotion: this.hasMotion })
     this.numbers.clear()
     if (current) {
       this.drawCars(view, previous ?? current, current, progress, night, area)

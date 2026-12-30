@@ -3,12 +3,16 @@ import { HALL_LEVEL_STEP, SHAFTS, roomSpec } from '../data/catalog.ts'
 import { at, timeOfDay } from '../sim/time.ts'
 import type { BuildingView, Snapshot } from '../worker/protocol.ts'
 import { MAX_CARS_PER_SHAFT } from '../worker/protocol.ts'
+import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
+import { FAR_CROWN_STEP } from './atlas/parts.ts'
 import { wallBrightness } from './clearedShare.ts'
+import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, facadeAt, topOf, wornColor, type Facade } from './facades.ts'
 import { hash } from './hash.ts'
 import { Layer, colorOf } from './layer.ts'
 import type { PlacedRoom } from './placedRooms.ts'
 import { farColor, isVisible, type VisibleArea } from './roomsView.ts'
+import { linesOf } from './ruinLife.ts'
 
 type Color = readonly [number, number, number]
 
@@ -41,6 +45,16 @@ const FLOOR_LINE_PX = 4
 const HALL_LINE_PX = 6
 /** A heap and the next one can be told apart. */
 const HEAP_GAP_PX = 3
+/** Old fronts from afar. */
+const TILES: Color = [0.76, 0.38, 0.23]
+const SHUTTERS: Color = [0.2, 0.44, 0.32]
+const FLOWERS: Color = [0.91, 0.36, 0.3]
+const OPENING: { day: Color; night: Color } = { day: [0.2, 0.15, 0.14], night: [0.05, 0.05, 0.08] }
+const OLD_PILE: { day: Color; night: Color } = { day: [0.55, 0.41, 0.32], night: [0.27, 0.2, 0.2] }
+/** What the night leaves of a color of the day. */
+const MOON: Color = [0.42, 0.44, 0.56]
+const LINEN: Color[] = [[0.95, 0.93, 0.87], [0.82, 0.32, 0.25], [0.42, 0.58, 0.72], [0.94, 0.8, 0.5]]
+const ROOF_STEPS = { px: 10, count: 4 }
 const FLIGHT_STEPS = 8
 const FLIGHT_STEP_PX = LEVEL_PX / FLIGHT_STEPS
 
@@ -61,9 +75,14 @@ export class FarView {
   readonly container = new Container()
   private readonly walls = new Layer()
   private readonly rooms = new Layer()
+  /** Behind the roofs. */
+  private readonly crowns = new Layer()
+  private readonly atlas: TowerAtlas
+  private lines: { view?: BuildingView; found: ReturnType<typeof linesOf> } = { found: [] }
 
-  constructor() {
-    this.container.addChild(this.walls.container, this.rooms.container)
+  constructor(atlas: TowerAtlas) {
+    this.atlas = atlas
+    this.container.addChild(this.crowns.container, this.walls.container, this.rooms.container)
   }
 
   draw({ view, rooms, area, tick, night: skyNight, sky, snapshot }: FarFrame): void {
@@ -72,38 +91,109 @@ export class FarView {
     // The night colors already hold the light of the night.
     const air = [16, 8, 0].map((shift) => ((sky >> shift) & 255) / 255).map((channel) => channel + (1 - channel) * night) as unknown as Color
     const topLevel = view.size.floors + view.size.basements - 1
-    const topOf = (level: number) => (topLevel - level) * LEVEL_PX
+    const topOfLevel = (level: number) => (topLevel - level) * LEVEL_PX
     const wall = lit(between(WALLS, night), air)
     const hallColor = colorOf(...lit(between(HALL_LINE, night), air))
     const floorColor = colorOf(...lit(between(FLOOR_LINE, night), air))
     const shaftColor = colorOf(...lit(between(SHAFT, night), air))
     const outlineColor = colorOf(...OUTLINE)
+    this.crowns.clear()
     this.walls.clear()
     this.rooms.clear()
     const built = view.spans.flatMap((onLevel, level) => onLevel.map((span) => ({ ...span, level })))
     const outer = WALL_PX + OUTLINE_PX
     for (const { start, end, level } of built) {
-      this.walls.addRectangle(start * CELL_PX - outer, topOf(level) - OUTLINE_PX, (end - start) * CELL_PX + outer * 2, LEVEL_PX + OUTLINE_PX * 2, outlineColor)
+      const side = facadeAt(view, start) ? FACE_PX + OUTLINE_PX : outer
+      this.walls.addRectangle(start * CELL_PX - side, topOfLevel(level) - OUTLINE_PX, (end - start) * CELL_PX + side * 2, LEVEL_PX + OUTLINE_PX * 2, outlineColor)
     }
     for (const { start, end, level } of built) {
+      const facade = facadeAt(view, start)
+      if (facade) {
+        this.drawFront(view, facade, { start, end, level }, topOfLevel(level), night, lamps, air)
+        continue
+      }
       const brightness = wallBrightness(view, start)
-      this.walls.addRectangle(start * CELL_PX - WALL_PX, topOf(level), (end - start) * CELL_PX + WALL_PX * 2, LEVEL_PX, colorOf(wall[0] * brightness, wall[1] * brightness, wall[2] * brightness))
+      this.walls.addRectangle(start * CELL_PX - WALL_PX, topOfLevel(level), (end - start) * CELL_PX + WALL_PX * 2, LEVEL_PX, colorOf(wall[0] * brightness, wall[1] * brightness, wall[2] * brightness))
       const floor = level - view.size.basements
       const isHall = floor >= 0 && floor % HALL_LEVEL_STEP === 0
       const thickness = isHall ? HALL_LINE_PX : FLOOR_LINE_PX
       const lines = isHall ? this.rooms : this.walls
-      lines.addRectangle(start * CELL_PX, topOf(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
+      lines.addRectangle(start * CELL_PX, topOfLevel(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
     }
-    this.drawHeaps(view, topOf, [STAIRWELL, RUBBLE, FIND].map((color) => colorOf(...lit(between(color, night), air))))
+    this.drawHeaps(view, topOfLevel, [STAIRWELL, RUBBLE, FIND].map((color) => colorOf(...lit(between(color, night), air))), night, air)
     for (const { kind, x, bottom, top } of view.shafts) {
-      this.walls.addRectangle(x * CELL_PX, topOf(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
+      this.walls.addRectangle(x * CELL_PX, topOfLevel(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
+    }
+    for (const { left, right, y, luck } of this.linesOf(view)) {
+      for (let x = left + 8, index = 0; x + 12 < right; x += 20, index++) this.rooms.addRectangle(x, y + 10, 14, 26, colorOf(...lit(moonlit(LINEN[(luck >> (index * 2)) & 3], night), air)))
     }
     for (const room of rooms) if (isVisible(room, area)) this.drawRoom(room, night, lamps, wall, air)
-    this.drawFlights(view.innerStairs, topOf, colorOf(...lit(between(INNER_FLIGHT, night), air)))
-    this.drawFlights(view.stairs, topOf, colorOf(...lit(between(FLIGHT, night), air)))
-    if (snapshot) this.drawCars(view, snapshot, topOf, colorOf(...lit(between(CAR, night), air)))
+    this.drawFlights(view.innerStairs, topOfLevel, colorOf(...lit(between(INNER_FLIGHT, night), air)))
+    this.drawFlights(view.stairs, topOfLevel, colorOf(...lit(between(FLIGHT, night), air)))
+    if (snapshot) this.drawCars(view, snapshot, topOfLevel, colorOf(...lit(between(CAR, night), air)))
+    this.crowns.flush()
     this.walls.flush()
     this.rooms.flush()
+  }
+
+  /** Asked at every frame: worked out again only when the building changes. */
+  private linesOf(view: BuildingView): ReturnType<typeof linesOf> {
+    if (this.lines.view !== view) this.lines = { view, found: linesOf(view) }
+    return this.lines.found
+  }
+
+  /** The face of an old building on one floor, and its roof over the highest one. Its steps back to life are seen from afar. */
+  private drawFront(view: BuildingView, facade: Facade, span: { start: number; end: number; level: number }, y: number, night: number, lamps: number, air: Color): void {
+    const { start, end, level } = span
+    const floor = level - view.size.basements
+    const face = faceAt(view, start, level)
+    const own = lit(moonlit(wornColor(facade.color, face), night), air)
+    const [left, right] = [start * CELL_PX, end * CELL_PX]
+    const shade = floor < 0 ? 0.45 : 1
+    this.walls.addRectangle(left - FACE_PX, y, right - left + FACE_PX * 2, LEVEL_PX, colorOf(own[0] * shade, own[1] * shade, own[2] * shade))
+    // Rooms are deeper than the front that is cut open around them.
+    this.walls.addRectangle(left, y, right - left, LEVEL_PX - FLOOR_LINE_PX, colorOf(own[0] * shade * 0.8, own[1] * shade * 0.8, own[2] * shade * 0.8))
+    if (floor < 0) return
+    const opening = colorOf(...lit(between(OPENING, night), air))
+    const shutters = colorOf(...lit(moonlit(SHUTTERS, night), air))
+    const flowers = colorOf(...lit(moonlit(FLOWERS, night), air))
+    for (const x of [left - FACE_PX, right]) {
+      const isLit = face >= Face.Painted && lamps > 0.05 && hash(x, level) % 2 === 0
+      this.walls.addRectangle(x + 13, y + 15, 14, 30, isLit ? colorOf(...WINDOW, lamps) : opening)
+      if (face >= Face.Shutters) for (const side of [x + 3, x + 28]) this.walls.addRectangle(side, y + 13, 9, 33, shutters)
+      if (face >= Face.Flowers) this.walls.addRectangle(x + 5, y + 46, 30, 7, flowers)
+    }
+    const top = topOf(view, start)
+    if (top?.level === level) this.drawRoof(view, facade, top, y, face, own, night, air)
+  }
+
+  private drawRoof(view: BuildingView, facade: Facade, top: { start: number; end: number; level: number }, y: number, face: number, own: Color, night: number, air: Color): void {
+    const dull = face < Face.Painted ? 0.7 : 1
+    const tile = lit(moonlit(TILES, night), air)
+    const [left, right] = [top.start * CELL_PX - FACE_PX - EAVES_PX, top.end * CELL_PX + FACE_PX + EAVES_PX]
+    const outline = colorOf(...OUTLINE)
+    const under = crownSpan(view, top.level, top)
+    const crown = facade.crown && CROWNS[facade.crown]
+    if (facade.roof === 'tiles') {
+      for (const margin of [OUTLINE_PX, 0]) {
+        for (let step = 0; step < ROOF_STEPS.count; step++) {
+          const inset = step * ROOF_STEPS.px * 1.1
+          const light = dull * (1 - 0.07 * (step % 2))
+          this.walls.addRectangle(left + inset - margin, y - (step + 1) * ROOF_STEPS.px - margin, right - left - inset * 2 + margin * 2, ROOF_STEPS.px + margin, margin ? outline : colorOf(tile[0] * light, tile[1] * light, tile[2] * light))
+        }
+      }
+    } else if (!crown?.isWhole) {
+      this.walls.addRectangle(left - OUTLINE_PX / 2, y - 34, right - left + OUTLINE_PX, 34, outline)
+      this.walls.addRectangle(left, y - 28, right - left, 6, colorOf(...own))
+      this.walls.addRectangle(left, y - 8, right - left, 8, colorOf(...own))
+      for (let x = left + 4; x < right; x += 24) this.walls.addRectangle(x, y - 22, 12, 14, colorOf(...own))
+    }
+    if (!crown || !under) return
+    const foot = y - (crown.isWhole ? 0 : 12)
+    for (const [part, color] of [['wall', colorOf(...own)], ['detail', colorOf(...lit(moonlit([dull, dull, dull], night), air))]] as const) {
+      const picture = this.atlas.part(`crown.${facade.crown}.${part}.far`)
+      if (picture) this.crowns.add(picture.texture, under.start * CELL_PX + picture.offsetX * FAR_CROWN_STEP, foot - crown.height + picture.offsetY * FAR_CROWN_STEP, color, FAR_CROWN_STEP, FAR_CROWN_STEP)
+    }
   }
 
   private drawRoom(room: PlacedRoom, night: number, lamps: number, wall: Color, air: Color): void {
@@ -127,11 +217,29 @@ export class FarView {
     }
   }
 
-  private drawHeaps({ freeAtStart = [], heaps = [] }: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find]: number[]): void {
+  /** A dark floor, black windows, and the heap at its foot. */
+  private drawOldHeap({ x, width }: { x: number; width: number }, y: number, isCellar: boolean, night: number, air: Color): void {
+    const [left, length] = [x * CELL_PX, width * CELL_PX]
+    const color = lit(between(OLD_PILE, night), air)
+    const dark = colorOf(...lit(between(OPENING, night), air))
+    this.walls.addRectangle(left, y, length, LEVEL_PX - FLOOR_LINE_PX, colorOf(0.05, 0.03, 0.03, 0.2))
+    if (!isCellar) for (let cell = x + (x % 2); cell + 2 <= x + width; cell += 2) this.walls.addRectangle(cell * CELL_PX + 20, y + 12, 24, 24, dark)
+    this.walls.addRectangle(left + 6, y + 48, length - 12, 12, colorOf(...color))
+    this.walls.addRectangle(left + 28, y + 38, length - 56, 10, colorOf(color[0] * 1.15, color[1] * 1.15, color[2] * 1.15))
+  }
+
+  private drawHeaps(view: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find]: number[], night: number, air: Color): void {
+    const { freeAtStart = [], heaps = [] } = view
     for (const { x, width, bottom, top } of freeAtStart) {
       if (top > bottom) this.walls.addRectangle(x * CELL_PX, topOf(top), width * CELL_PX, (top - bottom + 1) * LEVEL_PX - FLOOR_LINE_PX, stairwell)
     }
-    for (const heap of heaps) this.walls.addRectangle(heap.x * CELL_PX + HEAP_GAP_PX, topOf(heap.level), heap.width * CELL_PX - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
+    for (const heap of heaps) {
+      if (!heap.find && facadeAt(view, heap.x)) {
+        this.drawOldHeap(heap, topOf(heap.level), heap.level < view.size.basements, night, air)
+        continue
+      }
+      this.walls.addRectangle(heap.x * CELL_PX + HEAP_GAP_PX, topOf(heap.level), heap.width * CELL_PX - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
+    }
   }
 
   private drawFlights(flights: readonly { x: number; bottom: number }[], topOf: (level: number) => number, color: number): void {
@@ -154,6 +262,9 @@ export class FarView {
 }
 
 const lit = (color: Color, air: Color): Color => [color[0] * air[0], color[1] * air[1], color[2] * air[2]]
+
+/** A color of the day, as the night leaves it. */
+const moonlit = (color: Color, night: number): Color => between({ day: color, night: lit(color, MOON) }, night)
 
 const between = ({ day, night }: { day: Color; night: Color }, share: number): Color => [
   day[0] + (night[0] - day[0]) * share, day[1] + (night[1] - day[1]) * share, day[2] + (night[2] - day[2]) * share,

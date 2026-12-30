@@ -20,10 +20,28 @@
 | `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |
 | `cooling.fan.0` to `.3`, `cooling.mist` | 50 × 50, 150 × 14 | Over a `cooling` at work, at `COOLING_FANS` of `src/render/atlas/parts.ts`: the fans turn, the mist drifts. Its states without lamps are the ones of a cooling that stopped |
 | `closed`, `closed.sign` | 32 × 58, 43 × 24 | Grille over a closed room, cell by cell; the sign hangs once, in the middle, from row 8 |
-| `rubble.end`, `rubble.0` to `.2` | 32 × 58 | One cell of a heap: its left end, mirrored at the right, and the pieces between. The gloom behind the pile is painted in it. Provisional |
-| `find.fresco`, `find.fireplace`, `find.vault`, `find.glow` | 128 × 58, 192 × 90 | What was under a heap, in the middle of its cells, and the light around it. The night changes nothing. Provisional |
-| `stairwell` | 64 × 58 | One floor of an old stairwell, over the bare floor, mirrored on every other level. Provisional |
+| `find.fresco`, `find.fireplace`, `find.vault`, `find.glow` | 128 × 58, 192 × 90 | What was under a heap, in the middle of its cells, and the light around it. The night changes nothing |
+| `stairwell` | 64 × 58 | One floor of an old stairwell, mirrored on every other level. It has its own walls: no bare floor is needed under it |
 | `site.palace.0` to `.2`, same for `worldSeat` and `opera` | 320 × 186 | The works, from the foundations to the last scaffolding, instead of the room |
+
+## Old buildings
+
+These names end without `.day` or `.night`: they are painted once, in full light, and the display makes their night (`src/render/facadeView.ts`, `ruinView.ts`, `ruinLife.ts`). `.lit` is what shines, laid over at night. What is said "pale" is in light greys, to be multiplied by the color of a building: a place describes its buildings in `src/render/facades.ts` with a color, a kind of wall, a roof and a crown, without any new picture.
+
+| Name | Size | What |
+|---|---|---|
+| `front.plaster`, `.brick`, `.stone`, and `.ground` | 40 × 64, pale | The front on the left of the rooms, one floor; its right side touches the first cell. `.ground` has the arch of the street. Mirror it for the right |
+| `front.cellar` | 40 × 64 | The same below ground |
+| `front.cracks.0` to `.2`, `front.cracks.light.*`, `front.ivy.*` | 40 (46) × 64 | Laid over a front in ruin. Ivy goes 6 pixels over the street |
+| `front.window.0` to `.4`, `front.door.0` to `.4`, and `.lit` | 40 × 64 | By `Face`: in ruin, cleaned, painted, with shutters, with flowers |
+| `front.arcade` | 64 × 16, pale | Corners of the arches over the rooms of the ground floor, on even cells |
+| `old.floor`, `old.floor.ground`, `old.cellar` | 64 × 64, pale but the cellar | Bare floors and their slab, like `floor` |
+| `roof.tiles.0`, `.1`, `roof.tiles.broken.*`, `roof.tiles.end` | 32 × 42, 46 × 42 | A roof of tiles, on the top of the floor below |
+| `roof.balustrade`, `.end`, `roof.statue.*` | 32 × 36, 46 × 58, 20 × 58, pale | A terrace |
+| `crown.<name>.wall` (pale), `.detail`, `.lit`, and `.wall.far`, `.detail.far` | `CROWNS` of `facades.ts` | What tells a building from the others over its roof. `.far`: one pixel for 8 × 8, for the far view and the plan |
+| `rubble.end.0` to `.2`, `rubble.middle.*` | 64 × 58, 32 × 58 | A heap at the back of its floor: an end, cells between, then an end mirrored. At least 4 cells. The last 5 rows are free: people walk there |
+| `ruin.scars.*`, `ruin.thing.*`, `ruin.weeds.*`, `ruin.ivy.*`, `ruin.fig`, `ruin.ray` | free | Behind and on the heaps. `ray` is white: the display gives it the color of the hour |
+| `cat.<pose>.<coat>`, `pigeon.*`, `bat.*`, `puff`, `linen.*` | free | What moves. Cats look right, pigeons left |
 
 ## Rooms
 

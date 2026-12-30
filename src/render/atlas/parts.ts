@@ -23,8 +23,21 @@ export const COOLING_FAN_PX = 50
 /** Pictures of a fan, from one blade to the next. */
 export const COOLING_FAN_TURNS = 4
 
-/** Pieces of a heap of rubble, one cell each, between its two ends. */
-export const RUBBLE_MIDDLES = 3
+/** A heap of rubble: an end of two cells, pieces of one cell, then another end, mirrored. */
+export const RUBBLE = { ends: 3, endCells: 2, middles: 3 }
+/** What the display lays on a heap and behind it. */
+export const RUIN = { scars: 4, things: 7, thingPx: 40, weeds: 2, ivies: 2 }
+/** Rows of the floor left free in front of a heap, and height of the heap in its middle. */
+export const HEAP_PX = { foot: 53, height: 21 }
+/** Where the sun comes in, from the left of a bare floor of two cells, and how far it goes. */
+export const RAY_PX = { left: 19, width: 92 }
+/** Pictures of the old fronts. */
+export const FRONTS = { cracks: 3, ivies: 3, linen: 6, tiles: 2, statues: 2 }
+/** Each pixel of a crown stands for a square of so many in the far view. */
+export const FAR_CROWN_STEP = 8
+export const CATS = 3
 /** A find is painted for the narrowest heap, and stands in the middle of its own. */
 export const FIND_CELLS = 4
 export const FIND_GLOW_PX = { width: 192, height: 90 }
+/** The face of a clock on a roof, from the left and top of its crown, and the length of its hands. */
+export const CLOCK = { x: 230, y: 104, hour: 13, minute: 20 }

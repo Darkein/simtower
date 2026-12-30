@@ -6,6 +6,7 @@ import {
   BRASS, CHROME, GREEN, GREY, IVORY, LEAF, LINEN, OAK, OCHRE, RED, STEEL, STONE, TERRACOTTA, WALNUT, YELLOW, mix, tones, type Tones,
 } from '../colors.ts'
 import { Pixels, Surface, random } from '../engine.ts'
+import { smallRoof } from './facades.ts'
 import { finishOf, paintLattice } from './structure.ts'
 
 /* Painted in daylight; index.ts makes the night from it. What shines at night is painted with Surface.Lit, by `isNight`. */
@@ -262,8 +263,8 @@ export const ROOF_ORNAMENTS: Record<PlaceId, Record<string, (isNight: boolean) =
   sea: { tank: parasol, antenna: flagMast, vent: pergola, skylight },
   mountain: { tank: chimney, antenna: weatherVane, vent: dormer, skylight: dormer },
   desert: { tank: windTower, antenna: lanternMast, vent: shadeCloth, skylight: dome },
-  // Borrowed from the city until the old town is drawn.
-  oldTown: { tank: waterTank, antenna: radioMast, vent: airUnit, skylight },
+  // Its buildings have their own roofs: see facades.ts.
+  oldTown: {},
 }
 
 /** The machinery above a shaft: a hut, its door and the wheel behind a grille. The box is one level high. */
@@ -271,13 +272,14 @@ export function paintShaftTop(kind: ShaftKind, place: PlaceId, isNight: boolean)
   const width = SHAFTS[kind].width * CELL_PX
   const p = new Pixels(width, LEVEL_PX)
   if (kind === 'service') return paintServiceHut(p, place)
-  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42', desert: '#dcc08c', oldTown: '#b9b2a2' }[place])
+  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42', desert: '#dcc08c', oldTown: '#e4cfa4' }[place])
   const top = 24
   p.rect(1, top, width - 2, LEVEL_PX - top, wall.base).rect(1, top, 2, LEVEL_PX - top, wall.light).rect(width - 4, top, 3, LEVEL_PX - top, wall.dark)
   if (place === 'mountain') for (let y = top + 5; y < LEVEL_PX; y += 6) p.rect(1, y, width - 2, 1, wall.dark)
   p.rect(0, top - 4, width, 4, wall.light).rect(0, top - 4, width, 1, wall.rim).rect(0, top - 1, width, 1, wall.deep)
   if (place === 'mountain') snowCap(p, 0, top - 7, width)
   if (place === 'desert') for (let x = 6; x + 8 < width; x += 14) p.rect(x, top - 7, 8, 3, wall.light).rect(x, top - 7, 8, 1, wall.rim).rect(x + 2, top - 10, 4, 3, wall.light).rect(x + 2, top - 10, 4, 1, wall.rim)
+  if (place === 'oldTown') smallRoof(p, 0, top - 14, width, 14, 9, 57)
   const wheels = kind === 'express' ? [width / 2 - 24, width / 2 + 24] : [width / 2 + 8]
   for (const x of wheels) {
     lit(p, isNight, () => p.rect(x - 13, 31, 26, 22, isNight ? '#b98a4c' : '#5e5950'))

@@ -58,7 +58,7 @@ const BUILD = { width: 182, height: 52 }
 const isWide = computed(() => game.building.value !== undefined && isWideGround(game.building.value.size))
 const planArea = computed(() => (settings.isPlanOpen && !isWide.value ? PLAN.width + EDGE : EDGE))
 /** The miniature fills the height, but for the four buttons and the margins. */
-const planSize = computed(() => (isWide.value ? widePlanSize(game.building.value!.size, layout.width * PLAN.wideShare, false) : { width: PLAN.miniatureWidth, height: layout.height - TOP_BAR - 4 * layout.buttonHeight - 20 }))
+const planSize = computed(() => (isWide.value ? widePlanSize(game.building.value!, layout.width * PLAN.wideShare, false) : { width: PLAN.miniatureWidth, height: layout.height - TOP_BAR - 4 * layout.buttonHeight - 20 }))
 const planBand = computed(() => (settings.isPlanOpen && isWide.value ? Math.max(planSize.value.height + 16, 2 * layout.buttonHeight) : 0))
 
 /** The reviews take a second column only when the first one would be cut. */

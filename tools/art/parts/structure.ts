@@ -12,7 +12,7 @@ interface Finish {
   slabUnder: Color
 }
 
-/** What the tower is built with. City: pale concrete. Sea: whitewash and pine. Mountain: larch and dark stone. Desert: pale sandstone. */
+/** What the tower is built with. City: pale concrete. Sea: whitewash and pine. Mountain: larch and dark stone. Desert: pale sandstone. Old town: travertine. */
 const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
   city: {
     day: { wall: '#9c968a', slab: '#cdc7b9', slabTop: '#fbf5e4', slabUnder: '#6d675d' },
@@ -30,10 +30,10 @@ const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
     day: { wall: '#b39a72', slab: '#e2c794', slabTop: '#fbeac2', slabUnder: '#8c6b43' },
     night: { wall: '#1b1510', slab: '#46382a', slabTop: '#725c42', slabUnder: '#150f0a' },
   },
-  // Borrowed from the city until the old town is drawn.
+  // Only for shafts and stairs: its buildings have their own fronts and floors, see facades.ts and rubble.ts.
   oldTown: {
-    day: { wall: '#9c968a', slab: '#cdc7b9', slabTop: '#fbf5e4', slabUnder: '#6d675d' },
-    night: { wall: '#171513', slab: '#37332f', slabTop: '#5c554c', slabUnder: '#12100f' },
+    day: { wall: '#b8a88e', slab: '#d6c4a2', slabTop: '#f3e5c8', slabUnder: '#7d6a52' },
+    night: { wall: '#1b1614', slab: '#4a4038', slabTop: '#6f6152', slabUnder: '#171210' },
   },
 }
 
@@ -133,7 +133,7 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
 }
 
 const PARTITION_PX = 6
-const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c', oldTown: '#b9ad97' }
+const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c', oldTown: '#cdb893' }
 
 /** The edge of the wall between two rooms, laid over the line where they meet. */
 export function paintPartition(place: PlaceId, isNight: boolean): Pixels {

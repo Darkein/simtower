@@ -21,7 +21,7 @@ const MARGIN = 12
 const isWide = computed(() => isWideGround(game.building.value!.size))
 const plan = computed(() => {
   const { size } = game.building.value!
-  if (isWide.value) return widePlanSize(size, layout.width - (layout.isLandscape ? TAKEN_BESIDE.landscape : TAKEN_BESIDE.portrait) - 2 * MARGIN, true)
+  if (isWide.value) return widePlanSize(game.building.value!, layout.width - (layout.isLandscape ? TAKEN_BESIDE.landscape : TAKEN_BESIDE.portrait) - 2 * MARGIN, true)
   const free = layout.height - (layout.isLandscape ? TAKEN.landscape : TAKEN.portrait)
   return { width: WIDTH, height: Math.min(free, (size.floors + size.basements) * LARGEST_FLOOR_PX) }
 })

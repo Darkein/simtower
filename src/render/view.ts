@@ -9,7 +9,7 @@ import { PlaceSheets, loadIndex, loadTowerAtlas, type Picture, type TowerAtlas }
 import { CELL_PX, LEVEL_PX, type LightState } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
 import { floorStep } from './floorNumbers.ts'
-import { drawPlan, layoutPlan } from './plan.ts'
+import { drawPlan, layoutPlan, levelOnPlan } from './plan.ts'
 import type { TowerProblem } from './problems.ts'
 import { usualPictures } from './placedRooms.ts'
 import type { TowerView } from './towerView.ts'
@@ -250,7 +250,7 @@ export class View implements ViewApi {
 
   drawPlan(canvas: HTMLCanvasElement): void {
     const view = this.building
-    if (view && this.tower) drawPlan(canvas, { view, rooms: this.tower.rooms, problems: this.tower.problems })
+    if (view && this.tower) drawPlan(canvas, { view, rooms: this.tower.rooms, problems: this.tower.problems, atlas: this.atlas })
   }
 
   planLayout(width: number, height: number): PlanLayout {
@@ -262,8 +262,7 @@ export class View implements ViewApi {
   goToPlanPoint(x: number, y: number, width: number, height: number): void {
     const view = this.building
     if (!view) return
-    const levels = view.size.floors + view.size.basements
-    this.camera.centerOn((x / width) * view.size.width, levels - 0.5 - (y / height) * levels)
+    this.camera.centerOn((x / width) * view.size.width, levelOnPlan(view, y / height))
   }
 
   private get building(): BuildingView | undefined {

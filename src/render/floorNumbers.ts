@@ -4,6 +4,7 @@ import { countOutlines, outlineAt, wallsOf } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
+import { FACE_PX, facadeAt } from './facades.ts'
 import { Layer, colorFrom } from './layer.ts'
 
 /** The numbers of the interface, engraved in the grain of the tower: from 0 to 9, side by side. */
@@ -167,7 +168,10 @@ export class FloorNumbers {
         // A car may hide the chosen floor in its shaft: it is always written at the edge too.
         if (!isChosen && (here.length > 0 || !(span || canBeBuilt))) continue
         const wall = (span?.start ?? outerWall) * CELL_PX - EDGE_GAP_PX / zoom - halfWidth
-        const middleX = Math.max(wall, camera.x + EDGE_GAP_PX / zoom + halfWidth)
+        // An old front has windows beside the rooms: the numbers leave them free where the street is wide enough.
+        const face = facadeAt(view, walls.x) ? FACE_PX : 0
+        const outside = wall - face
+        const middleX = Math.max(outside - halfWidth < streetFrom + face ? wall : outside, camera.x + EDGE_GAP_PX / zoom + halfWidth)
         // Of several buildings, one that is out of sight has no number, and neither has one behind a street too narrow for it.
         const isOutOfSight = view.outlines !== undefined && middleX > (walls.x + walls.width) * CELL_PX
         if (isOutOfSight || (!isChosen && middleX - halfWidth < streetFrom) || isTaken(middleX, halfWidth + EDGE_GAP_PX / 2 / zoom)) continue

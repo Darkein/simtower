@@ -57,8 +57,8 @@ export class Layer {
   }
 
   /** Its mirror, in the same box of the given width. */
-  addMirrored({ mirrored, offsetX, offsetY, width }: Picture, x: number, y: number, boxWidth: number): void {
-    this.add(mirrored, x + boxWidth - offsetX - width, y + offsetY)
+  addMirrored({ mirrored, offsetX, offsetY, width }: Picture, x: number, y: number, boxWidth: number, color = WHITE): void {
+    this.add(mirrored, x + boxWidth - offsetX - width, y + offsetY, color)
   }
 
   addRectangle(x: number, y: number, width: number, height: number, color: number): void {
