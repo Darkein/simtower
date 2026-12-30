@@ -2,10 +2,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { barsOf, compose, readChord, readMelody, secondsOf, voiceChord, type Bar, type Layer } from '../src/audio/composer.ts'
 import type { Instruments, Played } from '../src/audio/instruments.ts'
 import { Music, densityOf, tempoOf, type Mood } from '../src/audio/music.ts'
-import { crickets } from '../src/audio/noises.ts'
+import { crickets, fountain } from '../src/audio/noises.ts'
 import { SCORES } from '../src/audio/scores.ts'
-import { ambienceLevels } from '../src/audio/sound.ts'
+import { ambienceLevels, bellStrokes } from '../src/audio/sound.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
+import { TICKS_PER_DAY, at } from '../src/sim/time.ts'
 
 const PERFORMANCES = 15
 const BLOCK_BARS = 8
@@ -140,7 +141,7 @@ test('the bass of the desert never holds its root under the flat second, except 
   }
 })
 
-test('the desert has a light wind by day and crickets from the evening on', () => {
+test('the desert has a light wind by day, and sings from the evening on as the old town does', () => {
   const [day, evening, night] = [0, 0.5, 1].map((dark) => ambienceLevels('desert', dark, 0, undefined))
   expect(day.crickets).toBe(0)
   expect(day.wind).toBeGreaterThan(night.wind)
@@ -148,7 +149,23 @@ test('the desert has a light wind by day and crickets from the evening on', () =
   expect(evening.crickets).toBeGreaterThan(0)
   expect(night.crickets).toBeGreaterThan(evening.crickets)
   expect(day.waves + day.foam + day.traffic + day.hum).toBe(0)
-  for (const place of PLACE_IDS) if (place !== 'desert') expect(ambienceLevels(place, 1, 0, undefined).crickets).toBe(0)
+  expect(PLACE_IDS.filter((place) => ambienceLevels(place, 1, 0, undefined).crickets > 0)).toEqual(['desert', 'oldTown'])
+})
+
+test('only the old town has a fountain, and its crickets hide from the rain', () => {
+  expect(PLACE_IDS.filter((place) => ambienceLevels(place, 0, 0, undefined).fountain > 0)).toEqual(['oldTown'])
+  expect(ambienceLevels('oldTown', 1, 0, 'rain').crickets).toBe(0)
+  for (const samples of fountain().channels) expect(samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0)).toBeLessThan(1)
+})
+
+test('the bells ring once at each of their hours, whatever the speed', () => {
+  for (const step of [1, 3, 7, 24]) {
+    const rung: number[] = []
+    for (let tick = 0; tick < 2 * TICKS_PER_DAY; tick += step) rung.push(bellStrokes(tick, tick + step))
+    expect(rung.filter((strokes) => strokes > 0), `every ${step} ticks`).toEqual([3, 6, 4, 3, 6, 4])
+  }
+  expect(bellStrokes(at(7), at(20))).toBe(0)
+  expect(bellStrokes(at(8), at(8))).toBe(0)
 })
 
 test('the crickets rest now and then, and never clip', () => {

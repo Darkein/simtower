@@ -194,7 +194,7 @@ function drawFrame(startedAt: number): void {
       statusShownAt = now
       tower.showStatus(status, shown.current)
       ringElevators()
-      game.sound.setAmbience(place, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
+      game.sound.setAmbience(place, tick, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
     }
     tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond: playback.pace, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)

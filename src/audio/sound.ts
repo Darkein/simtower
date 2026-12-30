@@ -1,5 +1,6 @@
 import type { PlaceId } from '../data/places.ts'
 import type { Weather } from '../render/placeView.ts'
+import { TICKS_PER_DAY, at, timeOfDay } from '../sim/time.ts'
 import type { GameEvent } from '../sim/world.ts'
 import { Instruments, type Tone } from './instruments.ts'
 import { Music, type Mood } from './music.ts'
@@ -15,17 +16,25 @@ const SLEEP_AFTER_MS = 5000
 const LIFT_BELL_SECONDS = 2.5
 const LIFT_BELLS = [[988, 784], [988, 740], [880, 698], [1047, 784]]
 
-type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain' | 'crickets'
+type AmbienceName = 'traffic' | 'hum' | 'waves' | 'foam' | 'wind' | 'crowd' | 'rain' | 'crickets' | 'fountain'
 
 /** How loud the wind is, by day and in full night. */
 const WINDS: Partial<Record<PlaceId, { day: number; night: number }>> = {
   mountain: { day: 0.16, night: 0.2 },
   desert: { day: 0.13, night: 0.06 },
 }
+const CRICKETS: Partial<Record<PlaceId, number>> = { desert: 0.11, oldTown: 0.08 }
 /** Darkness at which the first crickets are heard, and at which all of them sing. */
 const CRICKETS_FROM = 0.25
 const CRICKETS_FULL = 0.75
-const CRICKETS_LEVEL = 0.11
+/** The bells of the town, when the day starts, at noon and when it ends: hour, and number of strokes. */
+const BELL_HOURS = [{ time: at(8), strokes: 3 }, { time: at(12), strokes: 6 }, { time: at(19), strokes: 4 }]
+const BELL_PITCHES = [330, 440]
+const BELL_STROKE_SECONDS = 1.7
+/** At the highest speed, a day passes too fast to ring every time. */
+const BELL_REST_SECONDS = 50
+
+const SWIFTS_LEVEL = 0.018
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min)
 
@@ -33,6 +42,7 @@ const randomBetween = (min: number, max: number) => min + Math.random() * (max -
 export function ambienceLevels(place: PlaceId, night: number, fill: number, weather: Weather): Record<AmbienceName, number> {
   const isStorm = weather === 'storm'
   const wind = WINDS[place]
+  const areCricketsAwake = weather === undefined
   return {
     traffic: place === 'city' ? 0.22 * (1 - night * 0.75) : 0,
     hum: place === 'city' ? 0.14 + night * 0.08 : 0,
@@ -41,8 +51,15 @@ export function ambienceLevels(place: PlaceId, night: number, fill: number, weat
     wind: isStorm ? 0.5 : wind ? wind.day + night * (wind.night - wind.day) : 0,
     crowd: fill * 0.065 * (1 - night * 0.7),
     rain: weather === 'rain' ? 0.2 : 0,
-    crickets: place === 'desert' && !isStorm ? CRICKETS_LEVEL * Math.min(1, Math.max(0, (night - CRICKETS_FROM) / (CRICKETS_FULL - CRICKETS_FROM))) : 0,
+    crickets: areCricketsAwake ? (CRICKETS[place] ?? 0) * Math.min(1, Math.max(0, (night - CRICKETS_FROM) / (CRICKETS_FULL - CRICKETS_FROM))) : 0,
+    fountain: place === 'oldTown' ? 0.15 : 0,
   }
+}
+
+/** Strokes to ring when the time has gone from one tick to another. None after a jump: another game has been opened. */
+export function bellStrokes(from: number, to: number): number {
+  if (to <= from || to - from > at(1)) return 0
+  return BELL_HOURS.find(({ time }) => timeOfDay(to + TICKS_PER_DAY - time) < to - from)?.strokes ?? 0
 }
 
 /** Everything is synthesized: no audio file. `start` is called once, at the first click, as browsers require. */
@@ -55,13 +72,15 @@ export class Sound {
   /** Missing until the noises are computed. */
   private noise: AudioBuffer | undefined
   private ambience: Partial<Record<AmbienceName, GainNode>> = {}
-  /** Missing until the noises are computed, and once the crickets have woken up. */
-  private sleepingCrickets: Recording | undefined
+  /** Loops of a few places only: even silent, a loop has to be computed, so each one starts when it is first heard. */
+  private asleep: Partial<Record<AmbienceName, () => GainNode>> = {}
   private neededAt = 0
   private lastElevator = 0
   private ambienceAt = 0
   private nextPasserAt = 0
   private nextCupAt = 0
+  private tick = 0
+  private bellsRestUntil = 0
   private place: PlaceId = 'city'
   private mood: Mood = { night: 0, morning: 0, fill: 0, weather: undefined }
   private isPaused = true
@@ -93,15 +112,21 @@ export class Sound {
   }
 
   /** `night` and `fill` go from 0 to 1. */
-  setAmbience(place: PlaceId, night: number, fill: number, weather: Weather, isPaused: boolean): void {
+  setAmbience(place: PlaceId, tick: number, night: number, fill: number, weather: Weather, isPaused: boolean): void {
     if (!this.context) return
     const now = this.context.currentTime
     this.followMorning(night, isPaused)
+    if (place === 'oldTown' && place === this.place && !isPaused) this.ringBells(this.tick, tick, now)
+    this.tick = tick
     this.place = place
     this.isPaused = isPaused
     this.mood = { ...this.mood, night, fill, weather }
     const levels = ambienceLevels(place, night, fill, weather)
-    if (levels.crickets > 0) this.wakeCrickets()
+    for (const [name, wake] of Object.entries(this.asleep) as [AmbienceName, () => GainNode][]) {
+      if (levels[name] === 0) continue
+      this.ambience[name] = wake()
+      delete this.asleep[name]
+    }
     for (const [name, volume] of Object.entries(this.ambience)) {
       volume.gain.setTargetAtTime(isPaused ? 0 : levels[name as AmbienceName], now, isPaused ? 0.3 : 1.2)
     }
@@ -119,14 +144,19 @@ export class Sound {
         this.thud(95, 0.35)
         this.strike('wood', 130, 0.06, 0.25)
         break
-      // Stones that roll, then a chime for what was under them.
       case 'cleared':
-        this.thud(80, 0.3)
-        ;[0.05, 0.11, 0.15].forEach((delay, index) => this.strike('wood', 150 - index * 18, delay, 0.16))
-        if (event.find) [659, 988, 1319].forEach((frequency, index) => this.strike('celesta', frequency, 0.35 + index * 0.1, 0.1))
+        this.dropRubble()
+        // The light falls on what was under it.
+        if (event.find) {
+          ;[440, 554, 659, 880, 1109].forEach((frequency, index) => this.strike('harp', frequency, 0.55 + index * 0.075, 0.095, 1.2))
+          this.strike('celesta', 1760, 0.98, 0.07, 1.4)
+        }
         break
+      // Handed over with care, then paid.
       case 'findGiven':
-        this.strike('bell', 2093, 0.05, 0.06, 0.8)
+        this.thud(110, 0.16)
+        ;[880, 659, 554].forEach((frequency, index) => this.strike('harp', frequency, 0.12 + index * 0.11, 0.12, 0.8))
+        this.strike('bell', 2093, 0.5, 0.06, 0.8)
         break
       case 'request':
         this.strike('bell', 1319, 0, 0.09)
@@ -211,7 +241,7 @@ export class Sound {
     worker.postMessage(this.context!.sampleRate)
   }
 
-  private startAmbience({ plain, crowd, rain, crickets }: Noises): void {
+  private startAmbience({ plain, crowd, rain, crickets, fountain }: Noises): void {
     const noise = this.noise = this.bufferOf(plain)
     this.ambience = {
       traffic: this.loop(noise, { type: 'lowpass', frequency: 220 }),
@@ -222,14 +252,19 @@ export class Sound {
       crowd: this.loop(this.bufferOf(crowd), { type: 'lowpass', frequency: 1500 }),
       rain: this.loop(this.bufferOf(rain), { type: 'highpass', frequency: 350 }),
     }
-    this.sleepingCrickets = crickets
+    this.asleep = {
+      crickets: () => this.loop(this.bufferOf(crickets), { type: 'lowpass', frequency: 5200 }, [0.037, 0.053]),
+      fountain: () => this.loop(this.bufferOf(fountain), { type: 'lowpass', frequency: 1700 }, [0.11, 0.083]),
+    }
   }
 
-  /** Even silent, a loop has to be computed: the places without crickets do not pay for them. */
-  private wakeCrickets(): void {
-    if (!this.sleepingCrickets) return
-    this.ambience.crickets = this.loop(this.bufferOf(this.sleepingCrickets), { type: 'lowpass', frequency: 5200 }, [0.037, 0.053])
-    this.sleepingCrickets = undefined
+  private ringBells(from: number, to: number, now: number): void {
+    const strokes = bellStrokes(from, to)
+    if (strokes === 0 || now < this.bellsRestUntil) return
+    this.bellsRestUntil = now + BELL_REST_SECONDS
+    for (let stroke = 0; stroke < strokes; stroke++) {
+      this.strike('churchBell', BELL_PITCHES[stroke % BELL_PITCHES.length], stroke * BELL_STROKE_SECONDS * randomBetween(0.97, 1.03), 0.045, 8)
+    }
   }
 
   private bufferOf({ rate, channels }: Recording): AudioBuffer {
@@ -262,9 +297,9 @@ export class Sound {
     else this.mood.morning *= Math.exp(-elapsed / MORNING_SECONDS)
   }
 
-  /** Now and then something goes by: a car, gulls, a cup on its saucer. */
+  /** Now and then something goes by: a car, gulls, swifts, a cup on its saucer. */
   private playPassers(now: number): void {
-    const { night, fill } = this.mood
+    const { night, fill, weather } = this.mood
     if (now > this.nextCupAt) {
       this.nextCupAt = now + randomBetween(3, 11)
       if (fill > 0.15 && night < 0.6) this.strike('metal', randomBetween(1900, 2700), 0, 0.02 * fill)
@@ -278,6 +313,9 @@ export class Sound {
       const cries = Math.floor(randomBetween(2, 5))
       const pitch = randomBetween(1050, 1300)
       for (let cry = 0; cry < cries; cry++) this.slide(pitch - cry * 80, (pitch - cry * 80) * 0.66, cry * 0.23, 0.18, 0.018)
+    } else if (this.place === 'oldTown' && night < 0.6 && !weather) {
+      this.nextPasserAt = now + randomBetween(10, 28)
+      this.passSwifts(now)
     }
   }
 
@@ -299,6 +337,47 @@ export class Sound {
     source.connect(filter).connect(envelope).connect(panner).connect(this.effects)
     source.start(now, Math.random() * this.noise.duration)
     source.stop(now + duration)
+  }
+
+  /** A few of them chase each other over the roofs: thin, trembling screams that slide down. */
+  private passSwifts(now: number): void {
+    if (!this.context || this.volumes.effects === 0) return
+    const side = Math.random() < 0.5 ? -0.7 : 0.7
+    const panner = new StereoPannerNode(this.context, { pan: side })
+    panner.pan.setValueAtTime(side, now)
+    panner.pan.linearRampToValueAtTime(-side, now + 3)
+    panner.connect(this.effects)
+    const screams = Math.floor(randomBetween(3, 7))
+    for (let scream = 0; scream < screams; scream++) {
+      const start = now + 0.1 + scream * 0.38 + randomBetween(0, 0.2)
+      const end = start + randomBetween(0.3, 0.6)
+      const pitch = randomBetween(3700, 4300)
+      const voice = new OscillatorNode(this.context, { frequency: pitch })
+      voice.frequency.setValueAtTime(pitch, start)
+      voice.frequency.linearRampToValueAtTime(pitch * 1.09, start + 0.09)
+      voice.frequency.linearRampToValueAtTime(pitch * 0.86, end)
+      const trembling = new OscillatorNode(this.context, { frequency: randomBetween(38, 50) })
+      trembling.connect(new GainNode(this.context, { gain: 170 })).connect(voice.frequency)
+      const envelope = new GainNode(this.context, { gain: 0 })
+      envelope.gain.setValueAtTime(0, start)
+      envelope.gain.linearRampToValueAtTime(SWIFTS_LEVEL * Math.sin((Math.PI * (scream + 1)) / (screams + 1)), start + 0.08)
+      envelope.gain.linearRampToValueAtTime(0, end)
+      voice.connect(envelope).connect(panner)
+      for (const oscillator of [voice, trembling]) {
+        oscillator.start(start)
+        oscillator.stop(end + 0.05)
+      }
+    }
+  }
+
+  /** The heap slides, its stones knock against each other, then the dust settles. */
+  private dropRubble(): void {
+    this.thud(75, 0.35)
+    ;[0, 0.09, 0.2, 0.34].forEach((delay, index) => this.strike('gravel', 0, delay * randomBetween(0.85, 1.15), 0.4 - index * 0.08))
+    for (let stone = 0; stone < 9; stone++) {
+      const delay = 0.03 + (stone / 9) ** 1.4 * 0.62
+      this.strike('wood', randomBetween(110, 330), delay + randomBetween(0, 0.04), randomBetween(0.1, 0.2) * (1 - delay))
+    }
   }
 
   private strike(tone: Tone, frequency: number, delay: number, volume: number, duration = 0.5): void {

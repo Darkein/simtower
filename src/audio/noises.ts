@@ -1,4 +1,4 @@
-/** Long recordings computed once: people talking far away, rain on a window, crickets, plain noise. */
+/** Long recordings computed once: people talking far away, rain on a window, a fountain, crickets, plain noise. */
 
 /** In stereo. */
 export interface Recording {
@@ -12,7 +12,7 @@ const MURMUR_SECONDS = 11
 const TALKERS_PER_SIDE = 7
 const RAIN_RATE = 22_050
 const RAIN_SECONDS = 7
-const DROPS_PER_SECOND = 26
+const FOUNTAIN_SECONDS = 11
 const CRICKETS_RATE = 16_000
 const CRICKETS_SECONDS = 13
 const CRICKETS_PER_SIDE = 3
@@ -94,25 +94,43 @@ export function murmur(): Recording {
   })
 }
 
-export function rainOnGlass(): Recording {
-  return record(RAIN_RATE, RAIN_SECONDS, (samples) => {
+interface Drops {
+  perSecond: number
+  /** Hertz. */
+  low: number
+  high: number
+  /** Seconds. */
+  shortest: number
+  longest: number
+  /** How rare the loud ones are. */
+  rarity: number
+  loudest: number
+  hiss: number
+}
+
+function fallingWater(seconds: number, { perSecond, low, high, shortest, longest, rarity, loudest, hiss }: Drops): Recording {
+  return record(RAIN_RATE, seconds, (samples) => {
     let previous = 0
     for (let index = 0; index < samples.length; index++) {
       const noise = Math.random() * 2 - 1
       previous += (noise - previous) * 0.35
-      samples[index] = previous * 0.16
+      samples[index] = previous * hiss
     }
-    for (let drop = 0; drop < DROPS_PER_SECOND * RAIN_SECONDS; drop++) {
+    for (let drop = 0; drop < perSecond * seconds; drop++) {
       const start = Math.floor(Math.random() * samples.length)
-      const frequency = between(700, 2600)
-      const fade = between(0.003, 0.012) * RAIN_RATE
-      const loudness = Math.random() ** 3 * 0.9
+      const frequency = between(low, high)
+      const fade = between(shortest, longest) * RAIN_RATE
+      const loudness = Math.random() ** rarity * loudest
       for (let step = 0; step < fade * 6 && start + step < samples.length; step++) {
         samples[start + step] += Math.sin((2 * Math.PI * frequency * step) / RAIN_RATE) * Math.exp(-step / fade) * loudness * Math.min(1, step / 12)
       }
     }
   })
 }
+
+export const rainOnGlass = () => fallingWater(RAIN_SECONDS, { perSecond: 26, low: 700, high: 2600, shortest: 0.003, longest: 0.012, rarity: 3, loudest: 0.9, hiss: 0.16 })
+/** Many soft drops, deeper than the rain: none of them stands out, so that nobody counts them. */
+export const fountain = () => fallingWater(FOUNTAIN_SECONDS, { perSecond: 110, low: 320, high: 1250, shortest: 0.006, longest: 0.02, rarity: 2, loudest: 0.3, hiss: 0.14 })
 
 /** One cricket: chirps of a few very short pulses, in groups, with rests so that the ear can forget it. */
 function addCricket(samples: Float32Array, loudness: number): void {
