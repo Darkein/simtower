@@ -12,7 +12,7 @@ import { ROOMS, type Public, type RoomType, type ShaftKind } from './catalog.ts'
 import { FEATS, type FeatRoom } from './feats.ts'
 import { rulesOf, type Strictness } from './demanding.ts'
 import type { FigureName } from './figures.ts'
-import { COOLING_CELLS, PLACES, type PlaceId } from './places.ts'
+import { COOLING_CELLS, PLACES, type CoolingGroup, type PlaceId } from './places.ts'
 import type { PolicyId, Vocation } from './policies.ts'
 import { BREAK_ROOM, CONTRACTOR, MORALE, PAY_CHANGE_HOUR, RECEPTION, STRIKE, WEAR, type Job, type Pay, type Trade } from './staff.ts'
 
@@ -246,6 +246,64 @@ export const OVERLAY_TEXTS: Record<Overlay, { name: string; levels: [string, str
   noise: { name: 'Bruit', levels: ['Calme', 'Bruit moyen', 'Bruit fort'] },
   dirt: { name: 'Propreté', levels: ['Propre', 'À nettoyer bientôt', 'Sale'] },
   cool: { name: 'Fraîcheur', levels: ['Frais', 'Tiède', 'Trop chaud'] },
+}
+
+/* The cold and the ground of the desert, where the player steers them. */
+type Percents = Record<CoolingGroup, number>
+export const COOLING_GROUP_NAMES: Record<CoolingGroup, string> = { clients: 'Commerces', offices: 'Bureaux et sièges', hotel: 'Chambres', homes: 'Logements et ateliers' }
+export const EVERYBODY_ALIKE = 'Tout le monde pareil'
+export const COOLING_TITLE = 'Qui rafraîchir d’abord ?'
+export const COOLING_NOW = 'En ce moment'
+export const COOLING_LATER = 'Au lever du soleil'
+export const NOTHING_TO_COOL = 'Aucune pièce à rafraîchir pour l’instant.'
+export const NO_COLD = 'Aucune climatisation en marche : 0\u00a0% partout.'
+const percent = (value: number) => `${value}\u00a0%`
+/** The group served first, then one of the others that has rooms: they all have the same. */
+function sharersOf(cells: Percents, first: CoolingGroup | undefined): { first?: CoolingGroup; other?: CoolingGroup } {
+  const others = (Object.keys(cells) as CoolingGroup[]).filter((group) => group !== first)
+  return { first, other: others.find((group) => cells[group] > 0) ?? (first && cells[first] > 0 ? undefined : others[0]) }
+}
+/** « Chambres 100 %, le reste 39 % », or « 52 % partout ». */
+export function shareText(coolness: Percents, cells: Percents, first: CoolingGroup | undefined): string {
+  const { other } = sharersOf(cells, first)
+  const everybody = first ?? other!
+  if (!first || (other && coolness[other] === coolness[first])) return `${percent(coolness[everybody])} partout`
+  return [`${COOLING_GROUP_NAMES[first]} ${percent(coolness[first])}`, other && `le reste ${percent(coolness[other])}`].filter(Boolean).join(', ')
+}
+const changeText = (before: number, after: number) => (before === after ? percent(after) : `de ${before} à ${percent(after)}`)
+/** What one more cooling changes: « de 39 à 48 % », or « Chambres 100 %, le reste de 0 à 12 % ». */
+export function shareChangeText(before: Percents, after: Percents, cells: Percents, first: CoolingGroup | undefined): string {
+  const { other } = sharersOf(cells, first)
+  if (!first) return changeText(before[other!], after[other!])
+  return [`${COOLING_GROUP_NAMES[first]} ${changeText(before[first], after[first])}`, other && `le reste ${changeText(before[other], after[other])}`].filter(Boolean).join(', ')
+}
+export const coolnessText = (coolness: number, later?: number) => `Fraîcheur : ${percent(coolness)}${later === undefined || later === coolness ? '' : `, puis ${percent(later)} au lever du soleil`}`
+export const COOLNESS_LABEL = 'Fraîcheur'
+export const formatPercent = percent
+export const hotText = (coolness: number) => `Trop chaud, fraîcheur ${percent(coolness)}`
+export const USELESS_COOLING = { nothing: 'Aucune pièce à rafraîchir : elle ne servirait à rien.', full: 'Tout est déjà à 100\u00a0% : elle ne servirait à rien.' }
+/** Most of its cold would be lost. */
+export const partlyUsedText = (cells: number) => `Elle n’aurait que ${plural(cells, 'case')} à rafraîchir, sur ${COOLING_CELLS}.`
+export const basementLeftText = (cells: number) => (cells === 0 ? 'Il ne restera aucune case en sous-sol.' : `Il restera ${plural(cells, 'case')} en sous-sol.`)
+export function lostToHeatText(today: number, yesterday: number): string {
+  const lost = (count: number) => plural(count, 'client perdu', 'clients perdus')
+  const cause = 'à cause de la chaleur'
+  if (today === 0) return `${lost(yesterday)} hier après-midi, ${cause}.`
+  return `${lost(today)} aujourd’hui${yesterday > 0 ? `, ${formatCount(yesterday)} hier après-midi` : ''}, ${cause}.`
+}
+export const MACHINE_TAGS = { isRunning: 'En marche', isStopped: 'Arrêtée' }
+export const STOPPED_COOLING = 'À l’arrêt : elle ne donne aucun froid.'
+export const COLD_FIGURES = { supply: 'Froid, en cases', needed: 'Cases à rafraîchir' }
+export const groundLimitText = (floor: number) => `Le sable ne porte que jusqu’${atFloor(floor)} : il faut une fondation.`
+export const groundLineText = (floor: number) => `${floorName(floor)}, le plus haut permis`
+export const BUILD_FOUNDATION = 'Construire une fondation'
+export const holdsTowerText = (floor: number) => `Cette fondation porte la tour. Pour la démolir, redescends d’abord ${atFloor(floor)}.`
+export const FOUNDATION_FACTS = { highest: 'Étage permis', without: 'Sans celle-ci' }
+export const foundationText = (floor: number, isNeeded: boolean) => (isNeeded ? `La tour dépasse ${theFloor(floor)} : elle ne tiendrait pas sans elle.` : `La tour ne dépasse pas ${theFloor(floor)} : elle tiendrait sans elle.`)
+/** The same as ERROR_TEXTS, with the floor when the ground is what refuses. */
+export function refusalText(error: CommandError, ground: { highestFloor: number; highestFloorWithoutOne: number } | undefined): string {
+  if (ground && error === 'needs-foundation') return groundLimitText(ground.highestFloor)
+  return ground && error === 'holds-tower' ? holdsTowerText(ground.highestFloorWithoutOne) : ERROR_TEXTS[error]
 }
 
 export const VOCATION_NAMES: Record<Vocation, string> = { business: 'Affaires', tourism: 'Tourisme', culture: 'Culture' }

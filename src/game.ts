@@ -1,5 +1,5 @@
 import { reactive, shallowRef } from 'vue'
-import { ERROR_TEXTS, UNPAID_TEXT, peaceText, resignedText, stormText } from './data/texts.ts'
+import { UNPAID_TEXT, peaceText, refusalText, resignedText, stormText } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
@@ -69,6 +69,8 @@ export class Game {
     hint: undefined as { text: string; isError: boolean; x: number; y: number; target?: Target; isConfirming?: boolean; isOutOfReach?: boolean } | undefined,
     /** How the room about to be built would be linked to another. */
     link: undefined as Quote['link'],
+    /** What the simulation says of the thing about to be built. */
+    quoted: undefined as Quote | undefined,
     toasts: [] as Notice[],
     /** Arrived and not unfolded yet, by their id. */
     newRequests: [] as number[],
@@ -185,7 +187,7 @@ export class Game {
     const answer = await this.ask((id) => ({ type: 'command', id, command }))
     const error = answer.type === 'commandResult' ? answer.error : undefined
     if (error) {
-      this.toast(ERROR_TEXTS[error], true)
+      this.toast(refusalText(error, this.status.value?.ground), true)
       this.sound.refuse()
     } else {
       // Odette's own notes are no sign that the player has started again.

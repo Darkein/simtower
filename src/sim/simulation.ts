@@ -200,7 +200,15 @@ export class Simulation implements TrafficListener {
     const { added, removed } = building.resizeValues(shaft, bottom, top)
     const cost = worksPrice(added, star) - refundFor(removed)
     const isTooExpensive = cost > 0 && cost > money
-    return { cost, error: isTooExpensive ? 'not-enough-money' : undefined, cutOffRooms: this.countCutOffRooms(shaft, bottom, top) }
+    return { cost, error: isTooExpensive ? 'not-enough-money' : undefined, cutOffRooms: this.countCutOffRooms(shaft, bottom, top), ...this.describeStretch(shaft, bottom) }
+  }
+
+  /** Only when the lower end moves under the ground. */
+  private describeStretch({ kind, bottom: before }: Shaft, bottom: number): Pick<Quote, 'basementCellsLeft'> {
+    const { building, config } = this.world
+    const floorsUnder = (level: number) => Math.max(0, building.groundLevel - level)
+    const added = floorsUnder(bottom) - floorsUnder(before)
+    return config.place.foundations && added !== 0 ? { basementCellsLeft: building.freeCellsUnderground() - added * SHAFTS[kind].width } : {}
   }
 
   /** Rooms that can be reached now, but not if this shaft no longer served the floors out of these ends. */

@@ -8,7 +8,7 @@ import type { Target } from '../sim/commands.ts'
 import { coolingOf, coolnessFromSunrise, coolnessOf } from '../sim/cooling.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
 import { canTakeLoan } from '../sim/economy.ts'
-import { highestFloor, highestFloorWithoutOne, holdsTower } from '../sim/foundations.ts'
+import { highestFloor, highestFloorWithoutOne, holdsTower, needsEveryFoundation } from '../sim/foundations.ts'
 import { breakdownOf, missingFor, moodFactors, moodFrom, type MoodFactor } from '../sim/moods.ts'
 import { assignBreakRooms, averageMorale, forecastMorale, teamMorale } from '../sim/morale.ts'
 import { PersonState, Role, isStaff, roleOf } from '../sim/people.ts'
@@ -126,7 +126,9 @@ function viewCooling(world: World): CoolingView | undefined {
 }
 
 const viewGround = (world: World): GroundView | undefined =>
-  world.config.place.foundations && { highestFloor: highestFloor(world), basementCellsLeft: world.building.freeCellsUnderground() }
+  world.config.place.foundations && {
+    highestFloor: highestFloor(world), highestFloorWithoutOne: highestFloorWithoutOne(world), needsEveryFoundation: needsEveryFoundation(world), basementCellsLeft: world.building.freeCellsUnderground(),
+  }
 
 const roomOfEstablishment = (world: World, key: string) =>
   world.building.rooms.findIndex((room) => !room.isDemolished && establishmentKey(room) === key)

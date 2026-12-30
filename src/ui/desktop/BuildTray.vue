@@ -10,10 +10,13 @@ import DigitText from '../parts/DigitText.vue'
 import FineText from '../parts/FineText.vue'
 import { useRail } from '../rail.ts'
 import BuildCard from '../content/BuildCard.vue'
+import FoundationOffer from '../content/FoundationOffer.vue'
+import { useFoundationOffer } from '../ground.ts'
 
 const { game, vCover } = useUi()
 const status = useStatus()
 const { family, families, advice, chosen, choose } = useBuildItems()
+const foundation = useFoundationOffer()
 /** A closed card that was pressed: a finger never sees its tooltip. */
 const asked = shallowRef<BuildItem>()
 watch([family, () => game.ui.tool], () => (asked.value = undefined))
@@ -52,7 +55,8 @@ function moveTab(step: 1 | -1): void {
 <template>
   <section v-cover="'bottom'" class="walnut flat tray" aria-label="Construire" data-test="build-tray">
     <div class="leather">
-      <p v-if="isDemolishing || explained" class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b>{{ explained!.name }}. </b><FineText :text="explained!.about" /></template></p>
+      <FoundationOffer v-if="foundation" :offer="foundation" class="offer" />
+      <p v-else-if="isDemolishing || explained" class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b>{{ explained!.name }}. </b><FineText :text="explained!.about" /></template></p>
       <div class="heads">
         <div class="tools">
           <button class="button" data-test="demolish" :aria-pressed="isDemolishing" :title="DEMOLISH_TEXTS.about" @click="game.setTool(isDemolishing ? undefined : { kind: 'demolish' })"><AppIcon name="demolish" />{{ DEMOLISH_TEXTS.name }}</button>
@@ -97,8 +101,9 @@ function moveTab(step: 1 | -1): void {
 .more { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--s-xs); width: var(--target); border-radius: var(--radius); }
 .more .digits { --t: var(--n-m); }
 .more:hover { background: #ffe9c414; }
+.offer { padding: var(--s-xs) 0; }
 .about { padding: var(--s-xs) 0 var(--s-hair); line-height: var(--lh-label); }
-.hint { flex: 1; min-width: 0; padding-left: var(--s-s); font-size: var(--t-legend); color: #d5bcc7; white-space: nowrap; overflow: hidden; }
+.hint { flex: 1; min-width: 0; padding-left: var(--s-s); font-size: var(--t-legend); line-height: var(--lh-label); color: #d5bcc7; }
 .leather { container-type: inline-size; }
 @container (min-width: 1200px) { .shelf { --shown: 5; } }
 @container (min-width: 1430px) { .shelf { --shown: 6; } }
