@@ -12,7 +12,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Allure | Six bâtiments serrés, de 4 à 14 étages, sur 205 cases |
 | Différence entre eux | Leur forme seulement, aucun avantage propre |
 | Départ | Tous au joueur, tous en ruine |
-| Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires. Plus l'étage est haut, plus c'est cher |
+| Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires. Plus l'étage est haut, plus c'est cher ; le prix ne dépend pas des étoiles |
 | Déblais laissés en place | Ils gênent les locaux qui les touchent. On peut les traverser à pied |
 | Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux qui la touchent. Cédée, elle rapporte de l'argent et libère la place |
 | Déplacements | D'un bâtiment à l'autre par la rue, à pied. Chacun a sa porte et ses ascenseurs |
@@ -59,16 +59,17 @@ Trois choix reviennent toute la partie :
 ### 3.2 Les déblais
 
 - Un tas fait 1 étage de haut et 4 à 6 cases de large. Il y en a près de 400.
-- **Nettoyer coûte plus cher en hauteur** : 350 € par case au rez-de-chaussée et dans les caves, puis 50 € de plus par étage. Le prix suit aussi les étoiles, comme celui des locaux.
+- **Nettoyer coûte plus cher en hauteur** : 350 € par case au rez-de-chaussée et dans les caves, puis 100 € de plus par étage.
+- **Le prix ne dépend pas des étoiles** : sinon, on retarderait exprès une étoile pour nettoyer moins cher.
 
-| Tas de 5 cases, à la 1re étoile | Prix |
+| Tas de 5 cases | Prix |
 |---|---|
 | Cave ou rez-de-chaussée | 1 750 € |
-| 5e étage | 3 000 € |
-| 10e étage | 4 250 € |
-| 14e étage, en haut du campanile | 5 250 € |
+| 5e étage | 4 250 € |
+| 10e étage | 6 750 € |
+| 14e étage, en haut du campanile | 8 750 € |
 
-- En moyenne, cela fait environ 570 € par case. Le haut coûte trois fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
+- En moyenne, cela fait environ 790 € par case. Le haut coûte cinq fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
 - **Construire directement sur des déblais** est permis : le prix annoncé comprend le nettoyage de tous les tas touchés, en entier. Vaut aussi pour un ascenseur et un escalier.
 - On peut nettoyer partout, même là où personne ne peut encore aller.
 - **Gêne** : −3 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −12 au plus. Les coins ne comptent pas.
@@ -82,11 +83,11 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | | Gardée | Cédée à la ville |
 |---|---|---|
 | Place | Elle reste là : on ne peut rien construire à sa place | Libre aussitôt |
-| Effet | Locaux qui la touchent : +8 d'humeur et +40 % de touristes, une seule fois même s'ils en touchent deux | Environ 25 000 € à la 1re étoile ; le montant suit les étoiles |
+| Effet | Locaux qui la touchent : +8 d'humeur et +40 % de touristes, une seule fois même s'ils en touchent deux | 25 000 €, toujours le même montant |
 
 - Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est près de l'entrée.
 - Rien ne les annonce avant de nettoyer.
-- Une trouvaille est gardée d'office : aucune fenêtre n'oblige à répondre. On peut la céder plus tard, au prix du jour où elle a été trouvée ; sinon, tout le monde attendrait que le prix monte. Céder est définitif.
+- Une trouvaille est gardée d'office : aucune fenêtre n'oblige à répondre. On peut la céder plus tard, pour le même montant. Céder est définitif.
 - Si elle apparaît sous un local, un ascenseur ou un escalier qu'on place ou qu'on allonge, les tas touchés sont payés et nettoyés, mais rien d'autre n'est construit ni payé. Sa fiche s'ouvre, sans arrêter le jeu : on la cède et on recommence au même endroit, ou on construit ailleurs.
 - Creuser au hasard pour vendre fait perdre de l'argent, dans chaque bâtiment. Seule exception voulue : la trouvaille près de l'entrée, un coup de pouce du début.
 - Elles ne changent rien pour les locaux sans touristes, comme les bureaux, sauf l'humeur. Un local déjà plein ne gagne lui aussi que l'humeur.
@@ -103,7 +104,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 ## 4. Ce que voit le joueur
 
 - **Placer un local** : le geste ne change pas, ni au doigt ni à la souris. L'aperçu dit « 54 000 €, dont 6 000 € de déblais », et entoure les tas qui seront nettoyés.
-- **Nettoyer seul** : toucher un tas ouvre une petite fiche, « Déblais. Gênent 3 locaux voisins », et un bouton « Déblayer, 3 000 € ». La fiche passe ensuite au tas d'à côté, pour continuer avec le même bouton.
+- **Nettoyer seul** : toucher un tas ouvre une petite fiche, « Déblais. Gênent 3 locaux voisins », et un bouton « Déblayer, 4 250 € ». La fiche passe ensuite au tas d'à côté, pour continuer avec le même bouton.
 - **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +25 000 € ».
 - **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
 - **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
@@ -181,7 +182,7 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 2. La vieille cage d'escalier et le rez-de-chaussée du palazzo déjà libres au départ.
 3. On peut construire directement sur des déblais, en payant le tout d'un coup.
 4. Nettoyer ne s'annule pas.
-5. Une trouvaille gardée peut être cédée plus tard, au prix du jour où on l'a trouvée.
+5. Une trouvaille gardée peut être cédée plus tard, pour le même montant.
 6. Une trouvaille sous un local qu'on place empêche ce local, qui n'est pas payé.
 7. La 5e étoile additionne les étages de tous les bâtiments.
 8. Pas d'ascenseur express ici.
@@ -203,5 +204,6 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 | Il faut démolir les premiers logements pour finir | Odette le dit tôt : les visiteurs comptent. Mesuré ; sinon, 100 à 150 cases de plus |
 | Nettoyer devient une corvée de clics | Construire nettoie tout seul ; la fiche d'un tas passe au suivant |
 | Garder ou céder n'est pas un vrai choix | Deux robots le mesurent ; régler d'abord les touristes en plus, puis le montant |
+| Nettoyer ne coûte plus rien en fin de partie, car les revenus montent et le prix non | La place reste rare, c'est elle qui compte alors. Mesuré ; sinon, augmenter le supplément par étage |
 | La ville est illisible à 320 px | Bâtiments reconnaissables à leur toit, plan plus large ; regardé avant de dessiner le reste |
 | Le tourisme, le moins dense, manque de place | Un ou deux étages de plus au couvent ou au palazzo, avant de toucher aux étoiles |
