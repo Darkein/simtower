@@ -92,6 +92,18 @@ await capture('sans-mouvement')
 assert.equal(await page.locator('[data-test="gain"]').count(), 0)
 assert.equal(await shownMoney(), 426_000, 'without motion, the money is there at once')
 
+await page.evaluate(() => window.testApi.game.newGame('desert'))
+await page.waitForFunction(() => window.testApi.game.status.value?.place === 'desert')
+for (const note of ['heat', 'basement']) {
+  await page.waitForTimeout(400)
+  assert.equal((await guide())!.note, note, 'the desert opens with what it has of its own')
+  await capture(`desert-${note}`)
+  await press('guide-close-note')
+}
+await page.waitForTimeout(400)
+assert.equal((await guide())!.note, undefined)
+assert.equal(await page.locator('[data-test="guide-show"]').count(), 1, 'then the first step, with its place')
+
 await close()
 assert.deepEqual(errors, [])
 console.log('passed')

@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ROOMS, SHAFTS, STAIRS } from '../../data/catalog.ts'
+import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
 import { FIGURE_TEXTS, atFloor, fewerVisitors, formatCount, formatMoney } from '../../data/texts.ts'
-import { ADVISED_RESERVE, GUIDE_GOALS, GUIDE_STEPS, type GuideStep, type Sight } from '../../data/guide.ts'
+import { ADVISED_RESERVE, GUIDE_STEPS, type GuideStep, type Sight } from '../../data/guide.ts'
 import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
 import { heightOf } from '../../sim/building.ts'
 import type { Target } from '../../sim/commands.ts'
@@ -9,7 +9,7 @@ import { worksPrice } from '../../sim/economy.ts'
 import type { BuildingView } from '../../worker/protocol.ts'
 import { useStatus, useUi } from '../context.ts'
 import { celebration, moment, type Celebration } from './celebrations.ts'
-import { ROOM_OF_STEP, roomToAdvise, spotFor, spotForNew, tallestLift, type Spot } from './spots.ts'
+import { ROOM_OF_STEP, floorToRaise, roomToAdvise, spotFor, spotForNew, tallestLift, type Spot } from './spots.ts'
 
 export interface GuideCardContent {
   /** Changes with what Odette says. */
@@ -47,19 +47,22 @@ export function useGuide() {
     if (step.value !== 'star' || !game.building.value) return undefined
     const room = wantedRoom.value
     if (!room) return 'wait'
-    const { money, star } = status.value
-    if (money < worksPrice(ROOMS[room].cost, star) + ADVISED_RESERVE) return 'save'
-    return spotForNew(room, game.building.value) ? 'build' : 'full'
+    const { money, star, ground } = status.value
+    const canPay = (type: RoomType) => money >= worksPrice(ROOMS[type].cost, star) + ADVISED_RESERVE
+    if (!canPay(room)) return 'save'
+    if (spotForNew(room, game.building.value)) return 'build'
+    if (floorToRaise(game.building.value, ground?.highestFloor) !== undefined) return 'full'
+    if (!ground || ground.highestFloor >= game.building.value.size.floors - 1) return 'wide'
+    return canPay('foundation') ? 'foundation' : 'save'
   })
-  const advisedRoom = computed(() => (starAdvice.value === 'build' ? wantedRoom.value : undefined))
+  const advisedRoom = computed((): RoomType | undefined => (starAdvice.value === 'foundation' ? 'foundation' : starAdvice.value === 'build' ? wantedRoom.value : undefined))
 
   /** The floor that one end of the elevator has to reach: asked by the step, or by a room built out of reach. */
   const floorToReach = computed((): number | undefined => {
     if (!step.value || note.value || !game.building.value) return undefined
     const { progress, strandedFloor } = guide.value!
     if (step.value === 'stretch') return progress!.goal
-    const lift = tallestLift(game.building.value)
-    if (starAdvice.value === 'full' && lift) return lift.top - game.building.value.size.basements + GUIDE_GOALS.addedFloors
+    if (starAdvice.value === 'full') return floorToRaise(game.building.value, status.value.ground?.highestFloor)
     return strandedFloor
   })
   /** The player can only let the time run, or has just started it. */

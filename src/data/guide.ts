@@ -22,8 +22,12 @@ export const guideStepIndex = (step: GuideStep) => GUIDE_STEPS.findIndex(({ name
 /** Steps where the player only has to look at something: the interface tells when it is done. */
 export type Sight = Extract<GuideStep, 'sheet' | 'reviews' | 'noise' | 'requests'>
 
-/** What Odette comes back for once the steps are over, once each. */
-export const NOVELTIES = ['farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project'] as const
+/** What Odette says before the first step, where the place needs it. */
+export const OPENING_NOTES = ['heat', 'basement'] as const
+/** Then what she comes back for once the steps are nearly over, once each. */
+export const NOVELTIES = [
+  ...OPENING_NOTES, 'farewell', 'policy', 'strikeNotice', 'overdraft', 'breakdown', 'reception', 'morale', 'queue', 'dirt', 'secondHall', 'storm', 'season', 'project', 'parking', 'lastStar',
+] as const
 export type Novelty = (typeof NOVELTIES)[number]
 
 export const GUIDE_GOALS = {
@@ -37,6 +41,18 @@ export const GUIDE_GOALS = {
   tallEnough: 12,
   /** The star from which a second hall on the ground floor has to be planned. */
   secondHallStar: 3,
+}
+/** What the bots measured in the desert. */
+export const DESERT_ADVICE = {
+  /** About 100 cells: a smaller tower does better without any cold. */
+  roomsBeforeCooling: 25,
+  /** Before this star, the money is better in rooms than in car parks. */
+  parkingStar: 4,
+  /** Car owners without a place who deserve a word: five car parks. */
+  carsWithoutPlace: 40,
+  /** The last star lacks nothing else, and the till could pay for it. */
+  reputationGap: 0.3,
+  plentyOfMoney: 1_000_000,
 }
 /** Before the second star, Odette advises a room only if this much money is left once it is built. */
 export const ADVISED_RESERVE = 40_000

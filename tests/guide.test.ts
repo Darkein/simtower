@@ -1,16 +1,21 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { GUIDE_STEPS, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
-import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS } from '../src/data/guideTexts.ts'
+import { DESERT_ADVICE, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
+import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE } from '../src/data/guideTexts.ts'
 import { ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
+import type { PolicyId } from '../src/data/policies.ts'
+import type { Request } from '../src/sim/requestTypes.ts'
+import { Parking, Role } from '../src/sim/people.ts'
+import { employees } from '../src/sim/tasks.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { adoptGuide, guideView } from '../src/sim/guide.ts'
 import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import type { World } from '../src/sim/world.ts'
-import { roomToAdvise, spotFor } from '../src/ui/guide/spots.ts'
+import { floorToRaise, roomToAdvise, spotFor, spotForNew } from '../src/ui/guide/spots.ts'
+import { requestAnsweredBy } from '../src/ui/requests.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { GuidePlayer, totalGain } from './guidePlayer.ts'
 
@@ -273,7 +278,8 @@ test('every step says what to do and why, in one short line too', () => {
     for (const line of [reminder, touchReminder, waitingReminder]) expect(line.length, name).toBeLessThanOrEqual(46)
     expect(todo.length * why.length, name).toBeGreaterThan(0)
   }
-  expect(BAKERY_TEXTS.reminder.length).toBeLessThanOrEqual(46)
+  for (const line of [BAKERY_TEXTS.reminder, ...Object.values(STAR_ADVICE).filter((advice) => advice !== STAR_ADVICE.save && advice !== STAR_ADVICE.wait)]) expect(line.length, line).toBeLessThanOrEqual(46)
+  for (const note of NOVELTIES) expect(NOVELTY_TEXTS[note].line.length, note).toBeLessThanOrEqual(46)
 })
 
 test('every room that Odette may advise has a name', () => {
@@ -291,4 +297,95 @@ test('a bakery does not end the step of the café, which can be skipped', () => 
   expect(stepOf(simulation)).toBe('cafe')
   expect(simulation.apply({ type: 'guide', action: 'skip' })).toBeUndefined()
   expect(stepOf(simulation)).toBe('janitor')
+})
+
+const closeNote: Command = { type: 'guide', action: 'closeNote' }
+
+test('in the desert, Odette first warns about the heat and the basement, once', () => {
+  const simulation = Simulation.create(defaultConfig(7, 'desert'))
+  const { world } = simulation
+  expect(guideView(world)).toMatchObject({ step: 'lift', note: 'heat' })
+  // Building before having read her loses none of it.
+  simulation.apply({ ...LIFT, x: 38 } as Command)
+  expect(guideView(world)).toMatchObject({ step: 'tenants', note: 'heat' })
+  simulation.apply(closeNote)
+  expect(guideView(world)?.note).toBe('basement')
+  simulation.apply(closeNote)
+  expect(guideView(world)).toMatchObject({ step: 'tenants', note: undefined })
+  run(simulation, 60)
+  expect(world.guide).toMatchObject({ note: undefined, told: ['heat', 'basement'] })
+})
+
+test('elsewhere, she starts with the first step', () => {
+  for (const place of PLACE_IDS.filter((id) => id !== 'desert')) expect(guideView(Simulation.create(defaultConfig(7, place)).world)?.note, place).toBeUndefined()
+})
+
+/** Past every step, at the fourth star, with all the usual news already told. */
+function lateDesert(policy: PolicyId = 'innovation'): Simulation {
+  const simulation = Simulation.create({ ...defaultConfig(7, 'desert'), star: 4 })
+  const { world } = simulation
+  world.policies = [policy]
+  world.guide = { ...world.guide!, note: undefined, step: GUIDE_STEPS.length, told: NOVELTIES.filter((note) => note !== 'parking' && note !== 'lastStar') }
+  return simulation
+}
+const noteAfterCommand = (simulation: Simulation) => {
+  simulation.apply({ type: 'seeSight', sight: 'noise' })
+  return simulation.world.guide!.note
+}
+
+test('she talks about car parks once enough executives have looked for a place in vain', () => {
+  const withDrivers = (simulation: Simulation, count: number) => {
+    const { world } = simulation
+    for (let car = 0; car < count; car++) world.people.parking[world.addPerson(Role.Employee, 0, 0)] = Parking.InVain
+    return simulation
+  }
+  const { carsWithoutPlace } = DESERT_ADVICE
+  expect(noteAfterCommand(withDrivers(lateDesert(), carsWithoutPlace - 1))).toBeUndefined()
+  expect(noteAfterCommand(withDrivers(lateDesert('wellness'), carsWithoutPlace))).toBeUndefined()
+  const early = withDrivers(lateDesert(), carsWithoutPlace)
+  early.world.star = DESERT_ADVICE.parkingStar - 1
+  expect(noteAfterCommand(early)).toBeUndefined()
+  expect(noteAfterCommand(withDrivers(lateDesert(), carsWithoutPlace))).toBe('parking')
+})
+
+test('she says how to win the last tenths of reputation, when nothing else is missing and there is money', () => {
+  const simulation = lateDesert()
+  const { world } = simulation
+  world.money = 10_000_000
+  const cafes = Array.from({ length: 20 }, (_, index): Command => ({ type: 'buildRoom', room: 'cafe', x: 54, floor: index + 1 }))
+  const commands: Command[] = [
+    { type: 'buildRoom', room: 'foundation', x: 0, floor: -2 }, { type: 'buildShaft', kind: 'standard', x: 50, bottom: 0, top: 21, cars: 2 },
+    { type: 'buildRoom', room: 'technical', x: 54, floor: 21 }, { type: 'buildRoom', room: 'security', x: 40, floor: 1 }, ...cafes,
+  ]
+  for (const command of commands) expect(simulation.apply(command)).toBeUndefined()
+  run(simulation, 600)
+  for (const person of employees(world)) world.people.mood[person] = 90
+  const noteWith = (reputation: number, money: number, population = 2_600) => {
+    Object.assign(world, { money, populations: [population], establishments: { office: { rating: reputation, reviewCount: 9, attendance: [0, 9, 9, 9] } } })
+    world.guide!.note = undefined
+    world.guide!.told = world.guide!.told.filter((note) => note !== 'lastStar')
+    return noteAfterCommand(simulation)
+  }
+  expect(noteWith(3.9, 2_000_000)).toBe('lastStar')
+  expect([noteWith(3.9, 100_000), noteWith(3.5, 2_000_000), noteWith(3.9, 2_000_000, 2_400), noteWith(4.1, 2_000_000)]).toEqual([undefined, undefined, undefined, undefined])
+})
+
+test('the elevator of a full tower is never sent above what the ground carries', () => {
+  const simulation = Simulation.create(defaultConfig(7, 'desert'))
+  simulation.apply({ ...LIFT, x: 38, top: 11 } as Command)
+  const building = buildingView(simulation)
+  const { ground } = gameStatus(simulation, undefined, 'none')
+  expect(floorToRaise(building, ground?.highestFloor)).toBe(12)
+  simulation.apply({ type: 'resizeShaft', shaft: 0, bottom: 0, top: 12 })
+  expect(floorToRaise(buildingView(simulation), ground?.highestFloor)).toBeUndefined()
+  simulation.apply({ type: 'buildRoom', room: 'foundation', x: 0, floor: -2 })
+  expect(floorToRaise(buildingView(simulation), gameStatus(simulation, undefined, 'none').ground?.highestFloor)).toBe(14)
+  expect(spotForNew('foundation', building)).toBeUndefined()
+})
+
+test('a cooling helps those who ask for coolness', () => {
+  const answered = (room: RoomType, template: Request['template']) => requestAnsweredBy({ kind: 'room', room }, { bottom: -2, top: -1 }, [{ template, level: 0, amount: 0 } as Request], 4)
+  expect(answered('cooling', 'coolHotel')).toBe('Une chambre au frais')
+  expect(answered('cooling', 'coolHomes')).toBe('Un après-midi supportable')
+  expect([answered('foundation', 'coolHotel'), answered('cooling', 'moreParking')]).toEqual([undefined, undefined])
 })

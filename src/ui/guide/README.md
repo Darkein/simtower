@@ -36,6 +36,10 @@ Le bouton le plus précis présent à l’écran gagne : `build-cafe`, sinon `ta
 
 L’étape « étirer » réussit dès qu’un ascenseur atteint l’étage demandé, par n’importe quel moyen (`resizeShaft`, nouvel ascenseur). Rien à appeler : `Simulation.apply` vérifie le guide après chaque commande.
 
+## Dans le désert
+
+Deux mots d’Odette ouvrent la partie, avant la première étape (`OPENING_NOTES`) : la chaleur, puis le sous-sol. Deux autres viennent plus tard (`parking`, `lastStar`), aux seuils de `DESERT_ADVICE`. Tous dépendent des champs du lieu, jamais de son nom. Quand la tour est pleine, `floorToRaise` ne dépasse jamais ce que le sable porte : Odette conseille alors une fondation.
+
 ## Marques communes
 
 `view.glow(target)` fait briller une pièce ou un ascenseur 2,6 s après une réussite. `view.pointAt(place)` encadre 4 s une pièce, un ascenseur ou tout un étage, pour dire duquel on parle : le bouton « Voir » d’une demande s’en sert. `<StampMark word="Réussi" />` est le tampon ; `is-late` pour une demande expirée, `is-small` dans une liste.

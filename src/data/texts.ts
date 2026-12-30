@@ -29,7 +29,7 @@ export const ROOM_TEXTS: Record<RoomType, { name: string; plural: string; about:
   garden: { name: 'Jardin intérieur', plural: 'Jardins intérieurs', about: 'Apaise jusqu’à 5 étages au-dessus et au-dessous. Plaît aux retraités, aux familles et aux artistes.' },
   parking: { name: 'Parking', plural: 'Parkings', about: '8 places pour les cadres et les familles. En sous-sol seulement.' },
   cooling: { name: 'Climatisation', plural: 'Climatisations', about: `Du froid pour ${COOLING_CELLS} cases de pièces, partout dans la tour. En sous-sol seulement, et il faut pouvoir y accéder.` },
-  foundation: { name: 'Fondations', plural: 'Fondations', about: `${PLACES.desert.foundations!.floorsEach} étages de plus pour toute la tour. En sous-sol seulement, sans ascenseur ni escalier.` },
+  foundation: { name: 'Fondations', plural: 'Fondations', about: `Le sable porte ${PLACES.desert.foundations!.freeFloors} étages, chaque fondation ${PLACES.desert.foundations!.floorsEach} de plus. En sous-sol seulement, sans ascenseur ni escalier au travers.` },
   office: { name: 'Bureau', plural: 'Bureaux', about: '6 cadres. Ils détestent l’attente et le bruit.' },
   apartment: { name: 'Appartement', plural: 'Appartements', about: '3 habitants : retraités, étudiants ou famille, selon la demande.' },
   headquarters: { name: 'Siège d’entreprise', plural: 'Sièges d’entreprise', about: '40 cadres au même étage. Prévois les ascenseurs.' },
@@ -358,7 +358,7 @@ export const GROUND_RULE = 'Jamais en sous-sol.'
 
 export const CAUSE_NAMES: Record<MoodCause, string> = {
   wait: 'Attente à l’ascenseur', walk: 'Trop de marche', dirt: 'Saleté', noise: 'Bruit', highPrice: 'Prix élevé', lowPrice: 'Petit prix',
-  shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Place de parking', highRoom: 'Chambre en hauteur',
+  shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant dans la tour', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie dans la tour', skyBar: 'Bar panoramique', show: 'Spectacles dans la tour',
   heat: 'Trop chaud', cool: 'Fraîcheur', seaView: 'Vue sur la mer', cleanAir: 'Air pur', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
@@ -388,7 +388,7 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
     'J’ai fondu avant d’avoir fini ma phrase.', 'Il fait plus chaud dedans que dehors, et dehors c’est le désert.', 'J’ai demandé un verre d’eau. Puis la carafe. Puis la sortie.',
     'Mes chaussures ont collé au sol, je crois.', 'On se croirait dans un four, l’odeur du pain en moins.', 'Un éventail à l’entrée, ce serait un début.',
   ],
-  cool: ['Dehors, on cuit. Ici, j’ai gardé mon gilet.', 'De l’air frais en plein désert : je ne bouge plus.'],
+  cool: ['Dehors, on cuit. Ici, j’ai gardé mon gilet.', 'De l’air frais en plein désert : je ne bouge plus.', 'Enfin un endroit où le chocolat reste en tablette.'],
   seaView: ['La mer au réveil. Je ne veux plus partir.', 'J’ai compté les voiliers depuis mon lit.'],
   cleanAir: ['Cet air ! J’ai dix ans de moins.', 'On respire, enfin.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
@@ -403,7 +403,7 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
 /** Of a team in good spirits. */
 export const GOOD_SERVICE_TEXTS = ['Accueilli avec le sourire, et un vrai.', 'Une équipe adorable, ça change tout.']
 /** Of somebody who came by car, for nothing. */
-export const NO_PARKING_TEXTS = ['Pas une place au sous-sol. Ma voiture cuit au soleil, et moi avec.', 'Trois tours du parking, puis trois tours du quartier. Et je suis en retard.']
+export const NO_PARKING_TEXTS = ['Pas une place au sous-sol. Ma voiture cuit au soleil, et moi avec.', 'Trois tours du parking, puis trois tours de la dune. Et je suis en retard.']
 /** Added to a rather good review: what this person noticed, never what to do about it. */
 export const REGRET_TEXTS: Partial<Record<MoodCause, string>> = {
   wait: 'Mais l’ascenseur se fait désirer.', walk: 'Mais que de couloirs !', dirt: 'Mais mes doigts ont laissé des traces partout.', noise: 'Mais quel vacarme, par moments.',

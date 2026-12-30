@@ -1,5 +1,5 @@
 import { roomSpec } from '../src/data/catalog.ts'
-import { ADVISED_RESERVE, GUIDE_GOALS, GUIDE_STEPS, type GuideStep } from '../src/data/guide.ts'
+import { ADVISED_RESERVE, GUIDE_STEPS, type GuideStep } from '../src/data/guide.ts'
 import type { PlaceId } from '../src/data/places.ts'
 import { VOCATIONS, POLICIES } from '../src/data/policies.ts'
 import type { Command } from '../src/sim/commands.ts'
@@ -7,7 +7,7 @@ import { guideView } from '../src/sim/guide.ts'
 import { availablePolicies } from '../src/sim/progress.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../src/sim/time.ts'
-import { ROOM_OF_STEP, roomToAdvise, spotForNew, spotFor } from '../src/ui/guide/spots.ts'
+import { ROOM_OF_STEP, floorToRaise, roomToAdvise, spotForNew, spotFor } from '../src/ui/guide/spots.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 
 export interface StepLog {
@@ -27,6 +27,8 @@ export class GuidePlayer {
 
   constructor(place: PlaceId, seed = 1) {
     this.simulation = Simulation.create(defaultConfig(seed, place))
+    // What she says of the place comes first.
+    while (guideView(this.simulation.world)?.note) this.apply({ type: 'guide', action: 'closeNote' })
   }
 
   get step(): GuideStep | undefined {
@@ -124,13 +126,14 @@ export class GuidePlayer {
   private growTower(): void {
     const { simulation } = this
     const { world } = simulation
-    const { demand } = gameStatus(simulation, undefined, 'none')
+    const { demand, ground } = gameStatus(simulation, undefined, 'none')
     this.readEvents()
     const room = roomToAdvise(demand)
     if (!room || timeOfDay(world.tick) < at(6) || world.money < roomSpec(room).cost + ADVISED_RESERVE) return
-    const spot = spotForNew(room, buildingView(simulation))
+    const building = buildingView(simulation)
+    const spot = spotForNew(room, building)
     if (spot) this.apply({ type: 'buildRoom', room, x: spot.x, floor: spot.bottomFloor })
-    else this.stretch(world.building.toFloor(world.building.shafts[0].top) + GUIDE_GOALS.addedFloors)
+    else this.stretch(floorToRaise(building, ground?.highestFloor)!)
   }
 }
 
