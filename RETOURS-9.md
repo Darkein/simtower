@@ -20,7 +20,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Public | Vocation culture ; touristes et artistes plus nombreux |
 | Décor | Vieille ville italienne |
 
-**Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles.
+**Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles, nettoyage automatique en construisant.
 **Gardé pour un autre lieu** : les passerelles entre bâtiments.
 
 Les décisions de `RETOURS-8.md` restent valables : peu d'idées, jamais de game over, même durée de partie, partie exigeante au choix, ouverture après une tour terminée, le joueur juge à la fin.
@@ -70,10 +70,10 @@ Trois choix reviennent toute la partie :
 | 14e étage, en haut du campanile | 8 750 € |
 
 - En moyenne, cela fait environ 790 € par case. Le haut coûte cinq fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
-- **Construire directement sur des déblais** est permis : le prix annoncé comprend le nettoyage de tous les tas touchés, en entier. Vaut aussi pour un ascenseur et un escalier.
+- **On nettoie d'abord, on construit ensuite.** Un local, un ascenseur ou un escalier ne se pose que sur des cases libres, comme partout ailleurs dans le jeu.
 - On peut nettoyer partout, même là où personne ne peut encore aller.
 - **Gêne** : −3 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −12 au plus. Les coins ne comptent pas.
-- Nettoyer ne s'annule pas, même en pause : sinon, on regarderait sous tous les tas sans payer. Annuler un local posé sur des déblais rend le prix du local, pas celui des déblais, et la place reste nettoyée.
+- Nettoyer ne s'annule pas, même en pause : sinon, on regarderait sous tous les tas sans payer.
 - Les déblais ne reviennent jamais, même après une démolition.
 
 ### 3.3 Les trouvailles
@@ -88,7 +88,6 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 - Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est près de l'entrée.
 - Rien ne les annonce avant de nettoyer.
 - Une trouvaille est gardée d'office : aucune fenêtre n'oblige à répondre. On peut la céder plus tard, pour le même montant. Céder est définitif.
-- Si elle apparaît sous un local, un ascenseur ou un escalier qu'on place ou qu'on allonge, les tas touchés sont payés et nettoyés, mais rien d'autre n'est construit ni payé. Sa fiche s'ouvre, sans arrêter le jeu : on la cède et on recommence au même endroit, ou on construit ailleurs.
 - Creuser au hasard pour vendre fait perdre de l'argent, dans chaque bâtiment. Seule exception voulue : la trouvaille près de l'entrée, un coup de pouce du début.
 - Elles ne changent rien pour les locaux sans touristes, comme les bureaux, sauf l'humeur. Un local déjà plein ne gagne lui aussi que l'humeur.
 
@@ -103,8 +102,9 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 
 ## 4. Ce que voit le joueur
 
-- **Placer un local** : le geste ne change pas, ni au doigt ni à la souris. L'aperçu dit « 54 000 €, dont 6 000 € de déblais », et entoure les tas qui seront nettoyés.
-- **Nettoyer seul** : toucher un tas ouvre une petite fiche, « Déblais. Gênent 3 locaux voisins », et un bouton « Déblayer, 4 250 € ». La fiche passe ensuite au tas d'à côté, pour continuer avec le même bouton.
+- **Placer un local** : rien ne change, ni au doigt ni à la souris. Le jeu ne propose que des places libres. Sur des déblais, l'aperçu refuse et dit « Déblaie d'abord ».
+- **Nettoyer** : toucher un tas ouvre une petite fiche, « Déblais. Gênent 3 locaux voisins », et un bouton « Déblayer, 4 250 € ». La fiche passe ensuite au tas d'à côté : pour nettoyer une rangée, on appuie plusieurs fois sur le même bouton.
+- **À la souris**, un outil « Déblayer », à côté de « Démolir », nettoie un tas par clic.
 - **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +25 000 € ».
 - **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
 - **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
@@ -160,7 +160,7 @@ Robots : 3 vocations × 5 graines.
 | Autres robots | Critères actuels de `balance.ts` tenus |
 | Ville, mer, montagne, désert | Même empreinte qu'avant, à graine et commandes égales |
 | Performance | Seuils de la section 10 de `SPEC.md` tenus sur une ville 5★ |
-| Parties dans Chrome | Un essai du lieu : ascenseur dans la vieille cage, tas nettoyé seul, local posé sur des déblais, trouvaille gardée puis cédée, refus hors des murs, client qui traverse la rue |
+| Parties dans Chrome | Un essai du lieu : ascenseur dans la vieille cage, tas nettoyé seul, local refusé sur des déblais puis posé, trouvaille gardée puis cédée, refus hors des murs, client qui traverse la rue |
 | Textes | `npm run e2e:texts` sans défaut |
 | Image | Captures à quatre heures du jour, ville en ruine et ville 5★, regardées une à une, à 320 px aussi |
 
@@ -180,10 +180,10 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 
 1. La forme exacte des six bâtiments, et tous les chiffres.
 2. La vieille cage d'escalier et le rez-de-chaussée du palazzo déjà libres au départ.
-3. On peut construire directement sur des déblais, en payant le tout d'un coup.
+3. Un outil « Déblayer » à la souris ; au doigt, la fiche passe d'elle-même au tas suivant.
 4. Nettoyer ne s'annule pas.
 5. Une trouvaille gardée peut être cédée plus tard, pour le même montant.
-6. Une trouvaille sous un local qu'on place empêche ce local, qui n'est pas payé.
+6. Les trois sortes de trouvailles ont le même effet.
 7. La 5e étoile additionne les étages de tous les bâtiments.
 8. Pas d'ascenseur express ici.
 9. Chacun entre par la porte de son bâtiment ; seuls les visiteurs et les clients des chambres d'hôtel passent par un hall.
@@ -202,7 +202,7 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 | Les trajets par bâtiment changent le cœur du jeu | Faits en premier, seuls, avec l'empreinte des quatre lieux comme preuve |
 | Les robots ne savent jouer que d'une tour autour d'un hall | Leur plan est à refaire par bâtiment ; aucun réglage n'est possible avant |
 | Il faut démolir les premiers logements pour finir | Odette le dit tôt : les visiteurs comptent. Mesuré ; sinon, 100 à 150 cases de plus |
-| Nettoyer devient une corvée de clics | Construire nettoie tout seul ; la fiche d'un tas passe au suivant |
+| Nettoyer devient une corvée de clics | La fiche d'un tas passe au suivant, et l'outil reste en main à la souris. Près de 400 tas par partie, contre 460 à 660 locaux construits d'habitude : si c'est trop en jouant, faire des tas plus larges |
 | Garder ou céder n'est pas un vrai choix | Deux robots le mesurent ; régler d'abord les touristes en plus, puis le montant |
 | Nettoyer ne coûte plus rien en fin de partie, car les revenus montent et le prix non | La place reste rare, c'est elle qui compte alors. Mesuré ; sinon, augmenter le supplément par étage |
 | La ville est illisible à 320 px | Bâtiments reconnaissables à leur toit, plan plus large ; regardé avant de dessiner le reste |
