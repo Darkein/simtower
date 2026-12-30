@@ -179,6 +179,14 @@ describe('the pointer on rubble', () => {
     await press(heap.x, 3)
     expect(sent).toEqual([{ type: 'demolish', target: { kind: 'heap', id: heap.id } }])
   })
+  it('only goes to a heap pressed from far', async () => {
+    start()
+    Object.assign(pointer['camera'], { farShare: 1 })
+    const [, heap] = row(3)
+    await press(heap.x, 3)
+    expect(ui.tool).toBeUndefined()
+    expect(centered).toEqual([heap.x, 4])
+  })
   it('clears a row without moving the mouse, one heap for a double click', async () => {
     start()
     ui.tool = { kind: 'demolish' }

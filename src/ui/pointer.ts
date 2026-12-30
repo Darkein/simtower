@@ -425,12 +425,15 @@ export class PointerControls {
   private choose(x: number, y: number): void {
     const cell = this.keptCell(x, y) ?? this.camera.cellAt(x, y)
     const target = nextOf(this.targetsAt(cell).reverse(), this.game.ui.selected)
-    if (this.rubbleOf(target)) this.takeToClear(target!.id, { x, y })
-    else this.game.select(target)
-    this.lastChoice = target && { x, y, cell, target }
     const { size } = this.game.building.value ?? {}
     const { farShare, zoom } = this.camera
-    if (!size || (farShare === 0 && zoom * LEVEL_PX >= AIMED_FLOOR_PX)) return
+    const isNear = farShare === 0 && zoom * LEVEL_PX >= AIMED_FLOOR_PX
+    // From far, a press on a ruined building only asks to go there.
+    if (!this.rubbleOf(target)) this.game.select(target)
+    else if (isNear) this.takeToClear(target!.id, { x, y })
+    else this.game.select(undefined)
+    this.lastChoice = target && { x, y, cell, target }
+    if (!size || isNear) return
     this.lastChoice = undefined
     this.camera.centerOn(cell.x, cell.floor + size.basements)
   }
