@@ -37,23 +37,26 @@ const ERRANDS: Partial<Record<Job, Errands>> = {
 /** Fills the empty posts whose time has come, as far as there are people left to add. */
 export function hireStaff(world: World): void {
   countStaff(world)
-  fillTeams(world)
   // The order of the list must not depend on when each one was hired: a loaded game counts them again.
-  countStaff(world)
+  if (fillTeams(world)) countStaff(world)
 }
 
-function fillTeams(world: World): void {
+/** Returns true when somebody has been hired. */
+function fillTeams(world: World): boolean {
   const { people, building, tick } = world
   const members = teams(world)
+  let hasHired = false
   for (const room of building.rooms) {
     const team = teamOf(building, room)
     if (!team || room.isDemolished || !room.isReachable || (room.hireAt ?? 0) > tick) continue
     for (const person of hireTeam(world, room, team, members.get(room.id) ?? [])) {
-      if (person === NOBODY) return
+      if (person === NOBODY) return hasHired
       people.actAt(person, firstArrival(world, person))
+      hasHired = true
     }
     delete room.hireAt
   }
+  return hasHired
 }
 
 /** Those who take the empty posts. The last one is NOBODY when the tower is full. */
