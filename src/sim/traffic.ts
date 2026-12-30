@@ -178,7 +178,7 @@ export class Traffic {
     const { people, tick } = this.world
     const { state, x, targetX, nextActionTick, climbLeft, wakesAt } = people
     for (let person = 0; person < people.count; person++) {
-      // So it is for nearly everybody.
+      // Nearly everybody stays still.
       if (wakesAt[person] > tick) continue
       switch (state[person]) {
         case PersonState.Outside:
