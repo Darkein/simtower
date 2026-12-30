@@ -108,6 +108,10 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
   - Au doigt : on touche le tas, puis le bouton « Déblayer », à la place du bouton « Démolir ».
   - L'outil reste en main et vise ensuite le tas d'à côté : pour nettoyer une rangée, on appuie plusieurs fois au même endroit.
   - Toucher un tas sans outil prend « Démolir » en main, avec ce tas déjà visé. Un tas n'a pas de fiche.
+- **Où poser le premier ascenseur** : la vieille cage d'escalier doit se remarquer sans texte.
+  - Elle se voit : une colonne vide et claire, du haut en bas du bâtiment, avec la trace des anciennes marches sur le mur. Les déblais autour sont sombres.
+  - Quand on choisit « Ascenseur », les vieilles cages encore vides s'éclairent dans tous les bâtiments, et l'aperçu se place de lui-même dans la plus proche.
+  - Au début de la partie, Odette montre celle du palazzo : « Ici, par exemple ».
 - **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +25 000 € ».
 - **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
 - **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
@@ -163,7 +167,7 @@ Robots : 3 vocations × 5 graines.
 | Autres robots | Critères actuels de `balance.ts` tenus |
 | Ville, mer, montagne, désert | Même empreinte qu'avant, à graine et commandes égales |
 | Performance | Seuils de la section 10 de `SPEC.md` tenus sur une ville 5★ |
-| Parties dans Chrome | Un essai du lieu : ascenseur dans la vieille cage, tas nettoyé seul, local refusé sur des déblais puis posé, trouvaille gardée puis cédée, refus hors des murs, client qui traverse la rue |
+| Parties dans Chrome | Un essai du lieu : vieilles cages éclairées au choix de l'ascenseur, ascenseur posé dans l'une d'elles, tas nettoyé seul, local refusé sur des déblais puis posé, trouvaille gardée puis cédée, refus hors des murs, client qui traverse la rue |
 | Textes | `npm run e2e:texts` sans défaut |
 | Image | Captures à quatre heures du jour, ville en ruine et ville 5★, regardées une à une, à 320 px aussi |
 
@@ -196,7 +200,8 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 13. Le bruit et les coupures de courant restent dans leur bâtiment.
 14. 15 trouvailles par partie, au moins 2 par bâtiment, gardées d'office.
 15. On peut nettoyer partout, même là où personne ne peut encore aller.
-16. Les parkings dans les caves, les voitures par l'arrière.
+16. Les vieilles cages d'escalier s'éclairent quand on choisit « Ascenseur ».
+17. Les parkings dans les caves, les voitures par l'arrière.
 
 ## 9. Risques
 
