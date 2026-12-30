@@ -34,6 +34,13 @@ const condemned = computed(() => {
   const { target } = game.ui.hint ?? {}
   return target && game.building.value ? designate(target, game.building.value) : undefined
 })
+/** What was just uncovered, beside the heap aimed at next: the label must not hide it. */
+const hasFindAtRight = computed(() => {
+  const { heaps = [] } = game.building.value ?? {}
+  const { target } = game.ui.hint ?? {}
+  const aimed = target?.kind === 'heap' ? heaps.find(({ id }) => id === target.id) : undefined
+  return aimed !== undefined && heaps.some(({ x, level, find }) => find && level === aimed.level && x === aimed.x + aimed.width)
+})
 const position = computed(() => {
   const { hint, tool } = game.ui
   const area = rect.value ?? (hint && { x: hint.x, y: hint.y, width: 18, height: 0 })
@@ -41,7 +48,7 @@ const position = computed(() => {
   const isRoomAtLeft = area.x - WIDTH - GAP > FLOOR_PLATES
   const isRoomAtRight = area.x + area.width + GAP + WIDTH < freeWidth().right
   /** The floors are written at the left of the tower, the price of a lift at its right. */
-  const isAtLeft = isRoomAtLeft && (tool?.kind === 'shaft' || !isRoomAtRight)
+  const isAtLeft = isRoomAtLeft && (tool?.kind === 'shaft' || hasFindAtRight.value || !isRoomAtRight)
   return { left: `${isAtLeft ? area.x - WIDTH - GAP : area.x + area.width + GAP}px`, top: `${Math.max(TOP_BAR + 12, Math.min(area.y - 4, window.innerHeight - 110))}px`, width: `${WIDTH}px` }
 })
 </script>
@@ -70,6 +77,7 @@ const position = computed(() => {
 <style scoped>
 .quote { position: absolute; z-index: 3; padding: var(--s-s) var(--s-l) var(--s-m); line-height: var(--lh-text); pointer-events: none !important; }
 .row { gap: var(--s-xl); }
+.row .title { padding-bottom: var(--s-hair); }
 .refusal, .answer { display: flex; align-items: center; gap: var(--s-xs); margin: var(--s-xs) 0 0 calc(-1 * var(--s-hair)); font-weight: 600; line-height: var(--lh-label); }
 .answer { color: var(--plus); }
 </style>

@@ -130,7 +130,7 @@ export const GIVE_FIND = { action: 'La céder', mark: 'À céder', about: 'Céd�
 export const findAboutText = (mood: number, moreTourists: number) => `Les pièces qui la touchent gagnent ${mood} points d’humeur et attirent ${percent(moreTourists)} de touristes en plus. On ne construit rien à sa place.`
 export const findNeighboursText = (rooms: number) => (rooms === 0 ? 'Aucune pièce ne la touche encore.' : `${plural(rooms, 'pièce en profite', 'pièces en profitent')}.`)
 /** Before a room is built. */
-export const touchText = (cause: string, mood: number) => `${cause} : humeur ${formatSigned(mood)}`
+export const touchText = (cause: string, mood: number) => `${cause} : humeur${NO_BREAK_SPACE}${formatSigned(mood)}`
 export const cellsLeftText = (cells: number) => (cells === 0 ? 'Il ne restera aucune case libre dans ce bâtiment.' : `Il restera ${plural(cells, 'case libre', 'cases libres')} dans ce bâtiment.`)
 
 export const PUBLIC_NAMES: Record<Public, string> = { 

@@ -34,7 +34,7 @@ const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
 .title { display: block; font-size: var(--t-title-s); }
 ul { margin-top: var(--s-s); }
 /* The cause on the left, its points on the right, like every other line of the sheet. */
-li { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: var(--h-line); }
+li { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: var(--h-line); padding: var(--s-hair) 0; }
 .missing { margin-top: var(--s-s); line-height: var(--lh-label); }
 li + li { border-top: 1px solid var(--paper-line); }
 .phone .mood { margin-top: var(--s-xs); }

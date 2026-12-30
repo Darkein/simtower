@@ -147,7 +147,7 @@ export async function openStage(page: Page, { size, isTouch, components, capture
   })
   const openPanel = (panel: 'build' | 'requests' | 'reviews' | 'views' | 'goals' | 'staff') => page.evaluate((name) => window.testApi.game.openPanel(name), panel)
   const openDialog = (dialog: 'menu' | 'report' | 'policy' | 'title') => page.evaluate((name) => (window.testApi.game.ui.dialog = name), dialog)
-  async function select(kind: 'room' | 'shaft' | 'stairs', id: number): Promise<void> {
+  async function select(kind: 'room' | 'shaft' | 'stairs' | 'heap', id: number): Promise<void> {
     await page.evaluate((target) => window.testApi.game.select(target), { kind, id })
     await part('sheet').waitFor()
   }

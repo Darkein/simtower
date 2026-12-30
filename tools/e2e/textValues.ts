@@ -4,6 +4,7 @@ import { STAR_RULES } from '../../src/data/balance.ts'
 import type { RoomType } from '../../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS } from '../../src/data/feats.ts'
 import { guideStepIndex, type GuideStep, type Novelty } from '../../src/data/guide.ts'
+import type { TouchedView } from '../../src/sim/commands.ts'
 import type { Condition } from '../../src/sim/progress.ts'
 import type { RequestKind, RequestTemplate } from '../../src/sim/requestTypes.ts'
 import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../../src/sim/save.ts'
@@ -11,10 +12,10 @@ import { Simulation } from '../../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../../src/sim/time.ts'
 import type { Ledger } from '../../src/sim/world.ts'
 import { PAY_LEVELS, STRIKE, TRADES } from '../../src/data/staff.ts'
-import type { ContractorView, CrewView, GameStatus, RequestView, RoomDetail, ShaftDetail, StaffView, TradeView } from '../../src/worker/protocol.ts'
+import type { ContractorView, CrewView, FindDetail, GameStatus, RequestView, RoomDetail, ShaftDetail, StaffView, TradeView } from '../../src/worker/protocol.ts'
 
 /** What a test shows instead of the real status. The detail completes the real one. */
-export type Fake = Partial<Omit<GameStatus, 'detail'>> & { detail?: Partial<RoomDetail> | Partial<ShaftDetail> }
+export type Fake = Partial<Omit<GameStatus, 'detail'>> & { detail?: Partial<RoomDetail> | Partial<ShaftDetail> | FindDetail }
 
 /* ---------- the tower ---------- */
 
@@ -181,6 +182,15 @@ export const DESERT_QUOTES = {
   cooling: { cost: 100_000, error: undefined, cutOffRooms: 0, coolnessChange: { before: BEFORE, after: AFTER }, fromSunrise: { coolnessChange: { before: { ...BEFORE, clients: 27, offices: 27, hotel: 27, homes: 100 }, after: { ...AFTER, clients: 35, offices: 35, hotel: 35, homes: 100 } } }, basementCellsLeft: 164 },
   restaurant: { cost: 100_000, error: undefined, cutOffRooms: 0, coolness: 38, fromSunrise: { coolness: 100 }, basementCellsLeft: 176 },
 }
+
+/* ---------- Rubble ---------- */
+
+/** As if this heap filled the middle of the view. */
+export const HEAP = { id: 0, width: 6, cost: 12_345, neighbours: 12 }
+export const FIND: Fake = { place: 'oldTown', detail: { kind: 'find', id: HEAP.id, find: 'fireplace', floor: -10, gift: 25_000, neighbours: 12 } }
+const TOUCHED: TouchedView = { heaps: 4, finds: ['fresco', 'fireplace', 'vault'], rubbleMood: -12, findMood: 8 }
+export const BESIDE_RUBBLE: Partial<RoomDetail> = { type: 'hotelRoom', audience: 'tourist', occupants: 2, touched: TOUCHED, factors: [{ cause: 'rubble', points: -12 }, { cause: 'find', points: 8 }] }
+export const RUBBLE_QUOTE = { cost: 100_000, error: undefined, cutOffRooms: 0, touched: TOUCHED, cellsLeft: 1_234 }
 
 /* ---------- Odette ---------- */
 
