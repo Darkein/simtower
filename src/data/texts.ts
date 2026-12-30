@@ -598,6 +598,7 @@ export const floorName = (floor: number) => (floor === 0 ? 'Rez-de-chaussée' : 
 /** Of a room: « Étages 4 et 5 », « Rez-de-chaussée et étage 1 », « Étages 70 à 72 », « Sous-sols 4 et 3 ». */
 export function floorsName(bottom: number, top: number): string {
   if (top <= bottom) return floorName(bottom)
+  if (bottom < 0 && top >= 0) return `${floorName(bottom)} ${top === bottom + 1 ? 'et' : 'à'} ${floorName(top).toLowerCase()}`
   if (bottom < 0) return `Sous-sols ${-bottom} ${top === bottom + 1 ? 'et' : 'à'} ${-top}`
   if (top === bottom + 1) return bottom === 0 ? 'Rez-de-chaussée et étage 1' : `Étages ${bottom} et ${top}`
   return `${bottom === 0 ? 'Rez-de-chaussée à étage' : `Étages ${bottom} à`} ${top}`

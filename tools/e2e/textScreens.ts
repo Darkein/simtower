@@ -388,7 +388,12 @@ async function visitPulledLift({ page, show, clear, select, waitForView }: Stage
   await show('pull-refused')
   await pull({ cutOffRooms: 123, isConfirming: true })
   await show('pull-question')
-  await page.evaluate(() => (window.testApi.view.pulledShaft.value = undefined))
+  await page.evaluate(() => {
+    const { view } = window.testApi
+    view.pulledShaft.value = undefined
+    // Back to the real one, under the one of the test.
+    Reflect.deleteProperty(view, 'ghostRect')
+  })
   await clear()
 }
 
