@@ -101,6 +101,8 @@ export class Building {
   readonly slabEnd: Int16Array
   /** Worked out from the rooms and the flights, once for each version. */
   private links: { version: number; blocks: Map<Room, Block<Room>>; innerStairs: Map<number, InnerStairs> } | undefined
+  /** The rooms that stand, sorted out once for each version. */
+  private active: { version: number; lists: Map<RoomType | 'opening', readonly Room[]> } | undefined
   /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
   private cells: Uint8Array
 
@@ -162,8 +164,23 @@ export class Building {
     return hall ? hall.x + ROOMS.hall.width / 2 : 0
   }
 
-  activeRooms(type: RoomType): Room[] {
-    return this.rooms.filter((room) => room.type === type && !room.isDemolished)
+  activeRooms(type: RoomType): readonly Room[] {
+    return this.listed(type, (room) => room.type === type)
+  }
+
+  /** Those with opening hours, of every type. */
+  get openingRooms(): readonly Room[] {
+    return this.listed('opening', ({ type }) => roomSpec(type).openings !== undefined)
+  }
+
+  private listed(name: RoomType | 'opening', isListed: (room: Room) => boolean): readonly Room[] {
+    if (this.active?.version !== this.version) this.active = { version: this.version, lists: new Map() }
+    const { lists } = this.active!
+    const known = lists.get(name)
+    if (known) return known
+    const found = this.rooms.filter((room) => !room.isDemolished && isListed(room))
+    lists.set(name, found)
+    return found
   }
 
   /** Checks the location only: money and unlocked items are up to the caller. */
@@ -246,7 +263,7 @@ export class Building {
 
   /** What follows from a room that is not built yet: how it is linked, and an answer worked out as if it stood there. */
   tryRoom<Answer>(type: RoomType, x: number, level: number, ask: (room: Room) => Answer): { link: { side: LinkSide; price: Price } | undefined; answer: Answer } {
-    const { version, links } = this
+    const { version, links, active } = this
     const room = newRoom(this.rooms.length, type, x, level, 0)
     this.addRoom(room)
     const side = linkSide(this.blockOf(room), room)
@@ -254,6 +271,7 @@ export class Building {
     this.rooms.pop()
     this.version = version
     this.links = links
+    this.active = active
     return { link: side && { side, price: room.price }, answer }
   }
 

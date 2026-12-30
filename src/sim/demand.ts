@@ -255,8 +255,8 @@ export function closestClientRoom(world: World, nearLevel: number, isWanted: (ty
   const types = new Set(ROOM_TYPES.filter((type) => isWanted(type) && isOpenHour(type, tick)))
   let best: Room | undefined
   let bestDistance = Infinity
-  for (const room of building.rooms) {
-    if (!types.has(room.type) || room.isDemolished || !room.isReachable || room.closedUntil > tick || !isAttended(world, room)) continue
+  for (const room of building.openingRooms) {
+    if (!types.has(room.type) || !room.isReachable || room.closedUntil > tick || !isAttended(world, room)) continue
     if (room.bookedToday >= roomSpec(room.type).capacity) continue
     const distance = Math.abs(room.level - nearLevel) + rng.between(0, 12) + (hasFreeSeat(world, room) ? 0 : FULL_ROOM_DISTANCE)
     if (distance < bestDistance) {
