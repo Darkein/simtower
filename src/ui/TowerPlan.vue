@@ -10,10 +10,12 @@ import { useWholeTower } from './wholeTower.ts'
 
 /** The whole ground in miniature, with the part on screen. Folded, only its buttons are left. Wide, its frame also tells what is seen from left to right. */
 const { width, height, isBare = false, isFolded = false, isWide = false } = defineProps<{ width: number; height: number; isBare?: boolean; isFolded?: boolean; isWide?: boolean }>()
-const foldLabel = `${isFolded ? 'Ouvrir' : 'Fermer'} le plan de la tour`
+const foldLabel = `${isFolded ? 'Ouvrir' : 'Fermer'} le plan`
 const emit = defineEmits<{ fold: [event: MouseEvent] }>()
 const { game, view, centerCell } = useUi()
 const { toggle } = useWholeTower()
+const hasBuildings = computed(() => (game.building.value?.outlines?.length ?? 0) > 1)
+const wholeLabel = computed(() => (hasBuildings.value ? 'Tous les bâtiments' : 'Tour entière'))
 const canvas = useTemplateRef('canvas')
 const marks = ref<PlanLayout>()
 const REPAINT_MS = 1000
@@ -68,7 +70,7 @@ const pull = (event: PointerEvent) => event.buttons === 1 && goTo(event)
 </script>
 
 <template>
-  <aside class="walnut plan" :class="{ bare: isBare, folded: isFolded, wide: isWide }" aria-label="Plan de la tour" data-test="tower-plan">
+  <aside class="walnut plan" :class="{ bare: isBare, folded: isFolded, wide: isWide }" aria-label="Plan" data-test="tower-plan">
     <button v-if="!isBare" class="button" :aria-label="foldLabel" :title="`${foldLabel} (P)`" :aria-expanded="!isFolded" data-test="toggle-plan" @click="emit('fold', $event)"><AppIcon :name="isFolded ? 'left' : 'right'" /></button>
     <div v-if="!isFolded" class="strip" @pointerdown="press" @pointermove="pull"><div class="miniature" :style="{ width: `${width}px`, height: `${height}px` }">
       <canvas ref="canvas" :width="width * DENSITY" :height="height * DENSITY" data-test="plan"></canvas>
@@ -82,7 +84,7 @@ const pull = (event: PointerEvent) => event.buttons === 1 && goTo(event)
       <button class="button" aria-label="Zoomer" title="Zoomer (molette ou +)" data-test="zoom-in" :disabled="!view.canZoomIn.value" @click="view.zoomBy(1)"><AppIcon name="plus" /></button>
       <button class="button" aria-label="Dézoomer" title="Dézoomer (molette ou −)" data-test="zoom-out" :disabled="!view.canZoomOut.value" @click="view.zoomBy(-1)"><AppIcon name="minus" /></button>
     </div>
-    <button class="whole" title="Tour entière (0)" data-test="whole-tower" :aria-pressed="view.isWholeTower.value" @click="toggle"><AppIcon name="tower" /><span :class="{ 'hidden-text': !isBare }">Tour <br />entière</span></button>
+    <button class="whole" :title="`${wholeLabel} (0)`" data-test="whole-tower" :aria-pressed="view.isWholeTower.value" @click="toggle"><AppIcon name="tower" /><span :class="{ 'hidden-text': !isBare }"><template v-if="hasBuildings">{{ wholeLabel }}</template><template v-else>Tour <br />entière</template></span></button>
   </aside>
 </template>
 

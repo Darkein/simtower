@@ -104,7 +104,8 @@ describe('Odette among the rubble', () => {
 
 describe('the pointer on rubble', () => {
   beforeEach(() => {
-    vi.stubGlobal('document', new EventTarget())
+    isUnderPanel = false
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { elementFromPoint: () => (isUnderPanel ? {} : canvas) }))
     vi.stubGlobal('window', new EventTarget())
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] })
@@ -118,12 +119,15 @@ describe('the pointer on rubble', () => {
   let canvas: EventTarget
   let pointer: PointerControls
   let sent: Command[]
+  let isUnderPanel: boolean
+  let centered: number[]
   const settle = async () => {
     for (let turn = 0; turn < 6; turn++) await Promise.resolve()
   }
   function start(commands: Command[] = [], money?: number): void {
     simulation = newRuins(commands, money)
     sent = []
+    centered = []
     canvas = Object.assign(new EventTarget(), { style: {}, setPointerCapture() {} })
     ui = { selected: undefined, tool: undefined, hint: undefined } as unknown as Game['ui']
     const building = { value: buildingView(simulation) }
@@ -146,7 +150,7 @@ describe('the pointer on rubble', () => {
         return error
       },
     } as unknown as Game
-    const camera = { cellAt: (x: number, y: number) => ({ x: Math.floor(x / CELL_PX), floor: y / LEVEL_PX }), screenOf: (x: number, y: number) => ({ x, y }), hold() {}, reveal() {}, freeArea: { x: 0, y: 0, width: 0, height: 0 }, farShare: 0, zoom: 1 } as unknown as Camera
+    const camera = { cellAt: (x: number, y: number) => ({ x: Math.floor(x / CELL_PX), floor: y / LEVEL_PX }), screenOf: (x: number, y: number) => ({ x, y }), hold() {}, reveal() {}, place: { x: 0, level: 4 }, centerOn: (x: number, level: number) => centered.push(x, level), freeArea: { x: 0, y: 0, width: 0, height: 0 }, farShare: 0, zoom: 1 } as unknown as Camera
     pointer = new PointerControls(game, camera, canvas as HTMLCanvasElement)
   }
   const at = (type: string, x: number, floor: number, pointerType: string) =>
@@ -193,6 +197,19 @@ describe('the pointer on rubble', () => {
     expect(sent.map((command) => command.type === 'demolish' && command.target.id)).toEqual([first.id, second.id, third.id])
     at('pointermove', 30, 5, 'mouse')
     expect(ui.hint?.target, 'it has moved').toEqual({ kind: 'heap', id: row(5).find(({ x, width }) => 30 >= x && 30 < x + width)!.id })
+  })
+  it('brings the next heap out from under a panel: money never goes to a heap out of sight', async () => {
+    start()
+    ui.tool = { kind: 'demolish' }
+    const [first, second, third] = row(3)
+    await press(first.x, 3)
+    expect(centered, 'in sight').toEqual([])
+    wait()
+    isUnderPanel = true
+    await press(first.x, 3)
+    expect(sent.map((command) => command.type === 'demolish' && command.target.id)).toEqual([first.id, second.id])
+    expect(ui.hint?.target).toEqual({ kind: 'heap', id: third.id })
+    expect(centered).toEqual([third.x + third.width / 2, 4])
   })
   it('never goes on in another building, nor on another floor', async () => {
     start()

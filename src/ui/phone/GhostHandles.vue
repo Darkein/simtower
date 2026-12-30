@@ -20,6 +20,7 @@ const ARROW_GAP = 26
 /** Lying down, there is no height to lose. */
 const noteWidth = computed(() => (layout.isLandscape ? Math.min(280, layout.width - sheetWidthOf() - 44) : 240))
 /** Beyond the numbers of the floors. */
+const LEFTMOST_NOTE = 38
 const FIRST_ARROW_X = 46
 /** The round handles stick out of a narrow shaft. */
 const KNOB_RADIUS = 26
@@ -64,7 +65,13 @@ const note = computed(() => {
 /** The label of a cooling is taller than the others. */
 const noteElement = useTemplateRef('noteElement')
 const measuredHeight = ref(0)
-watch(note, () => (measuredHeight.value = noteElement.value?.offsetHeight ?? 0), { flush: 'post' })
+/** « Défaire » stands in the corner above the drawer: the label stops before it. */
+const undoCorner = ref<{ left: number; top: number }>()
+watch([note, () => game.status.value?.undoable, () => game.ui.speed, () => layout.width], () => {
+  measuredHeight.value = noteElement.value?.offsetHeight ?? 0
+  const corner = document.querySelector('.sheet > .undo')?.getBoundingClientRect()
+  undoCorner.value = corner && !layout.isLandscape ? { left: corner.left, top: corner.top } : undefined
+}, { flush: 'post', immediate: true })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
 /** On the side where there is room: a room has its label below, or above. */
@@ -74,11 +81,17 @@ const notePlace = computed(() => {
   const right = layout.width - sheetWidthOf()
   const room = { left: x - 38, right: right - x - width }
   const isRight = room.right >= room.left
-  const free = { from: 38 + noteWidth.value / 2, to: right - 6 - noteWidth.value / 2 }
+  const free = { from: LEFTMOST_NOTE + noteWidth.value / 2, to: right - 6 - noteWidth.value / 2 }
   if (!isShaft.value) {
     const noteHeight = Math.max(measuredHeight.value, NOTE_HEIGHT + (note.value?.link && note.value.answered && !layout.isLandscape ? MORE_LINES : 0))
     const isBelow = y + height + ARROW + noteHeight <= freeHeight().bottom
     const isAbove = y - ARROW - noteHeight >= freeHeight().top
+    const corner = undoCorner.value
+    if (isBelow && corner && y + height + ARROW + noteHeight > corner.top - NOTE_GAP) {
+      const widest = Math.min(noteWidth.value, corner.left - NOTE_GAP / 2 - LEFTMOST_NOTE)
+      const last = corner.left - NOTE_GAP / 2 - widest / 2
+      return { left: `${Math.max(LEFTMOST_NOTE + widest / 2, Math.min(last, x + width / 2))}px`, top: `${y + height + ARROW}px`, translate: '-50%', maxWidth: `${widest}px` }
+    }
     const [sideWidth, side] = [Math.max(room.left, room.right) - ARROW - NOTE_GAP, y + height / 2]
     if (!isBelow && !isAbove && sideWidth >= NARROWEST_NOTE) {
       const place = isRight ? { left: `${x + width + ARROW + NOTE_GAP}px` } : { right: `${layout.width - x + ARROW + NOTE_GAP}px` }

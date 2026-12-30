@@ -14,7 +14,10 @@ const { size = 'both', isStill } = defineProps<{ label: string; material?: 'pape
 const isUnfolded = defineModel<boolean>('unfolded', { default: false })
 /** `settled`: the sheet has reached its size. */
 const emit = defineEmits<{ close: []; settled: []; scroll: [] }>()
-const { vCover } = useUi()
+const { view, vCover } = useUi()
+/** On a narrow screen, « Défaire » would hide the end of the label under a ghost. */
+const SHORT_UNDO_UNDER_PX = 390
+const isUndoShort = computed(() => layout.width < SHORT_UNDO_UNDER_PX && !layout.isLandscape && view.placement.value?.command !== undefined)
 
 const sheet = useTemplateRef('sheet')
 const limit = useTemplateRef('limit')
@@ -48,7 +51,7 @@ onBeforeUnmount(() => (isSheetLarge.value = false))
 <template>
   <i ref="limit" class="limit" aria-hidden="true"></i>
   <section ref="sheet" v-cover="layout.isLandscape ? 'right' : 'bottom'" class="sheet" :class="[material ?? 'paper', isLarge ? 'unfolded' : 'short']" :style="pulledStyle" :aria-label="label" data-test="sheet" @pointerdown.capture="forgetPull" @pointermove="move" @pointerup="release" @pointercancel="release">
-    <UndoButton v-if="!isLarge" class="undo" />
+    <UndoButton v-if="!isLarge" class="undo" :is-short="isUndoShort" />
     <div class="grip" data-test="sheet-head" @pointerdown="pressDown($event, false)" @click.capture="stopClick"><i v-if="size === 'both'" class="handle" aria-hidden="true" data-test="handle"></i><slot name="head" /></div>
     <div ref="body" class="body scrolls" :class="{ 'folds-from-top': canFoldFromBody, still: isStillNow }" @scroll.passive="noteScroll" @pointerdown="pressBody" @click.capture="stopClick"><slot /></div>
   </section>

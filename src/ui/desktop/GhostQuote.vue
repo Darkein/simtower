@@ -65,8 +65,8 @@ const position = computed(() => {
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
       <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" /><FineText :text="reachWarning" /></p>
-      <p v-for="{ text, isLoss } in touched" :key="text" :class="isLoss ? 'loss' : 'plus'" data-test="touched">{{ text }}</p>
-      <p v-for="line in outlook" :key="line" data-test="outlook">{{ line }}</p>
+      <p v-for="{ text, isLoss } in touched" :key="text" :class="isLoss ? 'loss' : 'plus'" data-test="touched"><FineText :text="text" /></p>
+      <p v-for="line in outlook" :key="line" data-test="outlook"><FineText :text="line" /></p>
       <p v-if="uselessNote" class="refusal loss" data-test="useless"><AppIcon name="warning" :size="18" />{{ uselessNote }}</p>
       <p v-if="linkNote" class="link" data-test="link">{{ linkNote }}</p>
       <p v-if="answered" class="answer"><AppIcon name="check" :size="18" /><span>Répond à « {{ answered }} »</span></p>

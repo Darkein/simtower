@@ -36,7 +36,7 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', closeOutside, { 
 <template>
   <div ref="holder" class="plan-place" @keydown.esc.stop="isOpen = false">
     <TowerPlan v-if="isOpen" class="opened" :width="plan.width" :height="plan.height" is-bare :is-wide="isWide" :style="{ width: `${plan.width + 2 * MARGIN}px` }" />
-    <button class="walnut flat tab" data-test="open-plan" :aria-expanded="isOpen" aria-label="Plan de la tour" @click="isOpen = !isOpen"><AppIcon :name="isOpen ? 'close' : 'tower'" :size="22" />Plan</button>
+    <button class="walnut flat tab" data-test="open-plan" :aria-expanded="isOpen" @click="isOpen = !isOpen"><AppIcon :name="isOpen ? 'close' : 'tower'" :size="22" />Plan</button>
   </div>
 </template>
 

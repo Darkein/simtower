@@ -44,7 +44,10 @@ const isBoardOpen = computed(() => isRegisterOpen(game.ui.panel))
 const detail = computed(() => (isBoardOpen.value || !game.ui.selected ? undefined : game.status.value?.detail))
 /** The goals and the offers hang from the middle of the bar, where the full card of Odette may reach. */
 const OFFERS_BESIDE_ODETTE_FROM_PX = 1200
-const hasRoomForOdette = computed(() => !isBoardOpen.value && !detail.value && game.ui.panel !== 'goals' && (layout.width >= OFFERS_BESIDE_ODETTE_FROM_PX || !(canChoosePolicy.value || canTakeLoan.value)))
+/** Under a wide plan, on a lower screen, the tray would hide the buttons of her full card. */
+const CARD_OVER_TRAY_FROM_PX = 680
+const isTrayInHerWay = computed(() => planBand.value > 0 && game.ui.panel === 'build' && layout.height < CARD_OVER_TRAY_FROM_PX)
+const hasRoomForOdette = computed(() => !isBoardOpen.value && !detail.value && game.ui.panel !== 'goals' && !isTrayInHerWay.value && (layout.width >= OFFERS_BESIDE_ODETTE_FROM_PX || !(canChoosePolicy.value || canTakeLoan.value)))
 
 const EDGE = 12
 /** `wideShare`: of the screen, what the offers that hang from the bar leave to a wide plan. */

@@ -133,7 +133,7 @@ export function useBuildItems() {
       const canUnlock = status.value.availablePolicies.length > 0 && (family.value === 'client' || family.value === 'rental')
       if (chosen.value) return chosen.value.about
       if (canUnlock) return 'Choisis une politique pour débloquer une de ces pièces.'
-      return family.value === 'client' || family.value === 'service' ? linkRule(family.value, unlinkedIn(family.value)) : 'Choisis ce que tu veux construire, puis sa place dans la tour.'
+      return family.value === 'client' || family.value === 'service' ? linkRule(family.value, unlinkedIn(family.value)) : 'Choisis ce que tu veux construire, puis sa place.'
     }),
     choose: (tool: Tool) => game.setTool(isSameTool(tool, game.ui.tool) ? undefined : tool),
     /** Opens the tray on these rooms, of the same family. A single one is ready to be placed, if there is enough money. */

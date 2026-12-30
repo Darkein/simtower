@@ -75,18 +75,40 @@ function spread<Item extends { level: number }>(items: Item[], height: number) {
   const overflow = (placed.at(-1)?.y ?? 0) - limit
   return overflow > 0 ? placed.map((item) => ({ ...item, y: item.y - overflow, shift: item.shift + overflow })) : placed
 }
+/** Middle of a label over the roofs of a wide town, from the lowest up. */
+const overRoofs = (rank: number) => edges.value.roofs - (rank + 0.5) * flagHeight.value
 const flags = computed(() => {
   const named = groups.value.map((group: ProblemGroup) => ({ group, level: group.problems[0].level }))
   if (!isWide.value || areRequestsOpen.value) return spread(named, flagHeight.value)
-  return named.map((flag, index) => ({ ...flag, y: edges.value.roofs - (named.length - index - 0.5) * flagHeight.value, shift: 0 }))
+  return named.map((flag, index) => ({ ...flag, y: overRoofs(named.length - index - 1), shift: 0 }))
 })
-const tickets = computed(() => spread(cards.value.flatMap((card) => (card.kind !== 'incident' && card.kind !== 'conflict' && card.level !== undefined ? [{ card, level: card.level }] : [])), 48))
+const TICKET = { width: 66, height: 44, gap: 4 }
+const asked = computed(() => cards.value.flatMap((card) => (card.kind !== 'incident' && card.kind !== 'conflict' && card.level !== undefined ? [{ card, level: card.level }] : [])))
+/** At the side of a tower, on its floor. In a wide town, over the roof of its own building: the side is only next to the last one. */
+const tickets = computed(() => {
+  const building = game.building.value
+  if (!isWide.value || !building) return spread(asked.value, TICKET.height + TICKET.gap).map(({ card, y }) => ({ card, y, x: edges.value.right + 6 }))
+  const placed: { card: RequestCard; x: number; y: number }[] = []
+  const cell = (edges.value.right - edges.value.left) / building.size.width
+  for (const { card } of asked.value.toSorted((one, two) => (one.card.x ?? 0) - (two.card.x ?? 0))) {
+    const middle = card.x ?? building.size.width / 2
+    const isOver = ({ start, end }: { start: number; end: number }) => middle >= start && middle < end
+    const roof = building.spans.findLastIndex((onLevel) => onLevel.some(isOver))
+    const { start, end } = building.spans[roof]?.find(isOver) ?? { start: 0, end: building.size.width }
+    const [first, last] = [edges.value.left + start * cell, edges.value.left + end * cell - TICKET.width]
+    const x = Math.max(first, Math.min(last, edges.value.left + middle * cell - TICKET.width / 2))
+    let y = yOf(roof + 0.5) - TICKET.height / 2 - TICKET.gap * 2
+    while (placed.some((other) => Math.abs(other.x - x) < TICKET.width + TICKET.gap && Math.abs(other.y - y) < TICKET.height + TICKET.gap)) y -= TICKET.height + TICKET.gap
+    placed.push({ card, x, y })
+  }
+  return placed
+})
 const flagSide = computed(() => (areRequestsOpen.value ? { right: `${layout.width - edges.value.left + 60}px` } : { '--left': `${edges.value.right + (isPhone.value ? 8 : FLAG_GAP)}px` }))
 
 const project = computed(() => {
   const { project: current, isFinished } = status.value
   const site = current?.isStarted && !isFinished ? game.building.value?.rooms.find(({ type }) => type === current.room) : undefined
-  return current && site && { name: ROOM_TEXTS[current.room].name, days: current.days, y: yOf(site.level + 1), room: site }
+  return current && site && { name: ROOM_TEXTS[current.room].name, days: current.days, y: isWide.value ? overRoofs(groups.value.length) : yOf(site.level + 1), room: site }
 })
 </script>
 
@@ -99,13 +121,13 @@ const project = computed(() => {
     <i v-if="!isPhone" v-cover="'bottom'" class="at-foot"></i>
     <span v-for="{ floor, bottom, height } in isPhone ? floors : []" :key="floor" class="floor" :style="{ left: `${edges.left - 34}px`, top: `${bottom - height / 2}px` }" aria-hidden="true"><DigitText :text="formatFloor(floor)" /></span>
     <div v-if="hasFlags" role="group" aria-label="Problèmes">
-      <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? 'at-left' : isWide ? 'over' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
+      <button v-for="{ group, y, shift } in flags" :key="group.kind" class="paper flag" :class="[areRequestsOpen ? (isWide ? 'at-left bare' : 'at-left') : isWide ? 'over' : 'at-right', { urgent: group.isUrgent }]" :style="{ ...flagSide, top: `${y}px`, '--shift': `${shift}px` }" :aria-label="groupLabel(group, group.problems[0])" :data-test="`flag-${group.kind}`" @click="show(group.problems[0])">
         <ProblemSign :kind="group.kind" :size="isPhone ? 24 : 28" /><DigitText :text="formatFloor(group.problems[0].floor)" /><span><b>{{ PROBLEM_NAMES[group.kind] }}</b><span>{{ describeShortly(group) }}</span></span>
       </button>
     </div>
-    <button v-if="project && !isPhone && !areRequestsOpen" class="walnut flat flag at-left site" :style="{ right: `${layout.width - edges.left + 60}px`, top: `${project.y}px`, '--shift': '0px' }" data-test="flag-project" @click="view.centerOn(project.room.x + 5, project.room.level + 1)"><AppIcon name="project" :size="28" /><span><b>{{ project.name }}</b><span>Travaux, {{ plural(project.days, 'jour') }} sur {{ PROJECT_DAYS }}</span></span></button>
+    <button v-if="project && !isPhone && !areRequestsOpen" class="walnut flat flag site" :class="isWide ? 'over' : 'at-left'" :style="{ ...(!isWide && { right: `${layout.width - edges.left + 60}px` }), top: `${project.y}px`, '--shift': '0px' }" data-test="flag-project" @click="view.centerOn(project.room.x + 5, project.room.level + 1)"><AppIcon name="project" :size="28" /><span><b>{{ project.name }}</b><span>Travaux, {{ plural(project.days, 'jour') }} sur {{ PROJECT_DAYS }}</span></span></button>
     <div v-if="areRequestsOpen" role="group" aria-label="Lieux des demandes">
-      <button v-for="{ card, y } in tickets" :key="card.id" class="walnut flat ticket" :style="{ left: `${edges.right + 6}px`, top: `${y}px` }" :aria-label="`${card.title}, ${floorName(card.floor!).toLowerCase()}`" @click="emit('showRequest', card)"><AppIcon :name="card.icon" :size="22" /><DigitText :text="formatFloor(card.floor!)" /></button>
+      <button v-for="{ card, x, y } in tickets" :key="card.id" class="walnut flat ticket" :style="{ left: `${x}px`, top: `${y}px`, width: `${TICKET.width}px`, height: `${TICKET.height}px` }" data-test="ticket" :aria-label="`${card.title}, ${floorName(card.floor!).toLowerCase()}`" @click="emit('showRequest', card)"><AppIcon :name="card.icon" :size="22" /><DigitText :text="formatFloor(card.floor!)" /></button>
     </div>
   </div>
 </template>
@@ -128,14 +150,14 @@ button { pointer-events: auto; }
 .flag > span > span { display: block; line-height: var(--lh-label); }
 .flag::before { content: ''; position: absolute; top: calc(50% - 7px + clamp(-20px, var(--shift), 20px)); width: 14px; height: 14px; background: inherit; rotate: 45deg; }
 .over { left: 50%; transform: translate(-50%, -50%); }
-.over::before { content: none; }
+:is(.over, .bare)::before { content: none; }
 /* Beside the tower, or over its edge rather than out of the screen. */
 .at-right { left: var(--left); transform: translate(min(0px, 100vw - var(--float-right, 8px) - var(--left) - 100%), -50%); }
 .at-right::before { left: -6px; }
 .at-left::before { right: -6px; }
 .urgent { background: var(--alert-fill); color: var(--alert-ink); box-shadow: 0 0 0 1.5px var(--rim), 0 0 0 3px var(--outline), var(--shadow-raised); }
 .site .icon { color: var(--lamp); }
-.ticket { position: absolute; transform: translateY(-50%); width: 66px; height: 44px; display: flex; align-items: center; justify-content: center; gap: var(--s-xs); border-radius: 3px; }
+.ticket { position: absolute; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: var(--s-xs); border-radius: 3px; }
 .ticket .digits { --t: var(--n-m); }
 .ticket .icon { color: var(--lamp); }
 /* Lying down, the labels come as low as the way back and as high as the aim: they stay on the left of both. */

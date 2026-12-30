@@ -407,8 +407,18 @@ export class PointerControls {
     setTimeout(() => this.aimedHeap?.id === id && this.revealGhost(), PANEL_OPEN_MS)
   }
 
+  /** A panel that takes only a part of the side, like the card of Odette, may still hide it: it then goes to the middle. */
   private revealGhost(): void {
-    if (this.ghost) this.revealArea(this.ghost)
+    if (!this.ghost) return
+    this.revealArea(this.ghost)
+    if (this.isUnderPanel(this.ghost)) this.camera.centerOn(this.ghost.x + this.ghost.width / 2, this.camera.place.level)
+  }
+
+  private isUnderPanel({ x, width, bottomFloor }: Ghost): boolean {
+    const { floors } = this.game.building.value!.size
+    const middle = this.camera.screenOf((x + width / 2) * CELL_PX, (floors - 0.5 - bottomFloor) * LEVEL_PX)
+    const front = document.elementFromPoint(middle.x, middle.y)
+    return front !== null && front !== this.canvas
   }
 
   /** Selects the room, then the stairs in front of it, and goes there when it is too small to be sure. */
