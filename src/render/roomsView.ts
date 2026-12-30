@@ -121,6 +121,8 @@ export class RoomsView {
   }
 
   private isLit(room: PlacedRoom, tick: number): boolean {
+    // Nothing is known yet: a stopped room must not light up first.
+    if (this.flags.length === 0) return false
     // A cooling that gives no cold is dark, even while somebody repairs it: its picture without lamps is the one of a breakdown.
     if (this.hasFlag(room.id, RoomFlag.Closed | RoomFlag.Unreachable | RoomFlag.Stopped) || this.isSite(room)) return false
     const { use } = roomSpec(room.type)

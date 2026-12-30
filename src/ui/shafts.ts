@@ -76,6 +76,7 @@ export interface EndMove {
   cost: number
   cutOffRooms: number
   refusal?: string
+  needsFoundation: boolean
 }
 
 /** The same as pulling the ends of a lift in the tower, for the keyboard. */
@@ -99,7 +100,7 @@ export function useEndMoves(detail: () => ShaftDetail) {
     const reason = error === 'invalid-shaft' && isStretched ? shaftLimitRule(shaftKind) : error && refusalText(error, status.value.ground)
     // The money changes all the time: it is compared later.
     const refusal = isUnderHalls ? HALL_FLOOR_RULE : error === 'not-enough-money' ? undefined : reason
-    return { id: `${end}-${direction}`, end, direction, ...ends, cost, cutOffRooms, refusal }
+    return { id: `${end}-${direction}`, end, direction, ...ends, cost, cutOffRooms, refusal, needsFoundation: error === 'needs-foundation' }
   }
 
   watch(() => [detail().id, detail().bottom, detail().top, game.building.value, status.value.star], async () => {

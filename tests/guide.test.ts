@@ -316,6 +316,17 @@ test('in the desert, Odette first warns about the heat and the basement, once', 
   expect(world.guide).toMatchObject({ note: undefined, told: ['heat', 'basement'] })
 })
 
+test('a grown desert tower that calls Odette back is not told how to begin', () => {
+  const simulation = Simulation.create({ ...defaultConfig(7, 'desert'), hasTutorial: false })
+  simulation.world.money = 5_000_000
+  expect(simulation.apply({ ...LIFT, x: 38, bottom: -2 } as Command)).toBeUndefined()
+  for (const command of [{ room: 'foundation', x: 0 }, { room: 'cooling', x: 40 }] as const) expect(simulation.apply({ type: 'buildRoom', floor: -2, ...command })).toBeUndefined()
+  simulation.apply({ type: 'guide', action: 'resume' })
+  run(simulation, 60)
+  expect(simulation.world.guide).toBeDefined()
+  expect(['heat', 'basement']).not.toContain(simulation.world.guide!.note)
+})
+
 test('elsewhere, she starts with the first step', () => {
   for (const place of PLACE_IDS.filter((id) => id !== 'desert')) expect(guideView(Simulation.create(defaultConfig(7, place)).world)?.note, place).toBeUndefined()
 })
@@ -383,9 +394,8 @@ test('the elevator of a full tower is never sent above what the ground carries',
   expect(spotForNew('foundation', building)).toBeUndefined()
 })
 
-test('a cooling helps those who ask for coolness', () => {
+test('a cooling does not claim to answer those who ask for coolness: the first group does', () => {
   const answered = (room: RoomType, template: Request['template']) => requestAnsweredBy({ kind: 'room', room }, { bottom: -2, top: -1 }, [{ template, level: 0, amount: 0 } as Request], 4)
-  expect(answered('cooling', 'coolHotel')).toBe('Une chambre au frais')
-  expect(answered('cooling', 'coolHomes')).toBe('Un après-midi supportable')
-  expect([answered('foundation', 'coolHotel'), answered('cooling', 'moreParking')]).toEqual([undefined, undefined])
+  expect([answered('cooling', 'coolHotel'), answered('cooling', 'coolHomes')]).toEqual([undefined, undefined])
+  expect(answered('parking', 'moreParking')).toBeDefined()
 })

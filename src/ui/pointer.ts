@@ -189,10 +189,15 @@ export class PointerControls {
 
   /** Time brings money, or takes it: a ghost that stays in place may become affordable, or stop being so. */
   followMoney(money: number): void {
-    const { lastQuote, placement, game } = this
+    const { lastQuote } = this
     if (!lastQuote || (lastQuote.error && lastQuote.error !== 'not-enough-money')) return
     const isAffordable = lastQuote.cost <= money
-    if (isAffordable === !lastQuote.error) return
+    if (isAffordable !== !lastQuote.error) this.quoteAgain()
+  }
+
+  /** Asks again what a ghost that stays in place would cost and bring. */
+  quoteAgain(): void {
+    const { placement, game } = this
     this.lastQuote = undefined
     const command = placement.value?.command
     if (command) void this.propose(command)
@@ -455,9 +460,17 @@ export class PointerControls {
     const isChosen = x !== undefined && floor !== undefined
     const command = isChosen ? this.commandAt({ x, floor }) : this.freePlaceNear({ x: center.x, floor: this.floorToSearch(center.floor) })
     if (!command) return
-    if (command.type === 'buildShaft') command.top = Math.min(command.bottom + NEW_SHAFT_FLOORS, highestFloorIn(this.game.building.value))
+    if (command.type === 'buildShaft') this.fitShaft(command)
     void this.propose(command)
     if (!isTapped) this.reveal(command)
+  }
+
+  /** Never above what the ground carries, except where even its foot is too high: the quote then says so. */
+  private fitShaft(command: Extract<BuildCommand, { type: 'buildShaft' }>): void {
+    const building = this.game.building.value!
+    const highest = highestFloorIn(building)
+    if (command.bottom === highest) command.bottom--
+    command.top = Math.min(command.bottom + NEW_SHAFT_FLOORS, command.bottom < highest ? highest : building.size.floors - 1)
   }
 
   /** Where to start: never above what the ground carries, and under the ground for what belongs there. */
@@ -568,8 +581,9 @@ export class PointerControls {
     const { tool } = this.game.ui
     const { size, slabs } = this.game.building.value!
     const highest = highestFloorIn(this.game.building.value!)
-    // A wide room finds its place further away.
-    const farthest = SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
+    // A wide room finds its place further away. Under the ground, where places are few, the last one may be at the other end.
+    const isForBasement = tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement'
+    const farthest = isForBasement ? size.width : SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
     const legs = legsFromGround(this.game.building.value!, tool?.kind === 'room' && isStaffRoom(tool.room))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined

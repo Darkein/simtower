@@ -417,6 +417,32 @@ describe('what is under the pointer', () => {
     await answer()
     expect(pointer.ghost, 'refused above the ground').toMatchObject({ bottomFloor: 0 })
   })
+  it('never turns an elevator upside down at the highest floor that the sand carries', async () => {
+    building.value = buildingView(newTower([], { place: PLACES.desert }))
+    const { freeFloors } = PLACES.desert.foundations!
+    ui.tool = { kind: 'shaft', shaft: 'standard' }
+    for (const [pointed, bottom, isCarried] of [[1, 1, true], [freeFloors, freeFloors - 1, true], [freeFloors + 1, freeFloors + 1, false], [freeFloors + 4, freeFloors + 4, false]] as const) {
+      pointer.placeGhost(60, pointed, true)
+      await Promise.resolve()
+      const { bottom: from, top } = pointer.placement.value!.command as { bottom: number; top: number }
+      expect(from).toBe(bottom)
+      expect(top).toBeGreaterThan(from)
+      expect(top <= freeFloors, `asked on floor ${pointed}`).toBe(isCarried)
+    }
+  })
+  it('finds the last place for a foundation at the other end of the basement', async () => {
+    const row = [-1, -3].flatMap((floor) => [0, 1].flatMap((layer) => Array.from({ length: 19 }, (_, index) => room('parking', 14 + index * ROOMS.parking.width, floor - layer))))
+    const tower = newTower([], { place: PLACES.desert, star: 3 })
+    for (const command of row) expect(tower.apply(command), JSON.stringify(command)).toBeUndefined()
+    building.value = buildingView(tower)
+    ui.tool = { kind: 'room', room: 'foundation' }
+    camera.freeArea.y = 0
+    shift = 60
+    pointer.placeGhost()
+    await Promise.resolve()
+    const { x, floor } = pointer.placement.value!.command as { x: number; floor: number }
+    expect(isRoomPlaceFree(building.value, 'foundation', x, floor)).toBe(true)
+  })
   it('selects the room behind inner stairs, never them', () => {
     building.value = buildingView(newTower([room('cafe', 80, 1), room('cafe', 80, 2)]))
     const [{ x }] = building.value.innerStairs

@@ -246,8 +246,7 @@ function suits(goal: Goal, room: RoomType | undefined, floor: number, request: R
       return room !== undefined && roomsMeeting(goal.room).includes(room)
     case 'total':
       return room !== undefined && goal.rooms.includes(room)
-    case 'cool':
-      return room === 'cooling'
+    // The two requests for coolness come when there is enough cold: the first group answers them, not one more cooling.
     default:
       return false
   }

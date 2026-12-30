@@ -44,7 +44,7 @@ export function useGhostPlace() {
     const { tool, hint, link } = game.ui
     return tool?.kind === 'room' && link && !hint?.isError && !view.placement.value?.error ? linkText(tool.room, link) : undefined
   })
-  /** The cold that nobody would use: said in red, before the money is spent. */
+  /** The cold that would be mostly wasted: said in red, before the money is spent. */
   const uselessNote = computed(() => {
     const { quoted } = game.ui
     const cooling = game.status.value?.cooling
@@ -52,7 +52,7 @@ export function useGhostPlace() {
     const needed = Object.values(cooling.cells).reduce((sum, cells) => sum + cells, 0)
     if (needed === 0) return USELESS_COOLING.nothing
     if (cooling.supply >= needed) return USELESS_COOLING.full
-    return needed - cooling.supply < COOLING_CELLS ? partlyUsedText(needed - cooling.supply) : undefined
+    return needed - cooling.supply < COOLING_CELLS / 2 ? partlyUsedText(needed - cooling.supply) : undefined
   })
   /** The coolness that the room would have, or would give, then the place left under the ground. */
   const outlook = computed((): string[] => {

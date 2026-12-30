@@ -260,10 +260,11 @@ function isHeldBackByRatings(world: World): boolean {
 
 function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
   switch (novelty) {
+    // How to begin: too late for a tower that has grown without her.
     case 'heat':
-      return world.config.place.heat !== undefined
+      return world.config.place.heat !== undefined && world.building.activeRooms('cooling').length === 0 && world.building.rooms.length < DESERT_ADVICE.roomsBeforeCooling
     case 'basement':
-      return world.config.place.foundations !== undefined
+      return world.config.place.foundations !== undefined && world.building.activeRooms('foundation').length === 0
     case 'farewell':
       return guide.step >= GUIDE_STEPS.length
     case 'policy':
