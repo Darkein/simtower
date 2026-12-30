@@ -20,7 +20,7 @@ declare global {
 
 /** Runs before the game: no motion, and a browser that has just found a new version. */
 export function prepareBrowser(): void {
-  localStorage.setItem('tower-game-settings', JSON.stringify({ reduceMotion: true }))
+  localStorage.setItem('tower-game-settings', JSON.stringify({ reduceMotion: true, demandingPlaces: ['city'] }))
   // Labels that follow the panels a few times per second are in place at once.
   const setSlowInterval = window.setInterval.bind(window)
   window.setInterval = ((action: () => void, delay: number) => setSlowInterval(action, delay < 1000 ? 20 : delay)) as typeof window.setInterval

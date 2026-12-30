@@ -1,5 +1,6 @@
 import type { FigureName } from './figures.ts'
 import type { Public, RoomType } from './catalog.ts'
+import type { CoolingGroup } from './places.ts'
 
 /** What must become true for a demand, a desire or a step of a story to succeed. */
 export type Goal =
@@ -19,6 +20,8 @@ export type Goal =
   | { kind: 'rating'; room: RoomType; tenths: number }
   | { kind: 'people'; public: Public; count: number }
   | { kind: 'clean' }
+  /** Every room of the group at 100 % of coolness, the next day at the earliest. */
+  | { kind: 'cool'; group: CoolingGroup }
 
 /** Who asks for a café is as happy with a bakery, not the other way round. The same for a shop and a department store. */
 const STANDS_FOR: Partial<Record<RoomType, readonly RoomType[]>> = { cafe: ['cafe', 'bakery'], shop: ['shop', 'departmentStore'] }
@@ -59,6 +62,8 @@ export const DEMANDS = pick({
   playGarden: { public: 'family', goal: { kind: 'more', room: 'garden', count: 1 }, money: 12_000, mood: true },
   familyParking: { public: 'family', goal: { kind: 'more', room: 'parking', count: 2 }, money: 16_000, attendance: true },
   cheapStudio: { public: 'artist', goal: { kind: 'price', rooms: ['studio'] }, money: 6_000, attendance: true },
+  coolHotel: { public: 'tourist', goal: { kind: 'cool', group: 'hotel' }, money: 12_000, attendance: true },
+  coolHomes: { public: 'retiree', goal: { kind: 'cool', group: 'homes' }, money: 12_000, mood: true },
   galleryNearStudios: { public: 'artist', goal: { kind: 'near', wanted: 'gallery', homes: 'studio', floors: [12, 6] }, money: 18_000, attendance: true },
 })
 

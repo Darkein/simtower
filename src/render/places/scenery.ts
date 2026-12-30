@@ -1,3 +1,4 @@
+import { SUN_HOURS } from '../../data/places.ts'
 import type { Season } from '../../sim/weather.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../../sim/time.ts'
 import { CELL_PX } from '../atlas/types.ts'
@@ -8,7 +9,6 @@ import { chance, type Viewpoint } from './viewpoint.ts'
 const SKY_DEPTH = 0.05
 const STARS = 150
 const STAR_FIELD_PX = 1100
-const SUN_HOURS = { rise: at(5, 45), set: at(20, 30) }
 const MOON_HOURS = { rise: at(20, 20), set: at(30, 30) }
 const LAMP_HEAD = { x: 22, y: 84 }
 
@@ -42,8 +42,8 @@ export interface Horizon {
   band: number
 }
 
-/** Sky, stars, sun and moon. */
-export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: bandHeight }: Horizon): void {
+/** Sky, stars, sun and moon. `drawFarStars` adds what a very dark sky shows, behind the sun and the moon. */
+export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: bandHeight }: Horizon, drawFarStars?: (horizon: number) => void): void {
   const horizon = view.landscapeY(up, SKY_DEPTH)
   const band = bandHeight * view.scale
   brush.fill('sky0', 0, 0, view.width, Math.max(0, horizon - band * (SKY_BANDS - 1)))
@@ -58,6 +58,7 @@ export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: ba
     brush.fill(star % 3 === 0 ? 'starTwinkle' : 'star', x, y, size * view.scale, size * view.scale)
   }
 
+  drawFarStars?.(horizon)
   drawDisc(brush, 'sun', sunCourse(tick), horizon, view)
   drawDisc(brush, 'moon', moonCourse(tick), horizon, view)
 }

@@ -7,7 +7,7 @@ import type { GameEvent } from '../../src/sim/world.ts'
 import { RoomFlag } from '../../src/worker/protocol.ts'
 import type { Stage } from './textStage.ts'
 import {
-  ANGRY_STAFF, CONFLICTS, FEATS_UNDER_WAY, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
+  ANGRY_STAFF, CONFLICTS, DESERT, DESERT_QUOTES, DESERT_ROOMS, FEATS_UNDER_WAY, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
 } from './textValues.ts'
 
 /** The same tower, with everything wrong, then without money either. */
@@ -22,6 +22,7 @@ export async function visitEveryScreen(stage: Stage, save: string): Promise<void
   await visitBuilding(stage, trouble)
   await visitSheets(stage, trouble)
   await visitPulledLift(stage)
+  await visitDesert(stage)
   await visitPanels(stage, trouble)
   await visitWholeTower(stage, trouble)
   await visitDialogs(stage, trouble)
@@ -55,10 +56,12 @@ async function visitTitle({ page, isTouch, isPhone, show, press }: Stage): Promi
     await press('install')
     await show('title-install')
   }
-  for (const place of isPhone ? ['sea', 'mountain'] : []) {
+  for (const place of isPhone ? ['sea', 'mountain', 'desert'] : []) {
     await press(`about-${place}`)
     await show(`title-${place}`)
   }
+  await press('choose-demanding')
+  await show('title-demanding')
   await page.evaluate(() => (window.testApi.game.ui.isSaveDamaged = true))
   await show('title-damaged')
 }
@@ -385,7 +388,61 @@ async function visitPulledLift({ page, show, clear, select, waitForView }: Stage
   await show('pull-refused')
   await pull({ cutOffRooms: 123, isConfirming: true })
   await show('pull-question')
-  await page.evaluate(() => (window.testApi.view.pulledShaft.value = undefined))
+  await page.evaluate(() => {
+    const { view } = window.testApi
+    view.pulledShaft.value = undefined
+    // Back to the real one, under the one of the test.
+    Reflect.deleteProperty(view, 'ghostRect')
+  })
+  await clear()
+}
+
+/** The cold, the ground and the basement, in what the interface receives. */
+async function visitDesert({ page, isPhone, settle, show, press, fake, clear, openPanel, select, waitForView }: Stage): Promise<void> {
+  await fake(DESERT)
+  await openPanel('views')
+  await page.evaluate(() => window.testApi.game.setOverlay('cool'))
+  await show('view-cool')
+  await clear()
+  for (const [type, details] of DESERT_ROOMS) {
+    await fake({ ...DESERT, detail: { ...ROOM, type, ...details }, ...(type === 'cooling' && { roomLooks: new Uint16Array(ROOM.id + 1).fill(RoomFlag.Stopped) }) })
+    await select('room', ROOM.id)
+    await show(`desert-${type}`)
+    if (isPhone) {
+      await press('fold')
+      await show(`desert-${type}-unfolded`)
+    }
+    await clear()
+  }
+  const unlocked = await page.evaluate(() => window.testApi.game.status.value!.unlocked)
+  await fake({ ...DESERT, unlocked: [...unlocked, 'cooling', 'foundation'] })
+  await openPanel('build')
+  await press('tab-service')
+  await show('desert-build', true)
+  await waitForView()
+  for (const [tool, quoted] of Object.entries(DESERT_QUOTES)) {
+    await press(`tab-${tool === 'cooling' ? 'service' : 'client'}`)
+    await press(`build-${tool}`)
+    await waitForView()
+    await page.evaluate(() => window.testApi.view.placeGhost())
+    await settle()
+    if (!isPhone) {
+      await page.evaluate(() => window.testApi.view.cancelGhost())
+      await page.mouse.move(380, 280)
+      await page.mouse.move(400, 300, { steps: 3 })
+      await settle()
+    }
+    await page.evaluate((quote) => {
+      const { game, view } = window.testApi
+      const text = 'Sous-sols 4 et 3 : 100 000 €'
+      game.ui.quoted = quote
+      if (view.placement.value) view.placement.value = { ...view.placement.value, error: undefined, canConfirm: true, isOutOfReach: false, text }
+      if (game.ui.hint) Object.assign(game.ui.hint, { isError: false, isOutOfReach: false, text })
+    }, quoted)
+    await show(`desert-quote-${tool}`, true)
+  }
+  await page.evaluate(() => (window.testApi.game.ui.quoted = { cost: 0, error: 'needs-foundation', cutOffRooms: 0 }))
+  await show('desert-too-high', true)
   await clear()
 }
 
@@ -487,6 +544,9 @@ async function visitDialogs({ page, isTouch, show, press, reveal, fake, clear, o
   await fake(RICH)
   await openDialog('menu')
   await show('menu')
+  await press('relax')
+  await reveal('relax-about')
+  await show('menu-relax', true)
   await press('save-slot1')
   await reveal('save-slot1')
   await show('menu-overwrite', true)

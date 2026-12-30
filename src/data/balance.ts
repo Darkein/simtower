@@ -123,10 +123,7 @@ export const BREAKDOWN_MOOD = -4
 export const FULL_MOOD = -10
 
 export const OVERDRAFT_LIMIT = -50_000
-export const LOAN_TARGET = 40_000
 export const LOAN_MAX_DEBT = 90_000
-export const LOAN_DELAY_DAYS = 9
-export const LOAN_REPAY_PERCENT = 20
 export const DEMOLITION_REFUND_PERCENT = 50
 
 export interface StarRule {

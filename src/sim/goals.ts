@@ -1,7 +1,10 @@
 import { DIRTY_FROM, STAR_RULES } from '../data/balance.ts'
 import { roomSpec, type RoomType } from '../data/catalog.ts'
+import { coolingGroupOf, type CoolingGroup } from '../data/places.ts'
 import { roomsMeeting, type Goal } from '../data/requests.ts'
 import type { Room } from './building.ts'
+import { coolingOf } from './cooling.ts'
+import { highestFloor } from './foundations.ts'
 import { isUnlocked, reachableRooms, tenantsOf } from './progress.ts'
 import type { Request } from './requestTypes.ts'
 import { dayOf } from './time.ts'
@@ -28,8 +31,11 @@ export function averageWaitYesterday(world: World): { minutes: number; boardings
 export const pickOne = <Item>(world: World, items: readonly Item[]): Item | undefined =>
   items.length === 0 ? undefined : items[world.rng.next() % items.length]
 
-const inhabited = (world: World, type: RoomType) =>
-  reachableRooms(world, type).filter((room) => room.occupants > 0 || roomSpec(type).use !== 'rental')
+const isInhabited = ({ type, occupants }: Room) => occupants > 0 || roomSpec(type).use !== 'rental'
+/** Somebody would enjoy the coolness of this group. */
+const isGroupUsed = ({ building }: World, group: CoolingGroup) =>
+  building.rooms.some((room) => coolingGroupOf(room.type) === group && !room.isDemolished && room.isReachable && isInhabited(room))
+const inhabited = (world: World, type: RoomType) => reachableRooms(world, type).filter(isInhabited)
 const hasNear = (world: World, type: RoomType, level: number, floors: number) =>
   roomsMeeting(type).some((other) => reachableRooms(world, other).some((room) => Math.abs(room.level - level) <= floors))
 const countMeeting = (world: World, type: RoomType) => roomsMeeting(type).reduce((sum, other) => sum + reachableRooms(world, other).length, 0)
@@ -64,7 +70,7 @@ export function createGoal(world: World, goal: Goal, mayBeDone: boolean): Detail
       if (!goal.isHigher) return { amount: goal.floor }
       const rooms = reachableRooms(world, goal.room)
       const amount = Math.max(goal.floor, ...rooms.map(({ level }) => building.toFloor(level) + 2))
-      return rooms.length === 0 || amount >= building.size.floors ? undefined : { amount }
+      return rooms.length === 0 || amount > highestFloor(world) ? undefined : { amount }
     }
     case 'more':
       return isUnlocked(world, goal.room) ? { amount: countMeeting(world, goal.room) + goal.count } : undefined
@@ -90,6 +96,11 @@ export function createGoal(world: World, goal: Goal, mayBeDone: boolean): Detail
       return goal.count * 2 <= STAR_RULES[Math.min(5, world.star + 1)].population ? { amount: goal.count } : undefined
     case 'clean':
       return mayBeDone || hasDirtyRoom(world) ? {} : undefined
+    case 'cool': {
+      const { supply, cells, coolness } = coolingOf(world)
+      // Never without enough cold for them: the player only has to serve them first.
+      return isGroupUsed(world, goal.group) && coolness[goal.group] < 100 && supply >= cells[goal.group] ? {} : undefined
+    }
   }
 }
 
@@ -116,5 +127,7 @@ export function isGoalDone(world: World, goal: Goal, { createdAt, level, room, a
       return tenantsOf(world, goal.public) >= amount
     case 'clean':
       return !hasDirtyRoom(world)
+    case 'cool':
+      return isGroupUsed(world, goal.group) && coolingOf(world).coolness[goal.group] === 100 && dayOf(tick) > dayOf(createdAt)
   }
 }

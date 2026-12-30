@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { floorName } from '../../data/texts.ts'
 import { useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
@@ -11,7 +11,7 @@ import type { BuildCommand } from '../../sim/commands.ts'
 
 /** Arrows around the ghost. A shaft has a handle at each end, which also slides under the finger. */
 const { game, view, followGhost, freeHeight, scrollAtEdge } = useUi()
-const { rect, floors, reachWarning, linkNote } = useGhostPlace()
+const { rect, floors, reachWarning, linkNote, uselessNote, outlook } = useGhostPlace()
 const ARROW = 44
 const HALF = ARROW / 2
 /** From the edge of the ghost to the middle of an arrow. */
@@ -58,8 +58,12 @@ const note = computed(() => {
   const floorNames = current.text.split(' : ')[0]
   // « Rez-de-chaussée à étage 3 » is too long for one line.
   const place = floorNames.includes('chaussée') ? floorNames.replace(' à ', '\nà ') : floorNames
-  return { place, reason: current.canConfirm ? reachWarning.value : reason.join(' : '), answered: current.canConfirm ? answered : undefined, link: linkNote.value }
+  return { place, reason: current.canConfirm ? reachWarning.value : reason.join(' : '), answered: current.canConfirm ? answered : undefined, link: linkNote.value, outlook: outlook.value, useless: uselessNote.value }
 })
+/** The label of a cooling is taller than the others. */
+const noteElement = useTemplateRef('noteElement')
+const measuredHeight = ref(0)
+watch(note, () => (measuredHeight.value = noteElement.value?.offsetHeight ?? 0), { flush: 'post' })
 /** In landscape, the sheet and the bar take the right side. */
 const sheetWidthOf = () => (layout.isLandscape ? LANDSCAPE.bar + LANDSCAPE.sheet : 0)
 /** On the side where there is room: a room has its label below, or above. */
@@ -71,7 +75,7 @@ const notePlace = computed(() => {
   const isRight = room.right >= room.left
   const free = { from: 38 + noteWidth.value / 2, to: right - 6 - noteWidth.value / 2 }
   if (!isShaft.value) {
-    const noteHeight = NOTE_HEIGHT + (note.value?.link && note.value.answered && !layout.isLandscape ? MORE_LINES : 0)
+    const noteHeight = Math.max(measuredHeight.value, NOTE_HEIGHT + (note.value?.link && note.value.answered && !layout.isLandscape ? MORE_LINES : 0))
     const isBelow = y + height + ARROW + noteHeight <= freeHeight().bottom
     const isAbove = y - ARROW - noteHeight >= freeHeight().top
     const [sideWidth, side] = [Math.max(room.left, room.right) - ARROW - NOTE_GAP, y + height / 2]
@@ -169,7 +173,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
       <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="arrows?.up" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
       <button class="arrow" aria-label="Un étage plus bas" data-test="ghost-down" :style="arrows?.down" @click="nudge(0, -1)"><AppIcon name="down" :size="28" /></button>
     </template>
-    <p v-if="note" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br /><FineText :text="note.reason" /></template><template v-else><span v-if="note.link" data-test="link"><br />{{ note.link }}</span><span v-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></template></span></p>
+    <p v-if="note" ref="noteElement" class="paper note" :class="{ loss: note.reason }" :style="notePlace" role="status" data-test="quote"><span><FineText :text="note.place" /><template v-if="note.reason"><br /><FineText :text="note.reason" /></template><template v-else><span v-for="line in note.outlook" :key="line" data-test="outlook"><br />{{ line }}</span><span v-if="note.useless" class="loss" data-test="useless"><br />{{ note.useless }}</span><span v-if="note.link" data-test="link"><br />{{ note.link }}</span><span v-if="note.answered" class="plus"><br />Répond à « {{ note.answered }} »</span></template></span></p>
   </div>
   <p v-else-if="rect && placement?.target" class="paper note condemned" :style="{ left: `${rect.x}px`, top: `${rect.y - 40}px` }"><AppIcon name="demolish" :size="18" />À démolir</p>
 </template>

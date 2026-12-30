@@ -288,3 +288,34 @@
 | Durée visée | La même que les deux autres lieux | Ouvert après la ville, il se finissait 9 jours plus tôt |
 | Charges | +20 % | Le réglage qui pèse le plus |
 | Saisons | Touristes +20 % puis −60 %, au lieu de +40 % puis −40 % | La basse saison seule ne changeait presque rien, même à −70 % : 1 à 2 jours. La haute, moins généreuse, retire environ 3 jours d'avance au tourisme |
+
+### Désert
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Groupe prioritaire | Vaut à partir du prochain lever du soleil. Le choix en attente et la fraîcheur qu'il donnera sont annoncés | La chaleur compte à une heure précise pour chaque public : trois clics par jour suffisaient à tout rafraîchir |
+| Voitures | Un cadre ou une famille sans place de parking perd 8 points d'humeur, au désert seulement | Sans cette règle, une tour sans aucun parking finissait le même jour : le sous-sol n'avait que deux usages. À 6 ou 7 points, on s'en passait encore ; à 10 ou 12, le joueur appliqué finissait parfois après le jour 163 |
+| Parkings hors des affaires | Presque sans effet en tourisme et en culture, accepté | Y amener les touristes en voiture demanderait un nouveau réglage complet, pour un lieu déjà jugé intéressant |
+| Sable | 12 étages, et 12 de plus par fondation, au lieu de 10 et 10 | Quatre fondations portent exactement les 60 étages, et une tour de deux fondations peut finir |
+| Charges | Pas de majoration, au lieu de +10 % | Avec elle, la plus lente des 15 parties appliquées finissait au jour 166. L'économie serrée tient au prix du froid et des fondations |
+| Prix | Climatisation 50 000 € et 1 000 € par jour, fondation 50 000 € | Même raison |
+| Humeur au chaud | −12 en détendue, −18 en exigeante, moitié de plus pour les familles et les retraités | À −10, se passer de climatisation en tourisme ne coûtait plus 20 % |
+| Fraîcheur et regrets | Au-dessus de 80 %, un avis ne se plaint jamais de la chaleur | La vue dit « Frais » |
+| Climatisation inaccessible | Ne refroidit pas et ne s'use pas ; même dessin qu'en panne | Personne ne peut l'entretenir |
+| Bleu | Permis dans la tour, pour la climatisation seulement | C'est le signe du froid |
+| Catalogue | Le hall et les escaliers s'y montrent dans les matériaux du lieu, partout | Ils montraient toujours ceux de la ville |
+| Odette | Deux notes au départ : rien ne presse. Plus tard, les voitures sans place, puis la réputation qui manque de peu avant la 5e étoile | Dépenser sa caisse en froid le premier jour coûte 12 à 38 jours. Sans hausse des salaires au bon moment, une partie sur trois en affaires n'était pas finie au jour 195 |
+| Montgolfières | Décollent une fois le soleil haut, de 8 h 30 à 11 h, et atterrissent au crépuscule. Trois rangées, de plus en plus petites et pâles | Demande du joueur : elles montaient en même temps que le soleil, comme attachées à lui |
+| Place montrée par Odette | Rien ne se montre dans la tour, et la vue n'y va pas, tant que sa carte n'a pas été dépliée | Demande du joueur : sur un petit écran, « Ici, par exemple » apparaissait sans qu'on sache quoi construire |
+| Air qui tremble | Paysage lointain découpé en bandes que la scène déplace, arrêté si l'on réduit les mouvements | Le même dessin sert au jeu, à l'aperçu et à l'image du titre |
+| Musique | Mode hijaz sur ré, 76 à la minute, oud et qanun, tambour léger dans deux parties sur six | Une couleur à lui, sans fatiguer |
+| Ambiance | Vent léger le jour, grillons de 19 h 15 à 6 h 50 | Aucune voiture ni mouette |
+
+### Partie exigeante et ouverture des lieux
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Choix des règles | Redemandé à chaque nouvelle partie, sur « Détendue » par défaut | Choix du joueur |
+| Marque dorée | Gardée dans les réglages de ce navigateur | Comme le nombre de tours finies |
+| Barre haute du téléphone | Sous 430 px, « Exigeante » ne se lit que dans les objectifs et la liste des parties | La place manque |
+| Contrôle du joueur hésitant | Remplacé par un joueur distrait, qui ne joue qu'à 8 h et à 20 h | L'hésitant est aussi rapide que l'appliqué |

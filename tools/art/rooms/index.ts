@@ -18,6 +18,7 @@ import { HOMES } from './plans/homes.ts'
 import { HOTEL, HOTEL_SCHEMES } from './plans/hotel.ts'
 import { HOSTEL } from './plans/hostel.ts'
 import { LEISURE } from './plans/leisure.ts'
+import { MACHINES } from './plans/machines.ts'
 import { MUSEUM } from './plans/museum.ts'
 import { opera } from './plans/opera.ts'
 import { POOL } from './plans/pool.ts'
@@ -29,7 +30,7 @@ const PROJECTS: Designs = {
   worldSeat: { lampColor: [1, 0.9, 0.7], levels: 'above', plans: [worldSeat] },
   opera: { lampColor: [1, 0.8, 0.5], levels: 'above', plans: [opera] },
 }
-const DESIGNS: Designs = { ...HALL, ...HOTEL, ...HOSTEL, ...HOMES, ...DUPLEX, ...OFFICES, ...CULTURE, ...FOOD, ...BAKERY, ...LEISURE, ...CLINIC, ...SERVICES, ...PALACE, ...CINEMA, ...POOL, ...DEPARTMENT_STORE, ...MUSEUM, ...PROJECTS }
+const DESIGNS: Designs = { ...HALL, ...HOTEL, ...HOSTEL, ...HOMES, ...DUPLEX, ...OFFICES, ...CULTURE, ...FOOD, ...BAKERY, ...LEISURE, ...CLINIC, ...SERVICES, ...MACHINES, ...PALACE, ...CINEMA, ...POOL, ...DEPARTMENT_STORE, ...MUSEUM, ...PROJECTS }
 
 const GLASS_FLOOR_HEIGHT = 10
 /** Lamp strength that gives people their full light. */

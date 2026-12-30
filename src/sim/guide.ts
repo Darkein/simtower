@@ -1,15 +1,16 @@
-import { DIRTY_FROM, STAR_RULES } from '../data/balance.ts'
+import { DIRTY_FROM, LAST_STAR, STAR_RULES } from '../data/balance.ts'
 import { IMPATIENT_AFTER_TICKS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { STORY_STEPS } from '../data/figures.ts'
-import { GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep, type Novelty, type Sight } from '../data/guide.ts'
+import { DESERT_ADVICE, GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, OPENING_NOTES, guideStepIndex, type GuideStep, type Novelty, type Sight } from '../data/guide.ts'
 import { MORALE, RECEPTION, TRADES } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
+import { highestFloor } from './foundations.ts'
 import { deskWait, groundHalls } from './hall.ts'
 import { averageMorale } from './morale.ts'
-import { PersonState, isStaff } from './people.ts'
-import { projectType, reachableRooms } from './progress.ts'
+import { Parking, PersonState, isStaff } from './people.ts'
+import { projectType, reachableRooms, starConditions, vocationOf } from './progress.ts'
 import { openDemand } from './requests.ts'
 import type { Shaft } from './shaft.ts'
 import { dayOf } from './time.ts'
@@ -53,6 +54,7 @@ const newGuide = (step = 0, isStopped = false): GuideProgress => ({ step, isStop
 
 export function startGuide(world: World): void {
   world.guide = newGuide()
+  tellNews(world, world.guide)
 }
 
 /** Steps to start from, for each of the three requests Odette had before the guide existed. */
@@ -138,7 +140,7 @@ function openStep(world: World, guide: GuideProgress): void {
   const step = GUIDE_STEPS[guide.step]?.name
   if (step === 'stretch') {
     const floor = progressOf(world, guide, 'stretch')!.value
-    guide.stretchTo = Math.min(GUIDE_GOALS.tallEnough, Math.max(floor, GUIDE_GOALS.liftFloor) + GUIDE_GOALS.addedFloors)
+    guide.stretchTo = Math.min(GUIDE_GOALS.tallEnough, highestFloor(world), Math.max(floor, GUIDE_GOALS.liftFloor) + GUIDE_GOALS.addedFloors)
   }
   if (step === 'requests' && world.requests.length === 0) openDemand(world)
 }
@@ -174,8 +176,14 @@ export function runGuide(world: World): void {
   }
   const { lastBuild } = world
   if (gain > 0 && lastBuild) lastBuild.guide = { step: lastBuild.guide?.step ?? stepBefore, gain: (lastBuild.guide?.gain ?? 0) + gain }
-  if (guide.note || guide.step < guideStepIndex('star')) return
-  guide.note = NOVELTIES.find((novelty) => !guide.told.includes(novelty) && isNews(world, guide, novelty))
+  tellNews(world, guide)
+}
+
+/** What the place has of its own comes before the first step, and the rest once the player knows the basics. */
+function tellNews(world: World, guide: GuideProgress): void {
+  if (guide.note) return
+  const novelties = guide.step < guideStepIndex('star') ? OPENING_NOTES : NOVELTIES
+  guide.note = novelties.find((novelty) => !guide.told.includes(novelty) && isNews(world, guide, novelty))
   if (!guide.note) return
   guide.told.push(guide.note)
   world.events.push({ type: 'guideNote' })
@@ -232,8 +240,31 @@ function hasLongQueue({ people, tick }: World): boolean {
   return impatient >= IMPATIENT_PEOPLE
 }
 
+/** Offices without car parks, where people come by car. */
+function lacksCarParks(world: World): boolean {
+  const { people, config, star } = world
+  if (!config.place.cars || star < DESERT_ADVICE.parkingStar || vocationOf(world) !== 'business') return false
+  let cars = 0
+  for (let person = 0; person < people.count; person++) {
+    if (people.state[person] !== PersonState.Free && people.parking[person] === Parking.InVain) cars++
+  }
+  return cars >= DESERT_ADVICE.carsWithoutPlace
+}
+
+/** Only the reputation is missing, barely, and there is money to help it. */
+function isHeldBackByRatings(world: World): boolean {
+  if (!world.config.place.heat || world.star !== LAST_STAR - 1 || world.money < DESERT_ADVICE.plentyOfMoney) return false
+  const missing = starConditions(world).filter(({ isDone }) => !isDone)
+  return missing.length === 1 && missing[0].name === 'reputation' && missing[0].goal - missing[0].value <= DESERT_ADVICE.reputationGap
+}
+
 function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
   switch (novelty) {
+    // How to begin: too late for a tower that has grown without her.
+    case 'heat':
+      return world.config.place.heat !== undefined && world.building.activeRooms('cooling').length === 0 && world.building.rooms.length < DESERT_ADVICE.roomsBeforeCooling
+    case 'basement':
+      return world.config.place.foundations !== undefined && world.building.activeRooms('foundation').length === 0
     case 'farewell':
       return guide.step >= GUIDE_STEPS.length
     case 'policy':
@@ -260,6 +291,10 @@ function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
       return seasonOf(world) !== undefined
     case 'project':
       return projectType(world) !== undefined
+    case 'parking':
+      return lacksCarParks(world)
+    case 'lastStar':
+      return isHeldBackByRatings(world)
   }
 }
 

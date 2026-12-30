@@ -1,8 +1,9 @@
 import { HALL_LEVEL_STEP, SHAFTS, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
 import { PLACES, PLACE_IDS } from '../../../src/data/places.ts'
-import { INNER_STAIRS_STYLES } from '../../../src/render/atlas/parts.ts'
+import { COOLING_FAN_TURNS, INNER_STAIRS_STYLES } from '../../../src/render/atlas/parts.ts'
 import { atNight, type Pixels } from '../engine.ts'
 import type { Picture } from '../painted.ts'
+import { paintFan, paintMist } from '../rooms/plans/machines.ts'
 import { paintGreenhouse, paintGreenhouseLamps } from './greenhouse.ts'
 import { paintInnerRail, paintInnerStairs } from './innerStairs.ts'
 import { paintClosedSign, paintDirt, paintGrille, paintHallNumber } from './overlays.ts'
@@ -62,6 +63,9 @@ export function paintParts(): Record<string, Picture> {
   for (let variant = 0; variant < DIRT_VARIANTS; variant++) {
     add(`dirt.${variant}`, (isNight) => (isNight ? atNight(paintDirt(variant), INSIDE_NIGHT) : paintDirt(variant)))
   }
+  // Below ground, day and night are the same.
+  for (let turn = 0; turn < COOLING_FAN_TURNS; turn++) add(`cooling.fan.${turn}`, () => paintFan(turn, true))
+  add('cooling.mist', paintMist)
   add('closed', (isNight) => (isNight ? atNight(paintGrille(), INSIDE_NIGHT) : paintGrille()))
   add('closed.sign', paintClosedSign)
   for (const type of PROJECTS) {

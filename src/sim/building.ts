@@ -46,6 +46,9 @@ export interface Room {
   /** Clients who found no free place. Missing in a game saved before the seats were limited. */
   refusedToday?: number
   refusedYesterday?: number
+  /** Clients from outside whom the heat of the afternoon has kept away. Missing until the first one. */
+  lostToHeatToday?: number
+  lostToHeatYesterday?: number
   /** Only in the rooms that have a team, once hired. */
   crew?: Crew
   /** Size chosen by the player. Missing: the usual one. */
@@ -172,7 +175,7 @@ export class Building {
         rule === 'any' ||
         (rule === 'ground' && command.floor >= 0) ||
         (rule === 'above' && command.floor > 0) ||
-        (rule === 'basement' && command.floor < 0) ||
+        (rule === 'basement' && command.floor + heightOf(command.room) - 1 < 0) ||
         (rule === 'hall' && command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0)
       if (!isAllowed) return 'invalid-floor'
     }
@@ -188,6 +191,18 @@ export class Building {
     const flight = { x: area.x, bottom: area.bottom }
     const isTaken = this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) || takesStairsAway(this.currentLinks.blocks.values(), this.stairs, flight)
     return isTaken ? 'occupied' : undefined
+  }
+
+  topFloorOf(command: BuildCommand): number {
+    return this.toFloor(this.areaOf(command).top)
+  }
+
+  /** Free cells under the ground, once this is built. */
+  freeCellsUnderground(command?: BuildCommand): number {
+    const free = this.cells.subarray(0, this.groundLevel * this.size.width).reduce((sum, mark) => sum + Number(mark === FREE), 0)
+    if (!command || command.type === 'buildStairs') return free
+    const { width, bottom, top } = this.areaOf(command)
+    return free - width * Math.max(0, Math.min(top, this.groundLevel - 1) - bottom + 1)
   }
 
   cost(command: BuildCommand): number {

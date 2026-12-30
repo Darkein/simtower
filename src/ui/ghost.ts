@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { OUT_OF_REACH, STAFF_ONLY_REACH, entryText, linkText } from '../data/texts.ts'
+import { COOLING_CELLS } from '../data/places.ts'
+import { COOLING_LATER, COOLNESS_LABEL, OUT_OF_REACH, STAFF_ONLY_REACH, USELESS_COOLING, basementLeftText, coolnessText, entryText, linkText, partlyUsedText, shareChangeText } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import { RoomFlag } from '../worker/protocol.ts'
@@ -43,11 +44,39 @@ export function useGhostPlace() {
     const { tool, hint, link } = game.ui
     return tool?.kind === 'room' && link && !hint?.isError && !view.placement.value?.error ? linkText(tool.room, link) : undefined
   })
+  /** The cold that would be mostly wasted: said in red, before the money is spent. */
+  const uselessNote = computed(() => {
+    const { quoted } = game.ui
+    const cooling = game.status.value?.cooling
+    if (!quoted?.coolnessChange || !cooling || quoted.cutOffRooms > 0) return undefined
+    const needed = Object.values(cooling.cells).reduce((sum, cells) => sum + cells, 0)
+    if (needed === 0) return USELESS_COOLING.nothing
+    if (cooling.supply >= needed) return USELESS_COOLING.full
+    return needed - cooling.supply < COOLING_CELLS / 2 ? partlyUsedText(needed - cooling.supply) : undefined
+  })
+  /** The coolness that the room would have, or would give, then the place left under the ground. */
+  const outlook = computed((): string[] => {
+    const { quoted } = game.ui
+    const cooling = game.status.value?.cooling
+    if (!quoted) return []
+    const { coolness, coolnessChange, fromSunrise, basementCellsLeft, cutOffRooms } = quoted
+    const lines: string[] = []
+    if (coolness !== undefined) lines.push(coolnessText(coolness, fromSunrise?.coolness))
+    if (coolnessChange && cooling && cutOffRooms === 0 && (!uselessNote.value || Object.values(coolnessChange.before).some((before) => before < 100))) {
+      const { cells, first, next } = cooling
+      const isEmpty = Object.values(cells).every((count) => count === 0)
+      if (!isEmpty) lines.push(`${COOLNESS_LABEL} : ${shareChangeText(coolnessChange.before, coolnessChange.after, cells, first)}`)
+      const later = fromSunrise?.coolnessChange
+      if (!isEmpty && later && next) lines.push(`${COOLING_LATER} : ${shareChangeText(later.before, later.after, cells, next.first)}`)
+    }
+    if (basementCellsLeft !== undefined) lines.push(basementLeftText(basementCellsLeft))
+    return lines
+  })
   let stop = () => {}
   onMounted(() => {
     update()
     stop = view.onMove(update)
   })
   onBeforeUnmount(() => stop())
-  return { rect, floors, reachWarning, linkNote }
+  return { rect, floors, reachWarning, linkNote, uselessNote, outlook }
 }

@@ -18,7 +18,7 @@ export interface SaveData {
   rng: number
 }
 
-const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn']
+const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn', 'cooling']
 const BUILDING_PLAIN = ['rooms', 'stairs', 'version']
 const BUILDING_ARRAYS = ['slabStart', 'slabEnd']
 

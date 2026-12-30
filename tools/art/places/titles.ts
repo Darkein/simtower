@@ -1,6 +1,6 @@
 /**
  * Paints the pictures of the title screen, one per place, 284 × 400, in plain colours.
- * Usage: node tools/art/places/titles.ts <folder>, which receives place-city.png, place-sea.png and place-mountain.png.
+ * Usage: node tools/art/places/titles.ts <folder>, which receives place-city.png, place-sea.png, place-mountain.png and place-desert.png.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,7 +34,7 @@ interface TitlePicture {
 const at1 = (brush: Brush, name: string, x: number, bottom: number, isFlipped = false) =>
   brush.picture(name, x, bottom - brush.sizeOf(name).height, 1, { isFlipped })
 
-const TITLES: Record<PlaceId, TitlePicture> = {
+const PICTURES: Record<PlaceId, TitlePicture> = {
   city: {
     tick: at(22, 10), tower: 92, walls: { dark: '#060f14', face: '#0b1a21', rim: '#2f6068' },
     drawBehind(brush, moment) {
@@ -110,6 +110,35 @@ const TITLES: Record<PlaceId, TitlePicture> = {
       at1(brush, 'fir/2', 206, GROUND + 5)
     },
   },
+  desert: {
+    tick: at(20, 14), tower: 137, walls: { dark: '#1c1220', face: '#2c1c30', rim: '#e88a5c' },
+    drawBehind(brush, moment) {
+      const HORIZON = GROUND - 92
+      drawHeavens(brush, moment, { up: 92, band: 8 }, () => brush.picture('starField/0', -90, HORIZON - 640, 1))
+      const strips = (name: string, count: number, x: number, foot: number) => {
+        for (let strip = 0; strip < count; strip++) brush.picture(`${name}/${strip}`, x, foot - (count - strip) * 3, 1)
+      }
+      strips('mesas', 42, -146, HORIZON + 4)
+      strips('mesas', 42, -848, HORIZON + 4)
+      strips('farDunes', 39, -560, GROUND - 40)
+      brush.picture('dunes', -1180, GROUND - 200, 1)
+      at1(brush, 'balloon/0', 10, 152)
+      at1(brush, 'balloon/1', 206, 166)
+      brush.picture('nearDunes', -330, GROUND - 158, 1)
+    },
+    drawFront(brush) {
+      brush.fill('sandSun', 0, GROUND, WIDTH, 1)
+      brush.fill('sand', 0, GROUND + 1, WIDTH, 9)
+      brush.fill('sandHalf', 0, GROUND + 10, WIDTH, HEIGHT)
+      const next = random(5)
+      for (let dash = 0; dash < 90; dash++) brush.fill(next() < 0.5 ? 'sandRipple' : 'sandShade', next() * WIDTH, GROUND + 3 + next() * 24, 8 + next() * 26, 1)
+      for (let dash = 0; dash < 60; dash++) brush.fill('pool', 76 + next() * 120, GROUND + 2 + next() * 20, 6 + next() * 16, 1)
+      for (const [index, x] of [66, 104, 142].entries()) at1(brush, `dromedary/${index}/${index}`, x, GROUND + 25)
+      at1(brush, 'guide/0', 184, GROUND + 25)
+      at1(brush, 'palm/1', -44, GROUND + 6)
+      at1(brush, 'palm/0', 206, GROUND + 12, true)
+    },
+  },
 }
 
 /** The finished tower from far away: one row of windows per floor, a bright line at each hall. */
@@ -142,7 +171,7 @@ const folder = process.argv[2]
 if (!folder) throw new Error('Usage: node tools/art/places/titles.ts <folder>')
 mkdirSync(folder, { recursive: true })
 for (const place of PLACE_IDS) {
-  const title = TITLES[place]
+  const title = PICTURES[place]
   const { sheet, frames } = packSheet(place, PAINTERS[place])
   const colors = new InkColors(place)
   colors.update({ tick: title.tick, glintTurns: 0.1, season: undefined, weather: undefined })

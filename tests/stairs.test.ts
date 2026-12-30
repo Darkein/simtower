@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { PLACES } from '../src/data/places.ts'
 import { LINKED_ROOMS, ROOMS, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
 import { TowerAtlas, type Body } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX, type Atlas } from '../src/render/atlas/types.ts'
@@ -163,6 +164,24 @@ it('no dirt floats over the stairs of a duplex', () => {
     expect(fromTop.filter((storey) => storey === 1)).toHaveLength(ROOMS.duplex.width)
     expect(fromTop.filter((storey) => storey === 0)).toHaveLength(ROOMS.duplex.width - 1)
   }
+})
+
+it('a stopped cooling is dark from the first picture of a loaded game', () => {
+  const tower = newTower([{ type: 'buildShaft', kind: 'standard', x: 38, bottom: -2, top: 2, cars: 1 }, { type: 'buildRoom', room: 'cooling', x: 40, floor: -2 }], { place: PLACES.desert })
+  const [cooling] = placeRooms(buildingView(tower), atlas, []).filter(({ type }) => type === 'cooling')
+  const roomsView = new RoomsView(atlas)
+  const lampAfter = (looks: number | undefined): number => {
+    roomsView.reset()
+    cooling.lamp = 0
+    roomsView.show([cooling], 'desert')
+    for (let now = 0; now < 3000; now += 16) {
+      if (now >= 300 && looks !== undefined) roomsView.showStatus({ roomLooks: Uint16Array.from({ length: 9 }, () => looks) } as unknown as GameStatus)
+      roomsView.updateLamps(720, now, 16)
+      if (looks) expect(cooling.lamp, `${now} ms`).toBe(0)
+    }
+    return cooling.lamp
+  }
+  expect([lampAfter(undefined), lampAfter(RoomFlag.Stopped), lampAfter(0)]).toEqual([0, 0, 1])
 })
 
 it('people of a duplex are on one of its floors, day and night, and never on its stairs', () => {

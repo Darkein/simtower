@@ -7,7 +7,11 @@ import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import { hash } from './hash.ts'
 
 /** A hall has the materials of its place, and one plan for the ground floor. */
-const HALL_SCHEMES: Record<PlaceId, number> = { city: 0, sea: 1, mountain: 2 }
+const HALL_SCHEMES: Record<PlaceId, number> = { city: 0, sea: 1, mountain: 2, desert: 3 }
+
+/** The picture that stands for this type, before any of it is built. */
+export const usualPictures = (atlas: TowerAtlas, type: RoomType, place: PlaceId | undefined): RoomPictures | undefined =>
+  atlas.roomsOf(type).find(({ art }) => type !== 'hall' || !place || art.scheme === HALL_SCHEMES[place])
 
 /** A room of the building with the furniture it got. */
 export interface PlacedRoom {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { PROJECT_DAYS } from '../../data/policies.ts'
-import { formatCount, formatSigned, plural } from '../../data/texts.ts'
+import { DEMANDING_GAME, formatCount, formatSigned, plural } from '../../data/texts.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useOffers } from '../offers.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -33,6 +33,7 @@ const nextGoals = computed(() => goals.value.filter(({ isDone }) => !isDone).sli
       <li><DigitText :text="reputation ?? '–'" /><span class="second">{{ reputation ? 'Réputation' : 'Pas encore d’avis' }}</span></li>
     </ul>
     <div v-if="isUnfolded" class="rank"><span>{{ place }}, tour {{ plural(status.star, 'étoile') }}</span><StarRow :star="status.star" /></div>
+    <p v-if="isUnfolded && status.isDemanding" class="demanding"><AppIcon name="demanding" :size="20" />{{ DEMANDING_GAME.name }}</p>
     <div v-if="weather" class="weather"><AppIcon :name="weather.icon" /><p><b>{{ weather.name }}</b>. {{ weather.about }}</p></div>
     <template v-if="isUnfolded">
       <p v-if="status.project?.isStarted && !status.isFinished" class="second">Travaux, {{ plural(status.project.days, 'jour') }} sur {{ PROJECT_DAYS }}. Le chantier avance chaque nuit où toutes ces conditions sont remplies.</p>
@@ -55,6 +56,7 @@ const nextGoals = computed(() => goals.value.filter(({ isDone }) => !isDone).sli
 .facts .digits { --t: var(--n-m); padding-top: var(--s-hair); }
 .facts .second { font-size: var(--t-legend); font-stretch: var(--w-narrow); line-height: var(--lh-label); }
 .rank { display: flex; justify-content: space-between; align-items: center; padding: var(--s-s) 0; border-bottom: 1px solid var(--paper-line); }
+.demanding { display: flex; align-items: center; gap: var(--s-s); padding: var(--s-s) 0; border-bottom: 1px solid var(--paper-line); }
 .weather { display: grid; grid-template-columns: 24px 1fr; gap: var(--s-s); line-height: var(--lh-label); border-bottom: 1px solid var(--paper-line); padding: var(--s-s) 0; }
 :is(.weather, .facts) + p { margin-top: var(--s-s); }
 .short .weather { padding-bottom: 0; border-bottom: 0; }

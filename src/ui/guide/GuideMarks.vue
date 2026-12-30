@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useUi } from '../context.ts'
-import { useGuide, useGuideMark } from './guide.ts'
+import { isCardOverTower, readCard, useGuide, useGuideMark, type GuideMark } from './guide.ts'
 
 /** Shows in the tower where the step of Odette happens. */
 const { game, view, lookAt, freeWidth, freeHeight } = useUi()
-const { step, floorToReach, isToolAsked } = useGuide()
-const mark = useGuideMark()
+const { card, step, floorToReach, isToolAsked } = useGuide()
+const place = useGuideMark()
+/** « Ici, par exemple » says nothing to somebody who has not read what to build. */
+const mark = computed((): GuideMark | undefined => (isToolAsked.value || readCard.value === card.value?.key ? place.value : undefined))
 
 const area = ref({ x: 0, y: 0, width: 0, height: 0 })
 
@@ -63,7 +65,7 @@ const labelPlace = computed(() => {
 
 /** Room taken by the header, the bar and Odette herself. */
 const EDGE = { top: 50, bottom: 130, side: 30 }
-const isBusy = computed(() => Boolean(game.ui.tool || game.ui.selected || game.ui.dialog || game.ui.panel))
+const isBusy = computed(() => Boolean(game.ui.tool || game.ui.selected || game.ui.dialog || game.ui.panel || isCardOverTower.value))
 let broughtAim: string | undefined
 
 /** Brings the place on screen once for each aim, as soon as the player is no longer busy. */

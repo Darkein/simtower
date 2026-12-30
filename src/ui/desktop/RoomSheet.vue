@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RoomDetail } from '../../worker/protocol.ts'
+import CoolingChoice from '../content/CoolingChoice.vue'
 import CrewBlock from '../content/CrewBlock.vue'
 import DemolishRow from '../content/DemolishRow.vue'
 import HallFacts from '../content/HallFacts.vue'
@@ -16,13 +17,14 @@ import SideSheet from './SideSheet.vue'
 
 const { detail } = defineProps<{ detail: RoomDetail }>()
 const { spec, name, tag, about, subtitle, floorNumber, project, refund } = useRoom(() => detail)
-const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
+const { isConfirming, warning, refusal, demolish } = useDemolition(() => ({ kind: 'room', id: detail.id }))
 </script>
 
 <template>
   <SideSheet :title="name" :tag="tag" :subtitle="subtitle" :floor="floorNumber">
     <p class="about"><FineText :text="about" /></p>
     <RoomProblems :detail="detail" class="problems" />
+    <CoolingChoice v-if="detail.type === 'cooling'" is-titled class="section" />
     <HallFacts :detail="detail" class="hall" />
     <CrewBlock :detail="detail" />
     <MoodBlock :detail="detail" />
@@ -30,7 +32,7 @@ const { isConfirming, warning, demolish } = useDemolition(() => ({ kind: 'room',
     <PriceChoice v-if="spec.income > 0" :detail="detail" />
     <RoomFacts :detail="detail" />
     <RoomReviews :room="detail.id" />
-    <template v-if="refund !== undefined" #foot><DemolishRow :refund="refund" :is-confirming="isConfirming" :warning="warning" @demolish="demolish" /></template>
+    <template v-if="refund !== undefined" #foot><DemolishRow :refund="refund" :is-confirming="isConfirming" :warning="warning" :refusal="refusal" @demolish="demolish" /></template>
   </SideSheet>
 </template>
 

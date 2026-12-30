@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { FIGURES } from '../data/figures.ts'
-import { PLACE_IDS } from '../data/places.ts'
+import { PLACES, PLACE_IDS } from '../data/places.ts'
 import { FIGURE_TEXTS, PLACE_TEXTS, POLICY_TEXTS, PROJECT_ENDINGS, ROOM_TEXTS, formatCount, formatMoney, formatRating } from '../data/texts.ts'
 import { dayOf } from '../sim/time.ts'
 import { settings } from '../storage/settings.ts'
@@ -26,9 +26,9 @@ export function useOpening() {
     policies: computed(() => status.value.policies.map((policy) => POLICY_TEXTS[policy].name).join(', ')),
     storyCount: computed(() => `${status.value.bonuses.length} sur ${FIGURES.length}`),
     stories: computed(() => status.value.bonuses.map((name) => FIGURE_TEXTS[name].name).join(' ; ')),
-    /** Finishing the first towers opens the other places. */
+    /** The one that this tower opens. */
     newPlace: computed(() => {
-      const place = settings.finishedTowers < PLACE_IDS.length ? PLACE_IDS[settings.finishedTowers] : undefined
+      const place = PLACE_IDS.find((id) => PLACES[id].opensAfter > 0 && PLACES[id].opensAfter === settings.finishedTowers)
       return place && PLACE_TEXTS[place].name.toLowerCase()
     }),
     keepPlaying: () => (game.ui.dialog = undefined),

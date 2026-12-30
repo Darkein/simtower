@@ -6,19 +6,21 @@ import { settings } from '../../storage/settings.ts'
 import FileButton from '../content/FileButton.vue'
 import InstallButton from '../content/InstallButton.vue'
 import PlaceCard from '../content/PlaceCard.vue'
+import StrictnessChoice from '../content/StrictnessChoice.vue'
 import { useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import CheckBox from '../parts/CheckBox.vue'
 import { useSaves } from '../saves.ts'
 
-/** The three places slide sideways; a touch on their name tells everything about them. */
+/** The places slide sideways; a touch on their name tells everything about them. */
 const { game } = useUi()
 const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
 const isGameUnderWay = computed(() => game.status.value !== undefined || automatic.value !== undefined)
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
 const openPlace = ref<PlaceId>()
+const isDemanding = ref(false)
 const areSavesOpen = ref(false)
 const sentences = TAGLINE.split(/(?<=\.) /)
 </script>
@@ -31,8 +33,9 @@ const sentences = TAGLINE.split(/(?<=\.) /)
       <button v-if="game.status.value" class="button major wide resume" data-test="resume" @click="game.ui.dialog = undefined">Revenir à la partie</button>
       <button v-else-if="automatic" class="button major wide resume" data-test="continue" @click="game.resume()"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="row heads"><h2 class="title">Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></div>
+      <StrictnessChoice v-model="isDemanding" class="strictness" />
       <div class="places" :class="{ uneven: openPlace }">
-        <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" :is-folded="openPlace !== place">
+        <PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" :is-folded="openPlace !== place" :is-demanding="isDemanding">
           <template #head><button class="name" :aria-expanded="openPlace === place" :data-test="`about-${place}`" @click="openPlace = openPlace === place ? undefined : place"><b class="title">{{ PLACE_TEXTS[place].name }}</b><AppIcon :name="openPlace === place ? 'up' : 'down'" :size="18" /></button></template>
         </PlaceCard>
       </div>
@@ -60,6 +63,7 @@ h1 { font: 400 var(--t-display)/var(--lh-title) var(--title); letter-spacing: no
 .heads { align-items: center; margin: var(--s-s) 0; }
 .heads h2 { font-size: var(--t-title); white-space: nowrap; }
 .heads .check { font-size: var(--t-legend); gap: var(--s-s); font-stretch: var(--w-narrow); line-height: var(--lh-label); text-wrap: balance; }
+.strictness { display: grid; grid-template-columns: minmax(168px, auto) 1fr; align-items: center; gap: var(--s-s); margin-bottom: var(--s-s); font-size: var(--t-legend); }
 .places { display: flex; gap: var(--s-s); margin: 0 calc(-1 * var(--pad-sheet)); padding: var(--s-hair) var(--pad-sheet) var(--s-m); overflow-x: auto; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scrollbar-width: none; }
 .uneven { align-items: flex-start; }
 .places > * { scroll-snap-align: center; }

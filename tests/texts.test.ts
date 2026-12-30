@@ -14,8 +14,8 @@ test('a quantity of one is followed by a singular', () => {
 })
 
 test('the floors of a tall room are named together', () => {
-  expect([floorsName(4, 4), floorsName(4, 5), floorsName(0, 1), floorsName(70, 72), floorsName(-2, -1)]).toEqual(['Étage 4', 'Étages 4 et 5', 'Rez-de-chaussée et étage 1', 'Étages 70 à 72', 'Sous-sol 2'])
-  expect(entryText(4)).toBe('On entre par l’étage 4 : c’est lui qu’il faut desservir.')
+  expect([floorsName(4, 4), floorsName(4, 5), floorsName(0, 1), floorsName(70, 72), floorsName(-2, -1)]).toEqual(['Étage 4', 'Étages 4 et 5', 'Rez-de-chaussée et étage 1', 'Étages 70 à 72', 'Sous-sols 2 et 1'])
+  expect([4, 0, -2].map(entryText)).toEqual(['On entre par l’étage 4 : c’est lui qu’il faut desservir.', 'On entre par le rez-de-chaussée.', 'On entre par le sous-sol 2 : c’est lui qu’il faut desservir.'])
 })
 
 test('a show is named by the hour of its start', () => {

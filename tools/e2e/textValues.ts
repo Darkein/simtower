@@ -109,7 +109,7 @@ export const STRIKES = [CONFLICTS[1], requestOf(923, 'conflict', 'strike', { tra
 
 export const RICH: Fake = {
   ledgers: Array.from({ length: 4 }, () => BUSY_DAY),
-  debt: 500_000, averageWait: 12.3, requests: [], closedRequests: [], project: { room: 'palace', isStarted: true, days: 8 }, staff: STAFF,
+  debt: 500_000, averageWait: 12.3, requests: [], closedRequests: [], project: { room: 'palace', isStarted: true, days: 8 }, staff: STAFF, isDemanding: true,
 }
 const DIRTY_ROOMS = 120
 const DIRTY_FLAG = 4
@@ -125,7 +125,7 @@ export const poorFake = (troubled: Fake): Fake => ({
 /* ---------- sheets ---------- */
 
 export const ROOM: RoomDetail = {
-  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0,
+  kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0, lostToHeatToday: 0, lostToHeatYesterday: 0,
   revenueToday: 123_456, revenueYesterday: 123_456, rating: 4.5, reviewCount: 1234, dirt: 1, mood: 38,
   factors: [{ cause: 'workspace', points: -12 }, { cause: 'restaurant', points: 12 }, { cause: 'noise', points: -8 }, { cause: 'wait', points: -15 }],
   profitYesterday: -123_456, missing: ['shortTrips', 'cafe', 'parking'],
@@ -157,6 +157,30 @@ export const ROOMS_TO_OPEN: [RoomType, Partial<RoomDetail>][] = [
   ['hall', { ...WITHOUT_TENANTS, floor: 15 }], ['palace', { ...WITHOUT_TENANTS, floor: 76 }],
 ]
 export const LONG_SHAFT: Partial<ShaftDetail> = { wear: 72, slotWait: [12.4, 10.2, 15.7, 0.3], boardings: 1234, busiestFloor: 14, busiestWait: 15.7, waiting: 123, priorities: ['balanced', 'up', 'down', 'balanced'] }
+
+/* ---------- the desert ---------- */
+
+/** Little cold for a large tower, and a choice that waits for the sunrise. */
+const COOLNESS = { clients: 100, offices: 38, hotel: 38, homes: 38 }
+export const DESERT: Fake = {
+  ...RICH, place: 'desert',
+  cooling: { supply: 1_500, cells: { clients: 456, offices: 1_234, hotel: 567, homes: 789 }, coolness: COOLNESS, first: 'clients', next: { first: 'homes', coolness: { clients: 27, offices: 27, hotel: 27, homes: 100 } } },
+  ground: { highestFloor: 48, highestFloorWithoutOne: 36, needsEveryFoundation: true, basementCellsLeft: 184 },
+}
+const MACHINE: Partial<RoomDetail> = { ...WITHOUT_TENANTS, floor: -4, clientsToday: 0, clientsYesterday: 0 }
+export const DESERT_ROOMS: [RoomType, Partial<RoomDetail>][] = [
+  ['cooling', { ...MACHINE, wear: 72, breakdown: { kind: 'heating', repair: 'nobody', contractor: CONTRACTOR } }],
+  ['foundation', { ...MACHINE, foundation: { highestFloorWithout: 36, isNeeded: true } }],
+  ['restaurant', { ...FULL, usualSeats: 120, seats: 120, mood: 38, coolness: 38, lostToHeatToday: 118, lostToHeatYesterday: 123, factors: [{ cause: 'heat', points: -12 }, { cause: 'wait', points: -8 }] }],
+  ['hotelRoom', { audience: 'tourist', occupants: 2, floor: 47, coolness: 38, factors: [{ cause: 'heat', points: -12 }] }],
+]
+/** What the simulation says before building: the longest lines. */
+const BEFORE = { clients: 100, offices: 38, hotel: 38, homes: 38 }
+const AFTER = { clients: 100, offices: 46, hotel: 46, homes: 46 }
+export const DESERT_QUOTES = {
+  cooling: { cost: 100_000, error: undefined, cutOffRooms: 0, coolnessChange: { before: BEFORE, after: AFTER }, fromSunrise: { coolnessChange: { before: { ...BEFORE, clients: 27, offices: 27, hotel: 27, homes: 100 }, after: { ...AFTER, clients: 35, offices: 35, hotel: 35, homes: 100 } } }, basementCellsLeft: 164 },
+  restaurant: { cost: 100_000, error: undefined, cutOffRooms: 0, coolness: 38, fromSunrise: { coolness: 100 }, basementCellsLeft: 176 },
+}
 
 /* ---------- Odette ---------- */
 

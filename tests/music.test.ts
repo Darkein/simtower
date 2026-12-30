@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { barsOf, compose, readChord, readMelody, secondsOf, voiceChord, type Bar, type Layer } from '../src/audio/composer.ts'
 import type { Instruments, Played } from '../src/audio/instruments.ts'
 import { Music, densityOf, tempoOf, type Mood } from '../src/audio/music.ts'
+import { crickets } from '../src/audio/noises.ts'
 import { SCORES } from '../src/audio/scores.ts'
+import { ambienceLevels } from '../src/audio/sound.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 
 const PERFORMANCES = 15
@@ -120,6 +122,41 @@ describe.each(PLACE_IDS)('%s', (place) => {
       }
     }
   })
+})
+
+test('every place has its own piece, in 6 parts', () => {
+  expect(new Set(Object.values(SCORES)).size).toBe(PLACE_IDS.length)
+  for (const { sections } of Object.values(SCORES)) expect(Object.keys(sections)).toHaveLength(6)
+})
+
+test('the bass of the desert never holds its root under the flat second, except in the chord made for it', () => {
+  for (const section of Object.values(SCORES.desert.sections)) {
+    for (const { chords } of barsOf(section)) {
+      for (const symbol of chords.split(' ').filter((name) => !name.endsWith('7b9'))) {
+        const { root, bass, voices } = readChord(symbol)
+        expect(voices.some((interval) => (root + interval - bass + 12) % 12 === 1), symbol).toBe(false)
+      }
+    }
+  }
+})
+
+test('the desert has a light wind by day and crickets from the evening on', () => {
+  const [day, evening, night] = [0, 0.5, 1].map((dark) => ambienceLevels('desert', dark, 0, undefined))
+  expect(day.crickets).toBe(0)
+  expect(day.wind).toBeGreaterThan(night.wind)
+  expect(day.wind).toBeLessThan(ambienceLevels('mountain', 0, 0, undefined).wind)
+  expect(evening.crickets).toBeGreaterThan(0)
+  expect(night.crickets).toBeGreaterThan(evening.crickets)
+  expect(day.waves + day.foam + day.traffic + day.hum).toBe(0)
+  for (const place of PLACE_IDS) if (place !== 'desert') expect(ambienceLevels(place, 1, 0, undefined).crickets).toBe(0)
+})
+
+test('the crickets rest now and then, and never clip', () => {
+  const { rate, channels } = crickets()
+  for (const samples of channels) {
+    expect(samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0)).toBeLessThan(1)
+    expect(samples.filter((sample) => Math.abs(sample) < 0.001).length / rate).toBeGreaterThan(3)
+  }
 })
 
 test('the music thins out at night and in bad weather, and fills up with the tower', () => {

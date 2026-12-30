@@ -39,6 +39,17 @@ async function markCenter(): Promise<{ x: number; y: number }> {
 }
 const touchTower = async ({ x, y }: { x: number; y: number }) => (isPhone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
 
+/** On a phone, no place shows in the tower, and the view does not go there, before the player has unfolded the card. */
+async function readCard(): Promise<void> {
+  if (!isPhone) return
+  await page.waitForTimeout(400)
+  assert.equal(await page.locator('[data-test="guide-mark"]').count(), 0, 'no place before the card is read')
+  await tap('odette')
+  await page.waitForTimeout(400)
+  await tap('fold-odette')
+  await page.waitForTimeout(300)
+}
+
 /** Presses the button in the golden ring. */
 async function pressRing(): Promise<string> {
   await page.waitForTimeout(500)
@@ -110,6 +121,7 @@ await passed('time')
 await page.evaluate(() => window.testApi.setSpeed(0))
 await page.waitForTimeout(3200)
 
+await readCard()
 await buildWhereShown(1, 'cafe')
 await passed('cafe')
 await closePanels()
@@ -119,6 +131,7 @@ await passed('janitor')
 await closePanels()
 await page.waitForTimeout(3000)
 await capture('fiche')
+await readCard()
 await touchTower(await markCenter())
 await page.waitForTimeout(700)
 await capture('fiche-ouverte')
@@ -138,6 +151,7 @@ await passed('reviews')
 await closePanels()
 await page.waitForTimeout(3200)
 await capture('etirer')
+await readCard()
 
 if (isPhone) {
   // The elevator itself is framed first; its handles only show once it is chosen.
@@ -168,6 +182,7 @@ await passed('stretch')
 await closePanels()
 await page.waitForTimeout(3200)
 await capture('cabine')
+await readCard()
 await touchTower(await markCenter())
 await page.waitForTimeout(600)
 if (!(await has('add-car')) && (await has('fold'))) await tap('fold')
@@ -190,6 +205,7 @@ await capture('bruit')
 await passed('noise')
 await closePanels()
 await page.waitForTimeout(3000)
+await readCard()
 await touchTower(await markCenter())
 await page.waitForTimeout(600)
 if (!(await has('price')) && (await has('fold'))) await tap('fold')

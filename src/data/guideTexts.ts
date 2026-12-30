@@ -1,4 +1,6 @@
-import type { GuideStep, Novelty } from './guide.ts'
+import { PARKING_PLACES } from './balance.ts'
+import { DESERT_ADVICE, type GuideStep, type Novelty } from './guide.ts'
+import { PLACES } from './places.ts'
 
 interface GuideStepText {
   title: string
@@ -159,6 +161,9 @@ export const GUIDE_TEXTS: Record<GuideStep, GuideStepText> = {
 export const STAR_ADVICE = {
   build: 'Ce qui manque le plus : {room}.',
   full: 'La tour est pleine : étire l’ascenseur.',
+  /** The elevator is already as high as the ground carries, then as high as the place allows. */
+  foundation: 'Tout est plein : il te faut une fondation.',
+  wide: 'Tout est plein : ajoute un ascenseur.',
   save: 'Garde un peu d’argent : à minuit, tu touches les loyers et tu paies les salaires.',
   wait: 'Tout le monde a sa place : laisse le temps passer.',
 }
@@ -174,8 +179,11 @@ export const ADVISED_ROOM_NAMES: Partial<Record<string, string>> = {
   office: 'un bureau', apartment: 'un appartement', hotelRoom: 'une chambre d’hôtel', shop: 'une boutique', cafe: 'un café', bakery: 'une boulangerie', studio: 'un atelier',
 }
 
-/** `line` is what a folded card says. */
+const { foundations, cars } = PLACES.desert
+/** `line` is what a folded card says. {fewerVisitors} depends on the game. */
 export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body: string }> = {
+  heat: { title: 'Quelle chaleur !', line: 'Pas de climatisation le premier jour.', body: `Le jour, on étouffe dans toute la tour. L’après-midi, des clients renoncent à venir. Une climatisation aide, mais achetée trop tôt, elle te ruine. Une petite tour vit bien sans : attends d’avoir environ ${DESERT_ADVICE.roomsBeforeCooling} pièces.` },
+  basement: { title: 'Un sous-sol à partager', line: 'Pas de fondations avant d’en avoir besoin.', body: `Fondations, climatisations et parkings vont tous en dessous, et il n’y a pas la place pour tout. Rien ne presse : le sable porte déjà ${foundations!.freeFloors} étages. Achète ta première fondation quand la tour s’en approche, pas avant.` },
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
   overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },
@@ -186,9 +194,11 @@ export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body:
   secondHall: { title: 'Pense au deuxième hall', line: 'Garde 10 cases libres en bas.', body: 'Un hall complet suffit pour 2 800 visiteurs par jour, et il en viendra davantage. Garde 10 cases libres au rez-de-chaussée, ou démolis-y une pièce, pour un deuxième hall.' },
   queue: { title: 'On fait la queue', line: 'Ajoute une cabine ou un ascenseur.', body: 'Le bon remède : une cabine de plus, ou un deuxième ascenseur. Le matin, tu peux aussi donner la priorité à la montée.' },
   dirt: { title: 'Une pièce sale', line: 'Il manque un agent, ou un local plus proche.', body: 'Un agent fait une quinzaine de pièces par jour, moins s’il va loin. Ajoute un agent au local, construis-en un autre près d’ici, ou un ascenseur de service.' },
-  storm: { title: 'Une tempête arrive', line: 'Demain, moitié moins de visiteurs.', body: 'Demain, moitié moins de visiteurs. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
+  storm: { title: 'Une tempête arrive', line: 'Demain, {fewerVisitors}.', body: 'Demain, {fewerVisitors}. Mais ceux qui vivent ici restent au chaud et dépensent double.' },
   season: { title: 'Les saisons', line: 'Haute et basse se suivent, tous les 15 jours.', body: 'La haute et la basse saison se suivent tous les 15 jours. Garde un peu d’argent pour les jours creux.' },
   project: { title: 'Ton grand projet', line: 'Le voilà débloqué, dans « Construire ».', body: 'Le voilà débloqué, dans « Construire ». Garde-lui 3 étages et de bonnes conditions pendant 9 jours, et la tour entre dans l’histoire.' },
+  parking: { title: 'Tes cadres tournent en rond', line: 'Il manque des parkings.', body: `Ici, on vient en voiture. Un cadre qui ne trouve pas de place perd ${cars!.mood} points d’humeur, et le fait savoir. Un parking en gare ${PARKING_PLACES}. Construis-en en sous-sol, mais garde de la place pour le froid.` },
+  lastStar: { title: 'Presque la 5e étoile', line: 'Il ne manque qu’un peu de réputation.', body: 'Il ne manque qu’un peu de réputation, et ta caisse déborde. Ouvre « Demandes », puis « Personnel », et passe « Service » et « Commerces et loisirs » en paie haute : bien payé, on est plus aimable. Tu peux aussi changer, dans la vue « Fraîcheur », ceux que tu rafraîchis d’abord.' },
 }
 
 export const GUIDE_WORDS = {

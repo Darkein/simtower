@@ -108,6 +108,11 @@ watch(game.building, (building) => {
 // The prices change with the stars.
 watch(() => game.status.value?.star, () => controls.refreshGhost())
 watch(() => game.status.value?.money, (money) => money !== undefined && controls.followMoney(money))
+// At sunrise, or when a cooling stops, what a ghost would have of the cold is no longer true.
+watch(() => {
+  const { supply, first, next } = game.status.value?.cooling ?? {}
+  return `${supply} ${first} ${next?.first}`
+}, () => controls.quoteAgain())
 watch(() => game.ui.tool, () => controls.changeTool())
 watch(settings, ({ musicVolume, effectsVolume, reduceMotion }) => {
   game.sound.setVolumes(musicVolume, effectsVolume)

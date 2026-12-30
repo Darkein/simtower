@@ -2,13 +2,14 @@ import type { StressOptions } from '../data/scenes.ts'
 import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
 import { FAMILY_ROLES, FIGURES, type FigureName } from '../data/figures.ts'
-import type { PlaceId } from '../data/places.ts'
+import type { CoolingGroup, PlaceId } from '../data/places.ts'
 import type { Sought } from '../data/tastes.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
 import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
+import type { ByGroup } from '../sim/cooling.ts'
 import type { InnerStairs } from '../sim/links.ts'
 import type { FeatState } from '../sim/feats.ts'
 import type { GuideView } from '../sim/guide.ts'
@@ -30,14 +31,16 @@ export const SNAPSHOT_BUFFERS = 7
 /** Vertical positions are sent in thirds of a level, the progress of one tick on stairs. */
 export const Y_UNITS_PER_LEVEL = 3
 
-export const OVERLAYS = ['none', 'traffic', 'mood', 'rating', 'profit', 'noise', 'dirt'] as const
+export const OVERLAYS = ['none', 'traffic', 'mood', 'rating', 'profit', 'noise', 'dirt', 'cool'] as const
 export type Overlay = (typeof OVERLAYS)[number]
+/** The view of the coolness only makes sense where it is too hot: see GameStatus.cooling. */
+export const overlaysOf = ({ cooling }: Pick<GameStatus, 'cooling'>): readonly Overlay[] => (cooling ? OVERLAYS : OVERLAYS.filter((overlay) => overlay !== 'cool'))
 /** They colour every room, the good ones too. The others only mark what goes wrong. */
-export const TINTED_OVERLAYS: readonly Overlay[] = ['rating', 'profit']
+export const TINTED_OVERLAYS: readonly Overlay[] = ['rating', 'profit', 'cool']
 
 export type ToWorker =
   /** `autoSavedAt` is the date of the automatic save that this game will replace. */
-  | { type: 'newGame'; seed: number; place: PlaceId; hasTutorial: boolean; autoSavedAt: number | undefined }
+  | { type: 'newGame'; seed: number; place: PlaceId; hasTutorial: boolean; isDemanding?: boolean; autoSavedAt: number | undefined }
   | { type: 'loadGame'; data: SaveData; checksum: string; autoSavedAt: number | undefined }
   | { type: 'startStress'; seed: number; stress: StressOptions }
   | { type: 'setTicksPerSecond'; value: number }
@@ -206,6 +209,13 @@ export interface RoomDetail {
   /** Clients who found no free seat. */
   refusedToday: number
   refusedYesterday: number
+  /** From 0 to 100. Only where it is too hot, in a room that needs coolness. */
+  coolness?: number
+  /** Clients from outside that the heat of the afternoon has kept away. */
+  lostToHeatToday: number
+  lostToHeatYesterday: number
+  /** For a foundation: the highest floor that would still be carried without it, and whether something stands higher. */
+  foundation?: { highestFloorWithout: number; isNeeded: boolean }
   /** Only in the rooms that have a team. */
   crew?: CrewView
   reception?: ReceptionView
@@ -252,6 +262,29 @@ export interface DemandView {
   offered: number
 }
 
+/** The cold of the tower, only where it is too hot. */
+export interface CoolingView {
+  /** Cells that the coolings at work keep at 100 %, out of those of each group. */
+  supply: number
+  cells: ByGroup
+  /** From 0 to 100. */
+  coolness: ByGroup
+  /** Served before the others today. Missing when all are served alike. */
+  first: CoolingGroup | undefined
+  /** Chosen for the next sunrise, and what each group will then have. Missing when nothing changes. */
+  next?: { first: CoolingGroup | undefined; coolness: ByGroup }
+}
+
+/** What the ground carries, only where the height depends on foundations. */
+export interface GroundView {
+  highestFloor: number
+  /** With one foundation less, and whether something stands higher. */
+  highestFloorWithoutOne: number
+  needsEveryFoundation: boolean
+  /** Free cells under the ground. */
+  basementCellsLeft: number
+}
+
 export interface GameStatus {
   tick: number
   money: number
@@ -260,6 +293,7 @@ export interface GameStatus {
   population: number
   reputation: number
   place: PlaceId
+  isDemanding: boolean
   /** For the next star, then for the great project. */
   conditions: Condition[]
   vocation: Vocation | undefined
@@ -267,6 +301,8 @@ export interface GameStatus {
   project: { room: RoomType; isStarted: boolean; days: number } | undefined
   isFinished: boolean
   bonuses: FigureName[]
+  cooling: CoolingView | undefined
+  ground: GroundView | undefined
   season: Season | undefined
   storm: 'coming' | 'now' | undefined
   policies: PolicyId[]
@@ -380,4 +416,6 @@ export const RoomFlag = {
   Neglected: 128,
   /** Open hours, and nobody or not half of the team for an hour. With Closed when nobody is there. */
   Understaffed: 256,
+  /** A cooling that gives no cold: broken down, leaking or out of reach. */
+  Stopped: 512,
 } as const

@@ -5,7 +5,9 @@ import { DEMOLISH_TEXTS, formatCount, formatMoney } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
 import { designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
+import FoundationOffer from '../content/FoundationOffer.vue'
 import { useUi } from '../context.ts'
+import { useFoundationOffer } from '../ground.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -23,6 +25,7 @@ import FoldButton from './FoldButton.vue'
  */
 const { game, view, lookAt, centerCell, followGhost } = useUi()
 const { family, families, chosen, advice, choose } = useBuildItems()
+const foundation = useFoundationOffer()
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
 const sheet = useTemplateRef('sheet')
 const rail = useTemplateRef('rail')
@@ -99,7 +102,8 @@ watch(() => game.ui.tool, () => {
           <button role="tab" :aria-selected="isDemolishing" data-test="demolish" @click="game.setTool({ kind: 'demolish' })"><AppIcon name="demolish" /><span>{{ DEMOLISH_TEXTS.name }}</span></button>
         </div>
         <div v-if="!isDemolishing" class="advice">
-          <p><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
+          <FoundationOffer v-if="foundation" :offer="foundation" />
+          <p v-else><b v-if="chosen?.demand">{{ formatCount(chosen.demand.wanted) }} demandes, {{ formatCount(chosen.demand.offered) }} places. </b><b v-else-if="chosen?.perFloor">+ {{ formatMoney(chosen.perFloor) }} par étage. </b><FineText :text="advice" /></p>
           <FoldButton v-model="isUnfolded" folded-label="Agrandir" is-icon-only />
         </div>
       </div>

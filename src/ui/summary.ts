@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { PROJECT_DAYS } from '../data/policies.ts'
-import { PLACE_TEXTS, ROOM_TEXTS, SEASON_TEXTS, STORM_TEXTS, conditionText, formatCount, formatRating, plural } from '../data/texts.ts'
+import { PLACE_TEXTS, ROOM_TEXTS, conditionText, formatCount, formatRating, plural, seasonText, stormText } from '../data/texts.ts'
 import { dayOf, isWeekend, timeOfDay } from '../sim/time.ts'
 import type { GameStatus } from '../worker/protocol.ts'
 import { useStatus } from './context.ts'
@@ -58,8 +58,8 @@ export function useSummary() {
     weekPart: computed(() => (isWeekend(dayOf(status.value.tick)) ? 'week-end' : 'semaine')),
     weather: computed((): { icon: IconName; name: string; short: string; about: string } | undefined => {
       const { storm, season } = status.value
-      if (storm) return { icon: 'storm', ...STORM_TEXTS[storm] }
-      return season && { icon: 'season', ...SEASON_TEXTS[season] }
+      if (storm) return { icon: 'storm', ...stormText(storm, status.value) }
+      return season && { icon: 'season', ...seasonText(season, status.value) }
     }),
     /** Result of the last full day, works excluded. */
     dailyResult: computed(() => {

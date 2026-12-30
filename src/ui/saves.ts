@@ -1,5 +1,5 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { PLACE_TEXTS, formatMoney, plural } from '../data/texts.ts'
+import { DEMANDING_GAME, PLACE_TEXTS, formatMoney, plural } from '../data/texts.ts'
 import { dayOf } from '../sim/time.ts'
 import { SAVE_SLOTS, listSaves, type SaveSlot, type SavedGame } from '../storage/saves.ts'
 import { useUi } from './context.ts'
@@ -14,10 +14,10 @@ export interface SaveLine {
   date?: string
 }
 
-function describe({ summary: { place, tick, star, money }, savedAt }: SavedGame): Pick<SaveLine, 'summary' | 'date'> {
+export function describeSave({ summary: { place, isDemanding, tick, star, money }, savedAt }: SavedGame): Pick<SaveLine, 'summary' | 'date'> {
   const day = `jour\u00a0${dayOf(tick) + 1}`
   return {
-    summary: [place && PLACE_TEXTS[place].name, day, plural(star, 'étoile'), formatMoney(money)].filter(Boolean).join(', '),
+    summary: [place && PLACE_TEXTS[place].name, isDemanding && DEMANDING_GAME.short, day, plural(star, 'étoile'), formatMoney(money)].filter(Boolean).join(', '),
     date: new Date(savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }),
   }
 }
@@ -37,7 +37,7 @@ export function useSaves() {
   return {
     lines: computed<SaveLine[]>(() => SAVE_SLOTS.filter((slot) => slot !== 'unopened' || saves.list[slot]).map((slot) => {
       const saved = saves.list[slot]
-      return { slot, name: SLOT_NAMES[slot], ...(saved && describe(saved as SavedGame)) }
+      return { slot, name: SLOT_NAMES[slot], ...(saved && describeSave(saved as SavedGame)) }
     })),
     slotToOverwrite,
     slotToLoad,

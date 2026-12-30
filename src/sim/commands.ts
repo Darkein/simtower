@@ -1,8 +1,10 @@
 import type { Price } from '../data/balance.ts'
 import type { RoomType, ShaftKind } from '../data/catalog.ts'
 import type { Sight } from '../data/guide.ts'
+import type { CoolingGroup } from '../data/places.ts'
 import type { PolicyId } from '../data/policies.ts'
 import type { Pay, Trade } from '../data/staff.ts'
+import type { ByGroup } from './cooling.ts'
 import type { LinkSide } from './links.ts'
 
 export type Priority = 'up' | 'down' | 'balanced'
@@ -27,6 +29,10 @@ export type Command =
   | { type: 'undo' }
   | { type: 'setPrice'; room: number; price: Price }
   | { type: 'takeLoan' }
+  /** Turns a demanding game into a relaxed one, for good. */
+  | { type: 'relax' }
+  /** From the next sunrise on. Without a group, all are served alike. */
+  | { type: 'setCoolingFirst'; group: CoolingGroup | undefined }
   /** From the next morning. */
   | { type: 'setPay'; trade: Trade; pay: Pay }
   | { type: 'setTeam'; room: number; size: number }
@@ -47,6 +53,10 @@ export type CommandError =
   | 'too-many-shafts'
   | 'too-many-rooms'
   | 'locked'
+  /** Higher than the ground carries. */
+  | 'needs-foundation'
+  /** A foundation that carries what stands above. */
+  | 'holds-tower'
   | 'not-enough-money'
   | 'nothing-to-undo'
   | 'unavailable'
@@ -59,6 +69,14 @@ export interface Quote {
   cutOffRooms: number
   /** For a room that would be linked to another: where that one is, and the price that they would share. */
   link?: { side: LinkSide; price: Price }
+  /** What this room would have, from 0 to 100. Only where it is too hot, for a room that needs coolness. */
+  coolness?: number
+  /** For a cooling: what each group has, and what it would have. */
+  coolnessChange?: { before: ByGroup; after: ByGroup }
+  /** The same from the next sunrise on. Missing when no new first group waits for it. */
+  fromSunrise?: Pick<Quote, 'coolness' | 'coolnessChange'>
+  /** Under the ground, where foundations need some: the free cells that would be left. */
+  basementCellsLeft?: number
 }
 
 export interface WorldSize {

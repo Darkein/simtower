@@ -18,7 +18,7 @@ export interface SavedGame {
   data: SaveData
   checksum: string
   savedAt: number
-  summary: { tick: number; star: number; money: number; population: number; place?: PlaceId }
+  summary: { tick: number; star: number; money: number; population: number; place?: PlaceId; isDemanding?: boolean }
   /** Missing in the saves of the first versions, like the speed. */
   view?: SavedView
   speed?: number

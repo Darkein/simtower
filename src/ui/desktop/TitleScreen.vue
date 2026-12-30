@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { PLACE_IDS } from '../../data/places.ts'
 import { GAME_NAME, TAGLINE } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
 import FileButton from '../content/FileButton.vue'
 import InstallButton from '../content/InstallButton.vue'
 import PlaceCard from '../content/PlaceCard.vue'
+import StrictnessChoice from '../content/StrictnessChoice.vue'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import CheckBox from '../parts/CheckBox.vue'
@@ -16,6 +17,7 @@ const { lines, slotToLoad, load, importFile } = useSaves()
 const automatic = computed(() => lines.value.find(({ slot, summary }) => slot === 'auto' && summary))
 const isGameUnderWay = computed(() => game.status.value !== undefined || automatic.value !== undefined)
 const others = computed(() => lines.value.filter(({ slot, summary }) => slot !== 'auto' && summary))
+const isDemanding = ref(false)
 const sentences = TAGLINE.split(/(?<=\.) /)
 </script>
 
@@ -36,8 +38,8 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     </div>
     <section class="walnut flat new" aria-label="Nouvelle partie">
       <div class="leather">
-        <header><h2>Nouvelle partie</h2><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></header>
-        <div class="places"><PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" /></div>
+        <header><h2>Nouvelle partie</h2><StrictnessChoice v-model="isDemanding" class="strictness" /><CheckBox v-model="settings.hasTutorial" label="Premiers pas avec Odette" data-test="tutorial" /></header>
+        <div class="places"><PlaceCard v-for="place in PLACE_IDS" :key="place" :place="place" :is-leaving="isGameUnderWay" :is-demanding="isDemanding" /></div>
       </div>
     </section>
   </main>
@@ -62,14 +64,20 @@ h1 { font: 400 var(--t-display)/var(--lh-title) var(--title); margin-left: -5px;
 .import { width: 100%; justify-content: flex-start; padding: 0; box-shadow: none !important; }
 .new { padding: var(--s-s); border-radius: 7px; min-height: 0; }
 .new .leather { height: 100%; padding: var(--s-xl) var(--s-xl); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--s-xl); border-radius: var(--radius); box-shadow: inset 0 0 0 1px #14060d, inset 0 3px 7px #0008; }
-header { display: flex; justify-content: space-between; align-items: center; }
-header h2 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); }
-.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-l); min-height: 0; --picture: clamp(110px, 37cqh, 420px); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s-s) var(--s-m); }
+header h2 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); white-space: nowrap; }
+/* The choice between the title and the box of Odette, its sentence under the three. */
+.strictness { display: contents; }
+.strictness :deep(p) { order: 1; flex: 0 0 100%; }
+/* Four of them, then the row slides sideways. */
+.places { --gap: var(--s-l); display: grid; grid-auto-flow: column; grid-template-rows: minmax(90px, 420px) minmax(auto, 1fr); grid-auto-columns: max(180px, calc((100% - 3 * var(--gap)) / 4)); column-gap: var(--gap); min-height: 0; padding-bottom: 3px; overflow: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #a67c38aa transparent; }
 .compact .title-screen { grid-template-columns: 330px minmax(0, 1fr); gap: var(--s-2xl); padding: var(--s-xl) var(--s-xl) var(--s-xl) var(--s-2xl); }
 .compact .welcome { padding-top: var(--s-xl); }
 @media (max-height: 760px) { .compact .welcome { padding-top: 0; } }
 .compact .tagline { font-size: var(--t-strong); margin: var(--s-m) 0 var(--s-xl); }
 .compact .resume { min-height: var(--h-block); }
 .compact .new .leather { padding: var(--s-l) var(--s-l); gap: var(--s-m); }
-.compact .places { gap: var(--s-m); --picture: clamp(110px, 100cqh - 480px, 420px); }
+.places > * { scroll-snap-align: start; }
+.compact header h2 { font-size: var(--t-title-l); }
+.compact .places { --gap: var(--s-m); }
 </style>

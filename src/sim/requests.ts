@@ -16,7 +16,7 @@ import { isAttended } from './demand.ts'
 import { earn } from './economy.ts'
 import { createGoal, isGoalDone, pickOne, type Details } from './goals.ts'
 import { groundHalls } from './hall.ts'
-import { NOBODY, Role } from './people.ts'
+import { NOBODY, Role, markInvited } from './people.ts'
 import { isRoomUsed, isUnlocked, reachableRooms, tenantsOf } from './progress.ts'
 import type { FigureProgress, Request, RequestKind, RequestTemplate } from './requestTypes.ts'
 import { isOpenHour } from './shifts.ts'
@@ -104,7 +104,9 @@ const isReadyIn = (world: World) => (template: RequestTemplate) =>
   (world.templateReadyAt[template] ?? 0) <= world.tick && world.requests.every((request) => request.template !== template)
 
 export function openDemand(world: World): Request | undefined {
-  const demands = (Object.keys(DEMANDS) as DemandTemplate[]).filter(isReadyIn(world))
+  // Left out before the draw, which would change elsewhere.
+  const isPossible = (template: DemandTemplate) => world.config.place.heat !== undefined || DEMANDS[template].goal.kind !== 'cool'
+  const demands = (Object.keys(DEMANDS) as DemandTemplate[]).filter(isPossible).filter(isReadyIn(world))
   return openFirstPossible(world, 'demand', demands, (template) => createGoal(world, DEMANDS[template].goal, false))
 }
 
@@ -346,5 +348,7 @@ function inviteVisitors(world: World, audience: Public, count: number, room: num
     const person = world.addPerson(Role.Visitor, PUBLICS.indexOf(audience), room)
     if (person === NOBODY) return
     world.people.nextActionTick[person] = world.rng.between(from, to)
+    // Only where it is read: nothing changes in the other places.
+    if (world.config.place.heat) markInvited(world.people, person)
   }
 }

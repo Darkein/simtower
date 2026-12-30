@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatMoney } from '../../data/texts.ts'
+import { DEMANDING_GAME, formatMoney } from '../../data/texts.ts'
 import { useStatus, useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import ClockFace from '../parts/ClockFace.vue'
@@ -21,14 +21,14 @@ const left = computed(() => {
 })
 const toggle = (panel: 'goals' | 'reviews') => game.openPanel(game.ui.panel === panel ? undefined : panel)
 const label = computed(() => [
-  `Jour ${day.value}, ${clock.value}`, formatMoney(status.value.money), weather.value?.name, aim.value.title, 'Voir les détails',
+  `Jour ${day.value}, ${clock.value}`, formatMoney(status.value.money), status.value.isDemanding && DEMANDING_GAME.name, weather.value?.name, aim.value.title, 'Voir les détails',
 ].filter(Boolean).join('. '))
 </script>
 
 <template>
   <header v-cover="'top'" class="walnut flat">
     <button class="aims" data-test="open-goals" :aria-expanded="game.ui.panel === 'goals'" :aria-label="label" @click="toggle('goals')">
-      <span class="hour"><ClockFace :tick="status.tick" /><DigitText :text="clock" data-test="clock" /></span>
+      <span class="hour"><ClockFace :tick="status.tick" /><DigitText :text="clock" data-test="clock" /><AppIcon v-if="status.isDemanding" name="demanding" :size="18" class="demanding" data-test="demanding" /></span>
       <DigitText :text="formatMoney(money)" :class="{ 'loss-on-wood': money < 0 }" data-test="money" />
       <span v-if="left !== undefined" class="left">Reste <b>{{ formatMoney(left) }}</b></span>
       <span v-else class="more"><AppIcon v-if="weather" :name="weather.icon" :size="20" data-test="weather" /><AppIcon name="down" :size="16" /></span>
@@ -64,5 +64,7 @@ button { height: 44px; white-space: nowrap; }
 .narrow .aims { gap: var(--s-xs); }
 /* The weather needs this place. */
 .narrow .more .icon + .icon { display: none; }
+/* The sheet that it opens says it too. */
+@media (max-width: 429px) { .hour .demanding { display: none; } }
 @media (max-width: 339px) { .clock-face { display: none; } }
 </style>

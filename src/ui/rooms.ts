@@ -4,8 +4,9 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  BREAKDOWN_NAMES, CAUSE_NAMES, CONTRACTOR_TEXTS, HALL_ABOUT, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, UNREACHABLE_TEXTS, WORK_NAMES, entryText, formatCount, formatFloor, formatMoney, formatRating, formatSigned, linkedPriceText, longTravelText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
+import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
@@ -50,7 +51,7 @@ const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 
 /** Something that could go better, while the room stays open. */
 interface Note {
-  name: 'staff' | 'queue' | 'breakdown' | 'full' | 'travel'
+  name: 'staff' | 'queue' | 'breakdown' | 'full' | 'travel' | 'stopped' | 'heat'
   sign?: ProblemKind
   icon: IconName
   text: string
@@ -124,14 +125,15 @@ export function useRoom(detail: () => RoomDetail) {
     const harm = leftToday > 0 ? `${plural(leftToday, 'visiteur reparti', 'visiteurs repartis')} sans entrer` : 'Trop de monde à l’accueil'
     return { name: 'queue', sign: 'wait', icon: 'duration', text: `${harm} : ${remedy}.` }
   })
+  const isStopped = computed(() => (status.value.roomLooks[detail().id] & RoomFlag.Stopped) > 0)
   const notes = computed(() => {
-    const { type, crew, breakdown, refusedToday, refusedYesterday } = detail()
+    const { type, crew, breakdown, refusedToday, refusedYesterday, lostToHeatToday, lostToHeatYesterday } = detail()
     const found = [staffNote.value, queueNote.value].filter((note) => note !== undefined)
     if (breakdown) {
       const isNeglected = breakdown.repair === 'nobody' && breakdown.contractor.arrivesAt === undefined
       const advice = isNeglected ? adviceFor('technician') : undefined
       const state = breakdown.repair === 'nobody' && !isNeglected ? undefined : `${repairText(breakdown.repair, 'technician')}.`
-      found.push({ name: 'breakdown', sign: isNeglected ? 'breakdown' : undefined, icon: 'services', text: [`${BREAKDOWN_NAMES[breakdown.kind]}.`, state, advice].filter(Boolean).join(' ') })
+      found.push({ name: 'breakdown', sign: isNeglected ? 'breakdown' : undefined, icon: 'services', text: [`${breakdownName(breakdown.kind, type)}.`, state, advice].filter(Boolean).join(' ') })
     }
     if (refusedToday + refusedYesterday > 0) {
       const refused = (count: number) => plural(count, 'client refusé', 'clients refusés')
@@ -139,6 +141,8 @@ export function useRoom(detail: () => RoomDetail) {
       found.push({ name: 'full', icon: 'closed', text: `${refusedToday > 0 ? today : `${refused(refusedYesterday)} hier`}, faute de place. Il faudrait plus de ${ROOM_TEXTS[type].plural.toLowerCase()}.` })
     }
     if (crew && (crew.travelPercent ?? 0) >= LONG_TRAVEL_PERCENT) found.push({ name: 'travel', icon: 'duration', text: longTravelText(crew.job, crew.travelPercent!) })
+    if (isStopped.value) found.push({ name: 'stopped', icon: 'cool', text: STOPPED_COOLING })
+    if (lostToHeatToday + lostToHeatYesterday > 0) found.push({ name: 'heat', icon: 'season', text: lostToHeatText(lostToHeatToday, lostToHeatYesterday) })
     return found
   })
 
@@ -166,8 +170,20 @@ export function useRoom(detail: () => RoomDetail) {
     const worst = factors.find(({ points }) => points < 0)
     if (missing.length > 0 && (!worst || worst.points > -MOOD.sought / 2)) return { text: missingText(missing.slice(0, 1)) }
     const factor = worst ?? factors[0]
-    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: CAUSE_NAMES[factor.cause] }
+    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: factor.cause === 'heat' && detail().coolness !== undefined ? hotText(detail().coolness!) : CAUSE_NAMES[factor.cause] }
   }
+  /** The cold of the whole tower, then what a foundation carries. */
+  function machineFacts(): KeyFigure[] {
+    const { cooling, ground } = status.value
+    const { type, foundation } = detail()
+    const sum = (counts: object) => Object.values(counts).reduce((total: number, count: number) => total + count, 0)
+    if (type === 'cooling' && cooling) return [{ label: COLD_FIGURES.supply, value: formatCount(cooling.supply), isLoss: cooling.supply === 0 }, { label: COLD_FIGURES.needed, value: formatCount(sum(cooling.cells)) }]
+    return foundation && ground ? [{ label: FOUNDATION_FACTS.highest, value: String(ground.highestFloor) }, { label: FOUNDATION_FACTS.without, value: String(foundation.highestFloorWithout) }] : []
+  }
+  const foundationNote = computed(() => {
+    const { foundation } = detail()
+    return foundation && foundationText(foundation.highestFloorWithout, foundation.isNeeded)
+  })
   const expectedText = ({ arrivesAt }: ContractorView) => arrivesAt !== undefined && CONTRACTOR_TEXTS.expected(whenText(arrivesAt, status.value.tick))
   function incidentText({ title, conflict, help, contractor }: RequestCard): string {
     const outcome = (contractor && expectedText(contractor.view)) || help?.advice || help?.state
@@ -176,10 +192,10 @@ export function useRoom(detail: () => RoomDetail) {
   }
   /** A note in a few words. */
   function shortText({ name, text }: Note): string {
-    const { breakdown, crew, refusedToday, refusedYesterday } = detail()
+    const { type, breakdown, crew, refusedToday, refusedYesterday } = detail()
     switch (name) {
       case 'breakdown':
-        return `${BREAKDOWN_NAMES[breakdown!.kind]}. ${expectedText(breakdown!.contractor) || `${repairText(breakdown!.repair, 'technician')}.`}`
+        return `${breakdownName(breakdown!.kind, type)}. ${expectedText(breakdown!.contractor) || `${repairText(breakdown!.repair, 'technician')}.`}`
       case 'full':
         return `${plural(refusedToday || refusedYesterday, 'client refusé', 'clients refusés')} ${refusedToday > 0 ? 'aujourd’hui' : 'hier'}, faute de place.`
       case 'queue':
@@ -198,8 +214,11 @@ export function useRoom(detail: () => RoomDetail) {
       if (incident.value) return { sign: incident.value.sign, icon: incident.value.icon, text: incidentText(incident.value) }
       if (unreachableText.value) return { icon: 'warning', text: 'Personne ne peut venir ici.' }
       if (closedText.value) return { icon: 'closed', text: closedText.value }
+      // Every shop of a hot tower loses some clients: what people think comes first.
       const [note] = notes.value
-      return note ? { sign: note.sign, icon: note.icon, text: shortText(note) } : opinion()
+      const opinionFirst = note?.name === 'heat' ? opinion() : undefined
+      if (foundationNote.value) return { text: foundationNote.value }
+      return opinionFirst ?? (note ? { sign: note.sign, icon: note.icon, text: shortText(note) } : opinion())
     }),
     /** Somebody to call at once. For a small breakdown, only when it is the news and nobody of the tower comes. */
     urgentCall: computed(() => {
@@ -222,6 +241,7 @@ export function useRoom(detail: () => RoomDetail) {
     /** Is it open at this hour, and is there somebody to serve? Only where clients come. */
     tag: computed(() => {
       const { id, type, isReachable, takenSeats, clientsOnTheWay } = detail()
+      if (type === 'cooling') return { text: MACHINE_TAGS[isStopped.value ? 'isStopped' : 'isRunning'], isOpen: !isStopped.value }
       if (!spec.value.openings) return undefined
       const canServe = isReachable && !(status.value.roomLooks[id] & RoomFlag.Closed)
       const isOpen = canServe && isOpenHour(type, status.value.tick)
@@ -233,7 +253,7 @@ export function useRoom(detail: () => RoomDetail) {
       if (type === 'hall') return HALL_ABOUT[floor === 0 ? 'ground' : 'upper']
       const { openings, showMinutes } = spec.value
       const hours = openings && (showMinutes ? showsText(openings) : openingsText(type, openings))
-      return [ROOM_TEXTS[type].about, hasEntranceFloor(type) && entryText(floor), hours].filter(Boolean).join(' ')
+      return [ROOM_TEXTS[type].about, foundationNote.value, hasEntranceFloor(type) && entryText(floor), hours].filter(Boolean).join(' ')
     }),
     linkedText: computed(() => (detail().linkedRooms > 0 ? linkedPriceText(detail().type, detail().linkedRooms) : undefined)),
     /** Under the name, at the top of the sheet. */
@@ -244,10 +264,10 @@ export function useRoom(detail: () => RoomDetail) {
       return work ? `${plural(crew.jobsToday, ...work)} aujourd’hui, ${formatCount(crew.jobsYesterday)} hier` : place.value
     }),
     place,
-    /** « 4 », or « 4-5 » for a tall room. */
+    /** « 4 », or « 4-5 » for a tall room. Under the ground, a hyphen would look like one more minus sign: « −4/−3 ». */
     floorNumber: computed(() => {
       const { type, floor } = detail()
-      return heightOf(type) > 1 ? `${floor}-${floor + heightOf(type) - 1}` : formatFloor(floor)
+      return heightOf(type) > 1 ? [floor, floor + heightOf(type) - 1].map(formatFloor).join(floor < 0 ? '/' : '-') : formatFloor(floor)
     }),
     /** What happens at the desk of a hall on the ground floor. */
     hallFacts: computed<Fact[]>(() => {
@@ -263,9 +283,9 @@ export function useRoom(detail: () => RoomDetail) {
       return leftToday > 0 ? [...facts, { value: formatCount(leftToday), label: 'Repartis sans entrer', isLoss: true }] : facts
     }),
     facts: computed<Fact[]>(() => {
-      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear } = detail()
+      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear, coolness } = detail()
       const { use, capacity, income, upkeep } = spec.value
-      const facts: Fact[] = []
+      const facts: Fact[] = [...machineFacts()]
       if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Clients par jour au plus' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
       if (profitYesterday !== undefined) facts.push({ value: formatProfit(profitYesterday), label: 'Bénéfice hier, salaires payés', isLoss: profitYesterday < 0 })
@@ -274,13 +294,14 @@ export function useRoom(detail: () => RoomDetail) {
         facts.push(reviewCount > 0 ? { value: formatRating(rating), label: `Note sur 5, ${formatCount(reviewCount)} avis` } : { word: 'Aucune', label: 'Note, pas encore d’avis' })
         facts.push({ word: dirt >= DIRTY_FROM ? 'Sale' : dirt > 0 ? 'Bientôt sale' : 'Propre', label: 'Propreté', isWide: true })
       }
+      if (coolness !== undefined) facts.push({ value: formatPercent(coolness), label: COOLNESS_LABEL, isLoss: coolness < COOLNESS_LEVELS.mild })
       if (wear !== undefined) facts.push({ word: wearText(wear), label: 'Usure', isWide: true })
       return facts
     }),
     /** All that counts at a glance, on the short sheet of the phone. */
     keyFigures: computed<KeyFigure[]>(() => {
       const { rating, reviewCount, profitYesterday, mood } = detail()
-      if (spec.value.income === 0) return staffFigures()
+      if (spec.value.income === 0) return [...machineFacts(), ...staffFigures()]
       const figures: KeyFigure[] = [{ label: 'Note', value: reviewCount > 0 ? formatRating(rating) : NO_FIGURE, isLoss: reviewCount > 0 && rating < RATING_LEVELS.average }]
       figures.push({ label: 'Bénéfice hier', value: profitYesterday === undefined ? NO_FIGURE : formatProfit(profitYesterday), isLoss: profitYesterday !== undefined && profitYesterday < 0 })
       if (mood !== undefined) figures.push({ label: 'Humeur', value: String(mood), isLoss: mood < MOOD_LIMIT })

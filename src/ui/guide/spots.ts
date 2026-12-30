@@ -99,10 +99,11 @@ function spotForRoom(building: BuildingView, room: RoomType, floors: number[], n
 
 const upFrom = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
 
-/** Where Odette would build this room: clients at the bottom, travellers at the top, homes in the calm. */
+/** Where Odette would build this room: clients at the bottom, travellers at the top, homes in the calm. She shows no place under the ground. */
 export function spotForNew(room: RoomType, building: BuildingView): Spot | undefined {
   const top = (tallestLift(building)?.top ?? 0) - building.size.basements
-  const { use } = ROOMS[room]
+  const { use, floors } = ROOMS[room]
+  if (floors === 'basement') return undefined
   if (use === 'client') return spotForRoom(building, room, upFrom(0, top), false)
   if (use === 'service') return spotForRoom(building, room, upFrom(1, top), false)
   return spotForRoom(building, room, use === 'hotel' ? upFrom(1, top).reverse() : [...upFrom(2, top), 1], ROOMS[room].noise === 'low')
@@ -123,6 +124,14 @@ export function roomToAdvise(demand: DemandView[]): RoomType | undefined {
     return { type, people, gain: people / cost }
   })
   return gains.filter(({ people }) => people >= 1).sort((one, two) => two.gain - one.gain)[0]?.type
+}
+
+/** The floor to give to the elevator of a full tower. Nothing once it is as high as it can be. */
+export function floorToRaise(building: BuildingView, highestFloor = building.size.floors - 1): number | undefined {
+  const lift = tallestLift(building)
+  if (!lift) return undefined
+  const top = lift.top - building.size.basements
+  return top < highestFloor ? Math.min(highestFloor, top + GUIDE_GOALS.addedFloors) : undefined
 }
 
 /** Where Odette would build what the step asks for. */

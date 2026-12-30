@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InstallButton from '../content/InstallButton.vue'
+import RelaxRow from '../content/RelaxRow.vue'
 import SaveList from '../content/SaveList.vue'
 import SettingsForm from '../content/SettingsForm.vue'
 import { useUi } from '../context.ts'
@@ -31,7 +32,7 @@ const GESTURES = [
     </div>
     <InstallButton class="install" />
     <div class="section"><p class="title">Sauvegardes</p><SaveList /></div>
-    <div class="section"><p class="title">Réglages</p><SettingsForm /><GuideMenuItem class="wide centered guide" /></div>
+    <div class="section"><p class="title">Réglages</p><SettingsForm /><GuideMenuItem class="wide centered guide" /><RelaxRow /></div>
     <div class="section"><p class="title">Gestes</p><ul><li v-for="[gesture, effect] in GESTURES" :key="gesture"><b>{{ gesture }}</b><span class="second">{{ effect }}</span></li></ul></div>
     <p class="second version" data-test="version">Version {{ gameVersion }}</p>
   </BottomSheet>

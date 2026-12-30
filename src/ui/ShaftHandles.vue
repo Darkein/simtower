@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { atFloor, cutOffText, floorName, formatMoney, plural } from '../data/texts.ts'
+import { atFloor, basementLeftText, cutOffText, floorName, formatMoney, plural } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { useUi } from './context.ts'
 import { useGuide } from './guide/guide.ts'
@@ -84,7 +84,7 @@ const ends = computed(() => {
 const note = computed(() => {
   const move = pulled.value
   if (!move || !rect.value) return undefined
-  const { end, isChanged, cost, error, cutOffRooms, limit, isWithoutHall, isConfirming } = move
+  const { end, isChanged, cost, error, cutOffRooms, basementCellsLeft, limit, isWithoutHall, isConfirming } = move
   const floor = move[end]
   const { x, y, width, height } = rect.value
   const { left, right } = freeWidth()
@@ -104,6 +104,7 @@ const note = computed(() => {
     isRefund: cost < 0,
     refusal: error === 'not-enough-money' ? 'Pas assez d’argent.' : undefined,
     warning: cutOffRooms > 0 ? cutOffText(cutOffRooms) : undefined,
+    basementLeft: basementCellsLeft === undefined ? undefined : basementLeftText(basementCellsLeft),
     limit, isConfirming,
     isStacked: noteWidth < NOTE_WIDTH.stackedUnder,
     advice: isWithoutHall && isChanged ? `Il ne s’arrêtera ${atFloor(floor)} qu’avec un hall.` : undefined,
@@ -124,6 +125,7 @@ const note = computed(() => {
       <p v-if="note.refusal" class="line loss"><AppIcon name="close" :size="18" />{{ note.refusal }}</p>
       <p v-if="note.warning" class="line loss" data-test="resize-warning"><AppIcon v-if="!note.isStacked" name="warning" :size="20" />{{ note.warning }}</p>
       <p v-if="note.advice" class="line">{{ note.advice }}</p>
+      <p v-if="note.basementLeft" class="line" data-test="basement-left">{{ note.basementLeft }}</p>
       <p v-if="note.limit" class="line">{{ note.limit }}</p>
       <div v-if="note.isConfirming" class="answers">
         <button class="button destructive" data-test="pull-confirm" @click="view.answerPull(true)">Raccourcir</button>

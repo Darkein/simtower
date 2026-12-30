@@ -1,4 +1,4 @@
-/** Long recordings computed once: people talking far away, rain on a window, plain noise. */
+/** Long recordings computed once: people talking far away, rain on a window, crickets, plain noise. */
 
 /** In stereo. */
 export interface Recording {
@@ -13,6 +13,9 @@ const TALKERS_PER_SIDE = 7
 const RAIN_RATE = 22_050
 const RAIN_SECONDS = 7
 const DROPS_PER_SECOND = 26
+const CRICKETS_RATE = 16_000
+const CRICKETS_SECONDS = 13
+const CRICKETS_PER_SIDE = 3
 const SEAM_SECONDS = 0.25
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -108,6 +111,37 @@ export function rainOnGlass(): Recording {
         samples[start + step] += Math.sin((2 * Math.PI * frequency * step) / RAIN_RATE) * Math.exp(-step / fade) * loudness * Math.min(1, step / 12)
       }
     }
+  })
+}
+
+/** One cricket: chirps of a few very short pulses, in groups, with rests so that the ear can forget it. */
+function addCricket(samples: Float32Array, loudness: number): void {
+  const frequency = between(3300, 4300)
+  const pulses = Math.floor(between(3, 5))
+  const pulseLength = Math.floor(between(0.016, 0.022) * CRICKETS_RATE)
+  const pulseGap = Math.floor(between(0.028, 0.036) * CRICKETS_RATE)
+  const chirpGap = between(0.42, 0.75)
+  let index = Math.floor(between(0, 2) * CRICKETS_RATE)
+  while (index < samples.length) {
+    const chirps = Math.floor(between(4, 11))
+    for (let chirp = 0; chirp < chirps; chirp++) {
+      const strength = loudness * Math.sin((Math.PI * (chirp + 1)) / (chirps + 1)) ** 0.5
+      for (let pulse = 0; pulse < pulses; pulse++) {
+        const start = index + pulse * pulseGap
+        const swell = (pulse + 1.5) / (pulses + 0.5)
+        for (let step = 0; step < pulseLength && start + step < samples.length; step++) {
+          samples[start + step] += Math.sin((2 * Math.PI * frequency * step) / CRICKETS_RATE) * Math.sin((Math.PI * step) / pulseLength) ** 2 * strength * swell
+        }
+      }
+      index += Math.floor(chirpGap * between(0.94, 1.08) * CRICKETS_RATE)
+    }
+    index += Math.floor(between(0.8, 3.5) * CRICKETS_RATE)
+  }
+}
+
+export function crickets(): Recording {
+  return record(CRICKETS_RATE, CRICKETS_SECONDS, (samples) => {
+    for (let cricket = 0; cricket < CRICKETS_PER_SIDE; cricket++) addCricket(samples, 0.5 / (cricket + 1))
   })
 }
 

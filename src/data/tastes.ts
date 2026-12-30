@@ -16,13 +16,13 @@ export const AMENITIES = {
 export type Amenity = keyof typeof AMENITIES
 export const AMENITY_NAMES = Object.keys(AMENITIES) as Amenity[]
 export type Sought = Amenity | 'shortTrips' | 'parking' | 'highRoom' | 'calm' | 'lowPrice'
-export type Rejected = 'wait' | 'noise' | 'dirt' | 'walk' | 'highPrice'
+export type Rejected = 'wait' | 'noise' | 'dirt' | 'walk' | 'highPrice' | 'heat'
 
 export const TASTES: Record<Public, { seeks: readonly Sought[]; rejects: readonly Rejected[] }> = {
   executive: { seeks: ['shortTrips', 'cafe', 'parking'], rejects: ['wait', 'noise'] },
   tourist: { seeks: ['highRoom', 'restaurant', 'skyBar'], rejects: ['dirt'] },
-  retiree: { seeks: ['calm', 'garden', 'show'], rejects: ['wait', 'walk'] },
+  retiree: { seeks: ['calm', 'garden', 'show'], rejects: ['wait', 'walk', 'heat'] },
   student: { seeks: ['lowPrice', 'workspace', 'cafe'], rejects: ['highPrice'] },
-  family: { seeks: ['garden', 'shop', 'parking'], rejects: ['noise'] },
+  family: { seeks: ['garden', 'shop', 'parking'], rejects: ['noise', 'heat'] },
   artist: { seeks: ['gallery', 'cafe', 'garden'], rejects: ['highPrice'] },
 }

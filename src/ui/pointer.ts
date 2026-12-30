@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
-import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, GROUND_RULE, HALL_FLOOR_RULE, floorName, formatMoney, shaftLimitRule } from '../data/texts.ts'
+import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, GROUND_RULE, HALL_FLOOR_RULE, floorName, formatMoney, groundLimitText, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
@@ -9,6 +9,7 @@ import type { Placement } from '../render/viewApi.ts'
 import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
 import { NEW_SHAFT_CARS, alignFlight, alignRoom, isAreaFree, isFlightPlaceFree, isRoomPlaceFree, placeName } from './building.ts'
+import { highestFloorIn, holdingText } from './ground.ts'
 import { hasTwinBeside } from './links.ts'
 import { cutOffWarning, isFlightUseful, isPlaceReached, legsFromGround } from './reach.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
@@ -172,6 +173,7 @@ export class PointerControls {
     this.placement.value = undefined
     this.game.ui.hint = undefined
     this.game.ui.link = undefined
+    this.game.ui.quoted = undefined
     this.condemned = undefined
     this.quotedCommand = ''
     this.lastQuote = undefined
@@ -187,10 +189,15 @@ export class PointerControls {
 
   /** Time brings money, or takes it: a ghost that stays in place may become affordable, or stop being so. */
   followMoney(money: number): void {
-    const { lastQuote, placement, game } = this
+    const { lastQuote } = this
     if (!lastQuote || (lastQuote.error && lastQuote.error !== 'not-enough-money')) return
     const isAffordable = lastQuote.cost <= money
-    if (isAffordable === !lastQuote.error) return
+    if (isAffordable !== !lastQuote.error) this.quoteAgain()
+  }
+
+  /** Asks again what a ghost that stays in place would cost and bring. */
+  quoteAgain(): void {
+    const { placement, game } = this
     this.lastQuote = undefined
     const command = placement.value?.command
     if (command) void this.propose(command)
@@ -275,6 +282,11 @@ export class PointerControls {
   }
 
   private async clickToDemolish(target: Target | undefined, screenX: number, screenY: number): Promise<void> {
+    if (target && this.holdingText(target)) {
+      // Refused, and the game says why.
+      await this.game.command({ type: 'demolish', target })
+      return
+    }
     if (target && isSameTarget(target, this.condemned)) {
       this.clearGhost()
       await this.game.command({ type: 'demolish', target })
@@ -284,12 +296,17 @@ export class PointerControls {
     this.showDemolition(target, screenX, screenY)
   }
 
+  private holdingText(target: Target): string | undefined {
+    return holdingText(target, this.game.building.value!, this.game.status.value?.ground)
+  }
+
   private showDemolition(target: Target | undefined, x: number, y: number): void {
     this.ghost = target && this.ghostOf(target)
     const isConfirming = this.condemned !== undefined
+    const refusal = target && this.holdingText(target)
     const warning = target && cutOffWarning(this.game.building.value!, target)
     const text = isConfirming ? [warning, 'Clique encore pour démolir.'].filter(Boolean).join(' ') : (warning ?? DEMOLISH_TEXTS.about)
-    this.game.ui.hint = { text: target ? text : 'Choisis quoi démolir.', isError: false, x, y, target, isConfirming }
+    this.game.ui.hint = { text: target ? (refusal ?? text) : 'Choisis quoi démolir.', isError: refusal !== undefined, x, y, target, isConfirming }
   }
 
   /** Selects the room, then the stairs in front of it, and goes there when it is too small to be sure. */
@@ -340,14 +357,16 @@ export class PointerControls {
     if (key === this.quotedCommand) return
     this.quotedCommand = key
     const number = ++this.quoteNumber
-    const { cost, error, cutOffRooms, link } = await game.quote(command)
+    const quoted = await game.quote(command)
     if (number !== this.quoteNumber) return
+    const { cost, error, cutOffRooms, link } = quoted
     this.lastQuote = { cost, error }
     const isWaitingForDrag = command.type === 'buildShaft' && command.top === command.bottom
     this.ghost = { ...shapeOf(command), isAllowed: !error || isWaitingForDrag, room: command.type === 'buildRoom' ? command.room : undefined }
-    const text = isWaitingForDrag ? `${floorName(command.bottom)} : Clique, puis glisse vers le haut.` : sentence(command, cost, error)
+    const text = isWaitingForDrag ? `${floorName(command.bottom)} : Clique, puis glisse vers le haut.` : this.sentence(command, cost, error)
     game.ui.hint = { text, isError: Boolean(error) && !isWaitingForDrag, isOutOfReach: cutOffRooms > 0, x: screenX, y: screenY }
     game.ui.link = link
+    game.ui.quoted = quoted
   }
 
   /* ---- Fingers ---- */
@@ -439,11 +458,27 @@ export class PointerControls {
     const middle = this.camera.freeArea
     const center = this.camera.cellAt(middle.x + middle.width / 2, middle.y + middle.height / 2)
     const isChosen = x !== undefined && floor !== undefined
-    const command = isChosen ? this.commandAt({ x, floor }) : this.freePlaceNear(tool.kind === 'shaft' ? { x: center.x, floor: hallFloorBelow(center.floor) } : center)
+    const command = isChosen ? this.commandAt({ x, floor }) : this.freePlaceNear({ x: center.x, floor: this.floorToSearch(center.floor) })
     if (!command) return
-    if (command.type === 'buildShaft') command.top = Math.min(command.bottom + NEW_SHAFT_FLOORS, this.game.building.value.size.floors - 1)
+    if (command.type === 'buildShaft') this.fitShaft(command)
     void this.propose(command)
     if (!isTapped) this.reveal(command)
+  }
+
+  /** Never above what the ground carries, except where even its foot is too high: the quote then says so. */
+  private fitShaft(command: Extract<BuildCommand, { type: 'buildShaft' }>): void {
+    const building = this.game.building.value!
+    const highest = highestFloorIn(building)
+    if (command.bottom === highest) command.bottom--
+    command.top = Math.min(command.bottom + NEW_SHAFT_FLOORS, command.bottom < highest ? highest : building.size.floors - 1)
+  }
+
+  /** Where to start: never above what the ground carries, and under the ground for what belongs there. */
+  private floorToSearch(floor: number): number {
+    const { tool } = this.game.ui
+    const lowered = Math.min(floor, highestFloorIn(this.game.building.value!))
+    if (tool?.kind === 'shaft') return hallFloorBelow(lowered)
+    return tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement' ? Math.min(lowered, -heightOf(tool.room)) : lowered
   }
 
   private reveal(command: BuildCommand): void {
@@ -494,7 +529,7 @@ export class PointerControls {
   private proposeNext(command: Exclude<BuildCommand, { type: 'buildShaft' }>): void {
     const view = this.game.building.value!
     const above = { ...command, floor: command.floor + 1 }
-    const isStacking = command.type === 'buildStairs' && above.floor + 1 < view.size.floors && this.isPlaceFree(above)
+    const isStacking = command.type === 'buildStairs' && above.floor + 1 <= highestFloorIn(view) && this.isPlaceFree(above)
     const legs = legsFromGround(view, false)
     const isUseful = ({ floor }: { floor: number }) => isFlightUseful(legs, floor + view.size.basements)
     // The stack is as high as people climb: another flight would lead nowhere.
@@ -517,16 +552,18 @@ export class PointerControls {
     const number = ++this.quoteNumber
     const show = (cost: number, error: CommandError | undefined, isKnown: boolean, isOutOfReach = false) => {
       this.ghost = { ...shapeOf(command), isAllowed: !error, room }
-      this.placement.value = { command, bottomFloor, topFloor, cost, error, isOutOfReach, text: sentence(command, cost, error), canConfirm: isKnown && !error }
+      this.placement.value = { command, bottomFloor, topFloor, cost, error, isOutOfReach, text: this.sentence(command, cost, error), canConfirm: isKnown && !error }
     }
     const before = this.placement.value
     show(before?.cost ?? 0, before?.error, false)
     this.lastQuote = undefined
-    const { cost, error, cutOffRooms, link } = await this.game.quote(command)
+    const quoted = await this.game.quote(command)
     if (number !== this.quoteNumber) return
+    const { cost, error, cutOffRooms, link } = quoted
     this.lastQuote = { cost, error }
     show(cost, error, true, cutOffRooms > 0)
     this.game.ui.link = link
+    this.game.ui.quoted = quoted
   }
 
   private markForDemolition(target: Target | undefined): void {
@@ -535,15 +572,18 @@ export class PointerControls {
     if (!ghost || !target) return
     this.ghost = ghost
     const { bottomFloor, topFloor } = ghost
-    this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: cutOffWarning(this.game.building.value!, target) ?? DEMOLISH_TEXTS.about, canConfirm: true }
+    const refusal = this.holdingText(target)
+    this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: refusal ?? cutOffWarning(this.game.building.value!, target) ?? DEMOLISH_TEXTS.about, canConfirm: !refusal }
   }
 
   /** The nearest free place that touches what is already built, on a floor where people can go if there is one. */
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
     const { size, slabs } = this.game.building.value!
-    // A wide room finds its place further away.
-    const farthest = SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
+    const highest = highestFloorIn(this.game.building.value!)
+    // A wide room finds its place further away. Under the ground, where places are few, the last one may be at the other end.
+    const isForBasement = tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement'
+    const farthest = isForBasement ? size.width : SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
     const legs = legsFromGround(this.game.building.value!, tool?.kind === 'room' && isStaffRoom(tool.room))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
@@ -557,11 +597,11 @@ export class PointerControls {
         /** The floors of a room, with the ones just under and just above. */
         const beside = Array.from({ length: (command.type === 'buildRoom' ? topFloor - bottomFloor : 0) + 3 }, (_, index) => level - 1 + index)
         const isPossible =
-          bottomFloor >= -size.basements && topFloor + floorsAbove < size.floors && followsFloorRule(command) &&
+          bottomFloor >= -size.basements && topFloor + floorsAbove <= highest && followsFloorRule(command) &&
           this.isPlaceFree(command, floorsAbove) && beside.some((other) => isBuilt(other, left, width))
         const nearness = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
         if (!isPossible || (best && nearness >= best.distance)) continue
-        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
+        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && !roomSpec(command.room).isBuried && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
         const distance = nearness + (isUseless ? OUT_OF_REACH_WEIGHT : 0) + (this.leavesLostGap(command) ? LOST_GAP_WEIGHT : 0)
         if (!best || distance < best.distance) best = { command, distance }
       }
@@ -598,9 +638,10 @@ export class PointerControls {
   private exactCommand(cell: Cell, start: Cell = cell): BuildCommand | undefined {
     const { tool } = this.game.ui
     if (tool?.kind === 'room') {
-      const { floors } = this.game.building.value!.size
-      // Pointed too near the top of the ground, a tall room goes just under it.
-      const floor = cell.floor < floors ? Math.min(cell.floor, floors - heightOf(tool.room)) : cell.floor
+      const floors = highestFloorIn(this.game.building.value!) + 1
+      // Pointed too near the highest floor, a tall room goes just under it. The same under the ground floor for one that belongs there.
+      const isUnder = cell.floor < 0 && roomSpec(tool.room).floors === 'basement'
+      const floor = cell.floor < floors ? Math.min(cell.floor, (isUnder ? 0 : floors) - heightOf(tool.room)) : cell.floor
       return { type: 'buildRoom', room: tool.room, x: cell.x - Math.floor(ROOMS[tool.room].width / 2), floor }
     }
     if (tool?.kind === 'stairs') return { type: 'buildStairs', x: cell.x - 1, floor: cell.floor }
@@ -620,6 +661,11 @@ export class PointerControls {
     if (command.type === 'buildRoom') return isRoomPlaceFree(view, command.room, command.x, command.floor)
     const { x, width, bottomFloor, topFloor } = shapeOf(command)
     return isAreaFree(view, x, width, bottomFloor, topFloor + floorsAbove)
+  }
+
+  private sentence(command: BuildCommand, cost: number, error: CommandError | undefined): string {
+    const place = command.type === 'buildShaft' ? `${floorName(command.bottom)} à ${floorName(command.top).toLowerCase()}` : command.type === 'buildRoom' ? placeName(command.room, command.floor) : floorName(command.floor)
+    return `${place} : ${error ? explain(error, command, highestFloorIn(this.game.building.value!)) : formatMoney(cost)}`
   }
 
   /** What is there, from front to back: stairs may pass in front of a room. */
@@ -745,15 +791,11 @@ const hallFloorBelow = (floor: number) => Math.max(0, Math.floor(floor / HALL_LE
 function followsFloorRule(command: BuildCommand): boolean {
   if (command.type !== 'buildRoom') return true
   const { floors } = roomSpec(command.room)
-  return { any: true, ground: command.floor >= 0, above: command.floor > 0, basement: command.floor < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
+  return { any: true, ground: command.floor >= 0, above: command.floor > 0, basement: command.floor + heightOf(command.room) - 1 < 0, hall: command.floor >= 0 && command.floor % HALL_LEVEL_STEP === 0 }[floors]
 }
 
-function sentence(command: BuildCommand, cost: number, error: CommandError | undefined): string {
-  const place = command.type === 'buildShaft' ? `${floorName(command.bottom)} à ${floorName(command.top).toLowerCase()}` : command.type === 'buildRoom' ? placeName(command.room, command.floor) : floorName(command.floor)
-  return `${place} : ${error ? explain(error, command) : formatMoney(cost)}`
-}
-
-function explain(error: CommandError, command: BuildCommand): string {
+function explain(error: CommandError, command: BuildCommand, highestFloor: number): string {
+  if (error === 'needs-foundation') return groundLimitText(highestFloor)
   if (error === 'invalid-shaft' && command.type === 'buildShaft') return shaftLimitRule(command.kind)
   if (error !== 'invalid-floor' || command.type !== 'buildRoom') return ERROR_TEXTS[error]
   return { hall: HALL_FLOOR_RULE, basement: BASEMENT_RULE, above: ABOVE_RULE, ground: GROUND_RULE, any: ERROR_TEXTS[error] }[roomSpec(command.room as RoomType).floors]
