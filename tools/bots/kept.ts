@@ -16,7 +16,7 @@ const ENTRY = new URL('trial.ts', import.meta.url)
 /** Every way to name another file: import, import(), export from. */
 const IMPORTS = /\b(?:from|import)\s*\(?\s*(['"])(.+?)\1/g
 /** Gone when Node runs the file: what they name is not loaded. */
-const TYPE_IMPORTS = /^(?:import|export) type [^'"]*(['"]).+?\1/gm
+const TYPE_IMPORTS = /^(?:import|export) type (?:\{[^}]*\}|\* as \w+|\*|\w+) from (['"]).+?\1/gm
 
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex')
 
