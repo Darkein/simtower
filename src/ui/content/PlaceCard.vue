@@ -74,6 +74,7 @@ li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid
 .phone img[data-place='city'] { --focus: 33%; }
 .phone img[data-place='sea'] { --focus: 96%; }
 .phone img[data-place='mountain'] { --focus: 72%; }
+.phone img[data-place='desert'] { --focus: 68%; }
 .phone .place > .words { padding: var(--s-xs) var(--s-s) 0; }
 .phone li { padding: var(--s-xs) 0; font-size: var(--t-legend); line-height: var(--lh-label); }
 .phone .about { margin: 0 0 var(--s-xs); line-height: var(--lh-label); }

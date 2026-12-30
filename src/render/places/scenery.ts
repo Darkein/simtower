@@ -42,8 +42,8 @@ export interface Horizon {
   band: number
 }
 
-/** Sky, stars, sun and moon. */
-export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: bandHeight }: Horizon): void {
+/** Sky, stars, sun and moon. `drawFarStars` adds what a very dark sky shows, behind the sun and the moon. */
+export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: bandHeight }: Horizon, drawFarStars?: (horizon: number) => void): void {
   const horizon = view.landscapeY(up, SKY_DEPTH)
   const band = bandHeight * view.scale
   brush.fill('sky0', 0, 0, view.width, Math.max(0, horizon - band * (SKY_BANDS - 1)))
@@ -58,6 +58,7 @@ export function drawHeavens(brush: Brush, { view, tick }: Moment, { up, band: ba
     brush.fill(star % 3 === 0 ? 'starTwinkle' : 'star', x, y, size * view.scale, size * view.scale)
   }
 
+  drawFarStars?.(horizon)
   drawDisc(brush, 'sun', sunCourse(tick), horizon, view)
   drawDisc(brush, 'moon', moonCourse(tick), horizon, view)
 }
