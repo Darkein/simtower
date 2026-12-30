@@ -28,24 +28,37 @@ const innerLink = (room: number) => FIRST_INNER_LINK - room
 
 export class Router {
   private readonly building: Building
-  private publicNetwork!: Network
-  /** With the service elevators and the stairs of the staff; the same as the public one when there are none. */
-  private staffNetwork!: Network
+  /** Missing after a change, until somebody looks for a way: a player may change many things at once. */
+  private networks: { forPublic: Network; forStaff: Network } | undefined
   private hallLevels: boolean[] = []
 
   constructor(building: Building) {
     this.building = building
-    this.reset()
   }
 
+  /** To call after every change of the building that may change a route. */
   reset(): void {
-    const { levels, shafts, publicShafts } = this.building
-    this.hallLevels = Array.from({ length: levels }, (_, level) => this.building.isHallLevel(level))
+    this.networks = undefined
+  }
+
+  private get publicNetwork(): Network {
+    return (this.networks ??= this.connectAll()).forPublic
+  }
+
+  /** With the service elevators and the stairs of the staff; the same as the public one when there are none. */
+  private get staffNetwork(): Network {
+    return (this.networks ??= this.connectAll()).forStaff
+  }
+
+  private connectAll(): { forPublic: Network; forStaff: Network } {
+    const { levels, rooms, shafts, publicShafts } = this.building
+    this.hallLevels = new Array<boolean>(levels).fill(false)
+    for (const { type, level, isDemolished } of rooms) if (type === 'hall' && !isDemolished) this.hallLevels[level] = true
     const inner = [...this.building.innerStairs.values()]
     const forAll = inner.filter((flight) => !isForStaffOnly(flight))
-    this.publicNetwork = this.connect(publicShafts, forAll)
+    const forPublic = this.connect(publicShafts, forAll)
     const isShared = publicShafts.length === shafts.length && forAll.length === inner.length
-    this.staffNetwork = isShared ? this.publicNetwork : this.connect(shafts, inner)
+    return { forPublic, forStaff: isShared ? forPublic : this.connect(shafts, inner) }
   }
 
   private connect(shafts: Shaft[], innerStairs: InnerStairs[]): Network {
