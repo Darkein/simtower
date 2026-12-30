@@ -225,6 +225,8 @@ Un seuil manqué après trois approches documentées est noté dans `PROGRESS.md
 
 ## 8. Les trois lieux suivants, esquissés
 
+La vieille ville a depuis sa propre spec, `RETOURS-9.md`, qui remplace la colonne ci-dessous.
+
 Ordre : la vieille ville apporte les cases interdites, que l'île réutilise ; la ville sur l'eau, la plus risquée, vient en dernier.
 
 | | Vieille ville classée | Île volcanique | Ville sur l'eau |

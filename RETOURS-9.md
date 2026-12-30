@@ -1,0 +1,197 @@
+# Retours 9 : la vieille ville
+
+Deuxième des quatre nouveaux lieux annoncés dans `RETOURS-8.md`. Choix faits en interview le 30 décembre 2026. Rien n'est encore réalisé.
+
+Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les autres sections l'énoncent comme une règle. Tous les chiffres sont des points de départ, que les robots régleront.
+
+## 1. Décisions
+
+| Sujet | Décision |
+|---|---|
+| Terrain | Plusieurs bâtiments anciens côte à côte. Pas de tour neuve. On ne construit rien hors de leurs murs : ni étage de plus, ni agrandissement |
+| Allure | Six bâtiments serrés, de 4 à 14 étages, sur 205 cases |
+| Différence entre eux | Leur forme seulement, aucun avantage propre |
+| Départ | Tous au joueur, tous en ruine |
+| Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires |
+| Déblais laissés en place | Ils gênent les locaux qui les touchent. On peut les traverser à pied |
+| Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux qui la touchent. Cédée, elle rapporte de l'argent et libère la place |
+| Déplacements | D'un bâtiment à l'autre par la rue, à pied. Chacun a sa porte et ses ascenseurs |
+| Fin | Le grand projet va où l'on veut, s'il y a la place : 10 cases de large sur 3 étages, au-dessus du rez-de-chaussée |
+| Public | Vocation culture ; touristes et artistes plus nombreux |
+| Décor | Vieille ville italienne |
+
+**Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles.
+**Gardé pour un autre lieu** : les passerelles entre bâtiments.
+
+Les décisions de `RETOURS-8.md` restent valables : peu d'idées, jamais de game over, même durée de partie, partie exigeante au choix, ouverture après une tour terminée, le joueur juge à la fin.
+
+## 2. L'idée
+
+**La place est comptée, et elle se paie deux fois : pour la nettoyer, puis pour la remplir.** Ailleurs, on monte quand la place manque. Ici, il faut choisir ce qui mérite la sienne.
+
+Trois choix reviennent toute la partie :
+
+1. **Où nettoyer ?** Finir un coin, pour que rien ne gêne ses locaux, ou aller chercher la place dont on a besoin ailleurs.
+2. **Garder ou céder** une trouvaille, selon ce qui l'entoure.
+3. **Que mettre là ?** Un local ouvert aux visiteurs fait venir bien plus de monde par case qu'un logement.
+
+## 3. Les règles
+
+### 3.1 Les bâtiments
+
+| Bâtiment | Cases de large | Étages au-dessus du rez-de-chaussée | Caves | Cases en tout |
+|---|---|---|---|---|
+| Halles | 44 | 4 | 1 | 264 |
+| Maison de marchand | 24 | 10 | 1 | 288 |
+| Campanile | 12 | 14 | 0 | 180 |
+| Palazzo | 30 | 11 | 3 | 450 |
+| Hospice | 30 | 12 | 2 | 450 |
+| Couvent | 40 | 9 | 2 | 480 |
+
+- En tout 2 112 cases, et cinq rues de 5 cases.
+- **Est-ce assez ?** La 5e étoile demande 2 500 personnes. Une ville un peu plus petite (2 008 cases), remplie automatiquement, en accueillait 2 815 en culture, 2 638 en tourisme et 3 241 en affaires, visiteurs compris. Garder toutes les trouvailles prend la place d'environ 120 personnes : en tourisme, c'était trop juste, d'où 104 cases de plus. À vérifier avec les robots.
+- Chaque bâtiment a une **vieille cage d'escalier** contre un de ses murs : une colonne de 2 cases déjà libre, de la cave au dernier étage. On y pose un ascenseur dès la première minute. L'escalier lui-même a disparu. Le reste de l'étage est d'un seul tenant, pour les locaux larges.
+- Le rez-de-chaussée du palazzo, au centre, est déjà libre : le hall y est, avec 18 cases à côté.
+- Les planchers existent déjà : ils ne coûtent rien.
+- Aucun bâtiment n'atteint le 15e étage : l'ascenseur express et les halls d'étage n'existent pas dans ce lieu.
+- **5e étoile** : elle demande 20 étages occupés. On additionne ceux de tous les bâtiments.
+
+### 3.2 Les déblais
+
+- Un tas fait 1 étage de haut et 4 à 6 cases de large. Il y en a près de 400.
+- **Nettoyer** coûte environ 600 € par case, soit 2 400 à 3 600 € le tas à la 1re étoile. Le prix suit les étoiles, comme celui des locaux.
+- **Construire directement sur des déblais** est permis : le prix annoncé comprend le nettoyage de tous les tas touchés, en entier. Vaut aussi pour un ascenseur et un escalier.
+- On peut nettoyer partout, même là où personne ne peut encore aller.
+- **Gêne** : −3 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −12 au plus. Les coins ne comptent pas.
+- Nettoyer ne s'annule pas, même en pause : sinon, on regarderait sous tous les tas sans payer. Annuler un local posé sur des déblais rend le prix du local, pas celui des déblais, et la place reste nettoyée.
+- Les déblais ne reviennent jamais, même après une démolition.
+
+### 3.3 Les trouvailles
+
+Fresque, vieille cheminée ou voûte : trois images, une seule règle.
+
+| | Gardée | Cédée à la ville |
+|---|---|---|
+| Place | Elle reste là : on ne peut rien construire à sa place | Libre aussitôt |
+| Effet | Locaux qui la touchent : +8 d'humeur et +40 % de touristes, une seule fois même s'ils en touchent deux | Environ 25 000 € à la 1re étoile ; le montant suit les étoiles |
+
+- Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est près de l'entrée.
+- Rien ne les annonce avant de nettoyer.
+- Une trouvaille est gardée d'office : aucune fenêtre n'oblige à répondre. On peut la céder plus tard, au prix du jour où elle a été trouvée ; sinon, tout le monde attendrait que le prix monte. Céder est définitif.
+- Si elle apparaît sous un local, un ascenseur ou un escalier qu'on place ou qu'on allonge, les tas touchés sont payés et nettoyés, mais rien d'autre n'est construit ni payé. Sa fiche s'ouvre, sans arrêter le jeu : on la cède et on recommence au même endroit, ou on construit ailleurs.
+- Creuser au hasard pour vendre fait perdre de l'argent, dans chaque bâtiment. Seule exception voulue : la trouvaille près de l'entrée, un coup de pouce du début.
+- Elles ne changent rien pour les locaux sans touristes, comme les bureaux, sauf l'humeur. Un local déjà plein ne gagne lui aussi que l'humeur.
+
+### 3.4 Les déplacements
+
+- Un ascenseur ou un escalier ne sert que son bâtiment.
+- Pour changer de bâtiment, on descend, on traverse la rue et on remonte.
+- **Habitants, employés et personnel** entrent et sortent par la porte du bâtiment où ils vont. **Visiteurs et clients des chambres d'hôtel** passent d'abord par l'accueil d'un hall, celui qui leur fait perdre le moins de temps, attente et marche comprises. Avec une seule entrée pour toute la ville, la marche coûte tant d'humeur que la 5e étoile devient hors d'atteinte (mesuré : note de 3,6 à 3,8, pour 4 demandé).
+- Les distances comptées en étages (jardin, café, salle de repos) valent d'un bâtiment à l'autre : la ville est un seul quartier.
+- Bruit et coupure de courant ne touchent que le bâtiment concerné.
+- Les parkings vont dans les caves, comme ailleurs. Les voitures entrent par l'arrière, qu'on ne voit pas.
+
+## 4. Ce que voit le joueur
+
+- **Placer un local** : le geste ne change pas, ni au doigt ni à la souris. L'aperçu dit « 54 000 €, dont 6 000 € de déblais », et entoure les tas qui seront nettoyés.
+- **Nettoyer seul** : toucher un tas ouvre une petite fiche, « Déblais. Gênent 3 locaux voisins », et un bouton « Déblayer, 3 000 € ». La fiche passe ensuite au tas d'à côté, pour continuer avec le même bouton.
+- **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +25 000 € ».
+- **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
+- **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
+- **Place qui reste** : l'aperçu la donne, comme dans le sous-sol du désert.
+- **Plan** : plus large que haut ici, et il montre la partie visible dans les deux sens. Au téléphone, on ne voit qu'un bâtiment à la fois : le plan sert à changer de bâtiment.
+- **Odette** ouvre la partie par une carte sur les déblais et une sur les trouvailles. Quand tout est plein, elle conseille de nettoyer un autre coin, pas de monter. Dès la 4e étoile, elle conseille de garder la place du grand projet : 10 cases sur 3 étages. Elle ne demande jamais d'allonger un ascenseur plus haut que son bâtiment.
+- **Demandes** qui supposent une tour haute : elles ne sont proposées que si un bâtiment peut y répondre.
+- Tout tient de 320 à 1920 px, au doigt comme à la souris.
+
+## 5. Décor et son
+
+- Façades ocre, rose, crème, brique et pierre, volets verts, arcades, toits de tuiles. Collines, cyprès et pins parasols, dôme et clochers au loin. Linge aux fenêtres, fontaine, lanternes.
+- **Chaque bâtiment se reconnaît de loin** à sa forme et à son toit : flèche, loggia, clocheton, balustrade.
+- **Rues piétonnes**, avec quelques Vespa et vélos : on voit bien les gens traverser.
+- Un peu de pluie, sans aucun effet sur le jeu.
+- Déblais : un tas bas au fond de l'étage, gravats, poutres et tuiles, avec de quoi passer devant.
+- Un morceau de 6 parties, avec mandoline et guitare. Ambiance : cloches, martinets, fontaine, grillons la nuit.
+- Quatre heures du jour, encres du lieu (255 au plus), image du choix de lieu, capture pour le README.
+
+## 6. Technique
+
+- **Aucune règle ne teste le nom du lieu.** Nouveaux champs de `Place` : `buildings` (position, largeur, étages, caves, cage d'escalier, porte, toit), et `rubble` (prix, gêne, trouvailles).
+- **Trajets** : le réseau raisonne par étage ; il raisonnera par étage **et** par bâtiment, le rez-de-chaussée étant commun. L'interface en a une copie (`src/ui/reach.ts`), à changer en même temps. C'est la partie la plus risquée.
+- **Trajet trop long** : on ne prend pas plus de trois ascenseurs ou escaliers de suite. D'un bâtiment à l'autre, le trajet se calcule en deux fois, avant et après la rue.
+- **Affichage** : un étage est aujourd'hui une seule bande continue. Il en faudra une par bâtiment, partout où elle est lue (murs, toits, vue de loin, plan, files d'attente, pluie, numéros d'étage).
+- **Déblais** : une liste à part dans la sauvegarde, et non des locaux, pour ne pas ralentir le jeu ni grossir les sauvegardes. Absente des autres lieux.
+- **Choix du hall** : il tient compte de la marche dans ce lieu seulement ; ailleurs, rien ne change.
+- **Tirage des trouvailles** : au départ, avec un tirage à part, tiré de la graine.
+- Les quatre lieux actuels gardent exactement la même empreinte, et les anciennes parties s'ouvrent sans changement.
+- Une fois le lieu en ligne, un bâtiment ne pourra plus que grandir : le réduire laisserait des locaux hors des murs.
+
+**Partie exigeante** : gêne des déblais −4 par tas, −18 au plus.
+
+## 7. Critères de fin
+
+Robots : 3 vocations × 5 graines.
+
+| Contrôle | Critère |
+|---|---|
+| Joueur appliqué | Finit entre les jours 133 et 163 dans toutes les parties |
+| Vocations | La plus lente met au plus 25 % de temps de plus que la plus rapide |
+| Début | 2e étoile au plus 5 jours plus tard qu'en ville (médianes) |
+| Joueur qui nettoie tout, rangée par rangée (nouveau robot) | Finit au moins 3 % plus tard que le joueur appliqué (médiane des 15 parties) |
+| Joueur qui ne nettoie que le strict nécessaire et ignore la gêne (nouveau robot) | Même critère |
+| Joueur qui cède tout, joueur qui garde tout (deux nouveaux robots) | Même critère pour les deux, et 8 % d'écart au plus entre eux (médianes) |
+| Joueur qui remplit de logements (nouveau robot) | Finit au moins 10 % plus tard, ou jamais |
+| Creuser un bâtiment jusqu'à ses deux premières trouvailles et les céder | Coûte plus que cela ne rapporte, dans les six bâtiments |
+| Démolitions du joueur appliqué | Au plus 10 % des locaux construits : au-delà, agrandir la ville |
+| Place à la fin | Au moins 85 % des cases portent un local, un ascenseur ou une trouvaille gardée (médiane) : la place est vraiment comptée |
+| Trajets | Personne ne reste bloqué entre deux bâtiments ; simulation et interface d'accord sur ce qui est desservi |
+| Exigeante | Critères de `RETOURS-8.md`, section 7 |
+| Autres robots | Critères actuels de `balance.ts` tenus |
+| Ville, mer, montagne, désert | Même empreinte qu'avant, à graine et commandes égales |
+| Performance | Seuils de la section 10 de `SPEC.md` tenus sur une ville 5★ |
+| Parties dans Chrome | Un essai du lieu : ascenseur dans la vieille cage, tas nettoyé seul, local posé sur des déblais, trouvaille gardée puis cédée, refus hors des murs, client qui traverse la rue |
+| Textes | `npm run e2e:texts` sans défaut |
+| Image | Captures à quatre heures du jour, ville en ruine et ville 5★, regardées une à une, à 320 px aussi |
+
+Un seuil manqué après trois approches documentées est noté dans `PROGRESS.md` avec sa mesure, et le joueur tranche.
+
+### Ordre de travail
+
+1. Plusieurs bâtiments : contours, trajets, affichage. Les quatre lieux actuels ne changent pas.
+2. Déblais et trouvailles, avec un décor provisoire.
+3. Robots et premier réglage. **Si garder, céder et l'ordre du nettoyage ne changent rien au résultat, revoir la règle avant de dessiner.**
+4. Décor, dessins, musique, textes, interface.
+5. Réglage final, relectures, README, DECISIONS et PROGRESS.
+
+## 8. Proposé, à confirmer
+
+Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réalisés ainsi.
+
+1. La forme exacte des six bâtiments, et tous les chiffres.
+2. La vieille cage d'escalier et le rez-de-chaussée du palazzo déjà libres au départ.
+3. On peut construire directement sur des déblais, en payant le tout d'un coup.
+4. Nettoyer ne s'annule pas.
+5. Une trouvaille gardée peut être cédée plus tard, au prix du jour où on l'a trouvée.
+6. Une trouvaille sous un local qu'on place empêche ce local, qui n'est pas payé.
+7. La 5e étoile additionne les étages de tous les bâtiments.
+8. Pas d'ascenseur express ici.
+9. Chacun entre par la porte de son bâtiment ; seuls les visiteurs et les clients des chambres d'hôtel passent par un hall.
+10. Rues piétonnes, et un peu de pluie sans effet.
+11. Le lieu s'ouvre après une tour terminée, comme le désert, et porte la mention « Difficile ».
+12. Un café, un jardin ou un restaurant compte pour toute la ville, même dans un autre bâtiment : seul l'écart d'étages est regardé.
+13. Le bruit et les coupures de courant restent dans leur bâtiment.
+14. 15 trouvailles par partie, au moins 2 par bâtiment, gardées d'office.
+15. On peut nettoyer partout, même là où personne ne peut encore aller.
+16. Les parkings dans les caves, les voitures par l'arrière.
+
+## 9. Risques
+
+| Risque | Réponse |
+|---|---|
+| Les trajets par bâtiment changent le cœur du jeu | Faits en premier, seuls, avec l'empreinte des quatre lieux comme preuve |
+| Les robots ne savent jouer que d'une tour autour d'un hall | Leur plan est à refaire par bâtiment ; aucun réglage n'est possible avant |
+| Il faut démolir les premiers logements pour finir | Odette le dit tôt : les visiteurs comptent. Mesuré ; sinon, 100 à 150 cases de plus |
+| Nettoyer devient une corvée de clics | Construire nettoie tout seul ; la fiche d'un tas passe au suivant |
+| Garder ou céder n'est pas un vrai choix | Deux robots le mesurent ; régler d'abord les touristes en plus, puis le montant |
+| La ville est illisible à 320 px | Bâtiments reconnaissables à leur toit, plan plus large ; regardé avant de dessiner le reste |
+| Le tourisme, le moins dense, manque de place | Un ou deux étages de plus au couvent ou au palazzo, avant de toucher aux étoiles |
