@@ -55,7 +55,7 @@ export function joinLine(world: World, person: number): number {
   hall.deskFreeAt = tick + wait + 1 / deskRate(world, hall)
   people.moodSum[person] += Math.round(wait)
   people.waitStart[person] = tick
-  people.nextActionTick[person] = Math.ceil(hall.deskFreeAt - ROUNDING)
+  people.actAt(person, Math.ceil(hall.deskFreeAt - ROUNDING))
   return hall.id
 }
 

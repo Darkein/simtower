@@ -5,7 +5,7 @@ import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL, isStaff, s
 import { Router, WALK_UNITS_PER_TICK } from './routing.ts'
 import { DOWN, UP, callIndex, type Shaft } from './shaft.ts'
 import { StaffPhase } from './tasks.ts'
-import { slotIndex } from './time.ts'
+import { NEVER, slotIndex } from './time.ts'
 import type { World } from './world.ts'
 
 const ROOM_EDGE_UNITS = 2
@@ -68,6 +68,7 @@ export class Traffic {
     people.level[person] = room.level
     people.x[person] = this.destinationX(person)
     people.state[person] = PersonState.InRoom
+    people.wake(person)
     this.countInside(person, 1)
   }
 
@@ -175,13 +176,16 @@ export class Traffic {
 
   private movePeople(): void {
     const { people, tick } = this.world
-    const { state, x, targetX, nextActionTick, climbLeft } = people
+    const { state, x, targetX, nextActionTick, climbLeft, wakesAt } = people
     for (let person = 0; person < people.count; person++) {
+      // So it is for nearly everybody.
+      if (wakesAt[person] > tick) continue
       switch (state[person]) {
         case PersonState.Outside:
         case PersonState.InRoom:
         case PersonState.Repairing:
           if (nextActionTick[person] <= tick) this.listener.onDepartureDue(person)
+          else wakesAt[person] = nextActionTick[person]
           break
         case PersonState.Walking: {
           const distance = targetX[person] - x[person]
@@ -196,6 +200,9 @@ export class Traffic {
         case PersonState.Climbing:
           if (--climbLeft[person] === 0) this.finishLeg(person)
           break
+        // Those whom somebody else moves, and the free slots.
+        default:
+          wakesAt[person] = NEVER
       }
     }
   }
@@ -241,6 +248,7 @@ export class Traffic {
     people.targetX[person] = target
     people.tripWalk[person] += Math.abs(target - people.x[person]) / UNITS_PER_CELL
     people.state[person] = PersonState.Walking
+    people.wake(person)
   }
 
   private finishWalk(person: number): void {
@@ -290,6 +298,7 @@ export class Traffic {
     const { people } = this.world
     this.countComing(person, -1)
     people.state[person] = PersonState.Outside
+    people.wake(person)
     people.destination[person] = OUTSIDE_ROOM
     this.listener.onLeftTower(person)
   }

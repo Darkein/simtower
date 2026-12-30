@@ -151,7 +151,7 @@ function planTenants(world: World, type: RoomType, maxChange: number, only?: Roo
       const person = world.addPerson(role, publicIndex, room.id)
       if (person === NOBODY) return
       room.occupants++
-      world.people.nextActionTick[person] = firstArrival(world, role)
+      world.people.actAt(person, firstArrival(world, role))
     }
   }
   for (const room of world.building.activeRooms(type)) {
@@ -187,7 +187,7 @@ export function sendAway(world: World, person: number): void {
   if (isRentalOccupant(people.role[person]) || isCheckedInGuest) building.rooms[people.home[person]].occupants--
   people.role[person] = Role.Leaving
   if (people.state[person] === PersonState.Outside) people.remove(person)
-  else people.nextActionTick[person] = world.tick
+  else people.actAt(person, world.tick)
 }
 
 function planGuests(world: World, type: RoomType, only?: Room): void {
@@ -202,7 +202,7 @@ function planGuests(world: World, type: RoomType, only?: Room): void {
       const person = world.addPerson(Role.Guest, PUBLICS.indexOf(room.audience!), room.id)
       if (person === NOBODY) return
       room.bookedToday++
-      people.nextActionTick[person] = dayStart + (groupTime ?? rng.between(earliest, at(20)))
+      people.actAt(person, dayStart + (groupTime ?? rng.between(earliest, at(20))))
       if (type === 'familyRoom') people.figure[person] = FIGURES.length + 1 + FAMILY_ROLES.indexOf(booked < PARENTS ? 'parent' : 'child')
     }
   }
@@ -230,7 +230,7 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
         if (person === NOBODY) return
         const [from, to] = next[rng.next() % next.length]
         room.bookedToday++
-        people.nextActionTick[person] = dayStart + rng.between(Math.max(at(from), now + 1), at(to) - 1)
+        people.actAt(person, dayStart + rng.between(Math.max(at(from), now + 1), at(to) - 1))
       }
     }
   })

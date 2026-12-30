@@ -347,7 +347,7 @@ function inviteVisitors(world: World, audience: Public, count: number, room: num
   for (let added = 0; added < count; added++) {
     const person = world.addPerson(Role.Visitor, PUBLICS.indexOf(audience), room)
     if (person === NOBODY) return
-    world.people.nextActionTick[person] = world.rng.between(from, to)
+    world.people.actAt(person, world.rng.between(from, to))
     // Only where it is read: nothing changes in the other places.
     if (world.config.place.heat) markInvited(world.people, person)
   }

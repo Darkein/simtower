@@ -61,6 +61,7 @@ export class People {
   readonly targetX: Int16Array
   readonly home: Int32Array
   readonly destination: Int32Array
+  /** To write with actAt(). */
   readonly nextActionTick: Int32Array
   readonly waitStart: Int32Array
   readonly climbLeft: Uint8Array
@@ -87,6 +88,8 @@ export class People {
   readonly moodSum: Int16Array
   /** Days in the sum. For a cleaner, rooms done since the cart was filled. For a visitor, see isInvited(). */
   readonly moodDays: Uint8Array
+  /** See wakesAt. Private so that neither the saves nor the hash know it. */
+  readonly #wakesAt: Int32Array
 
   constructor(capacity: number) {
     this.capacity = capacity
@@ -120,6 +123,7 @@ export class People {
     this.mood = new Uint8Array(capacity)
     this.moodSum = new Int16Array(capacity)
     this.moodDays = new Uint8Array(capacity)
+    this.#wakesAt = new Int32Array(capacity)
   }
 
   /** Returns a clean slot, or NOBODY when the tower is full. */
@@ -139,12 +143,29 @@ export class People {
     this.moodDays[person] = 0
     this.parking[person] = Parking.None
     this.resetDay(person)
+    this.wake(person)
     return person
   }
 
   remove(person: number): void {
     this.state[person] = PersonState.Free
     this.freeSlots.push(person)
+  }
+
+  /** The traffic passes each slot until this minute, without another look. 0 when it must look: so are they all in a new or a loaded game. */
+  get wakesAt(): Int32Array {
+    return this.#wakesAt
+  }
+
+  /** To call when somebody starts to walk or stays outside or in a room, whatever they did before. */
+  wake(person: number): void {
+    this.#wakesAt[person] = 0
+  }
+
+  /** When somebody who stays somewhere leaves it. */
+  actAt(person: number, tick: number): void {
+    this.nextActionTick[person] = tick
+    this.wake(person)
   }
 
   resetDay(person: number): void {

@@ -51,7 +51,7 @@ function startStrike(world: World, trade: Trade, until: number): void {
   closeConflict(world, trade)
   openConflict(world, 'strike', trade, until)
   // Those at work finish what they are doing, then go home like the others.
-  for (const person of membersOf(world, trade)) if (people.phase[person] !== StaffPhase.Working) people.nextActionTick[person] = tick
+  for (const person of membersOf(world, trade)) if (people.phase[person] !== StaffPhase.Working) people.actAt(person, tick)
 }
 
 /** A notice is called off, or a strike ends and everybody comes back. */
@@ -65,7 +65,7 @@ function makePeace(world: World, trade: Trade, left: number): void {
   world.events.push({ type: 'peace', trade, wasStrike, left })
   if (!wasStrike) return
   state.restUntil = tick + STRIKE.restDays * TICKS_PER_DAY
-  for (const person of membersOf(world, trade)) if (people.state[person] === PersonState.Outside) people.nextActionTick[person] = tick
+  for (const person of membersOf(world, trade)) if (people.state[person] === PersonState.Outside) people.actAt(person, tick)
 }
 
 /** At the full term of a strike. Returns how many have had enough. */
@@ -75,7 +75,7 @@ function resignTogether(world: World, trade: Trade): number {
   for (const person of leaving) {
     resign(world, person)
     changePhase(world, person, StaffPhase.Leaving)
-    people.nextActionTick[person] = tick
+    people.actAt(person, tick)
   }
   return leaving.length
 }

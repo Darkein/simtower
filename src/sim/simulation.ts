@@ -92,7 +92,7 @@ export class Simulation implements TrafficListener {
 
   private seatOdette(odette: number): void {
     const { people, building } = this.world
-    people.nextActionTick[odette] = NEVER
+    people.actAt(odette, NEVER)
     this.traffic.place(odette, building.rooms[0])
   }
 
@@ -425,7 +425,7 @@ export class Simulation implements TrafficListener {
           const isTheirs = people.home[person] === target.id
           if (isTheirs && people.role[person] !== Role.Leaving && !isStaff(people.role[person])) sendAway(this.world, person)
           else if ((isTheirs && isStaff(people.role[person])) || (people.destination[person] === target.id && people.state[person] === PersonState.InRoom)) {
-            people.nextActionTick[person] = this.world.tick
+            people.actAt(person, this.world.tick)
           }
         }
         cancelRequests(this.world, ({ room }) => room === target.id)
@@ -590,9 +590,9 @@ export class Simulation implements TrafficListener {
     if (role === Role.Employee) this.planEmployee(person, room)
     else if (role === Role.Resident) {
       const isHome = room.id === people.home[person]
-      people.nextActionTick[person] = isHome ? this.nextOuting() : this.endOfVisit(room)
+      people.actAt(person, isHome ? this.nextOuting() : this.endOfVisit(room))
     } else if (role === Role.Guest) this.planGuest(person, room)
-    else people.nextActionTick[person] = role === Role.Leaving ? tick : this.endOfVisit(room, [120, 200])
+    else people.actAt(person, role === Role.Leaving ? tick : this.endOfVisit(room, [120, 200]))
   }
 
   /** When somebody who has just come in leaves. A show keeps everybody until its end, and nobody once it is over. */
@@ -614,25 +614,25 @@ export class Simulation implements TrafficListener {
     const { people, rng, tick } = this.world
     const dayStart = dayOf(tick) * TICKS_PER_DAY
     if (room.id !== people.home[person]) {
-      people.nextActionTick[person] = this.endOfVisit(room)
+      people.actAt(person, this.endOfVisit(room))
       return
     }
     const lunch = dayStart + rng.between(at(12), at(13, 30))
     const eatsOut = people.phase[person] === Phase.Home && lunch > tick && rng.chance(LUNCH_OUT_PERCENT)
     if (eatsOut) {
-      people.nextActionTick[person] = lunch
+      people.actAt(person, lunch)
       return
     }
     people.phase[person] = Phase.Afternoon
-    people.nextActionTick[person] = Math.max(tick + 1, dayStart + rng.between(at(17), at(19)))
+    people.actAt(person, Math.max(tick + 1, dayStart + rng.between(at(17), at(19))))
   }
 
   private planGuest(person: number, room: Room): void {
     const { world } = this
     const { people, rng, tick } = world
-    const { phase, nextActionTick } = people
+    const { phase } = people
     if (room.id !== people.home[person]) {
-      nextActionTick[person] = this.endOfVisit(room)
+      people.actAt(person, this.endOfVisit(room))
       return
     }
     if (phase[person] === Phase.Home) {
@@ -640,12 +640,12 @@ export class Simulation implements TrafficListener {
       earn(world, 'hotel', clientIncome(world, room), room)
       const dinner = dayOf(tick) * TICKS_PER_DAY + rng.between(at(19), at(20, 30))
       if (dinner > tick && rng.chance(DINNER_PERCENT)) {
-        nextActionTick[person] = dinner
+        people.actAt(person, dinner)
         return
       }
     }
     phase[person] = Phase.Leaving
-    nextActionTick[person] = (dayOf(tick) + 1) * TICKS_PER_DAY + rng.between(at(7, 30), at(10, 30))
+    people.actAt(person, (dayOf(tick) + 1) * TICKS_PER_DAY + rng.between(at(7, 30), at(10, 30)))
   }
 
   /** Residents go out once in the day, then come back for the night. */
@@ -689,9 +689,9 @@ export class Simulation implements TrafficListener {
     if (role === Role.Employee) {
       let day = dayOf(tick) + 1
       if (isWeekend(day)) day++
-      people.nextActionTick[person] = day * TICKS_PER_DAY + rng.between(at(7, 30), at(10))
+      people.actAt(person, day * TICKS_PER_DAY + rng.between(at(7, 30), at(10)))
     } else {
-      people.nextActionTick[person] = tick + rng.between(60, 180)
+      people.actAt(person, tick + rng.between(60, 180))
     }
   }
 
