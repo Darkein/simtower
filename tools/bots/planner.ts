@@ -591,10 +591,12 @@ export class Bot {
   /** Puts a room in the best free place. True as soon as a place exists, even when the money is still missing. */
   private place(type: RoomType, near?: Wish['near'], isQuiet = true): boolean {
     if (this.style === 'stacker' && this.world.star >= 2 && STACKED_ROOMS.includes(type) && this.stack(type, near)) return true
+    const columns = this.columnsFor(type)
     for (const floor of this.servedFloors(type, near)) {
-      for (const x of this.columnsFor(type)) {
+      for (const x of columns) {
         const command: BuildCommand = { type: 'buildRoom', room: type, x, floor }
-        if (this.isReserved(type, x, floor) || this.world.building.check(command) || (this.spots && floor < 0 && !this.isFlush(type, x, floor))) continue
+        // Most places are taken: this is asked first, being the quickest to answer.
+        if (this.world.building.check(command) || this.isReserved(type, x, floor) || (this.spots && floor < 0 && !this.isFlush(type, x, floor))) continue
         if (isQuiet && this.disturbs(type, x, floor)) continue
         return this.tryToBuild(command) !== 'refused'
       }
@@ -615,7 +617,8 @@ export class Bot {
     const isClimbed = (floor: number) => climbed.has(floor) || climbed.has(floor - 1)
     const isFree = (x: number, floor: number) =>
       !building.check({ type: 'buildRoom', room: type, x, floor }) && !this.isReserved(type, x, floor) && !this.disturbs(type, x, floor)
-    const places = this.servedFloors(type, near).flatMap((floor) => this.columnsFor(type).map((x) => ({ x, floor })))
+    const columns = this.columnsFor(type)
+    const places = this.servedFloors(type, near).flatMap((floor) => columns.map((x) => ({ x, floor })))
     const place = places.find(({ x, floor }) => isFree(x, floor) && completesPair(this.simulation, type, x, floor)) ??
       places.find(({ x, floor }) => floor < this.top && !isClimbed(floor) && !isClimbed(floor + 1) && isFree(x, floor) && isFree(x, floor + 1))
     return place !== undefined && this.tryToBuild({ type: 'buildRoom', room: type, ...place }) !== 'refused'
@@ -623,8 +626,9 @@ export class Bot {
 
   private hasPlaceFor(type: RoomType): boolean {
     const { building, config } = this.world
-    return range(-config.place.basements, -1).some((floor) => this.columnsFor(type).some((x) =>
-      !this.isReserved(type, x, floor) && !building.check({ type: 'buildRoom', room: type, x, floor })))
+    const columns = this.columnsFor(type)
+    return range(-config.place.basements, -1).some((floor) => columns.some((x) =>
+      !building.check({ type: 'buildRoom', room: type, x, floor }) && !this.isReserved(type, x, floor)))
   }
 
   private tryToBuild(command: BuildCommand): Attempt {
@@ -683,11 +687,15 @@ export class Bot {
     const isQuiet = roomSpec(type).noise === 'low'
     const { width } = ROOMS[type]
     const suffers = (quiet: RoomType) => roomSpec(quiet).income > 0
+    if (isQuiet && !suffers(type)) return false
+    const top = floor + heightOf(type) - 1
     return building.rooms.some((other: Room) => {
       const otherFloor = building.toFloor(other.level)
-      const distance = Math.max(0, otherFloor - (floor + heightOf(type) - 1), floor - (otherFloor + heightOf(other.type) - 1))
-      if (other.isDemolished || distance > 1 || (roomSpec(other.type).noise === 'low') === isQuiet) return false
-      if (!suffers(isQuiet ? type : other.type)) return false
+      // Most rooms are too far above: no need to know how tall they are.
+      if (other.isDemolished || otherFloor - top > 1) return false
+      const distance = Math.max(0, otherFloor - top, floor - (otherFloor + heightOf(other.type) - 1))
+      if (distance > 1 || (roomSpec(other.type).noise === 'low') === isQuiet) return false
+      if (!isQuiet && !suffers(other.type)) return false
       const margin = distance === 0 ? NOISE_MARGIN : 0
       return other.x < x + width + margin && other.x + ROOMS[other.type].width > x - margin
     })
