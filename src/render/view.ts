@@ -11,6 +11,7 @@ import type { Camera } from './camera.ts'
 import { floorStep } from './floorNumbers.ts'
 import { drawPlan, layoutPlan } from './plan.ts'
 import type { TowerProblem } from './problems.ts'
+import { usualPictures } from './placedRooms.ts'
 import type { TowerView } from './towerView.ts'
 import {
   PROBLEM_KINDS, type Direction, type FloorMark, type Insets, type Place, type PlanLayout, type Problem, type ProblemGroup, type ScreenRect, type ViewApi,
@@ -304,7 +305,7 @@ export class View implements ViewApi {
   /* ---- Pictures ---- */
 
   drawRoomPicture(canvas: HTMLCanvasElement, room: RoomType, isLit = true): void {
-    const pictures = this.atlas?.roomsOf(room)[0]
+    const pictures = this.atlas && usualPictures(this.atlas, room, this.building?.place)
     if (!pictures) return
     const state: LightState = isLit ? 'nightOn' : 'nightOff'
     canvas.width = pictures.art.width
@@ -320,7 +321,7 @@ export class View implements ViewApi {
   }
 
   drawPartPicture(canvas: HTMLCanvasElement, part: string): boolean {
-    const picture = this.atlas?.part(part)
+    const picture = this.atlas?.part(`${this.building?.place}.${part}`) ?? this.atlas?.part(part)
     if (picture) paintAlone(canvas, picture)
     return picture !== undefined
   }

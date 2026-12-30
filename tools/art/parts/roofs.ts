@@ -6,7 +6,7 @@ import {
   BRASS, CHROME, GREEN, GREY, IVORY, LEAF, LINEN, OAK, OCHRE, RED, STEEL, STONE, TERRACOTTA, WALNUT, YELLOW, mix, tones, type Tones,
 } from '../colors.ts'
 import { Pixels, Surface, random } from '../engine.ts'
-import { finishOf } from './structure.ts'
+import { finishOf, paintLattice } from './structure.ts'
 
 /* Painted in daylight; index.ts makes the night from it. What shines at night is painted with Surface.Lit, by `isNight`. */
 
@@ -14,10 +14,13 @@ const ROOF_PX = 20
 const EAVES_PX = 12
 const SNOW = tones('#eef0ea')
 const SHINGLE = tones('#6d4a30')
+/** Earth plaster, of the parapets and of what stands on the roofs in the desert. */
+const EARTH = tones('#dcc08c')
+const CEDAR = tones('#8a5a34')
 
 const lit = (pixels: Pixels, isNight: boolean, paint: (pixels: Pixels) => void) => pixels.as(isNight ? Surface.Lit : Surface.Wall, paint)
 
-/** One cell of roof. City: gravel and a thin rail. Sea: a white terrace. Mountain: shingles under the snow. */
+/** One cell of roof. City: gravel and a thin rail. Sea: a white terrace. Mountain: shingles under the snow. Desert: a parapet with steps. */
 export function paintRoof(place: PlaceId): Pixels {
   const roof = new Pixels(CELL_PX, ROOF_PX)
   const { slab, slabTop, slabUnder } = finishOf(place, false)
@@ -30,6 +33,15 @@ export function paintRoof(place: PlaceId): Pixels {
     roof.rect(0, 1, CELL_PX, 7, SNOW.base).rect(0, 1, CELL_PX, 1, '#ffffff').rect(0, 7, CELL_PX, 1, '#c3d0d2')
     for (const [x, length] of [[3, 3], [11, 5], [17, 2], [25, 4]]) roof.rect(x, 8, 4, length - 1, SNOW.base).rect(x + 1, 7 + length, 2, 1, '#c3d0d2')
     return roof.rect(0, ROOF_PX - 2, CELL_PX, 2, slab).rect(0, ROOF_PX - 1, CELL_PX, 1, slabUnder)
+  }
+  if (place === 'desert') {
+    roof.rect(0, 7, CELL_PX, 11, EARTH.base).rect(0, 7, CELL_PX, 1, EARTH.rim).rect(0, 16, CELL_PX, 1, EARTH.dark)
+    for (const x of [4, 20]) {
+      roof.rect(x, 4, 8, 4, EARTH.base).rect(x, 4, 8, 1, EARTH.rim).rect(x + 2, 1, 4, 4, EARTH.base).rect(x + 2, 1, 4, 1, EARTH.rim).rect(x + 7, 5, 1, 3, EARTH.dark).rect(x + 5, 2, 1, 3, EARTH.dark)
+      // A small opening under each step.
+      roof.rect(x + 3, 10, 2, 4, EARTH.deep)
+    }
+    return roof.rect(0, 17, CELL_PX, 3, slab).rect(0, 17, CELL_PX, 1, slabTop).rect(0, 19, CELL_PX, 1, slabUnder)
   }
   const wall = tones(place === 'sea' ? '#ebe4d2' : '#b9b2a2')
   roof.rect(0, 11, CELL_PX, 7, wall.base).rect(0, 11, CELL_PX, 1, wall.rim).rect(0, 12, CELL_PX, 1, slabTop).rect(0, 13, CELL_PX, 1, wall.dark)
@@ -49,6 +61,12 @@ export function paintRoofEnd(place: PlaceId): Pixels {
     end.polygon([[1, 24], [EAVES_PX, 14], [EAVES_PX, 28], [1, 28]], SHINGLE.base).polygon([[0, 21], [EAVES_PX, 9], [EAVES_PX, 16], [0, 25]], SNOW.base).line(0, 21, EAVES_PX, 9, '#ffffff')
     for (const [x, length] of [[2, 4], [5, 2], [8, 3]]) end.rect(x, 25, 1, length, '#d8e4e6')
     return end.rect(1, 26, 11, 2, slab)
+  }
+  if (place === 'desert') {
+    end.rect(2, 13, 10, 15, EARTH.base).rect(2, 13, 1, 15, EARTH.rim).rect(3, 9, 7, 5, EARTH.base).rect(3, 9, 7, 1, EARTH.rim).rect(5, 5, 4, 4, EARTH.base).rect(5, 5, 4, 1, EARTH.rim).rect(9, 10, 1, 4, EARTH.dark).rect(8, 6, 1, 3, EARTH.dark)
+    // A beam end, as in houses of earth.
+    end.rect(0, 20, 3, 2, CEDAR.base).rect(0, 20, 3, 1, CEDAR.rim)
+    return end.rect(0, 25, 12, 3, slab).rect(0, 25, 12, 1, slabTop).rect(0, 27, 12, 1, slabUnder)
   }
   const wall = tones(place === 'sea' ? '#ebe4d2' : '#b9b2a2')
   end.rect(2, 17, 10, 11, wall.base).rect(2, 17, 1, 11, wall.rim).rect(1, 16, 11, 2, slabTop).rect(1, 18, 11, 1, wall.dark)
@@ -178,11 +196,72 @@ function dormer(isNight: boolean): Pixels {
   return p.line(0, 14, 22, 0, '#ffffff').line(3, 17, 22, 5, '#c3d0d2')
 }
 
+/** Desert: a wind tower. Its slots catch the breeze, its beams come out of the wall. */
+function windTower(isNight: boolean): Pixels {
+  const p = new Pixels(38, 66)
+  p.rect(4, 8, 28, 58, EARTH.base).rect(4, 8, 3, 58, EARTH.rim).rect(27, 8, 5, 58, EARTH.dark)
+  p.rect(2, 4, 32, 4, EARTH.light).rect(2, 4, 32, 1, EARTH.rim).rect(2, 7, 32, 1, EARTH.deep)
+  for (const x of [4, 14, 24]) p.rect(x, 1, 6, 3, EARTH.light).rect(x, 1, 6, 1, EARTH.rim)
+  for (const x of [9, 15, 21]) {
+    p.rect(x, 13, 4, 23, EARTH.deep).rect(x + 1, 11, 2, 2, EARTH.deep)
+    lit(p, isNight, () => p.rect(x + 1, 14, 2, 21, isNight ? '#e0a456' : '#5b3f28'))
+  }
+  for (const y of [42, 54]) {
+    for (const x of [8, 16, 24]) p.rect(x, y, 2, 2, CEDAR.dark).rect(x, y + 2, 2, 1, EARTH.dark)
+    for (const x of [0, 32]) p.rect(x, y, 5, 2, CEDAR.base).rect(x, y, 5, 1, CEDAR.rim)
+  }
+  return p
+}
+
+/** Desert: a slender mast, two rings and a lantern. */
+function lanternMast(isNight: boolean): Pixels {
+  const p = new Pixels(20, 72)
+  p.rect(9, 18, 2, 54, CEDAR.base).rect(9, 18, 1, 54, CEDAR.rim).rect(5, 66, 10, 6, EARTH.base).rect(5, 66, 10, 1, EARTH.rim).rect(12, 67, 3, 5, EARTH.dark)
+  for (const y of [30, 48]) p.rect(7, y, 6, 2, BRASS.base).rect(7, y, 6, 1, BRASS.rim)
+  p.rect(9, 0, 2, 5, BRASS.light).polygon([[3, 9], [10, 3], [17, 9]], BRASS.base).rect(3, 8, 14, 1, BRASS.rim)
+  lit(p, isNight, () => p.rect(5, 9, 10, 9, isNight ? '#ffd68a' : '#c9b07a'))
+  for (const x of [4, 7, 12, 15]) p.rect(x, 9, 1, 9, BRASS.dark)
+  return p.rect(4, 13, 12, 1, BRASS.dark).rect(3, 17, 14, 2, BRASS.base).rect(3, 17, 14, 1, BRASS.rim)
+}
+
+/** Desert: a striped cloth over cushions, with a lamp in the evening. */
+function shadeCloth(isNight: boolean): Pixels {
+  const p = new Pixels(56, 36)
+  for (const x of [3, 51]) p.rect(x, 9, 2, 27, CEDAR.light).rect(x + 1, 9, 1, 27, CEDAR.dark)
+  for (let x = 0; x < 56; x++) {
+    const sag = Math.round((1 - ((x - 27.5) / 28) ** 2) * 6)
+    const cloth = Math.floor(x / 7) % 2 ? IVORY : TERRACOTTA
+    p.rect(x, 3 + sag, 1, 5, cloth.base).dot(x, 3 + sag, cloth.rim).dot(x, 7 + sag, cloth.dark)
+    if (x % 3 === 0) p.dot(x, 8 + sag, cloth.base)
+  }
+  p.rect(10, 31, 36, 5, TERRACOTTA.base).rect(10, 31, 36, 1, TERRACOTTA.rim)
+  for (const [x, tone] of [[11, OCHRE], [19, IVORY], [36, GREEN]] as const) p.rect(x, 25, 8, 6, tone.base).rect(x, 25, 8, 1, tone.rim).rect(x + 7, 26, 1, 5, tone.dark)
+  p.rect(27, 14, 1, 4, BRASS.dark)
+  lit(p, isNight, () => p.rect(25, 18, 5, 5, isNight ? '#ffdc94' : BRASS.light))
+  return p
+}
+
+/** Desert: a small dome on a drum, whose screens glow in the evening. */
+function dome(isNight: boolean): Pixels {
+  const p = new Pixels(46, 38)
+  for (let y = 0; y < 18; y++) {
+    const half = Math.round(Math.sqrt(1 - ((18 - y) / 18.5) ** 2) * 19)
+    p.rect(23 - half, 5 + y, half * 2, 1, IVORY.base).rect(23 - half, 5 + y, Math.max(1, half >> 1), 1, IVORY.light).rect(23 + Math.round(half * 0.55), 5 + y, Math.round(half * 0.45), 1, IVORY.dark)
+  }
+  p.rect(22, 0, 2, 6, BRASS.base).rect(21, 2, 4, 2, BRASS.rim)
+  p.rect(2, 22, 42, 16, EARTH.base).rect(2, 22, 42, 2, EARTH.rim).rect(39, 24, 5, 14, EARTH.dark)
+  for (const x of [6, 18, 30]) {
+    lit(p, isNight, () => p.rect(x, 27, 10, 9, isNight ? '#f2bd68' : '#6b4a2e'))
+    paintLattice(p, x, 26, 10, 10, CEDAR.base)
+  }
+  return p
+}
+
 export const ROOF_ORNAMENTS: Record<PlaceId, Record<string, (isNight: boolean) => Pixels>> = {
   city: { tank: waterTank, antenna: radioMast, vent: airUnit, skylight },
   sea: { tank: parasol, antenna: flagMast, vent: pergola, skylight },
   mountain: { tank: chimney, antenna: weatherVane, vent: dormer, skylight: dormer },
-  desert: { tank: parasol, antenna: flagMast, vent: pergola, skylight },
+  desert: { tank: windTower, antenna: lanternMast, vent: shadeCloth, skylight: dome },
 }
 
 /** The machinery above a shaft: a hut, its door and the wheel behind a grille. The box is one level high. */
@@ -190,12 +269,13 @@ export function paintShaftTop(kind: ShaftKind, place: PlaceId, isNight: boolean)
   const width = SHAFTS[kind].width * CELL_PX
   const p = new Pixels(width, LEVEL_PX)
   if (kind === 'service') return paintServiceHut(p, place)
-  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42', desert: '#ebe4d2' }[place])
+  const wall: Tones = tones({ city: '#b9b2a2', sea: '#ebe4d2', mountain: '#9a6c42', desert: '#dcc08c' }[place])
   const top = 24
   p.rect(1, top, width - 2, LEVEL_PX - top, wall.base).rect(1, top, 2, LEVEL_PX - top, wall.light).rect(width - 4, top, 3, LEVEL_PX - top, wall.dark)
   if (place === 'mountain') for (let y = top + 5; y < LEVEL_PX; y += 6) p.rect(1, y, width - 2, 1, wall.dark)
   p.rect(0, top - 4, width, 4, wall.light).rect(0, top - 4, width, 1, wall.rim).rect(0, top - 1, width, 1, wall.deep)
   if (place === 'mountain') snowCap(p, 0, top - 7, width)
+  if (place === 'desert') for (let x = 6; x + 8 < width; x += 14) p.rect(x, top - 7, 8, 3, wall.light).rect(x, top - 7, 8, 1, wall.rim).rect(x + 2, top - 10, 4, 3, wall.light).rect(x + 2, top - 10, 4, 1, wall.rim)
   const wheels = kind === 'express' ? [width / 2 - 24, width / 2 + 24] : [width / 2 + 8]
   for (const x of wheels) {
     lit(p, isNight, () => p.rect(x - 13, 31, 26, 22, isNight ? '#b98a4c' : '#5e5950'))
