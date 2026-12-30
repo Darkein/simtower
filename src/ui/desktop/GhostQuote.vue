@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { requestAnsweredBy } from '../requests.ts'
-import { formatMoney } from '../../data/texts.ts'
-import { designate, toolName } from '../building.ts'
+import { amountText, designate, toolName } from '../building.ts'
 import { useStatus, useUi } from '../context.ts'
 import { useGhostPlace } from '../ghost.ts'
 import { TOP_BAR } from '../layout.ts'
@@ -13,7 +12,7 @@ import FineText from '../parts/FineText.vue'
 /** The estimate beside the ghost: what, where, how much, or why it is refused. */
 const { game, view, freeWidth } = useUi()
 const status = useStatus()
-const { rect, floors, reachWarning, linkNote, uselessNote, outlook } = useGhostPlace()
+const { rect, floors, reachWarning, linkNote, uselessNote, touched, outlook } = useGhostPlace()
 const WIDTH = 264
 const GAP = 14
 /** Width of the numbers at the left edge of the screen. */
@@ -50,7 +49,7 @@ const position = computed(() => {
 <template>
   <div v-if="game.ui.tool && position && (game.ui.hint || view.placement.value)" class="paper quote" :style="position" data-test="quote" role="status">
     <template v-if="condemned">
-      <p class="row"><b class="title">{{ condemned.name }}</b><DigitText :text="`+${formatMoney(condemned.refund)}`" size="s" /></p>
+      <p class="row"><b class="title">{{ condemned.cost === undefined ? condemned.name : condemned.action }}</b><DigitText :text="amountText(condemned)" size="s" /></p>
       <p>{{ condemned.place }}</p>
       <p class="refusal" :class="{ loss: game.ui.hint?.isConfirming || game.ui.hint?.isError }"><AppIcon name="demolish" :size="18" />{{ game.ui.hint?.text }}</p>
     </template>
@@ -59,6 +58,7 @@ const position = computed(() => {
       <p><FineText :text="parts.place" /></p>
       <p v-if="!parts.isPrice && parts.amount" class="refusal" :class="{ loss: game.ui.hint?.isError }"><AppIcon v-if="game.ui.hint?.isError" name="close" :size="18" />{{ parts.amount }}</p>
       <p v-if="reachWarning" class="refusal loss" data-test="out-of-reach"><AppIcon name="warning" :size="18" /><FineText :text="reachWarning" /></p>
+      <p v-for="{ text, isLoss } in touched" :key="text" :class="isLoss ? 'loss' : 'plus'" data-test="touched">{{ text }}</p>
       <p v-for="line in outlook" :key="line" data-test="outlook">{{ line }}</p>
       <p v-if="uselessNote" class="refusal loss" data-test="useless"><AppIcon name="warning" :size="18" />{{ uselessNote }}</p>
       <p v-if="linkNote" class="link" data-test="link">{{ linkNote }}</p>

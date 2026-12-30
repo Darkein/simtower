@@ -10,6 +10,7 @@ import { createCovers } from './covers.ts'
 import DesktopLayout from './desktop/DesktopLayout.vue'
 import TitleScreen from './desktop/TitleScreen.vue'
 import { centerOf } from './building.ts'
+import BuildingMarks from './BuildingMarks.vue'
 import { ICON_SYMBOLS } from './icons.ts'
 import ElsewhereVeil from './ElsewhereVeil.vue'
 import CelebrationLayer from './guide/CelebrationLayer.vue'
@@ -72,7 +73,7 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
       <NoticeList class="title-notices" :notices="game.ui.toasts" />
     </div>
   </template>
-  <template v-else-if="game.status.value"><ShaftHandles /><GroundLine /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
+  <template v-else-if="game.status.value"><ShaftHandles /><GroundLine /><BuildingMarks /><PhoneLayout v-if="isPhone" /><DesktopLayout v-else />
     <GuideReports />
     <GuideSpotlight />
     <GoldRain v-if="game.ui.dialog === 'finished'" />
@@ -89,7 +90,7 @@ onBeforeUnmount(() => window.removeEventListener('click', dropFocus))
 .symbols { position: absolute; }
 #ui { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 #ui > * { pointer-events: auto; }
-#ui > :is(.desktop, .phone-layout, .shaft-handles, .ground-line) { pointer-events: none; }
+#ui > :is(.desktop, .phone-layout, .shaft-handles, .ground-line, .building-marks) { pointer-events: none; }
 .title-page { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .title-layer { position: relative; flex: 1; min-height: 0; container-type: size; }
 /* A band above the page, which makes room for it: it never covers a button. */

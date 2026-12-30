@@ -4,7 +4,7 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, besideFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
@@ -47,6 +47,11 @@ interface Headline {
   icon?: IconName
 }
 const NO_FIGURE = '–'
+/** What makes people happy or not, with what is known of it. */
+export function causeName({ coolness, touched }: RoomDetail, cause: RoomDetail['factors'][number]['cause']): string {
+  if (cause === 'heat' && coolness !== undefined) return hotText(coolness)
+  return cause === 'find' && touched?.finds.length ? besideFinds(touched.finds) : CAUSE_NAMES[cause]
+}
 const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 
 /** Something that could go better, while the room stays open. */
@@ -170,7 +175,7 @@ export function useRoom(detail: () => RoomDetail) {
     const worst = factors.find(({ points }) => points < 0)
     if (missing.length > 0 && (!worst || worst.points > -MOOD.sought / 2)) return { text: missingText(missing.slice(0, 1)) }
     const factor = worst ?? factors[0]
-    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: factor.cause === 'heat' && detail().coolness !== undefined ? hotText(detail().coolness!) : CAUSE_NAMES[factor.cause] }
+    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: causeName(detail(), factor.cause) }
   }
   /** The cold of the whole tower, then what a foundation carries. */
   function machineFacts(): KeyFigure[] {

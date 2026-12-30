@@ -2,6 +2,7 @@ import { createSSRApp, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PLACES, PLACE_IDS, SUN_HOURS, hasRoomType, type Place, type PlaceId } from '../src/data/places.ts'
+import { newPlacesText } from '../src/data/texts.ts'
 import { Game } from '../src/game.ts'
 import type { ViewApi } from '../src/render/viewApi.ts'
 import { sunCourse } from '../src/render/places/scenery.ts'
@@ -119,7 +120,7 @@ it('the services say which rooms of the place never link', async () => {
 
 describe('the opening of the places', () => {
   const card = (place: PlaceId, props: object = {}) => render(PlaceCard, { place, isLeaving: false, ...props })
-  const newPlace = async () => (await use(useOpening)).newPlace.value
+  const newPlaces = async () => (await use(useOpening)).newPlaces.value
 
   it('gives the three first ones from the first game', async () => {
     for (const place of PLACE_IDS.filter((id) => id !== 'desert' && id !== 'oldTown')) {
@@ -135,7 +136,7 @@ describe('the opening of the places', () => {
     expect(closed).toContain('Difficile')
     settings.finishedTowers = 1
     expect(await card('desert')).toContain('data-test="new-desert"')
-    expect(await newPlace()).toBe('désert')
+    expect(await newPlaces()).toBe('De nouveaux lieux s’ouvrent : désert et vieille ville.')
   })
 
   it('gives the old town, a hard one, after a finished tower', async () => {
@@ -147,7 +148,7 @@ describe('the opening of the places', () => {
   })
 
   it('announces no place that was already open', async () => {
-    for (settings.finishedTowers = 2; settings.finishedTowers < 6; settings.finishedTowers++) expect(await newPlace()).toBeUndefined()
+    for (settings.finishedTowers = 2; settings.finishedTowers < 6; settings.finishedTowers++) expect(await newPlaces()).toBeUndefined()
   })
 
   it('keeps a hard one closed until a tower is finished, which announces it once', async () => {
@@ -158,9 +159,10 @@ describe('the opening of the places', () => {
     expect(closed).toContain('Difficile')
     settings.finishedTowers = 1
     expect(await card('sea')).toContain('data-test="new-sea"')
-    expect(await newPlace()).toBe('bord de mer')
+    expect(await newPlaces()).toBe('De nouveaux lieux s’ouvrent : bord de mer, désert et vieille ville.')
+    expect(newPlacesText(['sea'])).toBe('Un nouveau lieu s’ouvre : bord de mer.')
     settings.finishedTowers = 2
-    expect(await newPlace()).toBeUndefined()
+    expect(await newPlaces()).toBeUndefined()
   })
 
   it('tells on the card the rules of the game to start', async () => {

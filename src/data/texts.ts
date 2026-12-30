@@ -123,7 +123,7 @@ export const FIND_TEXTS: Record<FindKind, { name: string; of: string; found: str
   vault: { name: 'Vieille voûte', of: 'd’une vieille voûte', found: 'Une vieille voûte' },
 }
 export const besideFinds = (finds: readonly FindKind[]): string => `À côté ${enumerate([...new Set(finds)].map((find) => FIND_TEXTS[find].of))}`
-export const foundText = (find: FindKind): string => `${FIND_TEXTS[find].found} sous les déblais ! Elle reste là, sauf si tu la cèdes dans sa fiche.`
+export const foundText = (find: FindKind): string => `${FIND_TEXTS[find].found} sous les déblais ! Garde-la, ou cède-la dans sa fiche.`
 export const KEEP_FIND = 'La garder'
 export const GIVE_FIND = { action: 'La céder', mark: 'À céder', about: 'Cédée à la ville, elle laisse la place libre. C’est définitif.', confirm: 'Clique encore pour la céder à la ville. C’est définitif.' }
 /** What a find does to the rooms around it, in its sheet. */
@@ -374,13 +374,16 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
   },
   oldTown: {
     name: 'Vieille ville', about: 'Des bâtiments anciens, serrés les uns contre les autres. On ne construit rien hors de leurs murs.',
-    perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Aucun étage à ajouter'],
+    perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Étages pleins de déblais : on déblaie avant de construire', 'Parfois une trouvaille, à garder ou à céder'],
   },
 }
 export const placePerks = (place: PlaceId, game: Strictness): string[] =>
   PLACE_TEXTS[place].perks.map((perk) => perk.replace('{streetNoiseUpTo}', String(rulesOf(game).streetNoiseUpTo)))
 export const placeLock = (towers: number) => `S’ouvre après ${towers === 1 ? 'une tour terminée' : `${towers} tours terminées`}`
 export const HARD_PLACE = 'Difficile'
+/** « De nouveaux lieux s’ouvrent : désert et vieille ville. » */
+export const newPlacesText = (places: readonly PlaceId[]) =>
+  `${places.length === 1 ? 'Un nouveau lieu s’ouvre' : 'De nouveaux lieux s’ouvrent'} : ${enumerate(places.map((place) => PLACE_TEXTS[place].name.toLowerCase()))}.`
 
 /** The choice before a new game, with what it changes. */
 export const STRICTNESS_TEXTS = {

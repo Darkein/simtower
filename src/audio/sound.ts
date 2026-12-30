@@ -119,6 +119,15 @@ export class Sound {
         this.thud(95, 0.35)
         this.strike('wood', 130, 0.06, 0.25)
         break
+      // Stones that roll, then a chime for what was under them.
+      case 'cleared':
+        this.thud(80, 0.3)
+        ;[0.05, 0.11, 0.15].forEach((delay, index) => this.strike('wood', 150 - index * 18, delay, 0.16))
+        if (event.find) [659, 988, 1319].forEach((frequency, index) => this.strike('celesta', frequency, 0.35 + index * 0.1, 0.1))
+        break
+      case 'findGiven':
+        this.strike('bell', 2093, 0.05, 0.06, 0.8)
+        break
       case 'request':
         this.strike('bell', 1319, 0, 0.09)
         this.strike('bell', 1319, 0.17, 0.06)

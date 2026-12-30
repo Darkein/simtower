@@ -47,6 +47,7 @@ export const isPlaceReached = (view: BuildingView, type: RoomType, x: number, le
 
 /** Said before something is demolished, when rooms can be reached only that way. */
 export function cutOffWarning(view: BuildingView, { kind, id }: Target): string | undefined {
+  if (kind === 'heap') return undefined
   if (kind === 'room') return compare(view, withoutRoom(view, id))
   return compare(view, kind === 'stairs' ? withoutFlight(view, id) : { ...view, shafts: view.shafts.filter((shaft) => shaft.id !== id) })
 }

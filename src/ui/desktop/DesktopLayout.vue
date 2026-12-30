@@ -17,6 +17,7 @@ import { useWholeTower } from '../wholeTower.ts'
 import TowerPlan from '../TowerPlan.vue'
 import WholeTowerMarks from '../WholeTowerMarks.vue'
 import BuildTray from './BuildTray.vue'
+import FindSheet from './FindSheet.vue'
 import GhostQuote from './GhostQuote.vue'
 import MenuDialog from './MenuDialog.vue'
 import OpeningDialog from './OpeningDialog.vue'
@@ -55,7 +56,7 @@ const planHeight = computed(() => layout.height - TOP_BAR - 4 * layout.buttonHei
 const REVIEW_HEIGHT = 84
 const isBoardWide = computed(() => game.ui.panel === 'reviews' && reviews.value.length * REVIEW_HEIGHT > layout.height - TOP_BAR - BUILD.height - 92)
 const boardWidth = computed(() => (isBoardWide.value ? 652 : 332))
-const SHEET_WIDTH = { room: 312, stairs: 312, shaft: 680 }
+const SHEET_WIDTH = { room: 312, stairs: 312, find: 312, shaft: 680 }
 const panelWidth = computed(() => (isBoardOpen.value ? boardWidth.value : detail.value && SHEET_WIDTH[detail.value.kind]))
 /** Messages stay in the middle of what is left of the tower. */
 const besidePanel = computed(() => planArea.value + (panelWidth.value ? panelWidth.value + EDGE : 0))
@@ -106,6 +107,7 @@ onBeforeUnmount(() => (view.hasFloorNumbers = false))
     <template v-if="detail">
       <RoomSheet v-if="detail.kind === 'room'" :detail="detail" />
       <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
+      <FindSheet v-else-if="detail.kind === 'find'" :detail="detail" />
       <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
     </template>
     <RegisterBoard v-if="isBoardOpen" :is-wide="isBoardWide" @show-request="showRequest" />

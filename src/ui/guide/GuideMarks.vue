@@ -106,7 +106,7 @@ watch([() => game.ui.tool, () => mark.value && `${mark.value.x}/${mark.value.bot
   if (view.input.value !== 'touch' || !isToolAsked.value) return
   // The controls propose a place of their own first.
   setTimeout(() => {
-    if (!mark.value || !isToolAsked.value || step.value === 'lift') return
+    if (!mark.value || mark.value.isRubble || !isToolAsked.value || step.value === 'lift') return
     view.placeGhost(mark.value.x + Math.floor(mark.value.width / 2), mark.value.bottomFloor)
   }, AFTER_NEXT_GHOST_MS)
 }, { flush: 'post' })

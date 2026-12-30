@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { DESERT_ADVICE, GUIDE_STEPS, NOVELTIES, guideStepIndex, type GuideStep } from '../src/data/guide.ts'
-import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE } from '../src/data/guideTexts.ts'
+import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, CLEAR_FIRST, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE } from '../src/data/guideTexts.ts'
 import { ROOM_TYPES, type RoomType } from '../src/data/catalog.ts'
-import { PLACE_IDS } from '../src/data/places.ts'
+import { PLACES, PLACE_IDS } from '../src/data/places.ts'
 import type { PolicyId } from '../src/data/policies.ts'
 import type { Request } from '../src/sim/requestTypes.ts'
 import { Parking, Role } from '../src/sim/people.ts'
@@ -14,7 +14,7 @@ import { fromSaveFile, loadWorld, saveWorld, toSaveFile } from '../src/sim/save.
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
 import type { World } from '../src/sim/world.ts'
-import { floorToRaise, roomToAdvise, spotFor, spotForNew } from '../src/ui/guide/spots.ts'
+import { floorToRaise, roomToAdvise, rubbleToClear, spotFor, spotForNew } from '../src/ui/guide/spots.ts'
 import { requestAnsweredBy } from '../src/ui/requests.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { GuidePlayer, totalGain } from './guidePlayer.ts'
@@ -278,7 +278,7 @@ test('every step says what to do and why, in one short line too', () => {
     for (const line of [reminder, touchReminder, waitingReminder]) expect(line.length, name).toBeLessThanOrEqual(46)
     expect(todo.length * why.length, name).toBeGreaterThan(0)
   }
-  for (const line of [BAKERY_TEXTS.reminder, ...Object.values(STAR_ADVICE).filter((advice) => advice !== STAR_ADVICE.save && advice !== STAR_ADVICE.wait)]) expect(line.length, line).toBeLessThanOrEqual(46)
+  for (const line of [CLEAR_FIRST.reminder, BAKERY_TEXTS.reminder, ...Object.values(STAR_ADVICE).filter((advice) => advice !== STAR_ADVICE.save && advice !== STAR_ADVICE.wait)]) expect(line.length, line).toBeLessThanOrEqual(46)
   for (const note of NOVELTIES) expect(NOVELTY_TEXTS[note].line.length, note).toBeLessThanOrEqual(46)
 })
 
@@ -328,7 +328,19 @@ test('a grown desert tower that calls Odette back is not told how to begin', () 
 })
 
 test('elsewhere, she starts with the first step', () => {
-  for (const place of PLACE_IDS.filter((id) => id !== 'desert')) expect(guideView(Simulation.create(defaultConfig(7, place)).world)?.note, place).toBeUndefined()
+  for (const place of PLACE_IDS.filter((id) => !PLACES[id].heat && !PLACES[id].rubble)) expect(guideView(Simulation.create(defaultConfig(7, place)).world)?.note, place).toBeUndefined()
+})
+
+test('where there is rubble, she says what to do with it, then what may be under it', () => {
+  const player = new GuidePlayer('oldTown')
+  expect(player.simulation.world.guide?.told).toEqual(['rubble', 'finds'])
+  player.playStep()
+  const { world } = player.simulation
+  const [shaft] = world.building.shafts
+  // The old stairwell, in the building of the hall.
+  expect([shaft.x, world.building.toFloor(shaft.top)]).toEqual([95, 3])
+  const heap = rubbleToClear('office', buildingView(player.simulation))!
+  expect(heap).toMatchObject({ x: 97, level: world.building.toLevel(2) })
 })
 
 /** Past every step, at the fourth star, with all the usual news already told. */

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CAUSE_NAMES, formatRating, formatSigned, hotText, missingText } from '../../data/texts.ts'
+import { CAUSE_NAMES, formatRating, formatSigned, missingText } from '../../data/texts.ts'
 import { ratingFrom } from '../../data/balance.ts'
 import type { RoomDetail } from '../../worker/protocol.ts'
 import DigitText from '../parts/DigitText.vue'
 import MoodGauge from '../parts/MoodGauge.vue'
-import { MOOD_LIMIT } from '../rooms.ts'
+import { MOOD_LIMIT, causeName } from '../rooms.ts'
 
 /** What people inside feel, why, and what they look for. The player finds the remedy. */
 const { detail } = defineProps<{ detail: RoomDetail }>()
-const nameOf = (cause: RoomDetail['factors'][number]['cause']) => (cause === 'heat' && detail.coolness !== undefined ? hotText(detail.coolness) : CAUSE_NAMES[cause])
 const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
 </script>
 
@@ -21,7 +20,7 @@ const isGood = computed(() => detail.mood! >= MOOD_LIMIT)
     </p>
     <MoodGauge :value="detail.mood" :limit="MOOD_LIMIT" :is-good="isGood" :label="`${detail.mood} sur 100, mécontents sous ${MOOD_LIMIT}`" />
     <ul>
-      <li v-for="{ cause, points } in detail.factors" :key="cause"><DigitText :text="formatSigned(points)" :class="points < 0 ? 'loss' : 'plus'" /><span>{{ nameOf(cause) }}</span></li>
+      <li v-for="{ cause, points } in detail.factors" :key="cause"><DigitText :text="formatSigned(points)" :class="points < 0 ? 'loss' : 'plus'" /><span>{{ causeName(detail, cause) }}</span></li>
       <li v-if="detail.factors.length === 0" class="nothing">{{ CAUSE_NAMES.neutral }}</li>
     </ul>
     <p v-if="detail.missing.length > 0" class="missing" data-test="missing">{{ missingText(detail.missing) }}</p>

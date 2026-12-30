@@ -17,6 +17,7 @@ import WholeTowerMarks from '../WholeTowerMarks.vue'
 import BottomBar from './BottomBar.vue'
 import BuildDrawer from './BuildDrawer.vue'
 import DecisionStrip from './DecisionStrip.vue'
+import FindSheet from './FindSheet.vue'
 import GhostHandles from './GhostHandles.vue'
 import GoalsSheet from './GoalsSheet.vue'
 import KeyStrip from './KeyStrip.vue'
@@ -85,6 +86,7 @@ watch(panel, (_, before) => before === 'views' && game.setOverlay('none'))
       <template v-else-if="detail">
         <RoomSheet v-if="detail.kind === 'room'" :detail="detail" />
         <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
+        <FindSheet v-else-if="detail.kind === 'find'" :detail="detail" />
         <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
       </template>
     </template>

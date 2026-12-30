@@ -2,13 +2,13 @@ import { computed, nextTick, ref } from 'vue'
 import { LINKED_ROOMS, ROOMS, ROOM_TYPES, SHAFTS, STAIRS, roomSpec, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import { PLACES, hasRoomType } from '../data/places.ts'
 import { PROJECTS, VOCATIONS } from '../data/policies.ts'
-import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, FEAT_DONE, featProgressText, featText, floorName, floorsName, linkRule } from '../data/texts.ts'
+import { POLICY_TEXTS, ROOM_TEXTS, SHAFT_ABOUT, SHAFT_NAMES, STAIRS_TEXTS, VOCATION_NAMES, DEMOLISH_TEXTS, FEAT_DONE, FIND_TEXTS, GIVE_FIND, RUBBLE_TEXTS, featProgressText, featText, floorName, floorsName, formatMoney, linkRule } from '../data/texts.ts'
 import type { Tool } from '../game.ts'
 import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
 import { takesStairsAway } from '../sim/links.ts'
-import { hasUpperHalls, isInsideWalls } from '../sim/outlines.ts'
+import { hasUpperHalls, isInsideWalls, type Area } from '../sim/outlines.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
@@ -59,7 +59,7 @@ export const isSameTool = (one: Tool | undefined, two: Tool | undefined) => JSON
 export function toolName(tool: Tool): string {
   if (tool.kind === 'room') return ROOM_TEXTS[tool.room].name
   if (tool.kind === 'shaft') return SHAFT_NAMES[tool.shaft]
-  return tool.kind === 'stairs' ? STAIRS_TEXTS.name : 'Démolir'
+  return tool.kind === 'stairs' ? STAIRS_TEXTS.name : DEMOLISH_TEXTS.name
 }
 
 /** The family stays the same when the tray is closed and opened again. */
@@ -149,32 +149,51 @@ export function useBuildItems() {
 export interface Designation {
   name: string
   place: string
+  /** What is done to it. */
+  action: string
   refund: number
+  /** What it costs instead: rubble gives nothing back. */
+  cost?: number
 }
+const { name: action } = DEMOLISH_TEXTS
 
 /** Name, place and refund of what stands somewhere, before it is demolished. */
 export function designate({ kind, id }: Target, building: BuildingView): Designation | undefined {
-  const { rooms, shafts, stairs, size } = building
+  const { rooms, shafts, stairs, heaps, size } = building
+  if (kind === 'heap') {
+    const heap = heaps?.find((other) => other.id === id)
+    if (!heap) return undefined
+    const { find, cost, level } = heap
+    const place = floorName(level - size.basements)
+    return find ? { name: FIND_TEXTS[find].name, place, action: GIVE_FIND.action, refund: -cost } : { name: RUBBLE_TEXTS.name, place, action: RUBBLE_TEXTS.action, refund: 0, cost }
+  }
   if (kind === 'room') {
     const room = rooms.find((other) => other.id === id)
-    return room && { name: ROOM_TEXTS[room.type].name, place: placeName(room.type, room.level - size.basements), refund: refundFor(ROOMS[room.type].cost) }
+    return room && { action, name: ROOM_TEXTS[room.type].name, place: placeName(room.type, room.level - size.basements), refund: refundFor(ROOMS[room.type].cost) }
   }
   if (kind === 'stairs') {
     const flight = stairs.find((other) => other.id === id)
-    return flight && { name: STAIRS_TEXTS.name, place: floorName(flight.bottom - size.basements), refund: refundFor(STAIRS.cost) }
+    return flight && { action, name: STAIRS_TEXTS.name, place: floorName(flight.bottom - size.basements), refund: refundFor(STAIRS.cost) }
   }
   const shaft = shafts.find((other) => other.id === id)
-  return shaft && { name: SHAFT_NAMES[shaft.kind], place: floorName(shaft.bottom - size.basements), refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
+  return shaft && { action, name: SHAFT_NAMES[shaft.kind], place: floorName(shaft.bottom - size.basements), refund: shaftRefund(shaft.kind, shaft.top - shaft.bottom + 1, shaft.carCount) }
 }
+
+/** « 4 250 € » to pay, or « +12 000 € » that come back. */
+export const amountText = ({ refund, cost }: Pick<Designation, 'refund' | 'cost'>): string => (cost === undefined ? `+${formatMoney(refund)}` : formatMoney(cost))
 
 /** « Étage 4 », or « Étages 4 et 5 » for a tall room. */
 export const placeName = (type: RoomType, floor: number): string => floorsName(floor, floor + heightOf(type) - 1)
 
 /** The middle of a room or stairs; for a shaft, the part of it nearest to the level looked at. */
-export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: BuildingView, lookedLevel: number): { x: number; level: number } | undefined {
+export function centerOf({ kind, id }: Target, { rooms, shafts, stairs, heaps }: BuildingView, lookedLevel: number): { x: number; level: number } | undefined {
   if (kind === 'room') {
     const room = rooms.find((other) => other.id === id)
     return room && { x: room.x + ROOMS[room.type].width / 2, level: room.level + (heightOf(room.type) - 1) / 2 }
+  }
+  if (kind === 'heap') {
+    const heap = heaps?.find((other) => other.id === id)
+    return heap && { x: heap.x + heap.width / 2, level: heap.level }
   }
   if (kind === 'stairs') {
     const flight = stairs.find((other) => other.id === id)
@@ -184,18 +203,39 @@ export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: Buildi
   return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.max(shaft.bottom, Math.min(shaft.top, lookedLevel)) }
 }
 
-/** Is it inside one building, and does nothing stand there? Floors, from the ground. */
-export function isAreaFree(view: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): boolean {
-  const { rooms, shafts, stairs, size } = view
+/** Why nothing can be built there: it is not inside one building, or something stands there. Floors, from the ground. */
+export function refusalAt(view: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): 'outside-walls' | 'occupied' | 'rubble' | undefined {
+  const { rooms, shafts, stairs, heaps = [], size } = view
   const [low, high] = [bottomFloor + size.basements, topFloor + size.basements]
+  if (!isInsideWalls(view, { x, width, bottom: low, top: high })) return 'outside-walls'
   const isClear = (otherX: number, otherWidth: number, otherLow: number, otherHigh: number) =>
     otherX >= x + width || otherX + otherWidth <= x || otherLow > high || otherHigh < low
-  return (
-    isInsideWalls(view, { x, width, bottom: low, top: high }) &&
+  const isFree =
     rooms.every((room) => isClear(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)) &&
     shafts.every((shaft) => isClear(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) &&
     stairs.every((flight) => isClear(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))
-  )
+  const covering = heaps.filter((heap) => !isClear(heap.x, heap.width, heap.level, heap.level))
+  if (!isFree || covering.some(({ find }) => find)) return 'occupied'
+  return covering.length > 0 ? 'rubble' : undefined
+}
+export const isAreaFree = (view: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): boolean =>
+  refusalAt(view, x, width, bottomFloor, topFloor) === undefined
+
+/** In the buildings that stood at the start: where an elevator could go from the bottom to the top at once. */
+export function freeColumns(view: BuildingView, width: number): Area[] {
+  const { outlines = [], size } = view
+  return outlines.flatMap(({ x: left, width: cells, standing }) => {
+    if (!standing) return []
+    const { bottom, top } = standing
+    const columns: Area[] = []
+    let start = left
+    for (let x = left; x <= left + cells; x++) {
+      if (x < left + cells && isAreaFree(view, x, 1, bottom, top)) continue
+      if (x - start >= width) columns.push({ x: start, width: x - start, bottom: bottom + size.basements, top: top + size.basements })
+      start = x + 1
+    }
+    return columns
+  })
 }
 
 /** A flight passes in front of the rooms of one floor, never of a taller one nor of a shaft. The inner stairs that it meets must find another place. */

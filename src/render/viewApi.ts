@@ -36,8 +36,8 @@ export interface Problem {
   people?: number
 }
 
-/** Something that stands in the tower, or a whole floor, by its level. */
-export type Place = Target | { kind: 'floor'; level: number }
+/** Something that stands in the tower, or a whole floor, by its level. Where several buildings stand, `x` is a cell of the one that is meant. */
+export type Place = Target | { kind: 'floor'; level: number; x?: number }
 
 /** Where a problem is when it cannot be seen. */
 export type Direction = 'up' | 'down' | 'left' | 'right'
@@ -120,8 +120,9 @@ export interface PulledShaft {
   error?: CommandError
   /** Rooms that nobody could reach any more. */
   cutOffRooms: number
-  /** Free cells that would be left under the ground, where they are counted. */
+  /** Free cells that would be left under the ground, where they are counted, or in a building that takes no other floor. */
   basementCellsLeft?: number
+  cellsLeft?: number
   /** Released, but some rooms would be cut off: the player has to say so. */
   isConfirming?: boolean
 }

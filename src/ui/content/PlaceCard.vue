@@ -64,7 +64,7 @@ li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid
 .locked img { filter: brightness(.62) saturate(.7); }
 .lock { min-height: var(--h-tall); display: flex; align-items: center; justify-content: center; gap: var(--s-s); padding: var(--s-s) var(--s-l); font-weight: 600; font-size: var(--t-legend); line-height: var(--lh-label); text-wrap-style: balance; border: 1px dashed var(--second); border-radius: var(--radius); }
 .compact h3 { font-size: var(--t-title); }
-.compact .place > .words { padding: var(--s-s) var(--s-s) var(--s-s); font-size: var(--t-legend); }
+.compact .place > .words { padding: var(--s-s) var(--s-xs) var(--s-xs); font-size: var(--t-legend); font-stretch: var(--w-narrow); }
 .compact .about { margin: var(--s-s) 0; }
 .compact li { padding: var(--s-hair) 0; }
 .compact .button, .compact .lock { margin-top: var(--s-s); }

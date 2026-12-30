@@ -166,7 +166,7 @@ export const STAR_ADVICE = {
   wide: 'Tout est plein : ajoute un ascenseur.',
   /** Where there is rubble, or several buildings. */
   clear: 'Tout est plein : déblaie un autre coin.',
-  elsewhere: 'Tout est plein : mets un ascenseur dans un autre bâtiment.',
+  elsewhere: 'Tout est plein : équipe un autre bâtiment.',
   save: 'Garde un peu d’argent : à minuit, tu touches les loyers et tu paies les salaires.',
   wait: 'Tout le monde a sa place : laisse le temps passer.',
 }
@@ -177,7 +177,7 @@ export const STRANDED_TEXTS = {
   reminder: 'Étire l’ascenseur jusqu’{floor}.',
 }
 /** The room that a step asks for has no place yet. */
-export const CLEAR_FIRST = 'Déblaie d’abord un tas, près de l’ascenseur.'
+export const CLEAR_FIRST = { todo: 'Il faut d’abord y déblayer un tas.', reminder: 'Déblaie d’abord un tas, près de l’ascenseur.' }
 export const MARK_LABELS = { here: 'Ici, par exemple', clear: 'Déblaie ici, par exemple' }
 /** The café has not come yet, and a bakery has. */
 export const BAKERY_TEXTS = { todo: 'Une boulangerie, bonne idée ! Construis aussi un café au rez-de-chaussée.', reminder: 'Un café aussi, au rez-de-chaussée.' }
@@ -191,7 +191,7 @@ const { finds } = PLACES.oldTown
 export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body: string }> = {
   heat: { title: 'Quelle chaleur !', line: 'Pas de climatisation le premier jour.', body: `Le jour, on étouffe dans toute la tour. L’après-midi, des clients renoncent à venir. Une climatisation aide, mais achetée trop tôt, elle te ruine. Une petite tour vit bien sans : attends d’avoir environ ${DESERT_ADVICE.roomsBeforeCooling} pièces.` },
   basement: { title: 'Un sous-sol à partager', line: 'Pas de fondations avant d’en avoir besoin.', body: `Fondations, climatisations et parkings vont tous en dessous, et il n’y a pas la place pour tout. Rien ne presse : le sable porte déjà ${foundations!.freeFloors} étages. Achète ta première fondation quand la tour s’en approche, pas avant.` },
-  rubble: { title: 'Des étages à déblayer', line: 'Déblaie d’abord, construis ensuite.', body: 'Prends « Démolir » et choisis un tas : la place est libre aussitôt. Plus c’est haut, plus c’est cher. Un tas gêne les pièces qui le touchent : finis un coin avant d’aller plus loin.' },
+  rubble: { title: 'Des étages à déblayer', line: 'Déblaie d’abord, construis ensuite.', body: 'Choisis un tas et déblaie-le : la place est libre aussitôt. Plus c’est haut, plus c’est cher. Un tas gêne les pièces qui le touchent : finis un coin avant d’aller plus loin.' },
   finds: { title: 'Que cachent ces tas ?', line: 'Une trouvaille se garde ou se cède.', body: `Fresque, cheminée ou voûte : il en dort une sous certains tas. Garde-la, et les pièces qui la touchent plairont davantage, surtout aux touristes. Ou cède-la à la ville, pour ${finds!.gift.toLocaleString('fr-FR')} €. Mais creuser au hasard coûte plus que cela ne rapporte.` },
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },

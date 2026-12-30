@@ -7,8 +7,8 @@ import type { Camera } from '../render/camera.ts'
 import type { Ghost } from '../render/towerView.ts'
 import type { HoveredShaft, PulledShaft, ScreenRect, ShaftEnd } from '../render/viewApi.ts'
 import type { BuildingView, ShaftView } from '../worker/protocol.ts'
-import { isAreaFree } from './building.ts'
-import { isInsideWalls } from '../sim/outlines.ts'
+import { isSameOutline } from '../sim/outlines.ts'
+import { refusalAt } from './building.ts'
 import { highestFloorIn } from './ground.ts'
 
 /** Side of the square that grabs an end, in CSS pixels. A shaft wider than that is grabbed on its whole width. */
@@ -104,8 +104,8 @@ export class ShaftResizer {
 
   private async quote(pulled: PulledShaft, shaft: ShaftView, view: BuildingView): Promise<void> {
     const number = ++this.quoteNumber
-    const { cost, error, cutOffRooms, basementCellsLeft } = await this.game.quote({ type: 'resizeShaft', shaft: pulled.shaft, bottom: pulled.bottom, top: pulled.top })
-    if (number === this.quoteNumber) this.show({ ...pulled, limit: this.pulled.value?.limit, cost, error, cutOffRooms, basementCellsLeft }, shaft, view)
+    const { cost, error, cutOffRooms, basementCellsLeft, cellsLeft } = await this.game.quote({ type: 'resizeShaft', shaft: pulled.shaft, bottom: pulled.bottom, top: pulled.top })
+    if (number === this.quoteNumber) this.show({ ...pulled, limit: this.pulled.value?.limit, cost, error, cutOffRooms, basementCellsLeft, cellsLeft }, shaft, view)
   }
 
   private show(pulled: PulledShaft, shaft: ShaftView, { size }: BuildingView): void {
@@ -156,7 +156,7 @@ export class ShaftResizer {
 }
 
 /** Nothing is built right above. */
-const hasMachinery = ({ top }: ShaftView, { slabs }: BuildingView) => slabs[top + 1] !== undefined && slabs[top + 1].end <= slabs[top + 1].start
+const hasMachinery = ({ x, top }: ShaftView, view: BuildingView) => view.spans[top + 1]?.every(({ start }) => !isSameOutline(view, start, x))
 
 /** The floor nearest to the one asked for that an end may reach, and what stops it before. */
 export function findEnd(shaft: ShaftView, end: ShaftEnd, asked: number, view: BuildingView): { floor: number; limit?: string } {
@@ -185,12 +185,13 @@ function limitAt(shaft: ShaftView, end: ShaftEnd, floor: number, view: BuildingV
   const level = floor + basements
   const span = end === 'top' ? level - shaft.bottom : shaft.top - level
   if (floor >= floors || floor < -basements) return ERROR_TEXTS['out-of-bounds']
-  if (!isInsideWalls(view, { x: shaft.x, width, bottom: level, top: level })) return ERROR_TEXTS['outside-walls']
+  const refusal = refusalAt(view, shaft.x, width, floor, floor)
+  if (refusal === 'outside-walls') return ERROR_TEXTS[refusal]
   const highest = highestFloorIn(view)
   if (floor > highest) return groundLimitText(highest)
   if (shaft.kind === 'express' && floor < 0) return HALL_FLOOR_RULE
   if (span < 1) return SHAFT_SHORTEST_RULE
   if (span > maxSpan) return shaftLimitRule(shaft.kind)
   const isOwn = level >= shaft.bottom && level <= shaft.top
-  return isOwn || isAreaFree(view, shaft.x, width, floor, floor) ? undefined : ERROR_TEXTS.occupied
+  return isOwn || !refusal ? undefined : ERROR_TEXTS[refusal]
 }

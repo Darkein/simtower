@@ -1,6 +1,6 @@
 import { ref, shallowRef } from 'vue'
 import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS, roomSpec, type RoomType } from '../data/catalog.ts'
-import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, GROUND_RULE, HALL_FLOOR_RULE, floorName, formatMoney, groundLimitText, shaftLimitRule } from '../data/texts.ts'
+import { ABOVE_RULE, BASEMENT_RULE, DEMOLISH_TEXTS, ERROR_TEXTS, GIVE_FIND, GROUND_RULE, RUBBLE_TEXTS, HALL_FLOOR_RULE, floorName, formatMoney, groundLimitText, shaftLimitRule } from '../data/texts.ts'
 import type { Game } from '../game.ts'
 import { CELL_PX, LEVEL_PX } from '../render/atlas/types.ts'
 import type { Camera } from '../render/camera.ts'
@@ -8,8 +8,9 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
-import { zoneAt } from '../sim/outlines.ts'
-import { NEW_SHAFT_CARS, alignFlight, alignRoom, isAreaFree, isFlightPlaceFree, isRoomPlaceFree, placeName } from './building.ts'
+import type { HeapView } from '../worker/protocol.ts'
+import { isSameOutline, zoneAt } from '../sim/outlines.ts'
+import { NEW_SHAFT_CARS, alignFlight, alignRoom, freeColumns, isAreaFree, isFlightPlaceFree, isRoomPlaceFree, placeName } from './building.ts'
 import { highestFloorIn, holdingText } from './ground.ts'
 import { hasTwinBeside } from './links.ts'
 import { cutOffWarning, isFlightUseful, isPlaceReached, legsFromGround } from './reach.ts'
@@ -37,6 +38,10 @@ const EDGE_PX = 40
 const EDGE_MOVE_PX_PER_MS = 0.4
 const WHEEL_STEP = 1.35
 const PINCH_WHEEL_SPEED = 0.012
+/** The money that clears rubble never comes back: a double click clears a single heap. */
+const DOUBLE_CLICK_MS = 350
+/** The panel that opens with a tool has its place by then. */
+const PANEL_OPEN_MS = 100
 /** On screen, a floor lower than this is too thin to aim at a room. */
 const AIMED_FLOOR_PX = 20
 
@@ -75,6 +80,11 @@ export class PointerControls {
   private lastQuote: { cost: number; error?: CommandError } | undefined
   /** Clicked once with the demolition tool: a second click demolishes it. */
   private condemned: Target | undefined
+  /** The heap that the next press at this very place clears: the first one aimed at without a tool, then its neighbours one after the other. */
+  private aimedHeap: (Point & { id: number }) | undefined
+  /** Until then, a press clears nothing. */
+  private clearAgainAt = 0
+  private isClearing = false
   /** The sheet that opens after a press moves the view: a second press at the same place still means the same cell. */
   private lastChoice: (Point & { cell: Cell; target: Target }) | undefined
   private readonly heldKeys = new Set<string>()
@@ -163,10 +173,12 @@ export class PointerControls {
 
   /** To call when another tool is chosen. On a touch screen the ghost appears at once, near the middle. */
   changeTool(): void {
+    const aimed = this.aimedHeap
     this.resizer.clear()
     this.clearGhost()
     const { tool } = this.game.ui
-    if (tool && tool.kind !== 'demolish' && this.input.value === 'touch') this.placeGhost()
+    if (tool?.kind === 'demolish') this.aimAt(aimed)
+    else if (tool && this.input.value === 'touch') this.placeGhost()
   }
 
   clearGhost(): void {
@@ -176,6 +188,7 @@ export class PointerControls {
     this.game.ui.link = undefined
     this.game.ui.quoted = undefined
     this.condemned = undefined
+    this.aimedHeap = undefined
     this.quotedCommand = ''
     this.lastQuote = undefined
     this.quoteNumber++
@@ -183,6 +196,7 @@ export class PointerControls {
 
   /** Something was built, or taken back: what was said of the place is no longer sure. */
   refreshGhost(): void {
+    if (this.isClearing) return
     const command = this.placement.value?.command
     if (command) void this.propose(command)
     else this.clearGhost()
@@ -200,8 +214,10 @@ export class PointerControls {
   quoteAgain(): void {
     const { placement, game } = this
     this.lastQuote = undefined
-    const command = placement.value?.command
+    const { command, target } = placement.value ?? {}
     if (command) void this.propose(command)
+    else if (target) this.markForDemolition(target)
+    else if (game.ui.hint?.target) this.showDemolition(game.ui.hint.target, game.ui.hint.x, game.ui.hint.y)
     else if (game.ui.hint) {
       const { x, y } = game.ui.hint
       this.quotedCommand = ''
@@ -272,7 +288,7 @@ export class PointerControls {
       return
     }
     if (tool.kind === 'demolish') {
-      await this.clickToDemolish(this.targetsAt(cell)[0], offsetX, offsetY)
+      await this.clickToDemolish(this.stillAimed(offsetX, offsetY) ?? this.targetsAt(cell)[0], offsetX, offsetY)
       return
     }
     const command = this.commandAt(cell, pressed.cell)
@@ -283,6 +299,10 @@ export class PointerControls {
   }
 
   private async clickToDemolish(target: Target | undefined, screenX: number, screenY: number): Promise<void> {
+    if (this.rubbleOf(target)) {
+      await this.clear(target!.id, { x: screenX, y: screenY })
+      return
+    }
     if (target && this.holdingText(target)) {
       // Refused, and the game says why.
       await this.game.command({ type: 'demolish', target })
@@ -304,17 +324,99 @@ export class PointerControls {
   private showDemolition(target: Target | undefined, x: number, y: number): void {
     this.ghost = target && this.ghostOf(target)
     const isConfirming = this.condemned !== undefined
-    const refusal = target && this.holdingText(target)
-    const warning = target && cutOffWarning(this.game.building.value!, target)
-    const text = isConfirming ? [warning, 'Clique encore pour démolir.'].filter(Boolean).join(' ') : (warning ?? DEMOLISH_TEXTS.about)
-    this.game.ui.hint = { text: target ? (refusal ?? text) : 'Choisis quoi démolir.', isError: refusal !== undefined, x, y, target, isConfirming }
+    const { text, refusal } = target ? this.describeDemolition(target, isConfirming) : { text: DEMOLISH_TEXTS.what }
+    this.game.ui.hint = { text: refusal ?? text, isError: refusal !== undefined, x, y, target, isConfirming }
+  }
+
+  /** What comes with it, or why it is refused. */
+  private describeDemolition(target: Target, isConfirming = false): { text: string; refusal?: string } {
+    const heap = this.heapOf(target)
+    if (heap) {
+      if (heap.find) return { text: isConfirming ? GIVE_FIND.confirm : GIVE_FIND.about }
+      const { cost } = heap
+      const isTooExpensive = cost > (this.game.status.value?.money ?? Infinity)
+      this.lastQuote = { cost, error: isTooExpensive ? 'not-enough-money' : undefined }
+      return { text: RUBBLE_TEXTS.bothers(heap.neighbours), refusal: isTooExpensive ? ERROR_TEXTS['not-enough-money'] : undefined }
+    }
+    const warning = cutOffWarning(this.game.building.value!, target)
+    return { text: isConfirming ? [warning, DEMOLISH_TEXTS.confirm].filter(Boolean).join(' ') : (warning ?? DEMOLISH_TEXTS.about), refusal: this.holdingText(target) }
+  }
+
+  /* ---- Rubble ---- */
+
+  private heapOf(target: Target | undefined): HeapView | undefined {
+    return target?.kind === 'heap' ? this.game.building.value?.heaps?.find(({ id }) => id === target.id) : undefined
+  }
+  /** A find that has been uncovered is worth a thought: it is demolished like a room. */
+  private rubbleOf(target: Target | undefined): HeapView | undefined {
+    const heap = this.heapOf(target)
+    return heap?.find ? undefined : heap
+  }
+
+  /** The mouse has not moved since the last heap: the same place now means the next one. */
+  private stillAimed(x: number, y: number): Target | undefined {
+    const { aimedHeap } = this
+    const isStill = aimedHeap && Math.hypot(x - aimedHeap.x, y - aimedHeap.y) <= CLICK_TOLERANCE_PX
+    return isStill ? this.asTarget(aimedHeap.id) : undefined
+  }
+  private asTarget(id: number): Target | undefined {
+    const target: Target = { kind: 'heap', id }
+    return this.heapOf(target) && target
+  }
+
+  /** Clears a heap, then aims at the one beside it: a whole row goes with the same gesture. Resolves to false when it was refused. */
+  private async clear(id: number, at: Point): Promise<boolean> {
+    if (this.isClearing || performance.now() < this.clearAgainAt) return false
+    const next = this.nextHeap(id)
+    this.isClearing = true
+    const error = await this.game.command({ type: 'demolish', target: { kind: 'heap', id } })
+    this.isClearing = false
+    if (error) return false
+    this.clearAgainAt = performance.now() + DOUBLE_CLICK_MS
+    // The player may have taken another tool meanwhile.
+    if (this.game.ui.tool?.kind !== 'demolish') return true
+    this.clearGhost()
+    if (next !== undefined) this.aimAt({ ...at, id: next })
+    return true
+  }
+
+  /** On the same floor of the same building. */
+  private nextHeap(id: number): number | undefined {
+    const view = this.game.building.value!
+    const heap = this.heapOf({ kind: 'heap', id })
+    if (!heap) return undefined
+    const distance = (other: HeapView) => Math.abs(other.x + other.width / 2 - heap.x - heap.width / 2)
+    const row = view.heaps!.filter((other) => other.id !== id && !other.find && other.level === heap.level && isSameOutline(view, other.x, heap.x))
+    return row.toSorted((one, two) => distance(one) - distance(two))[0]?.id
+  }
+
+  private aimAt(aimed: (Point & { id: number }) | undefined): void {
+    const target = aimed && this.asTarget(aimed.id)
+    if (!target) return
+    if (this.input.value === 'touch') this.markForDemolition(target)
+    else this.showDemolition(target, aimed.x, aimed.y)
+    this.aimedHeap = aimed
+    this.revealGhost()
+  }
+
+  /** Without a tool: rubble has no sheet, it is cleared. */
+  private takeToClear(id: number, at: Point): void {
+    this.clearAgainAt = performance.now() + DOUBLE_CLICK_MS
+    this.aimedHeap = { ...at, id }
+    this.game.setTool({ kind: 'demolish' })
+    setTimeout(() => this.aimedHeap?.id === id && this.revealGhost(), PANEL_OPEN_MS)
+  }
+
+  private revealGhost(): void {
+    if (this.ghost) this.revealArea(this.ghost)
   }
 
   /** Selects the room, then the stairs in front of it, and goes there when it is too small to be sure. */
   private choose(x: number, y: number): void {
     const cell = this.keptCell(x, y) ?? this.camera.cellAt(x, y)
     const target = nextOf(this.targetsAt(cell).reverse(), this.game.ui.selected)
-    this.game.select(target)
+    if (this.rubbleOf(target)) this.takeToClear(target!.id, { x, y })
+    else this.game.select(target)
     this.lastChoice = target && { x, y, cell, target }
     const { size } = this.game.building.value ?? {}
     const { farShare, zoom } = this.camera
@@ -345,7 +447,9 @@ export class PointerControls {
     if (!game.building.value) return
     if (game.ui.hint) Object.assign(game.ui.hint, { x: screenX, y: screenY })
     if (game.ui.tool?.kind === 'demolish') {
-      const [target] = this.targetsAt(cell)
+      const aimed = this.stillAimed(screenX, screenY)
+      if (!aimed) this.aimedHeap = undefined
+      const target = aimed ?? this.targetsAt(cell)[0]
       if (!isSameTarget(target, this.condemned)) this.condemned = undefined
       // The warning is worked out from the whole tower: once for each thing pointed, not at each move.
       if (game.ui.hint && isSameTarget(target, game.ui.hint.target)) return
@@ -483,7 +587,9 @@ export class PointerControls {
   }
 
   private reveal(command: BuildCommand): void {
-    const { x, width, bottomFloor, topFloor } = shapeOf(command)
+    this.revealArea(shapeOf(command))
+  }
+  private revealArea({ x, width, bottomFloor, topFloor }: Omit<Ghost, 'isAllowed'>): void {
     const { floors } = this.game.building.value!.size
     this.camera.reveal({ x: x * CELL_PX, y: (floors - 1 - topFloor) * LEVEL_PX, width: width * CELL_PX, height: (topFloor - bottomFloor + 1) * LEVEL_PX })
   }
@@ -508,6 +614,11 @@ export class PointerControls {
     const { tool } = this.game.ui
     if (!placement?.canConfirm || !tool) return false
     this.placement.value = { ...placement, canConfirm: false }
+    if (this.rubbleOf(placement.target)) {
+      const isCleared = await this.clear(placement.target!.id, this.aimedHeap ?? { x: 0, y: 0 })
+      if (!isCleared && this.placement.value) this.placement.value = placement
+      return isCleared
+    }
     if (placement.target) {
       const error = await this.game.command({ type: 'demolish', target: placement.target })
       this.clearGhost()
@@ -573,25 +684,50 @@ export class PointerControls {
     if (!ghost || !target) return
     this.ghost = ghost
     const { bottomFloor, topFloor } = ghost
-    const refusal = this.holdingText(target)
-    this.placement.value = { target, bottomFloor, topFloor, cost: 0, text: refusal ?? cutOffWarning(this.game.building.value!, target) ?? DEMOLISH_TEXTS.about, canConfirm: !refusal }
+    const { text, refusal } = this.describeDemolition(target)
+    this.placement.value = { target, bottomFloor, topFloor, cost: this.rubbleOf(target)?.cost ?? 0, text: refusal ?? text, canConfirm: !refusal }
+  }
+
+  /** The nearest free place, as far as it takes when there is none around. */
+  private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
+    const { tool } = this.game.ui
+    const { size } = this.game.building.value!
+    const middle = { x: Math.round(x), floor }
+    const column = this.columnNear(middle.x)
+    if (column !== undefined) return this.exactCommand({ x: column, floor })
+    // A wide room finds its place further away. Under the ground, where places are few, the last one may be at the other end.
+    const isForBasement = tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement'
+    const cells = isForBasement ? size.width : SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
+    const near = this.searchAround(middle, { cells, floors: SEARCH_REACH.floors })
+    const exact = this.exactCommand(middle)
+    if (near || !exact || this.isPlaceFree(exact)) return near ?? exact
+    return this.searchAround(middle, { cells: size.width, floors: size.floors + size.basements }) ?? exact
+  }
+
+  /** Where an elevator could serve a whole building that stood at the start: the nearest cell, in this building only when `from` is there. */
+  private columnNear(x: number, from?: number): number | undefined {
+    const { tool } = this.game.ui
+    if (tool?.kind !== 'shaft') return undefined
+    const view = this.game.building.value!
+    const { width } = SHAFTS[tool.shaft]
+    const places = freeColumns(view, width)
+      .filter((column) => from === undefined || isSameOutline(view, column.x, from))
+      .map((column) => Math.max(column.x, Math.min(column.x + column.width - width, x)))
+    return places.toSorted((one, two) => Math.abs(one - x) - Math.abs(two - x))[0]
   }
 
   /** The nearest free place that touches what is already built, on a floor where people can go if there is one. */
-  private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
+  private searchAround({ x, floor }: Cell, reach: { cells: number; floors: number }): BuildCommand | undefined {
     const { tool } = this.game.ui
     const view = this.game.building.value!
-    const { size, slabs } = view
+    const { size, spans } = view
     const highest = highestFloorIn(view)
-    // A wide room finds its place further away. Under the ground, where places are few, the last one may be at the other end.
-    const isForBasement = tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement'
-    const farthest = isForBasement ? size.width : SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
     const legs = legsFromGround(view, tool?.kind === 'room' && isStaffRoom(tool.room))
-    const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
+    const isBuilt = (level: number, left: number, width: number) => spans[level]?.some(({ start, end }) => start <= left + width && end >= left)
     let best: { command: BuildCommand; distance: number } | undefined
-    for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
-      for (let shift = -farthest; shift <= farthest; shift++) {
-        const command = this.exactCommand({ x: Math.round(x) + shift, floor: floor + rise })
+    for (let rise = Math.max(-reach.floors, -size.basements - floor); rise <= Math.min(reach.floors, highest - floor); rise++) {
+      for (let shift = -reach.cells; shift <= reach.cells; shift++) {
+        const command = this.exactCommand({ x: x + shift, floor: floor + rise })
         if (!command) return undefined
         const { x: left, width, bottomFloor, topFloor } = shapeOf(command)
         const floorsAbove = tool?.kind === 'shaft' ? 1 : 0
@@ -608,7 +744,7 @@ export class PointerControls {
         if (!best || distance < best.distance) best = { command, distance }
       }
     }
-    return best?.command ?? this.exactCommand({ x: Math.round(x), floor })
+    return best?.command
   }
 
   /** Beside the room there would be a gap too narrow for any other. */
@@ -651,10 +787,10 @@ export class PointerControls {
     return { type: 'buildShaft', kind: tool.shaft, x: start.x, cars: NEW_SHAFT_CARS, bottom: Math.min(start.floor, cell.floor), top: Math.max(start.floor, cell.floor) }
   }
 
-  /** Slides an item by a few cells when that is enough to find a free place. */
+  /** Slides an item by a few cells when that is enough to find a free place. An elevator goes further, where it could serve the whole building. */
   private snap(command: BuildCommand): number {
     const offset = SNAP_OFFSETS.find((candidate) => this.isPlaceFree({ ...command, x: command.x + candidate }))
-    return command.x + (offset ?? 0)
+    return offset === undefined ? (this.columnNear(command.x, command.x) ?? command.x) : command.x + offset
   }
 
   private isPlaceFree(command: BuildCommand, floorsAbove = 0): boolean {
@@ -682,11 +818,12 @@ export class PointerControls {
     const room = view.rooms.find((other) => level >= other.level && level < other.level + heightOf(other.type) && isInside(other.x, ROOMS[other.type].width))
     const shaft = view.shafts.find((other) => level >= other.bottom && level <= other.top && isInside(other.x, SHAFTS[other.kind].width))
     const target = (kind: Target['kind'], item: { id: number } | undefined): Target[] => (item ? [{ kind, id: item.id }] : [])
-    return [...target('stairs', flight), ...target('room', room), ...target('shaft', shaft)]
+    const heap = view.heaps?.find((other) => other.level === level && isInside(other.x, other.width))
+    return [...target('stairs', flight), ...target('room', room), ...target('shaft', shaft), ...target('heap', heap)]
   }
 
   private ghostOf({ kind, id }: Target): Ghost | undefined {
-    const { rooms, shafts, stairs, size } = this.game.building.value!
+    const { rooms, shafts, stairs, heaps, size } = this.game.building.value!
     const ghost = (x: number, width: number, bottom: number, top: number): Ghost => ({
       x, width, bottomFloor: bottom - size.basements, topFloor: top - size.basements, isAllowed: false, isDemolition: true,
     })
@@ -697,6 +834,10 @@ export class PointerControls {
     if (kind === 'shaft') {
       const { kind: shaftKind, x, bottom, top } = shafts.find((other) => other.id === id)!
       return ghost(x, SHAFTS[shaftKind].width, bottom, top)
+    }
+    if (kind === 'heap') {
+      const { x, width, level } = heaps!.find((other) => other.id === id)!
+      return ghost(x, width, level, level)
     }
     const { x, bottom } = stairs.find((other) => other.id === id)!
     return ghost(x, STAIRS.width, bottom, bottom + 1)
