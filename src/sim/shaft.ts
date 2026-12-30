@@ -138,6 +138,7 @@ export class Shaft {
   /** Returns the level the car must reach next, or -1 when it has nothing to do. */
   chooseTarget(car: number, tick: number): number {
     this.releaseClaim(car)
+    if (this.waitingTotal === 0 && this.carLoad[car] === 0) return this.stayIdle(car)
     const firstDirection = this.carDirection[car] || UP
     for (const direction of firstDirection === UP ? BOTH_UP_FIRST : BOTH_DOWN_FIRST) {
       const target = this.findStop(car, direction, tick)
@@ -146,6 +147,10 @@ export class Shaft {
         return target
       }
     }
+    return this.stayIdle(car)
+  }
+
+  private stayIdle(car: number): number {
     this.carDirection[car] = 0
     this.carBoardDirection[car] = 0
     return -1
