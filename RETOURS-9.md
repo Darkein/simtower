@@ -19,6 +19,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Fin | Le grand projet va où l'on veut, s'il y a la place : 10 cases de large sur 3 étages, au-dessus du rez-de-chaussée |
 | Public | Vocation culture ; touristes et artistes plus nombreux |
 | Décor | Vieille ville italienne |
+| Réalisation | Le moins de sur-mesure possible : les nouvelles règles doivent servir à de futurs lieux |
 
 **Écarté** : murs classés à découvrir (payer pour être plus gêné qu'avant), restauration d'un bâtiment d'un seul coup, chantiers qui durent, bâtiments à acheter ou ouverts par les étoiles, nettoyage automatique en construisant, locaux anciens à rénover, déblais propres à chaque bâtiment.
 **Gardé pour un autre lieu** : les passerelles entre bâtiments.
@@ -138,7 +139,25 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 
 ## 6. Technique
 
-- **Aucune règle ne teste le nom du lieu.** Nouveaux champs de `Place` : `buildings` (position, largeur, étages, caves, cage d'escalier, porte, toit), et `rubble` (prix, gêne, trouvailles).
+**Demande du joueur : le moins de sur-mesure possible.** La vieille ville n'est qu'une combinaison de briques réutilisables. Aucune règle ne teste le nom du lieu ; tout est décrit dans `Place`.
+
+| Brique | Ce qu'un lieu peut décrire | La vieille ville l'utilise pour |
+|---|---|---|
+| **Plusieurs bâtiments** | Une liste : position, largeur, étages, caves, porte. Un lieu qui ne dit rien a un seul bâtiment, sur tout le terrain | Six bâtiments séparés par des rues |
+| **Déjà construit** | Pour chaque bâtiment, les planchers, les locaux et les ascenseurs présents au départ | Tous les planchers, et le hall du palazzo |
+| **Non modifiable** | Pour chaque bâtiment : peut-on ajouter des planchers dans ses limites ? | Aucun des six ne le permet |
+| **Déblais** | Où ils sont, la largeur des tas, le prix en bas et par étage, la gêne pour les voisins | Partout, sauf les vieilles cages et le rez-de-chaussée du palazzo |
+| **Trouvailles** | Combien, le minimum par bâtiment, le montant quand on les cède, l'effet sur les voisins | 15 par partie |
+| **Effet sur ce qui touche** | Humeur et public en plus ou en moins, avec un maximum | Déblais (−) et trouvailles (+) |
+
+- **Chaque brique marche seule**, sans les autres : des déblais dans une tour ordinaire, un bâtiment figé à côté d'une tour qui monte, deux tours neuves sur un même terrain.
+- Les briques se règlent par bâtiment quand cela a un sens, pas seulement pour tout le lieu.
+- **Le dessin suit la même idée** : couleur des murs, toit, sorte de déblais et de trouvailles sont des données. La façade qui revit dépend de la part déblayée, dans n'importe quel lieu qui a des déblais.
+- **Les textes des règles ne nomment pas le lieu** : « Hors des murs », « Déblaie d'abord ».
+- **Limite** : on ne construit que ce dont la vieille ville a besoin ou que cette liste nomme. Pas de passerelles ni d'options sans usage : elles s'ajouteront le jour venu.
+
+À quoi cela servira ensuite, sans que ce soit réalisé maintenant : la roche de l'île volcanique est une autre sorte de déblais, plus chère ; la ville sur l'eau est un lieu à plusieurs bâtiments, où des passerelles s'ajouteraient aux trajets.
+
 - **Trajets** : le réseau raisonne par étage ; il raisonnera par étage **et** par bâtiment, le rez-de-chaussée étant commun. L'interface en a une copie (`src/ui/reach.ts`), à changer en même temps. C'est la partie la plus risquée.
 - **Trajet trop long** : on ne prend pas plus de trois ascenseurs ou escaliers de suite. D'un bâtiment à l'autre, le trajet se calcule en deux fois, avant et après la rue.
 - **Affichage** : un étage est aujourd'hui une seule bande continue. Il en faudra une par bâtiment, partout où elle est lue (murs, toits, vue de loin, plan, files d'attente, pluie, numéros d'étage).
@@ -167,6 +186,8 @@ Robots : 3 vocations × 5 graines.
 | Creuser un bâtiment jusqu'à ses deux premières trouvailles et les céder | Coûte plus que cela ne rapporte, dans les six bâtiments |
 | Démolitions du joueur appliqué | Au plus 10 % des locaux construits : au-delà, agrandir la ville |
 | Place à la fin | Au moins 85 % des cases portent un local, un ascenseur ou une trouvaille gardée (médiane) : la place est vraiment comptée |
+| Briques indépendantes | Un essai par brique, dans un lieu inventé pour les tests : déblais seuls dans une tour ordinaire, deux tours neuves côte à côte, un bâtiment figé à côté d'une tour qui monte, un lieu qui commence avec des locaux. Aucun de ces essais n'utilise la vieille ville |
+| Code | Aucune règle, ni aucun écran, ne cite la vieille ville par son nom, hors décor, musique et textes de présentation |
 | Trajets | Personne ne reste bloqué entre deux bâtiments ; simulation et interface d'accord sur ce qui est desservi |
 | Exigeante | Critères de `RETOURS-8.md`, section 7 |
 | Autres robots | Critères actuels de `balance.ts` tenus |
@@ -180,8 +201,8 @@ Un seuil manqué après trois approches documentées est noté dans `PROGRESS.md
 
 ### Ordre de travail
 
-1. Plusieurs bâtiments : contours, trajets, affichage. Les quatre lieux actuels ne changent pas.
-2. Déblais et trouvailles, avec un décor provisoire.
+1. Les briques « plusieurs bâtiments », « déjà construit » et « non modifiable » : contours, trajets, affichage. Les quatre lieux actuels ne changent pas.
+2. Les briques « déblais », « trouvailles » et « effet sur ce qui touche », avec un décor provisoire.
 3. Robots et premier réglage. **Si garder, céder et l'ordre du nettoyage ne changent rien au résultat, revoir la règle avant de dessiner.**
 4. Décor, dessins, musique, textes, interface.
 5. Réglage final, relectures, README, DECISIONS et PROGRESS.
@@ -212,6 +233,7 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 
 | Risque | Réponse |
 |---|---|
+| Des briques trop générales, longues à faire et jamais utilisées | Seulement celles du tableau de la section 6, chacune avec son essai |
 | Les trajets par bâtiment changent le cœur du jeu | Faits en premier, seuls, avec l'empreinte des quatre lieux comme preuve |
 | Les robots ne savent jouer que d'une tour autour d'un hall | Leur plan est à refaire par bâtiment ; aucun réglage n'est possible avant |
 | Il faut démolir les premiers logements pour finir | Odette le dit tôt : les visiteurs comptent. Mesuré ; sinon, 100 à 150 cases de plus |
