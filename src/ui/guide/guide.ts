@@ -32,6 +32,11 @@ export interface GuideCardContent {
 const SIGHTS: readonly Sight[] = ['sheet', 'reviews', 'noise', 'requests']
 const READING_MS = 4000
 
+/** The card that the player has seen in full. Its place in the tower means nothing before. */
+export const readCard = ref<string>()
+/** On a small screen, the unfolded card hides the tower. */
+export const isCardOverTower = ref(false)
+
 export function useGuide() {
   const { game, view } = useUi()
   const status = useStatus()

@@ -6,7 +6,7 @@ import AppIcon from '../parts/AppIcon.vue'
 import FineText from '../parts/FineText.vue'
 import PaintedCanvas from '../parts/PaintedCanvas.vue'
 import { guideCardCount } from './celebrations.ts'
-import { useGuide, useGuideMark } from './guide.ts'
+import { isCardOverTower, readCard, useGuide, useGuideMark } from './guide.ts'
 import StampMark from './StampMark.vue'
 
 /** What Odette says now. Compact, it holds in two lines and unfolds when touched. */
@@ -22,6 +22,10 @@ const fullScale = computed(() => (isCompact ? PORTRAIT_SCALE : PORTRAIT_SCALE + 
 /** On a small screen, the tower comes back in sight as soon as Odette moves on. */
 watch(() => card.value?.key, () => isCompact && (isUnfolded.value = false))
 watch(() => isCompact, () => (isUnfolded.value = !isCompact))
+watch([isFull, () => card.value?.key], () => {
+  if (isFull.value && card.value && !card.value.stamp) readCard.value = card.value.key
+  isCardOverTower.value = Boolean(isCompact && isFull.value)
+}, { immediate: true })
 
 function show(): void {
   if (!mark.value) return
@@ -35,7 +39,10 @@ function stop(): void {
   game.toast(GUIDE_WORDS.stopped)
 }
 onMounted(() => guideCardCount.value++)
-onBeforeUnmount(() => guideCardCount.value--)
+onBeforeUnmount(() => {
+  guideCardCount.value--
+  isCardOverTower.value = false
+})
 </script>
 
 <template>

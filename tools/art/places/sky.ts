@@ -6,8 +6,9 @@ const MOON_RADIUS = 19
 /** Rings of light around the sun and the moon: drawn one over the other, they add up. */
 const GLOW_RADII = [30, 44, 66]
 
+/** A hair narrower than its radius: the middle row would otherwise be one pixel longer, on the right only. */
 function disc(picture: NewPicture, radius: number, ink: string): InkPixels {
-  return picture(radius * 2 + 1, radius * 2 + 1).ellipse(radius + 0.5, radius + 0.5, radius, radius, ink)
+  return picture(radius * 2 + 1, radius * 2 + 1).ellipse(radius + 0.5, radius + 0.5, radius - 0.01, radius, ink)
 }
 
 function moon(picture: NewPicture): InkPixels {

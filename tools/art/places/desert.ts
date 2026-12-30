@@ -101,18 +101,40 @@ const caravan = (picture: NewPicture): Pictures => Object.fromEntries([0, 1, 2].
   [`dromedary/1/${step}`, dromedary(picture, step, 'saffron', false)], [`dromedary/2/${step}`, dromedary(picture, step, 'teal', false)],
 ]))
 
+/** Coloured strips of a balloon, wide enough at its edge not to look like stray pixels. */
+const GORES = 6
+const FAR_BALLOONS = [['farBalloon', 11], ['tinyBalloon', 6]] as const
+const FAR_CLOTHS = [['farSaffron', 'farCarmine'], ['farBone', 'farTeal'], ['farCarmine', 'farBone']]
+
 function balloon(picture: NewPicture, inks: readonly string[]): InkPixels {
   const p = picture(58, 84)
-  for (let y = 0; y < 60; y++) {
-    const half = y < 28 ? 28 * Math.sqrt(1 - ((28 - y) / 28.5) ** 2) : 28 - ((y - 28) / 32) ** 1.7 * 21
-    for (let gore = 0; gore < 8; gore++) {
-      const [from, to] = [-Math.cos((gore / 8) * Math.PI), -Math.cos(((gore + 1) / 8) * Math.PI)]
-      const ink = inks[y > 22 && y < 31 ? (gore + 1) % inks.length : gore % inks.length]
-      p.rect(29 + from * half, y, (to - from) * half + 1, 1, gore < 3 ? `${ink}Light` : gore < 6 ? ink : `${ink}Dark`)
-    }
+  paintEnvelope(p, 28, GORES, (gore, isBand) => {
+    const ink = inks[(isBand ? gore + 1 : gore) % inks.length]
+    return gore < 2 ? `${ink}Light` : gore < GORES - 1 ? ink : `${ink}Dark`
+  })
+  p.line(23, 60, 25, 74, 'camelDark').line(34, 60, 32, 74, 'camelDark')
+  return p.rect(24, 74, 10, 8, 'wood').rect(24, 74, 10, 1, 'woodLight').rect(30, 75, 4, 7, 'woodDark').rect(25, 70, 3, 4, 'camelDark').rect(30, 70, 3, 4, 'camelDark')
+}
+
+/** One seen far away, through the warm air: fewer strips, no more ropes than pixels can show. */
+function farBalloon(picture: NewPicture, half: number, inks: readonly string[]): InkPixels {
+  const bottom = Math.round((half * 60) / 28)
+  const basket = Math.max(2, Math.round(half / 3))
+  const p = picture(half * 2 + 2, bottom + basket * 2 + 1)
+  paintEnvelope(p, half, 4, (gore) => (gore < 3 ? inks[gore % inks.length] : `${inks[gore % inks.length]}Shade`))
+  p.rect(half + 1 - basket / 2, bottom, 1, basket, 'farBasket').rect(half + basket / 2, bottom, 1, basket, 'farBasket')
+  return p.rect(half + 1 - basket / 2, bottom + basket, basket, basket, 'farBasket')
+}
+
+/** The cloth, in strips cut on whole pixels, the same on both sides of the middle. */
+function paintEnvelope(p: InkPixels, radius: number, gores: number, inkOf: (gore: number, isBand: boolean) => string): void {
+  const scale = 28 / radius
+  for (let row = 0; row < Math.round(60 / scale); row++) {
+    const y = row * scale
+    const half = (y < 28 ? 28 * Math.sqrt(1 - ((28 - y) / 28.5) ** 2) : 28 - ((y - 28) / 32) ** 1.7 * 21) / scale
+    const edge = (gore: number) => radius + 1 + Math.sign(gore - gores / 2) * Math.round(Math.abs(Math.cos((gore / gores) * Math.PI)) * half)
+    for (let gore = 0; gore < gores; gore++) p.rect(edge(gore), row, edge(gore + 1) - edge(gore), 1, inkOf(gore, y > 22 && y < 31))
   }
-  p.line(23, 60, 25, 74, 'camelDark').line(35, 60, 33, 74, 'camelDark')
-  return p.rect(24, 74, 11, 8, 'wood').rect(24, 74, 11, 1, 'woodLight').rect(31, 75, 4, 7, 'woodDark').rect(26, 70, 3, 4, 'camelDark').rect(30, 70, 3, 4, 'camelDark')
 }
 
 function falcon(picture: NewPicture): Pictures {
@@ -411,6 +433,7 @@ export function paintDesert(picture: NewPicture): Pictures {
     'shimmer/0': shimmer(picture, 5), 'shimmer/1': shimmer(picture, 6), 'blownSand/0': blownSand(picture, 7), 'blownSand/1': blownSand(picture, 8),
     ...caravan(picture), ...falcon(picture),
     'balloon/0': balloon(picture, ['carmine', 'saffron']), 'balloon/1': balloon(picture, ['teal', 'bone']), 'balloon/2': balloon(picture, ['saffron', 'bone', 'clay']),
+    ...Object.fromEntries(FAR_BALLOONS.flatMap(([name, half]) => FAR_CLOTHS.map((inks, index) => [`${name}/${index}`, farBalloon(picture, half, inks)]))),
     'house/0': house(picture, 226, 2, 15, 'teal', 24), 'house/1': house(picture, 182, 3, 27, 'clay', 92), ...caravanserai(picture),
     'palm/0': datePalm(picture, 152, 7, 2), 'palm/1': datePalm(picture, 126, -9, 9),
     'scrub/0': scrub(picture, 44, 22, 3), 'scrub/1': scrub(picture, 30, 16, 4), drift: drift(picture),

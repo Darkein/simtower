@@ -177,3 +177,13 @@ it('makes the hot air of the desert tremble by day only, and never without motio
   expect(placesOfStrips(at(23), 123_456)).toBe(1)
   expect(placesOfStrips(at(13), 0)).toBe(1)
 })
+
+it('sends up near and far balloons once the sun is high, and lands them all before the night', () => {
+  const balloonsAt = (tick: number) => {
+    const brush = new ListBrush('desert')
+    SCENES.desert.drawBackdrop(brush, { ...momentOf('desert', 0.35, 20, tick), motion: 40_000, calmMotion: 0 })
+    return new Set(brush.drawn.map(({ name }) => name.split('/')[0]).filter((name) => /balloon/i.test(name)))
+  }
+  for (const time of [at(5, 50), at(7), at(8, 20), at(22, 20), at(2)]) expect(balloonsAt(time), `${time}`).toEqual(new Set())
+  for (const time of [at(12), at(20, 20)]) expect(balloonsAt(time), `${time}`).toEqual(new Set(['tinyBalloon', 'farBalloon', 'balloon']))
+})

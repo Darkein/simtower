@@ -88,24 +88,42 @@ function drawCaravan(brush: Brush, { view, motion, calmMotion }: Moment): void {
   }
 }
 
-const BALLOON = { step: 760, depth: 0.1, riseHours: [5.6, 8], sinkHours: [18.6, 20.6] } as const
+const BALLOON_HOURS = { rise: [8.5, 10.5], sink: [20.6, 21.5], stagger: 0.7 } as const
 
-/** Balloons leave the dunes at sunrise and come down before the night. */
-function drawBalloons(brush: Brush, { view, tick, motion, calmMotion }: Moment): void {
+interface Fleet {
+  picture: string
+  step: number
+  depth: number
+  /** From the lowest flight to the highest, above the ground. */
+  from: number
+  to: number
+  /** Where they wait, hidden by the dunes. */
+  hidden: number
+  /** Art pixels a second: slower when far. */
+  speed: number
+  sway: number
+  salt: number
+}
+const TINY_BALLOONS: Fleet = { picture: 'tinyBalloon', step: 230, depth: 0.045, from: 235, to: 470, hidden: 100, speed: 0.8, sway: 1, salt: 47 }
+const FAR_BALLOONS: Fleet = { picture: 'farBalloon', step: 410, depth: 0.07, from: 270, to: 760, hidden: 110, speed: 1.4, sway: 2, salt: 44 }
+const BALLOONS: Fleet = { picture: 'balloon', step: 760, depth: 0.1, from: 330, to: 1090, hidden: 120, speed: 2.5, sway: 4, salt: 41 }
+
+/** Balloons leave the dunes one after the other, once the sun is high, and land in the dusk, once it has set: beside it, they would seem tied to it. */
+function drawBalloons(brush: Brush, { view, tick, motion, calmMotion }: Moment, { picture, step, depth, from, to, hidden, speed, sway, salt }: Fleet): void {
   const hour = (tick % 1440) / 60
-  const ease = (from: number, to: number) => {
-    const share = Math.max(0, Math.min(1, (hour - from) / (to - from)))
+  const ease = ([start, end]: readonly [number, number], late: number) => {
+    const share = Math.max(0, Math.min(1, (hour - start - late) / (end - start)))
     return share * share * (3 - 2 * share)
   }
-  const flight = ease(...BALLOON.riseHours) - ease(...BALLOON.sinkHours)
-  if (flight === 0) return
-  const shift = (motion / 1000) * 2.5
-  const [first, last] = view.landscapeSlots(BALLOON.step, BALLOON.depth, shift)
+  const shift = (motion / 1000) * speed
+  const [first, last] = view.landscapeSlots(step, depth, shift)
   for (let slot = first; slot <= last; slot++) {
-    const high = 330 + chance(slot, 41) ** 1.3 * 760
-    const sway = calmMotion === 0 ? 0 : 4 * Math.sin(calmMotion / 2900 + slot * TWO_TURNS * 0.37)
-    const up = 120 + (high - 120) * flight + sway
-    brush.picture(`balloon/${((slot % 3) + 3) % 3}`, view.landscapeX(slot * BALLOON.step + shift + chance(slot, 42) * 480, BALLOON.depth), view.landscapeY(up, BALLOON.depth), view.scale)
+    const late = chance(slot, salt + 2) * BALLOON_HOURS.stagger
+    const flight = ease(BALLOON_HOURS.rise, late) - ease(BALLOON_HOURS.sink, late)
+    if (flight === 0) continue
+    const high = from + chance(slot, salt) ** 1.3 * (to - from)
+    const lean = calmMotion === 0 ? 0 : sway * Math.sin(calmMotion / 2900 + slot * TWO_TURNS * 0.37)
+    brush.picture(`${picture}/${((slot % 3) + 3) % 3}`, view.landscapeX(slot * step + shift + chance(slot, salt + 1) * step * 0.63, depth), view.landscapeY(hidden + (high - hidden) * flight + lean, depth), view.scale)
   }
 }
 
@@ -159,9 +177,11 @@ export const DESERT_SCENE: PlaceScene = {
     const { view } = moment
     drawHeavens(brush, moment, { up: HORIZON_UP, band: 18 }, (horizon) => drawFarStars(brush, moment, horizon))
     drawClouds(brush, moment, { depth: 0.05, lowest: 420, highest: 900, step: 620, speed: 2, shapes: [3, 4] })
+    drawBalloons(brush, moment, TINY_BALLOONS)
     drawTrembling(brush, moment, 'mesas', MESA_STRIPS, 0.05, 142, 1.1, 'haze0')
     drawShimmer(brush, moment, 0.06, 162, 1)
-    drawBalloons(brush, moment)
+    drawBalloons(brush, moment, FAR_BALLOONS)
+    drawBalloons(brush, moment, BALLOONS)
     drawTrembling(brush, moment, 'farDunes', FAR_DUNE_STRIPS, 0.09, 84, 0.8, 'haze1')
     drawShimmer(brush, moment, 0.1, 128, 2)
     drawLandscape(brush, moment, 'dunes', DUNES_DEPTH, { ink: 'haze1', top: 0, bottom: 0 }, 26)

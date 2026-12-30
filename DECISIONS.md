@@ -305,6 +305,8 @@
 | Bleu | Permis dans la tour, pour la climatisation seulement | C'est le signe du froid |
 | Catalogue | Le hall et les escaliers s'y montrent dans les matériaux du lieu, partout | Ils montraient toujours ceux de la ville |
 | Odette | Deux notes au départ : rien ne presse. Plus tard, les voitures sans place, puis la réputation qui manque de peu avant la 5e étoile | Dépenser sa caisse en froid le premier jour coûte 12 à 38 jours. Sans hausse des salaires au bon moment, une partie sur trois en affaires n'était pas finie au jour 195 |
+| Montgolfières | Décollent une fois le soleil haut, de 8 h 30 à 11 h, et atterrissent au crépuscule. Trois rangées, de plus en plus petites et pâles | Demande du joueur : elles montaient en même temps que le soleil, comme attachées à lui |
+| Place montrée par Odette | Rien ne se montre dans la tour, et la vue n'y va pas, tant que sa carte n'a pas été dépliée | Demande du joueur : sur un petit écran, « Ici, par exemple » apparaissait sans qu'on sache quoi construire |
 | Air qui tremble | Paysage lointain découpé en bandes que la scène déplace, arrêté si l'on réduit les mouvements | Le même dessin sert au jeu, à l'aperçu et à l'image du titre |
 | Musique | Mode hijaz sur ré, 76 à la minute, oud et qanun, tambour léger dans deux parties sur six | Une couleur à lui, sans fatiguer |
 | Ambiance | Vent léger le jour, grillons de 19 h 15 à 6 h 50 | Aucune voiture ni mouette |

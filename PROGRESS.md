@@ -379,7 +379,7 @@ Limite connue : le cinéma s'ouvre 4 jours après son étoile dans une partie su
 
 | Contrôle | Résultat |
 |---|---|
-| Tests | 656 réussis |
+| Tests | 657 réussis |
 | Parties dans Chrome | 18 essais réussis, dont un nouveau pour le désert, sur ordinateur et téléphone. L'un d'eux (`finish.ts`) a dépassé son délai quand trois essais tournaient à la fois, puis a réussi deux fois de suite, seul |
 | Textes, 9 tailles d'écran | Rien de coupé, de superposé ou de trop petit |
 | Ville, mer, montagne en détendue | Mêmes empreintes qu'avant sur 100 jours (affaires et culture en ville, tourisme à la mer, culture à la montagne) |
@@ -394,12 +394,15 @@ Limite connue : le cinéma s'ouvre 4 jours après son étoile dans une partie su
 | Sous-sol de la tour appliquée | Plein à 93 % ou plus, fraîcheur de 55 à 88 % |
 | Recherche d'une astuce : groupe changé chaque jour, parkings échangés le soir, climatisations vendues à la fin, tour sans cadres | Aucune ne bat le jeu honnête |
 | Débutant qui dépense sa caisse le premier jour, 6 parties | S'en remet toujours, avec 12 à 38 jours de retard |
-| Exigeante, joueur appliqué, quatre lieux | +0 à +3 % sur deux graines, +6 % au désert sur deux autres |
+| Exigeante, joueur appliqué, quatre lieux | −1 à +3 % sur quatre graines (11 à 14), 48 parties par règle |
+| Exigeante, joueur distrait | Finit toujours. **Critère manqué** : son retard ne se creuse pas partout. Ville : de 3,4 à 1,3 %. Mer : de 2,7 à 3,3 %. Montagne : de 4,0 à 4,8 %. Désert : de 3,9 à 3,8 % |
 | Exigeante, caisse à −50 000 € au jour 60 | S'en remet dans les 48 parties, en 15 jours au plus |
 | Travail par image et par tick, tour 5★ | Comme en ville : 2,4 à 6,3 ms par image sur ordinateur, 0,34 ms par tick |
 
 Limites connues :
 
+- La partie exigeante punit les grosses erreurs (une caisse vidée met plus longtemps à se remplir), pas la distraction.
+- Dans quelques parties sur 48, le cinéma ou la piscine s'ouvrent 3 ou 4 jours après leur étoile, pour 5 au moins, et une partie en ville compte 39 % d'appartements, pour 35 % au plus. Déjà le cas avant.
 - La fluidité elle-même n'est pas vérifiée : l'ordinateur de mesure n'a pas de carte graphique. Seul le travail du processeur est comparé à celui de la ville.
 - Personne n'a écouté la musique ni l'ambiance du désert : volume, crêtes et dissonances sont mesurés seulement.
 - Les parkings ne comptent qu'en affaires, et un même sous-sol (3 fondations, 9 climatisations, 16 parkings) convient presque partout.
