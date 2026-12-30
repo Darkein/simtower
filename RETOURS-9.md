@@ -104,7 +104,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 
 - **Placer un local** : rien ne change, ni au doigt ni à la souris. Le jeu ne propose que des places libres. Sur des déblais, l'aperçu refuse et dit « Déblaie d'abord ».
 - **Nettoyer** se fait avec l'outil « Démolir », qui existe déjà. Sur un tas, il dit « Déblayer, 4 250 € » et combien de locaux voisins ce tas gêne.
-  - À la souris : un clic par tas. Pas de second clic pour confirmer, contrairement à une démolition : on ne perd rien.
+  - À la souris : un clic par tas. Le prix est affiché avant de cliquer, et un seul clic suffit, comme pour construire un local. Un double clic trop rapide ne nettoie qu'un tas, car c'est de l'argent qu'on ne récupère pas.
   - Au doigt : on touche le tas, puis le bouton « Déblayer », à la place du bouton « Démolir ».
   - L'outil reste en main et vise ensuite le tas d'à côté : pour nettoyer une rangée, on appuie plusieurs fois au même endroit.
   - Toucher un tas sans outil prend « Démolir » en main, avec ce tas déjà visé. Un tas n'a pas de fiche.
