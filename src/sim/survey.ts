@@ -45,7 +45,7 @@ function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear:
   for (const level of [bottom - 1, ...levels, top + 1]) {
     const margin = levels.includes(level) ? NOISE_CELLS : 0
     for (const other of byLevel[level] ?? []) {
-      const isNear = other !== room && other.x < end + margin && other.x + ROOMS[other.type].width > room.x - margin
+      const isNear = other !== room && other.x < end + margin && other.x + ROOMS[other.type].width > room.x - margin && building.isTogether(room, other)
       if (isNear) loudest = Math.max(loudest, NOISE_LEVELS.indexOf(roomSpec(other.type).noise))
     }
   }
@@ -53,6 +53,7 @@ function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear:
 }
 
 export function currentNoise(world: World, room: Room): Noise {
-  const isLoud = world.loudLevels.some(({ level }) => isOnLevel(room, level))
+  const { building, loudLevels } = world
+  const isLoud = loudLevels.some(({ level, room: source }) => isOnLevel(room, level) && (source === undefined || building.isTogether(room, building.rooms[source])))
   return isLoud && roomSpec(room.type).noise === 'low' ? 'high' : room.noise
 }

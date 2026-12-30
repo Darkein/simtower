@@ -11,7 +11,7 @@ import { Bot } from '../bots/planner.ts'
 
 const folder = process.argv[2] ?? 'captures/lieux'
 const lastDay = Number(process.argv[3] ?? 45)
-const VOCATION = { city: 'business', sea: 'tourism', mountain: 'culture', desert: 'business' } as const satisfies Record<string, Vocation>
+const VOCATION = { city: 'business', sea: 'tourism', mountain: 'culture', desert: 'business', oldTown: 'culture' } as const satisfies Record<string, Vocation>
 const HOURS = [[6, 'aube'], [13, 'midi'], [20, 'soir'], [23, 'nuit']] as const
 mkdirSync(folder, { recursive: true })
 

@@ -1,4 +1,3 @@
-import { PLACE_IDS } from '../../../../src/data/places.ts'
 import { BRASS, BURGUNDY, COPPER, GREEN, MARBLE, PETROL, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
 import { Surface } from '../../engine.ts'
 import { standInFront, type Designs } from '../design.ts'
@@ -188,5 +187,5 @@ function streetLobby(s: Scene): void {
 }
 
 export const HALL: Designs = {
-  hall: { lampColor: [1, 0.88, 0.64], schemes: PLACE_IDS.length, levels: 'above', plans: [skyLobby, streetLobby] },
+  hall: { lampColor: [1, 0.88, 0.64], schemes: FINISHES.length, levels: 'above', plans: [skyLobby, streetLobby] },
 }

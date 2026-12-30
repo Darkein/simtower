@@ -2,6 +2,7 @@ import { NOISE_CELLS } from '../../data/balance.ts'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
 import { GUIDE_GOALS, type GuideStep } from '../../data/guide.ts'
 import { heightOf } from '../../sim/building.ts'
+import { isInsideWalls, isSameOutline, topFloorAt } from '../../sim/outlines.ts'
 import type { BuildingView, DemandView, ShaftView } from '../../worker/protocol.ts'
 
 /** A place to build, in cells and floors. */
@@ -59,14 +60,15 @@ function secondHallBlock(building: BuildingView): Block[] {
 }
 
 function spotForLift(building: BuildingView): Spot | undefined {
-  const { basements, width: ground } = building.size
+  const { basements } = building.size
   const { width } = SHAFTS.standard
+  const [bottom, top] = [basements, basements + GUIDE_GOALS.liftFloor]
   const hall = groundHall(building)
   if (!hall) return undefined
   const blocks = blocksOf(building)
   for (let away = 0; away < FARTHEST_CELLS; away++) {
     for (const x of [hall.x - width - away, hall.x + ROOMS.hall.width + away]) {
-      if (x < 0 || x + width > ground || !isFree(blocks, x, width, basements, basements + GUIDE_GOALS.liftFloor)) continue
+      if (!isInsideWalls(building, { x, width, bottom, top }) || !isFree(blocks, x, width, bottom, top)) continue
       return { x, width, bottomFloor: 0, topFloor: GUIDE_GOALS.liftFloor }
     }
   }
@@ -77,7 +79,7 @@ function spotForLift(building: BuildingView): Spot | undefined {
 function spotForRoom(building: BuildingView, room: RoomType, floors: number[], needsQuiet: boolean): Spot | undefined {
   const lift = tallestLift(building)
   if (!lift) return undefined
-  const { basements, width: ground, floors: allFloors } = building.size
+  const { basements, floors: allFloors } = building.size
   const { width } = ROOMS[room]
   const height = heightOf(room)
   const blocks = [...blocksOf(building), ...secondHallBlock(building)]
@@ -88,7 +90,7 @@ function spotForRoom(building: BuildingView, room: RoomType, floors: number[], n
       const top = level + height - 1
       for (let away = 0; away < FARTHEST_CELLS; away++) {
         for (const x of [lift.x - width - away, lift.x + SHAFTS[lift.kind].width + away]) {
-          const isInside = x >= 0 && x + width <= ground
+          const isInside = isInsideWalls(building, { x, width, bottom: level, top }) && isSameOutline(building, x, lift.x)
           if (isInside && isFree(blocks, x, width, level, top) && (!isStrict || isQuiet(blocks, x, width, level, top))) return { x, width, bottomFloor: floor, topFloor: top - basements }
         }
       }
@@ -131,7 +133,8 @@ export function floorToRaise(building: BuildingView, highestFloor = building.siz
   const lift = tallestLift(building)
   if (!lift) return undefined
   const top = lift.top - building.size.basements
-  return top < highestFloor ? Math.min(highestFloor, top + GUIDE_GOALS.addedFloors) : undefined
+  const highest = Math.min(highestFloor, topFloorAt(building, lift.x))
+  return top < highest ? Math.min(highest, top + GUIDE_GOALS.addedFloors) : undefined
 }
 
 /** Where Odette would build what the step asks for. */

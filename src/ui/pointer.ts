@@ -8,6 +8,7 @@ import type { Ghost } from '../render/towerView.ts'
 import type { Placement } from '../render/viewApi.ts'
 import { heightOf, isStaffRoom } from '../sim/building.ts'
 import type { BuildCommand, CommandError, Target } from '../sim/commands.ts'
+import { zoneAt } from '../sim/outlines.ts'
 import { NEW_SHAFT_CARS, alignFlight, alignRoom, isAreaFree, isFlightPlaceFree, isRoomPlaceFree, placeName } from './building.ts'
 import { highestFloorIn, holdingText } from './ground.ts'
 import { hasTwinBeside } from './links.ts'
@@ -468,7 +469,7 @@ export class PointerControls {
   /** Never above what the ground carries, except where even its foot is too high: the quote then says so. */
   private fitShaft(command: Extract<BuildCommand, { type: 'buildShaft' }>): void {
     const building = this.game.building.value!
-    const highest = highestFloorIn(building)
+    const highest = highestFloorIn(building, command.x)
     if (command.bottom === highest) command.bottom--
     command.top = Math.min(command.bottom + NEW_SHAFT_FLOORS, command.bottom < highest ? highest : building.size.floors - 1)
   }
@@ -531,7 +532,7 @@ export class PointerControls {
     const above = { ...command, floor: command.floor + 1 }
     const isStacking = command.type === 'buildStairs' && above.floor + 1 <= highestFloorIn(view) && this.isPlaceFree(above)
     const legs = legsFromGround(view, false)
-    const isUseful = ({ floor }: { floor: number }) => isFlightUseful(legs, floor + view.size.basements)
+    const isUseful = ({ floor }: { floor: number }) => isFlightUseful(view, legs, command.x, floor + view.size.basements)
     // The stack is as high as people climb: another flight would lead nowhere.
     if (isStacking && isUseful(command) && !isUseful(above)) return
     const { width } = shapeOf(command)
@@ -579,12 +580,13 @@ export class PointerControls {
   /** The nearest free place that touches what is already built, on a floor where people can go if there is one. */
   private freePlaceNear({ x, floor }: Cell): BuildCommand | undefined {
     const { tool } = this.game.ui
-    const { size, slabs } = this.game.building.value!
-    const highest = highestFloorIn(this.game.building.value!)
+    const view = this.game.building.value!
+    const { size, slabs } = view
+    const highest = highestFloorIn(view)
     // A wide room finds its place further away. Under the ground, where places are few, the last one may be at the other end.
     const isForBasement = tool?.kind === 'room' && roomSpec(tool.room).floors === 'basement'
     const farthest = isForBasement ? size.width : SEARCH_REACH.cells + (tool?.kind === 'room' ? ROOMS[tool.room].width : 0)
-    const legs = legsFromGround(this.game.building.value!, tool?.kind === 'room' && isStaffRoom(tool.room))
+    const legs = legsFromGround(view, tool?.kind === 'room' && isStaffRoom(tool.room))
     const isBuilt = (level: number, left: number, width: number) => slabs[level] !== undefined && slabs[level].end > slabs[level].start && slabs[level].start <= left + width && slabs[level].end >= left
     let best: { command: BuildCommand; distance: number } | undefined
     for (let rise = -SEARCH_REACH.floors; rise <= SEARCH_REACH.floors; rise++) {
@@ -601,7 +603,7 @@ export class PointerControls {
           this.isPlaceFree(command, floorsAbove) && beside.some((other) => isBuilt(other, left, width))
         const nearness = Math.abs(shift) + Math.abs(rise) * (tool?.kind === 'shaft' ? SHAFT_FLOOR_WEIGHT : 2)
         if (!isPossible || (best && nearness >= best.distance)) continue
-        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(legs, level) : command.type === 'buildRoom' && !roomSpec(command.room).isBuried && legs[level] === undefined && !this.isServedByLink(command.room, left, level)
+        const isUseless = tool?.kind === 'stairs' ? !isFlightUseful(view, legs, left, level) : command.type === 'buildRoom' && !roomSpec(command.room).isBuried && legs[zoneAt(view, left, level)] === undefined && !this.isServedByLink(command.room, left, level)
         const distance = nearness + (isUseless ? OUT_OF_REACH_WEIGHT : 0) + (this.leavesLostGap(command) ? LOST_GAP_WEIGHT : 0)
         if (!best || distance < best.distance) best = { command, distance }
       }

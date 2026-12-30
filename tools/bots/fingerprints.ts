@@ -22,7 +22,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Worker, isMainThread, parentPort } from 'node:worker_threads'
-import { PLACES, PLACE_IDS } from '../../src/data/places.ts'
+import { PLACES } from '../../src/data/places.ts'
 import { VOCATIONS } from '../../src/data/policies.ts'
 import type { Building } from '../../src/sim/building.ts'
 import type { Command } from '../../src/sim/commands.ts'
@@ -32,7 +32,7 @@ import { fromSaveFile, loadWorld, plainState, saveWorld, toSaveFile } from '../.
 import { Simulation } from '../../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at, dayOf, timeOfDay } from '../../src/sim/time.ts'
 import { playGame, type GameOptions } from './game.ts'
-import { Bot } from './planner.ts'
+import { Bot, PLAYED_PLACES } from './planner.ts'
 
 const PRINT_TIME = at(12, 30)
 const LONGEST_DAY = 300
@@ -62,7 +62,7 @@ const player = (options: Partial<BotGame> & Pick<BotGame, 'style' | 'place' | 'v
   return { name, isShort: false, bot: { lastDay: LONGEST_DAY, ...options } }
 }
 
-const CAREFUL = PLACE_IDS.flatMap((place) => VOCATIONS.flatMap((vocation) => [
+const CAREFUL = PLAYED_PLACES.flatMap((place) => VOCATIONS.flatMap((vocation) => [
   player({ style: 'careful', place, vocation, seed: 1 }),
   player({ style: 'careful', place, vocation, seed: 2, isDemanding: true }),
 ]))
@@ -165,7 +165,7 @@ function uncoveredFields(simulation: Simulation): string[] {
   return [
     ...unknown(world, 'World', ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn', 'cooling'], (key) => key in plain),
     ...unknown(people, 'People', ['count', 'freeSlots', 'capacity'], (_, value) => ArrayBuffer.isView(value)),
-    ...unknown(building, 'Building', ['size', 'levels', 'groundLevel', 'rooms', 'shafts', 'stairs', 'version', 'slabStart', 'slabEnd', 'links', 'active', 'cells']),
+    ...unknown(building, 'Building', ['size', 'outlines', 'levels', 'groundLevel', 'rooms', 'shafts', 'stairs', 'version', 'slabStart', 'slabEnd', 'links', 'active', 'cells']),
     ...unknown(world.rng, 'Rng', ['state']),
     ...unknown(simulation, 'Simulation', ['world', 'traffic', 'surveyedVersion', 'hasNewRooms', 'parkingPlaces']),
     ...unknown((simulation as unknown as { traffic: object }).traffic, 'Traffic', ['router', 'world', 'listener', 'entranceX']),

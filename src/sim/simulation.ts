@@ -1,7 +1,7 @@
 import { FULL_MOOD, PARKING_PLACES, START_MONEY } from '../data/balance.ts'
 import { PUBLICS, SHAFTS, roomSpec, type RoomType } from '../data/catalog.ts'
 import { FIGURES, FIGURE_SPECS, STORY_STEPS } from '../data/figures.ts'
-import { PLACES, SUN_HOURS, coolingGroupOf, type PlaceId } from '../data/places.ts'
+import { PLACES, SUN_HOURS, coolingGroupOf, type Place, type PlaceId } from '../data/places.ts'
 import { PAY_CHANGE_HOUR } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { closeDay } from './closeDay.ts'
@@ -51,6 +51,11 @@ const ODETTE_FIGURE = FIGURES.indexOf('odette') + 1
 const ENTRANCE = 0
 const CAR_OWNERS = ['executive', 'family']
 
+/** The rooms and the elevators that stand before the player comes. */
+const startOf = ({ outlines = [] }: Place): BuildCommand[] => outlines.flatMap(({ rooms = [], shafts = [] }) => [
+  ...rooms.map((room) => ({ type: 'buildRoom', ...room }) as const), ...shafts.map((shaft) => ({ type: 'buildShaft', ...shaft }) as const),
+])
+
 export const defaultConfig = (seed: number, place: PlaceId = 'city'): WorldConfig => ({
   place: PLACES[place], seed, maxPeople: DEFAULT_MAX_PEOPLE, money: START_MONEY, star: 1, demandPercent: 100, hasTutorial: true,
 })
@@ -68,11 +73,16 @@ export class Simulation implements TrafficListener {
     this.traffic = new Traffic(world, this)
   }
 
-  /** A new game: the tower only has its entrance. */
+  /** A new game: only the entrance, and what the buildings of the place have from the start. */
   static create(config: WorldConfig): Simulation {
     const simulation = new Simulation(new World(config))
     const { world } = simulation
     world.building.build({ type: 'buildRoom', room: 'hall', x: config.place.hallX, floor: 0 }, world.tick)
+    for (const command of startOf(config.place)) {
+      const error = world.building.check(command)
+      if (error) throw new Error(`${config.place.id}: ${error} ${JSON.stringify(command)}`)
+      world.building.build(command, world.tick)
+    }
     simulation.traffic.refreshRoutes()
     const odette = world.addPerson(Role.Figure, PUBLICS.indexOf('retiree'), 0)
     world.people.figure[odette] = ODETTE_FIGURE
@@ -161,7 +171,7 @@ export class Simulation implements TrafficListener {
     if (command.type !== 'buildRoom') return { cost, error, cutOffRooms: 0, ...basement }
     const level = building.toLevel(command.floor)
     // Asked before the trial: the router keeps the routes that it finds.
-    const isReached = this.traffic.router.isReachable({ type: command.room, level })
+    const isReached = this.traffic.router.isReachable({ type: command.room, x: command.x, level })
     // The stairs of its block may be the only way to it.
     const { link, answer: isReachable } = building.tryRoom(command.room, command.x, level, (room) => isReached || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
     return { cost, error, cutOffRooms: isReachable ? 0 : 1, link, ...basement, ...this.describeCoolness(command.room, isReachable) }

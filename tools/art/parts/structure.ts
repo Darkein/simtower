@@ -30,6 +30,11 @@ const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
     day: { wall: '#b39a72', slab: '#e2c794', slabTop: '#fbeac2', slabUnder: '#8c6b43' },
     night: { wall: '#1b1510', slab: '#46382a', slabTop: '#725c42', slabUnder: '#150f0a' },
   },
+  // Borrowed from the city until the old town is drawn.
+  oldTown: {
+    day: { wall: '#9c968a', slab: '#cdc7b9', slabTop: '#fbf5e4', slabUnder: '#6d675d' },
+    night: { wall: '#171513', slab: '#37332f', slabTop: '#5c554c', slabUnder: '#12100f' },
+  },
 }
 
 /** Turned wood of the moucharabiehs, the screens that give shade in the desert. */
@@ -93,6 +98,7 @@ const FRAMES: Record<PlaceId, { day: Color; night: Color }> = {
   sea: { day: '#e2dac6', night: '#24211e' },
   mountain: { day: '#9a6c42', night: '#38281b' },
   desert: { day: '#d8bb86', night: '#2e251b' },
+  oldTown: { day: '#b9b2a2', night: '#24211e' },
 }
 
 /** Outer face on the left of a floor: a strip of glass in its frame, with the slab ending in front of it. */
@@ -127,7 +133,7 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
 }
 
 const PARTITION_PX = 6
-const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c' }
+const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c', oldTown: '#b9ad97' }
 
 /** The edge of the wall between two rooms, laid over the line where they meet. */
 export function paintPartition(place: PlaceId, isNight: boolean): Pixels {

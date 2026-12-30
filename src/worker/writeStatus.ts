@@ -18,6 +18,7 @@ import { featStates } from '../sim/feats.ts'
 import { guideView } from '../sim/guide.ts'
 import { linkSide } from '../sim/links.ts'
 import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
+import { storeyAt } from '../sim/outlines.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
@@ -39,10 +40,12 @@ import {
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { building } = world
-  const { size, rooms, stairs, shafts, slabStart, slabEnd } = building
+  const { size, rooms, stairs, shafts, levels } = building
+  const spans = Array.from({ length: levels }, (_, level) => building.spansAt(level))
   return {
     place: world.config.place.id,
     size,
+    outlines: building.outlines,
     rooms: rooms.filter(({ isDemolished }) => !isDemolished).map((room) => {
       const { id, type, x, level, price } = room
       return { id, type, x, level, price, isOpenLeft: building.blockOf(room).some((row) => row.indexOf(room) > 0) }
@@ -53,7 +56,8 @@ export function buildingView({ world }: Simulation): BuildingView {
     shafts: shafts.filter(({ isDemolished }) => !isDemolished).map(({ id, kind, x, bottom, top, carCount, served }) => ({
       id, kind, x, bottom, top, carCount, served: Array.from(served, (value) => value === 1),
     })),
-    slabs: Array.from(slabStart, (start, level) => ({ start, end: slabEnd[level] })),
+    spans,
+    slabs: spans.map((each) => (each.length === 0 ? { start: size.width, end: 0 } : { start: each[0].start, end: each.at(-1)!.end })),
   }
 }
 
@@ -399,7 +403,8 @@ function knownRating(world: World, room: Room): number | undefined {
 const NOISE_LEVEL = { low: 1, medium: 2, high: 3 }
 
 function overlayLevels(world: World, overlay: Overlay): Uint8Array {
-  const { rooms, levels, publicShafts } = world.building
+  const { building } = world
+  const { rooms, levels, storeys, publicShafts } = building
   if (overlay === 'noise') return Uint8Array.from(rooms, (room) => (roomSpec(room.type).income > 0 ? NOISE_LEVEL[currentNoise(world, room)] : 0))
   if (overlay === 'cool') return Uint8Array.from(rooms, (room) => {
     const coolness = room.isDemolished ? undefined : coolnessOf(world, room)
@@ -416,19 +421,19 @@ function overlayLevels(world: World, overlay: Overlay): Uint8Array {
     return profit === undefined ? 0 : profit < 0 ? 3 : profit * SLOW_PAYBACK_DAYS < roomSpec(room.type).cost ? 2 : 1
   })
   if (overlay === 'traffic') {
-    const waitOfLevel = Array.from({ length: levels }, (_, level) => {
-      let minutes = 0
-      let boardings = 0
-      for (const { levelWait, levelBoardings } of publicShafts) {
+    const waits = Array.from({ length: storeys }, () => ({ minutes: 0, boardings: 0 }))
+    for (const { x, levelWait, levelBoardings } of publicShafts) {
+      for (let level = 0; level < levels; level++) {
+        const wait = waits[storeyAt(building, x, level)]
         for (const index of [level, levels + level]) {
-          minutes += levelWait[index]
-          boardings += levelBoardings[index]
+          wait.minutes += levelWait[index]
+          wait.boardings += levelBoardings[index]
         }
       }
-      return boardings === 0 ? undefined : minutes / boardings
-    })
-    return Uint8Array.from(rooms, ({ level }) => {
-      const minutes = waitOfLevel[level]
+    }
+    return Uint8Array.from(rooms, ({ x, level }) => {
+      const { minutes: total, boardings } = waits[storeyAt(building, x, level)]
+      const minutes = boardings === 0 ? undefined : total / boardings
       return minutes === undefined ? 0 : minutes > FURIOUS_AFTER_TICKS ? 3 : minutes > IMPATIENT_AFTER_TICKS ? 2 : 1
     })
   }

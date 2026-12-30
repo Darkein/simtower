@@ -1,7 +1,7 @@
 import { GARDEN_FLOORS, LAST_STAR, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
 import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS, type Feat } from '../../src/data/feats.ts'
-import type { PlaceId } from '../../src/data/places.ts'
+import { PLACES, PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
 import { POLICIES, PROJECTS, PROJECT_PEOPLE, type Vocation } from '../../src/data/policies.ts'
 import { GOALS } from '../../src/data/requests.ts'
 import { BREAK_ROOM, TEAMS, wageOf } from '../../src/data/staff.ts'
@@ -44,7 +44,12 @@ const LAYOUTS: Record<PlaceId, Layout> = {
   sea: { locals: [63, 75, 61, 77], express: [57, 79], service: 55, secondHall: 83, reach: 40, farReach: 70 },
   mountain: { locals: [43, 55, 41, 57], express: [37, 59], service: 35, secondHall: 63, reach: 40, farReach: 50 },
   desert: { locals: [38, 50, 36, 52], express: [30, 54], service: 34, secondHall: 58, reach: 40, farReach: 50 },
+  // Not a plan yet: the bots know a single building. See PLAYED_PLACES.
+  oldTown: { locals: [95], express: [], service: 123, secondHall: 107, reach: 30, farReach: 30 },
 }
+
+/** Those where the bots know how to play. */
+export const PLAYED_PLACES = PLACE_IDS.filter((id) => !PLACES[id].outlines)
 
 const ZONE_FLOORS = HALL_LEVEL_STEP
 /** Fewest floors that make a new zone worth its hall and its elevators. */
@@ -574,7 +579,7 @@ export class Bot {
   /** The block that opened the second zone has done its work once the express is there. */
   private get isWithoutUpperHall(): boolean {
     const { building, star } = this.world
-    return this.style === 'stacker' && star >= SHAFTS.express.star && this.top > ZONE_FLOORS && !building.isHallLevel(building.toLevel(ZONE_FLOORS))
+    return this.style === 'stacker' && star >= SHAFTS.express.star && this.top > ZONE_FLOORS && !building.hasHallAt(this.world.config.place.hallX, building.toLevel(ZONE_FLOORS))
   }
 
   private get top(): number {

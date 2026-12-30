@@ -9,6 +9,7 @@ import { earn, spend } from './economy.ts'
 import { highestFloor } from './foundations.ts'
 import { deskWait, groundHalls } from './hall.ts'
 import { averageMorale } from './morale.ts'
+import { topFloorAt } from './outlines.ts'
 import { Parking, PersonState, isStaff } from './people.ts'
 import { projectType, reachableRooms, starConditions, vocationOf } from './progress.ts'
 import { openDemand } from './requests.ts'
@@ -99,8 +100,10 @@ function progressOf(world: World, guide: GuideProgress, step: GuideStep): { valu
     case 'car':
       return { value: Math.max(0, ...activeShafts(world).map(({ carCount }) => carCount)), goal: GUIDE_GOALS.cars }
     case 'stretch': {
-      const top = tallestShaft(world)?.top
-      return { value: top === undefined ? 0 : world.building.toFloor(top), goal: guide.stretchTo }
+      const shaft = tallestShaft(world)
+      if (!shaft) return { value: 0, goal: guide.stretchTo }
+      // Another elevator may be the tallest since the step opened, in a lower building.
+      return { value: world.building.toFloor(shaft.top), goal: Math.min(guide.stretchTo, topFloorAt(world.building, shaft.x)) }
     }
     case 'star':
       return { value: world.population, goal: STAR_RULES[GUIDE_GOALS.star].population }

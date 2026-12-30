@@ -2,8 +2,9 @@ import type { StressOptions } from '../data/scenes.ts'
 import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
 import { FAMILY_ROLES, FIGURES, type FigureName } from '../data/figures.ts'
-import type { CoolingGroup, PlaceId } from '../data/places.ts'
+import type { CoolingGroup, Outline, PlaceId } from '../data/places.ts'
 import type { Sought } from '../data/tastes.ts'
+import type { Span } from '../sim/outlines.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
 import type { Advice } from '../sim/advisor.ts'
@@ -81,6 +82,8 @@ export interface ShaftView {
 export interface BuildingView {
   place: PlaceId
   size: WorldSize
+  /** The buildings of the place: see outlines.ts. Missing: a single one, over the whole ground. */
+  outlines?: readonly Outline[]
   rooms: RoomView[]
   stairs: (Stairs & { id: number })[]
   /** Those that come with two linked floors. They are part of their rooms: nobody selects them. */
@@ -88,7 +91,10 @@ export interface BuildingView {
   /** Gardens linked to the one right above them. */
   greenhouses: { x: number; bottom: number }[]
   shafts: ShaftView[]
-  slabs: { start: number; end: number }[]
+  /** Floors of each level, one span for each building that has some. */
+  spans: Span[][]
+  /** From the first floor of each level to the last one, streets included. */
+  slabs: Span[]
 }
 
 /** What weighs on the morale of a trade, on average. */

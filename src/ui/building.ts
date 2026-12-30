@@ -8,6 +8,7 @@ import type { ViewApi } from '../render/viewApi.ts'
 import { hasFlight, heightOf, isStairwellFree, shaftCost } from '../sim/building.ts'
 import { refundFor, worksPrice } from '../sim/economy.ts'
 import { takesStairsAway } from '../sim/links.ts'
+import { hasUpperHalls, isInsideWalls } from '../sim/outlines.ts'
 import type { Target } from '../sim/commands.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
@@ -113,7 +114,9 @@ export function useBuildItems() {
   function itemsOf(id: FamilyId): BuildItem[] {
     const rooms = ROOM_TYPES.filter((type) => familyOf(type) === id && hasRoomType(PLACES[status.value.place], type)).map(roomItem)
     if (id !== 'move') return sortItems(rooms)
-    const [firstShaft, ...otherShafts] = (Object.keys(SHAFTS) as ShaftKind[]).map(shaftItem)
+    const place = PLACES[status.value.place]
+    const isUseless = (kind: ShaftKind) => kind === 'express' && !hasUpperHalls({ size: place, outlines: place.outlines })
+    const [firstShaft, ...otherShafts] = (Object.keys(SHAFTS) as ShaftKind[]).filter((kind) => !isUseless(kind)).map(shaftItem)
     return sortItems([firstShaft, stairsItem(), ...rooms, ...otherShafts])
   }
 
@@ -181,14 +184,14 @@ export function centerOf({ kind, id }: Target, { rooms, shafts, stairs }: Buildi
   return shaft && { x: shaft.x + SHAFTS[shaft.kind].width / 2, level: Math.max(shaft.bottom, Math.min(shaft.top, lookedLevel)) }
 }
 
-/** Does nothing stand there? Floors, from the ground. */
-export function isAreaFree({ rooms, shafts, stairs, size }: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): boolean {
+/** Is it inside one building, and does nothing stand there? Floors, from the ground. */
+export function isAreaFree(view: BuildingView, x: number, width: number, bottomFloor: number, topFloor: number): boolean {
+  const { rooms, shafts, stairs, size } = view
   const [low, high] = [bottomFloor + size.basements, topFloor + size.basements]
   const isClear = (otherX: number, otherWidth: number, otherLow: number, otherHigh: number) =>
     otherX >= x + width || otherX + otherWidth <= x || otherLow > high || otherHigh < low
   return (
-    x >= 0 &&
-    x + width <= size.width &&
+    isInsideWalls(view, { x, width, bottom: low, top: high }) &&
     rooms.every((room) => isClear(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)) &&
     shafts.every((shaft) => isClear(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)) &&
     stairs.every((flight) => isClear(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1))

@@ -344,6 +344,10 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
     name: 'Désert', about: 'Du sable, un soleil de plomb et un sous-sol trop petit pour tout ce qu’il faudrait y mettre.',
     perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', `Du sable : il faut des fondations dès le ${PLACES.desert.foundations!.freeFloors + 1}e étage`, 'Cadres et familles en voiture : il faut des parkings'],
   },
+  oldTown: {
+    name: 'Vieille ville', about: 'Des bâtiments anciens, serrés les uns contre les autres. On ne construit rien hors de leurs murs.',
+    perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Aucun étage à ajouter'],
+  },
 }
 export const placePerks = (place: PlaceId, game: Strictness): string[] =>
   PLACE_TEXTS[place].perks.map((perk) => perk.replace('{streetNoiseUpTo}', String(rulesOf(game).streetNoiseUpTo)))
@@ -398,6 +402,7 @@ export const ESTABLISHMENT_NAMES: Record<string, string> = { offices: 'Bureaux',
 
 export const ERROR_TEXTS: Record<CommandError, string> = {
   'out-of-bounds': 'Hors du terrain.',
+  'outside-walls': 'Hors des murs.',
   occupied: 'La place est déjà prise.',
   'invalid-floor': 'Impossible à cet étage.',
   'invalid-shaft': 'Un ascenseur relie 2 étages au moins et 31 au plus, ou 46 pour un ascenseur de service.',

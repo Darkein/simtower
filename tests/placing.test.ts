@@ -62,7 +62,7 @@ test('the interface and the simulation agree on the levels that can be reached',
     const router = new Router(simulation.world.building)
     for (const type of ['office', 'janitor'] as const) {
       const reached = legsFromGround(view, type === 'janitor')
-      for (let level = 0; level < view.slabs.length; level++) expect(reached[level] !== undefined, `tower ${index}, ${type}, level ${level}`).toBe(router.isReachable({ type, level }))
+      for (let level = 0; level < view.slabs.length; level++) expect(reached[level] !== undefined, `tower ${index}, ${type}, level ${level}`).toBe(router.isReachable({ type, x: 0, level }))
     }
   }
 })
@@ -171,7 +171,7 @@ describe('the interface and the simulation agree on random towers', () => {
       const router = new Router(building)
       for (const type of ['office', 'janitor'] as const) {
         const legs = legsFromGround(view, type === 'janitor')
-        for (let level = 0; level < view.slabs.length; level++) expect(legs[level] !== undefined, `round ${round}, ${type}, level ${level}`).toBe(router.isReachable({ type, level }))
+        for (let level = 0; level < view.slabs.length; level++) expect(legs[level] !== undefined, `round ${round}, ${type}, level ${level}`).toBe(router.isReachable({ type, x: 0, level }))
       }
       for (const { id, type } of view.rooms.slice(1)) {
         const target = { kind: 'room', id } as const

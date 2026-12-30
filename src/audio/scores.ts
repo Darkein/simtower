@@ -491,4 +491,8 @@ const DESERT: Score = {
   },
 }
 
-export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN, desert: DESERT }
+export const SCORES: Record<PlaceId, Score> = {
+  city: CITY, sea: SEA, mountain: MOUNTAIN, desert: DESERT,
+  // Borrowed from the sea until the old town has its own.
+  oldTown: { ...SEA },
+}

@@ -4,8 +4,10 @@ import type { Amenity } from '../data/tastes.ts'
 import {
   HALL_LEVEL_STEP, LINKED_ROOMS, OCCUPANTS, ROOMS, SHAFTS, SLAB_COST_PER_CELL, STAIRS, roomSpec, type Noise, type Public, type RoomType,
 } from '../data/catalog.ts'
+import type { Outline } from '../data/places.ts'
 import type { BuildCommand, CommandError, Target, WorldSize } from './commands.ts'
 import { adoptPrice, blocksOf, innerStairsOf, linkSide, takesStairsAway, type Block, type InnerStairs, type LinkSide } from './links.ts'
+import { countOutlines, hasUpperHallsAt, isInsideWalls, isSameOutline, outlineAt, storeyAt, wallsOf, zoneAt, type Area, type Span } from './outlines.ts'
 import { MAX_SHAFTS, Shaft } from './shaft.ts'
 
 export const MAX_ROOMS = 12_288
@@ -75,13 +77,6 @@ export interface Stairs {
   isDemolished: boolean
 }
 
-interface Area {
-  x: number
-  width: number
-  bottom: number
-  top: number
-}
-
 const FREE = 0
 /** A room of one floor: a flight of stairs may pass in front of it. */
 const CROSSABLE = 1
@@ -89,6 +84,8 @@ const SOLID = 2
 
 export class Building {
   size: WorldSize
+  /** See outlines.ts. */
+  readonly outlines: readonly Outline[] | undefined
   readonly levels: number
   readonly groundLevel: number
   /** Demolished items stay in place so that ids never change. */
@@ -97,6 +94,7 @@ export class Building {
   stairs: Stairs[] = []
   /** Incremented by every change that affects routes, surroundings or the display. */
   version = 0
+  /** Floors of each building, by storey: see storeyAt(). */
   readonly slabStart: Int16Array
   readonly slabEnd: Int16Array
   /** Worked out from the rooms and the flights, once for each version. */
@@ -106,19 +104,54 @@ export class Building {
   /** What rooms and shafts take. Stairs take nothing. Not saved: marked again from the rooms and the shafts. */
   private cells: Uint8Array
 
-  constructor(size: WorldSize) {
+  constructor(size: WorldSize, outlines?: readonly Outline[]) {
     this.size = size
+    this.outlines = outlines
     this.levels = size.floors + size.basements
     this.groundLevel = size.basements
-    this.slabStart = new Int16Array(this.levels).fill(size.width)
-    this.slabEnd = new Int16Array(this.levels)
+    this.slabStart = new Int16Array(this.storeys)
+    this.slabEnd = new Int16Array(this.storeys)
+    for (let storey = 0; storey < this.storeys; storey++) this.resetSlab(storey)
     this.cells = new Uint8Array(this.levels * size.width)
+  }
+
+  /** Levels of all the buildings. */
+  get storeys(): number {
+    return this.levels * countOutlines(this)
+  }
+
+  /** As it was before anything was built. */
+  private resetSlab(storey: number): void {
+    const { x, width, standing } = this.outlines?.[Math.floor(storey / this.levels)] ?? { x: 0, width: 0 }
+    const floor = this.toFloor(storey % this.levels)
+    const isStanding = standing !== undefined && floor >= standing.bottom && floor <= standing.top
+    this.slabStart[storey] = isStanding ? x : this.size.width
+    this.slabEnd[storey] = isStanding ? x + width : 0
+  }
+
+  /** Floors of each level, from the left. A level without any has none. */
+  spansAt(level: number): Span[] {
+    const spans: Span[] = []
+    for (let storey = level; storey < this.storeys; storey += this.levels) {
+      if (this.slabEnd[storey] > 0) spans.push({ start: this.slabStart[storey], end: this.slabEnd[storey] })
+    }
+    return spans
+  }
+
+  /** See outlines.ts. */
+  zoneAt(x: number, level: number): number {
+    return this.outlines ? zoneAt(this, x, level) : level
+  }
+
+  /** Do these two stand in the same building? */
+  isTogether(one: { x: number }, other: { x: number }): boolean {
+    return isSameOutline(this, one.x, other.x)
   }
 
   /** Adds free ground on the right: everything that stands keeps its place. */
   widen(width: number): void {
     this.size = { ...this.size, width }
-    for (let level = 0; level < this.levels; level++) if (this.slabEnd[level] === 0) this.slabStart[level] = width
+    for (let storey = 0; storey < this.storeys; storey++) if (this.slabEnd[storey] === 0) this.slabStart[storey] = width
     this.cells = new Uint8Array(this.levels * width)
     this.markCells()
     this.version++
@@ -155,8 +188,10 @@ export class Building {
     return level - this.size.basements
   }
 
-  isHallLevel(level: number): boolean {
-    return this.rooms.some((room) => room.type === 'hall' && room.level === level && !room.isDemolished)
+  /** Is there a hall where people walk to from there, without changing floors? */
+  hasHallAt(x: number, level: number): boolean {
+    const zone = this.zoneAt(x, level)
+    return this.rooms.some((room) => room.type === 'hall' && !room.isDemolished && this.zoneAt(room.x, room.level) === zone)
   }
 
   get entranceX(): number {
@@ -203,8 +238,11 @@ export class Building {
       if (span < 1 || span > spec.maxSpan || command.cars < 1 || command.cars > spec.maxCars) return 'invalid-shaft'
     }
     const area = this.areaOf(command)
-    if (command.type !== 'buildStairs') return this.checkArea(area, command.type === 'buildRoom' ? markOf(command.room) : SOLID)
-    if (!this.isInside(area)) return 'out-of-bounds'
+    const refusal = this.checkWalls(area)
+    if (refusal) return refusal
+    // An express elevator would find no hall upstairs.
+    if (command.type === 'buildShaft' && command.kind === 'express' && !hasUpperHallsAt(this, area.x)) return 'invalid-target'
+    if (command.type !== 'buildStairs') return this.checkCells(area, command.type === 'buildRoom' ? markOf(command.room) : SOLID)
     const flight = { x: area.x, bottom: area.bottom }
     const isTaken = this.isFilled(area, SOLID) || !isStairwellFree(this.stairs, area.x, area.bottom) || takesStairsAway(this.currentLinks.blocks.values(), this.stairs, flight)
     return isTaken ? 'occupied' : undefined
@@ -216,7 +254,14 @@ export class Building {
 
   /** Free cells under the ground, once this is built. */
   freeCellsUnderground(command?: BuildCommand): number {
-    const free = this.cells.subarray(0, this.groundLevel * this.size.width).reduce((sum, mark) => sum + Number(mark === FREE), 0)
+    let free = 0
+    for (let outline = 0; outline < countOutlines(this); outline++) {
+      const walls = wallsOf(this, outline)
+      for (let level = walls.bottom; level < this.groundLevel; level++) {
+        const start = level * this.size.width + walls.x
+        free += this.cells.subarray(start, start + walls.width).reduce((sum, mark) => sum + Number(mark === FREE), 0)
+      }
+    }
     if (!command || command.type === 'buildStairs') return free
     const { width, bottom, top } = this.areaOf(command)
     return free - width * Math.max(0, Math.min(top, this.groundLevel - 1) - bottom + 1)
@@ -234,7 +279,7 @@ export class Building {
     if (command.type === 'buildRoom') {
       this.mark(area, markOf(command.room))
       this.addRoom(newRoom(this.rooms.length, command.room, area.x, area.bottom, tick))
-      if (command.room === 'hall') this.serveNewHall(area.bottom)
+      if (command.room === 'hall') this.refreshExpresses()
       return { kind: 'room', id: this.rooms.length - 1 }
     }
     if (command.type === 'buildShaft') {
@@ -280,8 +325,9 @@ export class Building {
     if (top - bottom < 1 || top - bottom > maxSpan) return 'invalid-shaft'
     const { x } = shaft
     return (
-      this.checkArea({ x, width, bottom, top: Math.min(top, shaft.bottom - 1) }, SOLID) ??
-      this.checkArea({ x, width, bottom: Math.max(bottom, shaft.top + 1), top }, SOLID)
+      this.checkWalls({ x, width, bottom, top }) ??
+      this.checkCells({ x, width, bottom, top: Math.min(top, shaft.bottom - 1) }, SOLID) ??
+      this.checkCells({ x, width, bottom: Math.max(bottom, shaft.top + 1), top }, SOLID)
     )
   }
 
@@ -302,7 +348,7 @@ export class Building {
     this.mark(areaOfShaft(shaft), FREE)
     this.mark(area, SOLID)
     this.extendSlabs(area)
-    if (isShorter) this.dropBareSlabs()
+    if (isShorter) this.dropBareSlabs(shaft)
     shaft.bottom = bottom
     shaft.top = top
     shaft.skippedLevels = shaft.skippedLevels.filter((level) => level >= bottom && level <= top)
@@ -310,16 +356,14 @@ export class Building {
     this.version++
   }
 
-  /** Above and under everything that stands, the slabs that only carried a shaft go with it. */
-  private dropBareSlabs(): void {
+  /** Above and under everything that stands in the building of a shaft, the slabs that only carried the shaft go with it. */
+  private dropBareSlabs({ x: shaftX }: Shaft): void {
+    const { x, width } = wallsOf(this, outlineAt(this, shaftX))
     const isBare = (level: number) => {
-      const wholeLevel = { x: 0, width: this.size.width, bottom: level, top: level }
+      const wholeLevel = { x, width, bottom: level, top: level }
       return !this.isFilled(wholeLevel, CROSSABLE) && !isCrossed(this.stairs, wholeLevel)
     }
-    const drop = (level: number) => {
-      this.slabStart[level] = this.size.width
-      this.slabEnd[level] = 0
-    }
+    const drop = (level: number) => this.resetSlab(storeyAt(this, shaftX, level))
     for (let level = this.levels - 1; level > this.groundLevel && isBare(level); level--) drop(level)
     for (let level = 0; level < this.groundLevel && isBare(level); level++) drop(level)
   }
@@ -338,7 +382,7 @@ export class Building {
       const room = this.rooms[target.id]
       room.isDemolished = true
       this.mark(areaOfRoom(room), FREE)
-      if (room.type === 'hall') for (const shaft of this.shafts) this.refreshServedLevels(shaft)
+      if (room.type === 'hall') this.refreshExpresses()
     } else if (target.kind === 'stairs') {
       this.stairs[target.id].isDemolished = true
     } else {
@@ -362,7 +406,7 @@ export class Building {
     if (shaft.isDemolished) return
     shaft.served.fill(0)
     for (let level = shaft.bottom; level <= shaft.top; level++) {
-      const canServe = shaft.kind !== 'express' || this.isHallLevel(level)
+      const canServe = shaft.kind !== 'express' || this.hasHallAt(shaft.x, level)
       shaft.served[level] = canServe && !shaft.skippedLevels.includes(level) ? 1 : 0
     }
   }
@@ -387,16 +431,19 @@ export class Building {
     }
   }
 
-  private serveNewHall(level: number): void {
-    for (const shaft of this.shafts) {
-      if (shaft.kind === 'express' && level >= shaft.bottom && level <= shaft.top) this.refreshServedLevels(shaft)
-    }
+  /** They stop where there is a hall. */
+  private refreshExpresses(): void {
+    for (const shaft of this.shafts) if (shaft.kind === 'express') this.refreshServedLevels(shaft)
   }
 
   /** For a room or a shaft: what is SOLID cannot stand behind a flight. */
-  private checkArea(area: Area, mark: number): CommandError | undefined {
-    if (!this.isInside(area)) return 'out-of-bounds'
+  private checkCells(area: Area, mark: number): CommandError | undefined {
     return this.isFilled(area, CROSSABLE) || (mark === SOLID && isCrossed(this.stairs, area)) ? 'occupied' : undefined
+  }
+
+  private checkWalls(area: Area): CommandError | undefined {
+    if (!this.isInside(area)) return 'out-of-bounds'
+    return isInsideWalls(this, area) ? undefined : 'outside-walls'
   }
 
   private isInside({ x, width, bottom, top }: Area): boolean {
@@ -421,16 +468,18 @@ export class Building {
 
   private extendSlabs({ x, width, bottom, top }: Area): void {
     this.forEachSlabLevel(bottom, top, (level) => {
-      this.slabStart[level] = Math.min(this.slabStart[level], x)
-      this.slabEnd[level] = Math.max(this.slabEnd[level], x + width)
+      const storey = storeyAt(this, x, level)
+      this.slabStart[storey] = Math.min(this.slabStart[storey], x)
+      this.slabEnd[storey] = Math.max(this.slabEnd[storey], x + width)
     })
   }
 
   private missingSlabCells({ x, width, bottom, top }: Area): number {
     let missing = 0
     this.forEachSlabLevel(bottom, top, (level) => {
-      const start = this.slabStart[level]
-      const end = this.slabEnd[level]
+      const storey = storeyAt(this, x, level)
+      const start = this.slabStart[storey]
+      const end = this.slabEnd[storey]
       const isEmpty = end === 0
       const covered = isEmpty ? 0 : end - start
       const needed = isEmpty ? width : Math.max(end, x + width) - Math.min(start, x)

@@ -1,16 +1,40 @@
+import type { BuildCommand } from '../sim/commands.ts'
 import { at } from '../sim/time.ts'
 import { HOMES, roomSpec, type Public, type RoomType } from './catalog.ts'
 import { RELAXED_RULES } from './demanding.ts'
 import type { Vocation } from './policies.ts'
 
-export const PLACE_IDS = ['city', 'sea', 'mountain', 'desert'] as const
+export const PLACE_IDS = ['city', 'sea', 'mountain', 'desert', 'oldTown'] as const
 export type PlaceId = (typeof PLACE_IDS)[number]
+
+type StartOf<Type extends BuildCommand['type']> = Omit<Extract<BuildCommand, { type: Type }>, 'type'>
+
+/** One of the buildings of a place. They stand from left to right, with a street of at least one cell between two of them. */
+export interface Outline {
+  /** Where all of these are, and what its rooms and its shafts have too, are counted from the left of the ground. */
+  x: number
+  width: number
+  /** Over the ground floor. */
+  floors: number
+  basements: number
+  /** Cell of the entrance: those who live or work here come in and leave by it. */
+  doorX: number
+  /** Floors already there at the start, from wall to wall and free of charge. Missing: none. */
+  standing?: { bottom: number; top: number }
+  /** No floor may be added to those that stand. */
+  isFixed?: boolean
+  /** Already there at the start. */
+  rooms?: readonly StartOf<'buildRoom'>[]
+  shafts?: readonly StartOf<'buildShaft'>[]
+}
 
 export interface Place {
   id: PlaceId
   width: number
   floors: number
   basements: number
+  /** The buildings of this place, inside this ground: nothing is built out of their walls. Missing: a single one, over the whole ground. */
+  outlines?: readonly Outline[]
   /** Position of the entrance hall. */
   hallX: number
   favoredPercent: Partial<Record<Public, number>>
@@ -37,6 +61,11 @@ export interface Place {
   isHard?: boolean
 }
 
+/** An old building, whole and closed: its walls take nothing more. */
+const oldBuilding = (x: number, width: number, floors: number, basements: number, doorX = x + width / 2): Outline => ({
+  x, width, floors, basements, doorX, standing: { bottom: -basements, top: floors }, isFixed: true,
+})
+
 export const PLACES: Record<PlaceId, Place> = {
   city: {
     id: 'city', width: 64, floors: 80, basements: 10, hallX: 23, streetNoiseUpTo: RELAXED_RULES.streetNoiseUpTo, upkeepPercent: 100, opensAfter: 0,
@@ -54,6 +83,16 @@ export const PLACES: Record<PlaceId, Place> = {
     id: 'desert', width: 90, floors: 60, basements: 4, hallX: 40, streetNoiseUpTo: 0, upkeepPercent: 100, opensAfter: 1, isHard: true,
     favoredPercent: { executive: 130, tourist: 130 }, localVocation: 'business', ownRooms: ['cooling', 'foundation'],
     heat: { mood: RELAXED_RULES.heatMood, lostClientsPercent: 50 }, cars: { mood: 8 }, foundations: { freeFloors: 12, floorsEach: 12 },
+  },
+  oldTown: {
+    id: 'oldTown', width: 205, floors: 15, basements: 3, hallX: 97, streetNoiseUpTo: 0, upkeepPercent: 100, opensAfter: 1, isHard: true,
+    favoredPercent: { tourist: 130, artist: 130 }, localVocation: 'culture',
+    outlines: [
+      // Market halls, merchant's house, bell tower.
+      oldBuilding(0, 44, 4, 1), oldBuilding(49, 24, 10, 1), oldBuilding(78, 12, 14, 0),
+      // Palazzo, with the entrance hall, then hospice and convent.
+      oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
+    ],
   },
 }
 

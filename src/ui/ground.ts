@@ -3,13 +3,14 @@ import { PLACES } from '../data/places.ts'
 import { groundLimitText, holdsTowerText } from '../data/texts.ts'
 import type { Target } from '../sim/commands.ts'
 import { carriedFloor } from '../sim/foundations.ts'
+import { topFloorAt } from '../sim/outlines.ts'
 import type { BuildingView, GroundView } from '../worker/protocol.ts'
 import { useBuildItems } from './building.ts'
 import { useStatus, useUi } from './context.ts'
 
 /** The highest floor that the ground carries, with the foundations of this very view: it follows a construction at once. */
-export const highestFloorIn = ({ place, size, rooms }: Pick<BuildingView, 'place' | 'size' | 'rooms'>): number =>
-  carriedFloor(PLACES[place], size.floors - 1, rooms.filter(({ type }) => type === 'foundation').length)
+export const highestFloorIn = (view: Pick<BuildingView, 'place' | 'size' | 'rooms' | 'outlines'>, x?: number): number =>
+  carriedFloor(PLACES[view.place], x === undefined ? view.size.floors - 1 : topFloorAt(view, x), view.rooms.filter(({ type }) => type === 'foundation').length)
 
 /** Why a foundation cannot be demolished. */
 export function holdingText({ kind, id }: Target, { rooms }: BuildingView, ground: GroundView | undefined): string | undefined {

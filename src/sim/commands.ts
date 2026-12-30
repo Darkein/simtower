@@ -46,6 +46,8 @@ export type Command =
 
 export type CommandError =
   | 'out-of-bounds'
+  /** On the ground of the place, but not inside one of its buildings. */
+  | 'outside-walls'
   | 'occupied'
   | 'invalid-floor'
   | 'invalid-shaft'

@@ -1,6 +1,7 @@
 import { LINKED_ROOMS, ROOMS, type RoomType } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
 import { adoptPrice, blocksOf, innerStairsOf, type Block } from '../sim/links.ts'
+import { zoneAt } from '../sim/outlines.ts'
 import type { BuildingView, RoomView } from '../worker/protocol.ts'
 
 const blocksByView = new WeakMap<BuildingView, Map<number, Block<RoomView>>>()
@@ -34,8 +35,8 @@ export function withRoom(view: BuildingView, type: RoomType, x: number, level: n
 /** An express elevator only stops where there is a hall. */
 export function withoutRoom(view: BuildingView, id: number): BuildingView {
   const rooms = view.rooms.filter((room) => room.id !== id)
-  const isHall = (level: number) => rooms.some((room) => room.type === 'hall' && room.level === level)
-  const shafts = view.shafts.map((shaft) => (shaft.kind === 'express' ? { ...shaft, served: shaft.served.map((isServed, level) => isServed && isHall(level)) } : shaft))
+  const hallZones = new Set(rooms.filter(({ type }) => type === 'hall').map(({ x, level }) => zoneAt(view, x, level)))
+  const shafts = view.shafts.map((shaft) => (shaft.kind === 'express' ? { ...shaft, served: shaft.served.map((isServed, level) => isServed && hallZones.has(zoneAt(view, shaft.x, level))) } : shaft))
   return withRooms({ ...view, shafts }, rooms)
 }
 

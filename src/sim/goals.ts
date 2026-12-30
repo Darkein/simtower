@@ -5,6 +5,7 @@ import { roomsMeeting, type Goal } from '../data/requests.ts'
 import type { Room } from './building.ts'
 import { coolingOf } from './cooling.ts'
 import { highestFloor } from './foundations.ts'
+import { highestFloorFor } from './outlines.ts'
 import { isUnlocked, reachableRooms, tenantsOf } from './progress.ts'
 import type { Request } from './requestTypes.ts'
 import { dayOf } from './time.ts'
@@ -67,10 +68,11 @@ export function createGoal(world: World, goal: Goal, mayBeDone: boolean): Detail
     }
     case 'floor': {
       if (!isUnlocked(world, goal.room)) return undefined
-      if (!goal.isHigher) return { amount: goal.floor }
+      const highest = highestFloorFor(building, goal.room)
+      if (!goal.isHigher) return goal.floor > highest ? undefined : { amount: goal.floor }
       const rooms = reachableRooms(world, goal.room)
       const amount = Math.max(goal.floor, ...rooms.map(({ level }) => building.toFloor(level) + 2))
-      return rooms.length === 0 || amount > highestFloor(world) ? undefined : { amount }
+      return rooms.length === 0 || amount > Math.min(highest, highestFloor(world)) ? undefined : { amount }
     }
     case 'more':
       return isUnlocked(world, goal.room) ? { amount: countMeeting(world, goal.room) + goal.count } : undefined

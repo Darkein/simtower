@@ -12,11 +12,11 @@
 import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec } from '../../src/data/catalog.ts'
 import { FEAT_ROOMS, type FeatRoom } from '../../src/data/feats.ts'
-import { PLACES, PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
+import { PLACES, type PlaceId } from '../../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
 import type { Period } from './game.ts'
 import { FOLDER_NAME, KeptResults } from './kept.ts'
-import { HOT_STYLES, LATEST_ROOMS } from './planner.ts'
+import { HOT_STYLES, LATEST_ROOMS, PLAYED_PLACES } from './planner.ts'
 import { Players, THREADS } from './players.ts'
 import { KINDS, RECOVERY_DAYS, RUIN, USES, WRECK_DAYS, lastDayOf, type Game, type Kind, type Result } from './trial.ts'
 
@@ -276,7 +276,7 @@ const words = process.argv.slice(2)
 const options = words.filter((word) => word.startsWith('--'))
 const unknown = options.filter((option) => !OPTIONS.includes(option))
 if (unknown.length > 0) throw new Error(`${unknown.join(', ')}: the options are ${OPTIONS.join(', ')}`)
-const [kindList = KINDS.join(), seedCount = '5', placeList = PLACE_IDS.join(), mode = 'both', firstSeed = '1'] = words.filter((word) => !word.startsWith('--'))
+const [kindList = KINDS.join(), seedCount = '5', placeList = PLAYED_PLACES.join(), mode = 'both', firstSeed = '1'] = words.filter((word) => !word.startsWith('--'))
 const kinds = kindList.split(',') as Kind[]
 const places = placeList.split(',') as PlaceId[]
 /** The rooms of the first star that can feed a tower on their own, then the latest ones. */

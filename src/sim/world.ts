@@ -75,6 +75,8 @@ export interface LoudLevel {
   level: number
   until: number
   request?: number
+  /** A room of the loud floor. Missing where there is a single building. */
+  room?: number
 }
 
 export interface TradeState {
@@ -208,9 +210,9 @@ export class World {
     | undefined
 
   constructor(config: WorldConfig) {
-    const { width, floors, basements } = config.place
+    const { width, floors, basements, outlines } = config.place
     this.config = config
-    this.building = new Building({ width, floors, basements })
+    this.building = new Building({ width, floors, basements }, outlines)
     this.people = new People(config.maxPeople)
     this.rng = new Rng(config.seed)
     this.star = config.star
@@ -219,8 +221,14 @@ export class World {
 
   /** A game saved when its place had other rules, or was narrower. Only once its checksum is checked: this changes it. */
   adoptPlace(): void {
-    const { width } = this.config.place
+    const { width, outlines } = this.config.place
     const place = PLACES[this.config.place.id]
+    // Its walls stay where they were: others could leave rooms outside.
+    if (outlines) {
+      const { floors, basements, hallX } = this.config.place
+      this.config = { ...this.config, place: { ...place, width, floors, basements, hallX, outlines } }
+      return
+    }
     this.config = { ...this.config, place: { ...place, width: Math.max(width, place.width) } }
     if (width < place.width) this.building.widen(place.width)
   }

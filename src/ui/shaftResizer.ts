@@ -8,6 +8,7 @@ import type { Ghost } from '../render/towerView.ts'
 import type { HoveredShaft, PulledShaft, ScreenRect, ShaftEnd } from '../render/viewApi.ts'
 import type { BuildingView, ShaftView } from '../worker/protocol.ts'
 import { isAreaFree } from './building.ts'
+import { isInsideWalls } from '../sim/outlines.ts'
 import { highestFloorIn } from './ground.ts'
 
 /** Side of the square that grabs an end, in CSS pixels. A shaft wider than that is grabbed on its whole width. */
@@ -184,6 +185,7 @@ function limitAt(shaft: ShaftView, end: ShaftEnd, floor: number, view: BuildingV
   const level = floor + basements
   const span = end === 'top' ? level - shaft.bottom : shaft.top - level
   if (floor >= floors || floor < -basements) return ERROR_TEXTS['out-of-bounds']
+  if (!isInsideWalls(view, { x: shaft.x, width, bottom: level, top: level })) return ERROR_TEXTS['outside-walls']
   const highest = highestFloorIn(view)
   if (floor > highest) return groundLimitText(highest)
   if (shaft.kind === 'express' && floor < 0) return HALL_FLOOR_RULE

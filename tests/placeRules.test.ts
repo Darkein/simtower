@@ -68,9 +68,9 @@ describe('a room that a place keeps for itself', () => {
   const cafe = { type: 'buildRoom', room: 'cafe', x: 40, floor: 0 } as const
 
   it('is locked everywhere else, whatever the star', () => {
-    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([true, true, true, true])
+    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([true, true, true, true, true])
     change('sea', { ownRooms: ['cafe'] })
-    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([false, true, false, false])
+    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([false, true, false, false, false])
     for (const id of PLACE_IDS) expect(hasRoomType(PLACES[id], 'shop')).toBe(true)
     const [city, sea] = [newGame('city'), newGame('sea')]
     city.world.star = 5
@@ -96,6 +96,17 @@ describe('a room that a place keeps for itself', () => {
   })
 })
 
+it('the express elevator is only listed where a building can have a hall upstairs', async () => {
+  const listed = async (place: PlaceId) => (await use(() => useBuildItems().families.value, statusOf(place))).flatMap(({ items }) => items).map(({ id }) => id)
+  expect(await listed('sea')).toContain('express')
+  const outline = { x: 0, width: 60, basements: 1, doorX: 5 }
+  change('sea', { outlines: [{ ...outline, floors: 14 }, { ...outline, x: 70, floors: 9 }] })
+  expect(await listed('sea')).not.toContain('express')
+  expect(await listed('sea')).toEqual(expect.arrayContaining(['standard', 'service', 'hall']))
+  change('sea', { outlines: [{ ...outline, floors: 14 }, { ...outline, x: 70, floors: 15 }] })
+  expect(await listed('sea')).toContain('express')
+})
+
 it('the services say which rooms of the place never link', async () => {
   const advice = (place: PlaceId) => use(() => {
     const items = useBuildItems()
@@ -111,7 +122,7 @@ describe('the opening of the places', () => {
   const newPlace = async () => (await use(useOpening)).newPlace.value
 
   it('gives the three first ones from the first game', async () => {
-    for (const place of PLACE_IDS.filter((id) => id !== 'desert')) {
+    for (const place of PLACE_IDS.filter((id) => id !== 'desert' && id !== 'oldTown')) {
       const html = await card(place)
       expect(html).toContain(`data-test="new-${place}"`)
       expect(html).not.toContain('Difficile')
@@ -125,6 +136,14 @@ describe('the opening of the places', () => {
     settings.finishedTowers = 1
     expect(await card('desert')).toContain('data-test="new-desert"')
     expect(await newPlace()).toBe('désert')
+  })
+
+  it('gives the old town, a hard one, after a finished tower', async () => {
+    const closed = await card('oldTown')
+    expect(closed).toContain('data-test="locked-oldTown"')
+    expect(closed).toContain('Difficile')
+    settings.finishedTowers = 1
+    expect(await card('oldTown')).toContain('data-test="new-oldTown"')
   })
 
   it('announces no place that was already open', async () => {

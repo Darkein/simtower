@@ -628,6 +628,8 @@ export const INKS: Record<PlaceId, Inks> = {
   sea: { ...SEA, ...FALLING },
   mountain: { ...MOUNTAIN, ...FALLING },
   desert: { ...DESERT, ...FALLING },
+  // Borrowed from the city until the old town is drawn.
+  oldTown: { ...CITY, ...FALLING },
 }
 
 /** Number of each ink in the sheet of a place. */

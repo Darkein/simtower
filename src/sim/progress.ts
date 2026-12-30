@@ -7,6 +7,7 @@ import {
 } from '../data/policies.ts'
 import { levelsOf, type Room } from './building.ts'
 import { averageMorale } from './morale.ts'
+import { storeyAt } from './outlines.ts'
 import { PersonState } from './people.ts'
 import type { World } from './world.ts'
 
@@ -96,9 +97,11 @@ export function starConditions(world: World): Condition[] {
     conditions.push(condition('maintenance', reachableRooms(world, 'technical').length * TECHNICAL_ROOM_CARS, Math.max(1, cars)))
   }
   if (rule.usedFloors) {
-    const levels = new Set(world.building.rooms.filter(isRoomUsed).flatMap(levelsOf))
-    const floors = [...levels].filter((level) => level > world.building.groundLevel).length
-    conditions.push(condition('floors', floors, rule.usedFloors))
+    const { building } = world
+    const levelsAbove = (room: Room) => levelsOf(room).filter((level) => level > building.groundLevel)
+    // Those of all the buildings of the place add up.
+    const floors = new Set(building.rooms.filter(isRoomUsed).flatMap((room) => levelsAbove(room).map((level) => storeyAt(building, room.x, level))))
+    conditions.push(condition('floors', floors.size, rule.usedFloors))
   }
   if (rule.staffMorale) conditions.push(condition('staffMorale', averageMorale(world) ?? 0, rule.staffMorale))
   return conditions

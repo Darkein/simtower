@@ -3,6 +3,7 @@ import { COOLING_CELLS } from '../data/places.ts'
 import { COOLING_LATER, COOLNESS_LABEL, OUT_OF_REACH, STAFF_ONLY_REACH, USELESS_COOLING, basementLeftText, coolnessText, entryText, linkText, partlyUsedText, shareChangeText } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
+import { isSameOutline } from '../sim/outlines.ts'
 import { RoomFlag } from '../worker/protocol.ts'
 import { hasEntranceFloor } from './building.ts'
 import { useUi } from './context.ts'
@@ -13,13 +14,16 @@ export function useGhostPlace() {
   const { game, view } = useUi()
   const rect = ref<ScreenRect>()
   const floors = ref({ bottom: 0, top: 0 })
+  const cell = ref(0)
   function update(): void {
     rect.value = view.ghostRect()
     if (!rect.value) return
     const [ground, above] = [view.screenOf(0, 0).y, view.screenOf(0, 1).y]
     const height = ground - above
     const basements = game.building.value?.size.basements ?? 0
-    const { y, height: ghostHeight } = rect.value
+    const { x, y, height: ghostHeight } = rect.value
+    const left = view.screenOf(0, 0).x
+    cell.value = Math.round((x - left) / (view.screenOf(1, 0).x - left))
     const bottomLevel = Math.round((ground - (y + ghostHeight - height / 2)) / height)
     floors.value = { bottom: bottomLevel - basements, top: bottomLevel - basements + Math.round(ghostHeight / height) - 1 }
   }
@@ -30,13 +34,14 @@ export function useGhostPlace() {
     if (!tool || !building || hint?.isError || view.placement.value?.error) return undefined
     const { rooms, shafts, size } = building
     const [bottom, top] = [floors.value.bottom + size.basements, floors.value.top + size.basements]
+    const isHere = (x: number) => isSameOutline(building, x, cell.value)
     if (tool.kind === 'shaft' && tool.shaft === 'service') {
-      const isStranded = ({ id, type, level }: (typeof rooms)[number]) => level >= bottom && level <= top && !isStaffRoom(type) && (game.status.value!.roomLooks[id] & RoomFlag.Unreachable) > 0
+      const isStranded = ({ id, type, x, level }: (typeof rooms)[number]) => level >= bottom && level <= top && isHere(x) && !isStaffRoom(type) && (game.status.value!.roomLooks[id] & RoomFlag.Unreachable) > 0
       return shafts.every(({ kind }) => kind === 'service') || rooms.some(isStranded) ? STAFF_ONLY_REACH.shaft : undefined
     }
-    if (tool.kind === 'stairs') return [false, true].some((isForStaff) => isFlightUseful(legsFromGround(building, isForStaff), bottom)) ? undefined : OUT_OF_REACH
+    if (tool.kind === 'stairs') return [false, true].some((isForStaff) => isFlightUseful(building, legsFromGround(building, isForStaff), cell.value, bottom)) ? undefined : OUT_OF_REACH
     if (!(view.placement.value ?? hint)?.isOutOfReach) return undefined
-    if (shafts.some(({ kind, served }) => kind === 'service' && served[bottom])) return STAFF_ONLY_REACH.room
+    if (shafts.some(({ kind, x, served }) => kind === 'service' && isHere(x) && served[bottom])) return STAFF_ONLY_REACH.room
     return tool.kind === 'room' && hasEntranceFloor(tool.room) ? entryText(floors.value.bottom) : OUT_OF_REACH
   })
   /** What the room would share with its neighbours, once it can be built. */

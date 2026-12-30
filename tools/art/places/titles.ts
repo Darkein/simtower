@@ -34,7 +34,8 @@ interface TitlePicture {
 const at1 = (brush: Brush, name: string, x: number, bottom: number, isFlipped = false) =>
   brush.picture(name, x, bottom - brush.sizeOf(name).height, 1, { isFlipped })
 
-const PICTURES: Record<PlaceId, TitlePicture> = {
+/** The old town borrows the picture of the city until it is drawn. */
+const PICTURES: Partial<Record<PlaceId, TitlePicture>> = {
   city: {
     tick: at(22, 10), tower: 92, walls: { dark: '#060f14', face: '#0b1a21', rim: '#2f6068' },
     drawBehind(brush, moment) {
@@ -172,6 +173,7 @@ if (!folder) throw new Error('Usage: node tools/art/places/titles.ts <folder>')
 mkdirSync(folder, { recursive: true })
 for (const place of PLACE_IDS) {
   const title = PICTURES[place]
+  if (!title) continue
   const { sheet, frames } = packSheet(place, PAINTERS[place])
   const colors = new InkColors(place)
   colors.update({ tick: title.tick, glintTurns: 0.1, season: undefined, weather: undefined })

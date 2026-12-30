@@ -2,6 +2,8 @@ import { NORMAL_WORK, RECEPTION } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { maybeReview, moodFrom, type MoodFactor } from './moods.ts'
 import { OUTSIDE_ROOM, PersonState, Phase, Role, UNITS_PER_CELL, type People } from './people.ts'
+import { countOutlines, doorAt } from './outlines.ts'
+import { WALK_UNITS_PER_TICK } from './routing.ts'
 import { postsOf, teamOf } from './shifts.ts'
 import { isOnStrike } from './trades.ts'
 import type { World } from './world.ts'
@@ -41,10 +43,20 @@ export const isInLine = (people: People, person: number): boolean => people.stat
 
 export const lineX = ({ x }: Room, rank: number): number => x * UNITS_PER_CELL + DESK_UNITS - LINE_SPACING_UNITS * Math.min(rank, LINE_PLACES)
 
-/** Takes a place in the shortest line and gives its hall, or OUTSIDE_ROOM for those who find it too long. The wait is known from the start. */
+/** From the door to the desk, then across the street. Nothing where there is a single building. */
+function walkBy({ building, people }: World, person: number, hall: Room): number {
+  if (countOutlines(building) === 1) return 0
+  const desk = lineX(hall, 0)
+  const door = (doorAt(building, hall.x) ?? building.entranceX) * UNITS_PER_CELL
+  const goal = building.rooms[people.home[person]].x * UNITS_PER_CELL
+  return (Math.abs(desk - door) + Math.abs(goal - desk)) / WALK_UNITS_PER_TICK
+}
+
+/** Takes a place in the line that costs the least time and gives its hall, or OUTSIDE_ROOM for those who find it too long. The wait is known from the start. */
 export function joinLine(world: World, person: number): number {
   const { people, tick, staffing } = world
-  const hall = groundHalls(world).reduce((best, other) => (deskWait(world, other) < deskWait(world, best) ? other : best))
+  const costOf = (each: Room) => deskWait(world, each) + walkBy(world, person, each)
+  const hall = groundHalls(world).reduce((best, other) => (costOf(other) < costOf(best) ? other : best))
   const wait = deskWait(world, hall)
   const [longest, yesterday] = hall.deskWaits ?? [0, 0]
   hall.deskWaits = [Math.max(longest, wait), yesterday]
