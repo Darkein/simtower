@@ -425,24 +425,30 @@ export class Bot {
 
   /** In the same building, once its place is cleared. */
   private addShaftInTown(shaft: Shaft, town: Town): Attempt {
-    const { building, star } = this.world
+    const { building } = this.world
     const [bottom, top] = [building.toFloor(shaft.bottom), building.toFloor(shaft.top)]
     for (const x of town.columnsBeside(shaft)) {
-      const command: BuildCommand = { type: 'buildShaft', kind: 'standard', x, bottom, top, cars: 3 }
-      const refusal = building.check(command)
-      if (refusal && refusal !== 'rubble') continue
-      const plan = town.planOfShaft(x, bottom, top)
-      if (plan.clearing + worksPrice(building.cost(command), star) > this.spendable) return 'too-expensive'
-      town.clearFor(plan, true)
-      return this.tryToBuild(command)
+      const attempt = this.digShaft({ x, bottom, top }, 3)
+      if (attempt !== 'refused') return attempt
     }
     return 'refused'
+  }
+
+  private digShaft({ x, bottom, top }: { x: number; bottom: number; top: number }, cars: number): Attempt {
+    const { building, star } = this.world
+    const command: BuildCommand = { type: 'buildShaft', kind: 'standard', x, bottom, top, cars }
+    const refusal = building.check(command)
+    if (refusal && refusal !== 'rubble') return 'refused'
+    const plan = this.town!.planOfShaft(x, bottom, top)
+    if (plan.clearing + worksPrice(building.cost(command), star) > this.spendable) return 'too-expensive'
+    this.town!.clearFor(plan, true)
+    return this.tryToBuild(command)
   }
 
   /** The first elevator of another building. True while it saves for it. */
   private openHouse(): boolean {
     const next = this.town!.nextHouse()
-    return next !== undefined && this.tryToBuild({ type: 'buildShaft', kind: 'standard', ...next, cars: this.style === 'wrecker' ? 1 : 2 }) !== 'refused'
+    return next !== undefined && this.digShaft(next, this.style === 'wrecker' ? 1 : 2) !== 'refused'
   }
 
   /** Nothing is left to build on, and people are still missing: a room makes way for another one that brings more of them, or those that the great project asks for. */

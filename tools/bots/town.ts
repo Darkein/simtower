@@ -6,6 +6,7 @@ import { POLICIES, POLICY_IDS, PROJECTS, type Vocation } from '../../src/data/po
 import { heightOf, isKeptFind, isRubble, type Heap, type Room } from '../../src/sim/building.ts'
 import { worksPrice } from '../../src/sim/economy.ts'
 import { groundHalls } from '../../src/sim/hall.ts'
+import { wallsOf } from '../../src/sim/outlines.ts'
 import { clearingCost, countNeighbours } from '../../src/sim/rubble.ts'
 import type { Shaft } from '../../src/sim/shaft.ts'
 import type { Simulation } from '../../src/sim/simulation.ts'
@@ -101,16 +102,16 @@ export function peoplePerCell(type: RoomType): number {
 }
 
 /** An elevator goes where the cells are free from the lowest floor to the highest one, or else against the wall nearest to the entrance. */
-function houseOf({ x, width, floors, basements, doorX }: Outline, { rubble, hallX }: Place): House {
-  const walls = { x, width, bottom: -basements, top: floors }
+function houseOf({ doorX }: Outline, walls: Area, { rubble, hallX }: Place): House {
+  const { x, width } = walls
   const { width: lift } = SHAFTS.standard
   const shaft = rubble?.free.find((area) => area.x >= x && area.x + area.width <= x + width && area.width >= lift && area.bottom <= walls.bottom && area.top >= walls.top)
   const first = shaft?.x ?? (hallX > x + width / 2 ? x + width - lift : x)
   const step = first - x < width / 2 ? lift : -lift
-  const count = Math.ceil((width * floors) / CELLS_PER_LIFT)
+  const count = Math.ceil((width * walls.top) / CELLS_PER_LIFT)
   const isAcrossHall = (column: number) => column < hallX + ROOMS.hall.width && hallX < column + lift
   const lifts = range(0, width / lift).map((index) => first + index * step).filter((column) => column >= x && column + lift <= x + width && !isAcrossHall(column)).slice(0, count)
-  const isFar = Math.abs(hallX + ROOMS.hall.width / 2 - doorX) > HALL_CELLS
+  const isFar = lifts.length > 0 && width >= ROOMS.hall.width + lifts.length * lift && Math.abs(hallX + ROOMS.hall.width / 2 - doorX) > HALL_CELLS
   const last = lifts.at(-1)!
   return { walls, doorX, lifts, ...(isFar && { hallX: step > 0 ? last + lift : last - ROOMS.hall.width }) }
 }
@@ -131,8 +132,11 @@ export class Town {
   constructor(simulation: Simulation, vocation: Vocation, worth = CAREFUL_WORTH) {
     this.simulation = simulation
     this.worth = worth
-    const { place } = simulation.world.config
-    this.houses = place.outlines!.map((outline) => houseOf(outline, place))
+    const { building, config: { place } } = simulation.world
+    this.houses = place.outlines!.map((outline, index) => {
+      const { bottom, top, ...cells } = wallsOf(building, index)
+      return houseOf(outline, { ...cells, bottom: building.toFloor(bottom), top: building.toFloor(top) }, place)
+    })
     const { room: project } = PROJECTS[vocation]
     const ofPolicies = POLICY_IDS.filter((id) => POLICIES[id].vocation === vocation).map((id) => POLICIES[id].unlocks).filter((type) => ROOMS[type].width >= WIDE)
     this.reserve(project, true)
@@ -418,7 +422,7 @@ export class Town {
   nextHouse(): { x: number; bottom: number; top: number } | undefined {
     const { building, config } = this.world
     const entrance = config.place.hallX + ROOMS.hall.width / 2
-    const closed = this.houses.filter((house) => this.liftsOf(house).length === 0)
+    const closed = this.houses.filter((house) => house.lifts.length > 0 && this.liftsOf(house).length === 0)
     const costOf = (house: House) => {
       const { walls, hallX } = house
       const works = SHAFTS.standard.cost + SHAFTS.standard.costPerFloor * (walls.top - walls.bottom + 1) + (hallX === undefined ? 0 : ROOMS.hall.cost)
@@ -428,7 +432,7 @@ export class Town {
     }
     const isEntrance = (house: House) => Number(this.isIn(house, config.place.hallX))
     const [next] = closed.toSorted((a, b) => isEntrance(b) - isEntrance(a) || costOf(a) - costOf(b))
-    return next && { x: next.lifts[0], bottom: next.walls.bottom, top: next.walls.top }
+    return next && { x: next.lifts[0], bottom: next.walls.bottom, top: Math.min(next.walls.top, next.walls.bottom + SHAFTS.standard.maxSpan) }
   }
 
   /** Part of the open buildings that can still take rooms. */

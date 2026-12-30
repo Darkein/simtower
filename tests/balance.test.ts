@@ -190,3 +190,29 @@ test('in a high tower, the staff gets a second elevator right above the first on
   const lifts = building.shafts.filter(({ kind }) => kind === 'service').map(({ x, bottom, top }) => [x, building.toFloor(bottom), building.toFloor(top)])
   expect(lifts).toEqual([[5, 0, 45], [5, 46, 60]])
 })
+
+test('the careful player finds its way in buildings that it has never seen', () => {
+  // Rubble from the first day, no old stairwell, a building that stops before its last floor, one as wide as a corridor, and a tower that grows.
+  const { rubble, finds } = PLACES.oldTown
+  const place = {
+    ...PLACES.oldTown, width: 100, floors: 12, basements: 1, hallX: 4, finds: { ...finds!, count: 6 }, rubble: { ...rubble!, free: [] },
+    outlines: [
+      { x: 0, width: 36, floors: 11, basements: 1, doorX: 8, standing: { bottom: 0, top: 6 }, isFixed: true },
+      { x: 40, width: 1, floors: 3, basements: 0, doorX: 40 },
+      { x: 45, width: 55, floors: 11, basements: 1, doorX: 60 },
+    ],
+  }
+  const simulation = Simulation.create({ ...defaultConfig(2), place })
+  const { world } = simulation
+  const bot = new Bot(simulation, 'culture')
+  while (world.tick < 40 * TICKS_PER_DAY) {
+    if (world.tick % 60 === 30) bot.play()
+    simulation.step()
+    world.events.length = 0
+  }
+  expect(world.star).toBeGreaterThan(1)
+  expect(world.stats.strandedTrips).toBe(0)
+  const shafts = world.building.shafts.map(({ x, top }) => [x < 36, world.building.toFloor(top)])
+  expect(shafts, 'the whole height that stands').toContainEqual([true, 6])
+  expect(shafts, 'then the other building').toContainEqual([false, 11])
+})
