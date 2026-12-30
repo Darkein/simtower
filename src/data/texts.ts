@@ -373,7 +373,7 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
     perks: ['60 étages, 4 sous-sols', 'Cadres et touristes : +30 %', 'Pièces d’affaires : revenus +25 %', 'Trop chaud le jour : il faut des climatisations', `Du sable : il faut des fondations dès le ${PLACES.desert.foundations!.freeFloors + 1}e étage`, 'Cadres et familles en voiture : il faut des parkings'],
   },
   oldTown: {
-    name: 'Vieille ville', about: 'Des palais ocre, une fontaine et des siècles de poussière. On ne construit rien hors des murs.',
+    name: 'Vieille ville', about: 'Des palais ocre sous des siècles de poussière. On ne construit rien hors des murs.',
     perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Étages pleins de déblais : on déblaie avant de construire', 'Parfois une trouvaille, à garder ou à céder'],
   },
 }
