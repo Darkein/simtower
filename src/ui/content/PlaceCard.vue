@@ -58,6 +58,7 @@ h3 { font-size: var(--t-title-l); }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-xs) var(--s-s); }
 .hard { padding: 0 calc(var(--s-xs) + var(--s-hair)); font-weight: 600; color: var(--loss); border: 1px solid currentColor; border-radius: var(--radius); }
 .about { margin: var(--s-s) 0 var(--s-s); line-height: var(--lh-text); }
+ul { margin-bottom: var(--s-s); }
 li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid var(--paper-line); }
 .place > .words > :last-child { margin-top: auto; }
 .button { min-height: var(--h-tall); font-size: var(--t-strong); }
@@ -79,5 +80,4 @@ li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid
 .phone li { padding: var(--s-xs) 0; font-size: var(--t-legend); line-height: var(--lh-label); }
 .phone .about { margin: 0 0 var(--s-xs); line-height: var(--lh-label); }
 .phone .place > .words > :last-child { min-height: var(--target); margin-top: auto; }
-.phone ul { margin-bottom: var(--s-s); }
 </style>
