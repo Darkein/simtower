@@ -31,15 +31,21 @@ const TONES = {
   marimba: { kind: 'struck', attack: 0.004, partials: [{ ratio: 1, level: 1, fade: 0.5 }, { ratio: 3.93, level: 0.13, fade: 0.07 }] },
   celesta: { kind: 'struck', attack: 0.005, partials: [{ ratio: 1, level: 1, fade: 0.8 }, { ratio: 3, level: 0.07, fade: 0.2 }, { ratio: 4.1, level: 0.05, fade: 0.1 }] },
   guitar: { kind: 'struck', attack: 0.004, partials: [{ ratio: 1, level: 1, fade: 0.5 }, { ratio: 2, level: 0.4, fade: 0.3 }, { ratio: 3, level: 0.16, fade: 0.15 }] },
+  /** Two strings per note, never quite in tune with each other. */
+  oud: { kind: 'struck', attack: 0.005, partials: [{ ratio: 1, level: 0.8, fade: 0.55 }, { ratio: 1.003, level: 0.3, fade: 0.45 }, { ratio: 2, level: 0.36, fade: 0.26 }, { ratio: 3, level: 0.18, fade: 0.13 }, { ratio: 4, level: 0.06, fade: 0.07 }] },
+  qanun: { kind: 'struck', attack: 0.004, partials: [{ ratio: 1, level: 0.9, fade: 0.7 }, { ratio: 2, level: 0.36, fade: 0.4 }, { ratio: 3, level: 0.12, fade: 0.2 }] },
   harp: { kind: 'struck', attack: 0.005, partials: [{ ratio: 1, level: 1, fade: 0.8 }, { ratio: 2, level: 0.28, fade: 0.4 }, { ratio: 3, level: 0.08, fade: 0.18 }] },
   bass: { kind: 'struck', attack: 0.012, partials: [{ ratio: 1, level: 1, fade: 0.7 }, { ratio: 2, level: 0.45, fade: 0.45 }, { ratio: 3, level: 0.14, fade: 0.2 }] },
   bell: { kind: 'struck', attack: 0.003, partials: [{ ratio: 1, level: 1, fade: 0.4 }, { ratio: 2.76, level: 0.22, fade: 0.14 }, { ratio: 5.4, level: 0.05, fade: 0.05 }] },
   wood: { kind: 'struck', attack: 0.002, partials: [{ ratio: 1, level: 1, fade: 0.028 }, { ratio: 2.57, level: 0.3, fade: 0.012 }] },
+  /** The middle and the rim of a frame drum. The notes of the drums are all C5: the middle sounds far below. */
+  drum: { kind: 'struck', attack: 0.006, partials: [{ ratio: 0.17, level: 2, fade: 0.14 }, { ratio: 0.31, level: 0.5, fade: 0.05 }] },
   metal: { kind: 'struck', attack: 0.001, partials: [{ ratio: 1, level: 1, fade: 0.05 }, { ratio: 1.51, level: 0.6, fade: 0.035 }, { ratio: 2.34, level: 0.3, fade: 0.02 }] },
   flute: { kind: 'sustained', attack: 0.07, release: 0.14, vibrato: 7, spread: 0, harmonics: [1, 0.16, 0.07, 0.015] },
   strings: { kind: 'sustained', attack: 0.7, release: 0.55, vibrato: 0, spread: 5, harmonics: [1, 0.32, 0.16, 0.06, 0.03] },
   cello: { kind: 'sustained', attack: 0.25, release: 0.3, vibrato: 5, spread: 0, harmonics: [1, 0.4, 0.2, 0.09, 0.04] },
   brush: { kind: 'rubbed', center: 2600, width: 0.6, attack: 0.03, fade: 0.09 },
+  rim: { kind: 'rubbed', center: 1900, width: 1.4, attack: 0.004, fade: 0.026 },
   shaker: { kind: 'rubbed', center: 4200, width: 1.1, attack: 0.018, fade: 0.03 },
 } satisfies Record<string, Struck | Sustained | Rubbed>
 
