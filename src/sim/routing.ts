@@ -21,6 +21,14 @@ interface Transfer {
   mustUseStairs: boolean
 }
 
+interface Networks {
+  forPublic: Network
+  /** With the service elevators and the stairs of the staff; the same as the public one when there are none. */
+  forStaff: Network
+  /** Everything that a route depends on. */
+  signature: string
+}
+
 /** The links that some people may take, and the routes already found between two levels. */
 interface Network {
   linksAt: number[][]
@@ -36,8 +44,9 @@ const innerLink = (room: number) => FIRST_INNER_LINK - room
 
 export class Router {
   private readonly building: Building
-  /** Missing after a change, until somebody looks for a way: a player may change many things at once. */
-  private networks: { forPublic: Network; forStaff: Network } | undefined
+  private known: Networks | undefined
+  /** After a change, until somebody looks for a way: a player may change many things at once. */
+  private isOutdated = true
   private hallLevels: boolean[] = []
 
   constructor(building: Building) {
@@ -46,19 +55,28 @@ export class Router {
 
   /** To call after every change of the building that may change a route. */
   reset(): void {
-    this.networks = undefined
+    this.isOutdated = true
   }
 
   private get publicNetwork(): Network {
-    return (this.networks ??= this.connectAll()).forPublic
+    return this.networks.forPublic
   }
 
-  /** With the service elevators and the stairs of the staff; the same as the public one when there are none. */
   private get staffNetwork(): Network {
-    return (this.networks ??= this.connectAll()).forStaff
+    return this.networks.forStaff
   }
 
-  private connectAll(): { forPublic: Network; forStaff: Network } {
+  /** Most changes, like a new room, leave every way as it was: the routes already found are then kept. */
+  private get networks(): Networks {
+    if (this.isOutdated || !this.known) {
+      const after = this.connectAll()
+      if (after.signature !== this.known?.signature) this.known = after
+      this.isOutdated = false
+    }
+    return this.known!
+  }
+
+  private connectAll(): Networks {
     const { levels, rooms, shafts, publicShafts } = this.building
     this.hallLevels = new Array<boolean>(levels).fill(false)
     for (const { type, level, isDemolished } of rooms) if (type === 'hall' && !isDemolished) this.hallLevels[level] = true
@@ -66,7 +84,11 @@ export class Router {
     const forAll = inner.filter((flight) => !isForStaffOnly(flight))
     const forPublic = this.connect(publicShafts, forAll)
     const isShared = publicShafts.length === shafts.length && forAll.length === inner.length
-    return { forPublic, forStaff: isShared ? forPublic : this.connect(shafts, inner) }
+    const forStaff = isShared ? forPublic : this.connect(shafts, inner)
+    const signature = JSON.stringify([
+      this.hallLevels, forPublic.linksAt, forStaff.linksAt, shafts.map(({ activeCars }) => activeCars), inner.map(({ room, x }) => [room, x]),
+    ])
+    return { forPublic, forStaff, signature }
   }
 
   private connect(shafts: Shaft[], innerStairs: InnerStairs[]): Network {
