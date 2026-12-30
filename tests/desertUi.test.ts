@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { PLACES } from '../src/data/places.ts'
-import { groundLimitText, holdsTowerText, partlyUsedText, refusalText, shareChangeText, shareText } from '../src/data/texts.ts'
+import { floorsName, groundLimitText, holdsTowerText, partlyUsedText, refusalText, shareChangeText, shareText } from '../src/data/texts.ts'
 import { highestFloorIn, holdingText } from '../src/ui/ground.ts'
 import { findEnd } from '../src/ui/shaftResizer.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
@@ -52,6 +52,10 @@ test('a foundation says why it stays, and down to which floor to go', () => {
   expect(refusalText('holds-tower', ground())).toBe(holdsTowerText(freeFloors))
   expect(refusalText('needs-foundation', ground())).toBe(groundLimitText(freeFloors + floorsEach))
   expect(holdingText({ kind: 'shaft', id: target().id }, buildingView(tower), ground())).toBeUndefined()
+})
+
+test('a room across the ground names both sides of it', () => {
+  expect([floorsName(-1, 0), floorsName(-2, 1), floorsName(-2, -1)]).toEqual(['Sous-sol 1 et rez-de-chaussée', 'Sous-sol 2 à étage 1', 'Sous-sols 2 et 1'])
 })
 
 test('the share of the cold is told in one sentence', () => {
