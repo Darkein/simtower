@@ -12,7 +12,7 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Allure | Six bâtiments serrés, de 4 à 14 étages, sur 205 cases |
 | Différence entre eux | Leur forme seulement, aucun avantage propre |
 | Départ | Tous au joueur, tous en ruine |
-| Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires |
+| Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires. Plus l'étage est haut, plus c'est cher |
 | Déblais laissés en place | Ils gênent les locaux qui les touchent. On peut les traverser à pied |
 | Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux qui la touchent. Cédée, elle rapporte de l'argent et libère la place |
 | Déplacements | D'un bâtiment à l'autre par la rue, à pied. Chacun a sa porte et ses ascenseurs |
@@ -31,7 +31,7 @@ Les décisions de `RETOURS-8.md` restent valables : peu d'idées, jamais de game
 
 Trois choix reviennent toute la partie :
 
-1. **Où nettoyer ?** Finir un coin, pour que rien ne gêne ses locaux, ou aller chercher la place dont on a besoin ailleurs.
+1. **Où nettoyer ?** Finir un coin, pour que rien ne gêne ses locaux, ou aller chercher la place dont on a besoin ailleurs. En bas, c'est moins cher ; en haut, il y a la vue.
 2. **Garder ou céder** une trouvaille, selon ce qui l'entoure.
 3. **Que mettre là ?** Un local ouvert aux visiteurs fait venir bien plus de monde par case qu'un logement.
 
@@ -59,7 +59,16 @@ Trois choix reviennent toute la partie :
 ### 3.2 Les déblais
 
 - Un tas fait 1 étage de haut et 4 à 6 cases de large. Il y en a près de 400.
-- **Nettoyer** coûte environ 600 € par case, soit 2 400 à 3 600 € le tas à la 1re étoile. Le prix suit les étoiles, comme celui des locaux.
+- **Nettoyer coûte plus cher en hauteur** : 350 € par case au rez-de-chaussée et dans les caves, puis 50 € de plus par étage. Le prix suit aussi les étoiles, comme celui des locaux.
+
+| Tas de 5 cases, à la 1re étoile | Prix |
+|---|---|
+| Cave ou rez-de-chaussée | 1 750 € |
+| 5e étage | 3 000 € |
+| 10e étage | 4 250 € |
+| 14e étage, en haut du campanile | 5 250 € |
+
+- En moyenne, cela fait environ 570 € par case. Le haut coûte trois fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
 - **Construire directement sur des déblais** est permis : le prix annoncé comprend le nettoyage de tous les tas touchés, en entier. Vaut aussi pour un ascenseur et un escalier.
 - On peut nettoyer partout, même là où personne ne peut encore aller.
 - **Gêne** : −3 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −12 au plus. Les coins ne comptent pas.
@@ -139,6 +148,7 @@ Robots : 3 vocations × 5 graines.
 | Début | 2e étoile au plus 5 jours plus tard qu'en ville (médianes) |
 | Joueur qui nettoie tout, rangée par rangée (nouveau robot) | Finit au moins 3 % plus tard que le joueur appliqué (médiane des 15 parties) |
 | Joueur qui ne nettoie que le strict nécessaire et ignore la gêne (nouveau robot) | Même critère |
+| Joueur qui nettoie toujours le tas le moins cher (nouveau robot) | Même critère |
 | Joueur qui cède tout, joueur qui garde tout (deux nouveaux robots) | Même critère pour les deux, et 8 % d'écart au plus entre eux (médianes) |
 | Joueur qui remplit de logements (nouveau robot) | Finit au moins 10 % plus tard, ou jamais |
 | Creuser un bâtiment jusqu'à ses deux premières trouvailles et les céder | Coûte plus que cela ne rapporte, dans les six bâtiments |
