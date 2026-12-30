@@ -374,3 +374,33 @@ Limites connues :
 | Tous les types de joueurs, 121 parties | Critères tenus, sauf celui ci-dessous |
 
 Limite connue : le cinéma s'ouvre 4 jours après son étoile dans une partie sur 9, et la piscine 3 ou 4 jours après dans les parties de tourisme, pour 5 au moins. La piscine le faisait déjà.
+
+## Huitièmes retours, première livraison : désert, partie exigeante, ouverture des lieux (30 décembre 2026)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 656 réussis |
+| Parties dans Chrome | 18 essais réussis, dont un nouveau pour le désert, sur ordinateur et téléphone. L'un d'eux (`finish.ts`) a dépassé son délai quand trois essais tournaient à la fois, puis a réussi deux fois de suite, seul |
+| Textes, 9 tailles d'écran | Rien de coupé, de superposé ou de trop petit |
+| Ville, mer, montagne en détendue | Mêmes empreintes qu'avant sur 100 jours (affaires et culture en ville, tourisme à la mer, culture à la montagne) |
+| Désert, joueur appliqué, graines 1 à 5 | Médianes : affaires 151, culture 150, tourisme 155. La plus lente au jour 158 |
+| Désert, joueur appliqué, graines jamais jouées avant (31 à 35, 41 à 44) | Jours 148 à 158 |
+| 2e étoile | Jour 19, contre 18 en ville |
+| Sans climatisation | Affaires et culture : jamais finies. Tourisme : +43 % |
+| Climatisé à 100 % dès le premier jour | +4 à +5 %. Sur trois autres graines, égalité en affaires |
+| Sans groupe prioritaire | +34 % en affaires, +7 % ailleurs |
+| Sans parking | Affaires : jamais finie ou bien plus tard. Tourisme et culture : aucun effet |
+| Trois tours différentes | Toutes finissent, à 3 % d'écart |
+| Sous-sol de la tour appliquée | Plein à 93 % ou plus, fraîcheur de 55 à 88 % |
+| Recherche d'une astuce : groupe changé chaque jour, parkings échangés le soir, climatisations vendues à la fin, tour sans cadres | Aucune ne bat le jeu honnête |
+| Débutant qui dépense sa caisse le premier jour, 6 parties | S'en remet toujours, avec 12 à 38 jours de retard |
+| Exigeante, joueur appliqué, quatre lieux | +0 à +3 % sur deux graines, +6 % au désert sur deux autres |
+| Exigeante, caisse à −50 000 € au jour 60 | S'en remet dans les 48 parties, en 15 jours au plus |
+| Travail par image et par tick, tour 5★ | Comme en ville : 2,4 à 6,3 ms par image sur ordinateur, 0,34 ms par tick |
+
+Limites connues :
+
+- La fluidité elle-même n'est pas vérifiée : l'ordinateur de mesure n'a pas de carte graphique. Seul le travail du processeur est comparé à celui de la ville.
+- Personne n'a écouté la musique ni l'ambiance du désert : volume, crêtes et dissonances sont mesurés seulement.
+- Les parkings ne comptent qu'en affaires, et un même sous-sol (3 fondations, 9 climatisations, 16 parkings) convient presque partout.
+- Sans hausse des salaires quand seule la réputation manque, une partie peut attendre des semaines juste sous 4. Odette le dit au joueur, si le guide est actif.
