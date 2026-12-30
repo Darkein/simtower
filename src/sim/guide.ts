@@ -358,7 +358,10 @@ export function guideView(world: World): GuideView | undefined {
   const { isStopped, seen, note } = guide
   const isWaiting = (step === 'reviews' && world.reviews.length === 0) || (step === 'policy' && world.star < GUIDE_GOALS.star)
   const types = step && ROOMS_OF_STEP[step]
-  const stranded = types && world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && !isReachable)
+  const lift = tallestShaft(world)
+  // In another building, that elevator would never reach it.
+  const isLeftOut = (room: Room) => !room.isDemolished && !room.isReachable && lift !== undefined && world.building.isTogether(lift, room)
+  const stranded = types && world.building.rooms.findLast((room) => types.includes(room.type) && isLeftOut(room))
   return {
     step, isStopped, seen, note, isWaiting,
     index: step === 'lift' ? 0 : guide.step,

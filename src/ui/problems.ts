@@ -4,7 +4,8 @@ import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { PROBLEM_NAMES, floorName, plural } from '../data/texts.ts'
 import type { Problem, ProblemGroup, ProblemKind } from '../render/viewApi.ts'
 import type { Target } from '../sim/commands.ts'
-import type { ShaftView } from '../worker/protocol.ts'
+import { nearestOutline } from '../sim/outlines.ts'
+import type { BuildingView, ShaftView } from '../worker/protocol.ts'
 import { useUi } from './context.ts'
 
 /** A power cut hits many rooms, and is still one incident. */
@@ -58,16 +59,16 @@ const shownKey = computed(() => shown.value?.key)
 const byFloor = (one: Problem, two: Problem) => one.level - two.level || one.x - two.x
 
 /** People who wait stand before a lift: its sheet has the remedies. */
-function liftNear({ x, level }: Problem, shafts: ShaftView[]): Target | undefined {
+function liftNear({ x, level }: Problem, building: BuildingView): Target | undefined {
   const distance = (shaft: ShaftView) => Math.abs(shaft.x + SHAFTS[shaft.kind].width / 2 - x)
-  const [nearest] = shafts.filter(({ kind, served }) => kind !== 'service' && served[level]).toSorted((one, two) => distance(one) - distance(two))
+  const [nearest] = building.shafts.filter((shaft) => shaft.kind !== 'service' && shaft.served[level] && nearestOutline(building, shaft.x) === nearestOutline(building, x)).toSorted((one, two) => distance(one) - distance(two))
   return nearest && { kind: 'shaft', id: nearest.id }
 }
 
 function goTo(problem: Problem, { game, view, lookAt }: ReturnType<typeof useUi>): void {
   game.openPanel(undefined)
   lookAt(() => view.showProblem(problem))
-  const target = problem.target ?? (problem.kind === 'wait' ? liftNear(problem, game.building.value?.shafts ?? []) : undefined)
+  const target = problem.target ?? (problem.kind === 'wait' && game.building.value ? liftNear(problem, game.building.value) : undefined)
   game.select(target)
   shown.value = { key: problem.key, target }
 }

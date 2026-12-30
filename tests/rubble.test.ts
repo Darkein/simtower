@@ -286,6 +286,18 @@ describe('finds', () => {
     }
   })
 
+  it('may be worth nothing to the town, and none has to be near the entrance', () => {
+    const simulation = inPlace({ ...RUINS, finds: { ...FINDS, gift: 0, nearEntrance: 0 } })
+    const { world } = simulation
+    expect(heapsOf(simulation).filter(({ find }) => find)).toHaveLength(FINDS.count)
+    const id = heapsOf(simulation).findIndex(({ find }) => find)
+    simulation.apply(clear(id))
+    const { money } = world
+    expect(simulation.apply(clear(id))).toBeUndefined()
+    expect([isKeptFind(heapsOf(simulation)[id]), world.money, world.events.at(-1)]).toEqual([false, money, { type: 'findGiven', heap: id }])
+    expect(simulation.apply(clear(id))).toBe('invalid-target')
+  })
+
   it('are drawn from the seed, and change nothing else in the game', () => {
     const upstairs = [lift(50, 0, 6), ...[3, 4, 5].flatMap((floor) => [room('apartment', 54, floor), room('office', 60, floor)]), room('cafe', 54, 6), room('janitor', 60, 6)]
     /** The new tower grows over rubble in its cellar only: no room touches any. */

@@ -64,7 +64,8 @@ function hideFinds(building: Building, byOutline: Heap[][], { count, minPerOutli
     bare.find(({ width }) => (cell -= width) < 0)!.find = FIND_KINDS[rng.next() % FIND_KINDS.length]
   }
   const distance = ({ x, width, level }: Heap) => Math.abs(level - building.groundLevel) * CELLS_PER_FLOOR + Math.abs(x + width / 2 - building.entranceX)
-  if (heaps.length > 0) hideUnder(heaps.toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance))
+  const near = heaps.toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance)
+  if (near.length > 0) hideUnder(near)
   for (const own of byOutline) while (countIn(own) < Math.min(minPerOutline, own.length)) hideUnder(own)
   while (countIn(heaps) < Math.min(count, heaps.length)) {
     const open = byOutline.filter((own) => countIn(own) < own.length)
@@ -87,7 +88,7 @@ export function demolishHeap(world: World, id: number): CommandError | undefined
   const heap = building.heaps?.[id]
   if (!heap || !(isRubble(heap) || isKeptFind(heap))) return 'invalid-target'
   const cost = clearingCost(world, heap)
-  if (cost < 0) {
+  if (isKeptFind(heap)) {
     building.giveFind(heap)
     earn(world, 'rewards', -cost)
     world.events.push({ type: 'findGiven', heap: id })

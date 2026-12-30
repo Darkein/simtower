@@ -10,6 +10,7 @@ import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
+import { isSameOutline } from '../sim/outlines.ts'
 import { isOpenHour, showEnd } from '../sim/shifts.ts'
 import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
 import { hasEntranceFloor, placeName } from './building.ts'
@@ -75,6 +76,12 @@ export function useRoom(detail: () => RoomDetail) {
   const { cards, adviceFor } = useRequests()
   const spec = computed(() => roomSpec(detail().type))
   const level = computed(() => detail().floor + (game.building.value?.size.basements ?? 0))
+  /** Another building has the same floors. */
+  const isInSameBuilding = (x: number | undefined): boolean => {
+    const { value: building } = game.building
+    const own = building?.rooms.find(({ id }) => id === detail().id)
+    return !building || !own || x === undefined || isSameOutline(building, own.x, x)
+  }
 
   /** Tenants and guests have a bed or a desk, clients a seat for a moment. */
   const occupancy = computed(() => {
@@ -88,7 +95,7 @@ export function useRoom(detail: () => RoomDetail) {
 
   const incident = computed(() => {
     const request = status.value.requests.find(({ kind, room, level: where, template }) =>
-      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (isOnLevel({ type: detail().type, level: level.value }, where) && FLOOR_INCIDENTS.includes(template))))
+      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (FLOOR_INCIDENTS.includes(template) && isOnLevel({ type: detail().type, level: level.value }, where) && isInSameBuilding(game.building.value?.rooms.find(({ id }) => id === room)?.x))))
     const card = request && cards.value.find(({ id }) => id === request.id)
     if (!card || request.room !== detail().id || FLOOR_INCIDENTS.includes(request.template)) return card && { ...card, sentence: card.body }
     const { title } = REQUEST_TEXTS[request.template]
@@ -105,7 +112,7 @@ export function useRoom(detail: () => RoomDetail) {
   const closedText = computed(() => (detail().closedMinutes > 0 && !incident.value ? `Rouvre dans ${Math.ceil(detail().closedMinutes / 60)} h.` : undefined))
   const unreachableText = computed(() => {
     if (detail().isReachable) return undefined
-    const hasServiceLift = game.building.value?.shafts.some(({ kind, served }) => kind === 'service' && served[level.value])
+    const hasServiceLift = game.building.value?.shafts.some(({ kind, x, served }) => kind === 'service' && served[level.value] && isInSameBuilding(x))
     return UNREACHABLE_TEXTS[hasServiceLift ? 'staffOnly' : 'nothing']
   })
   /** Nobody to open the room, or not enough. */

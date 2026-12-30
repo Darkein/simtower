@@ -186,13 +186,12 @@ export const ADVISED_ROOM_NAMES: Partial<Record<string, string>> = {
 }
 
 const { foundations, cars } = PLACES.desert
-const { finds } = PLACES.oldTown
-/** `line` is what a folded card says. {fewerVisitors} depends on the game. */
+/** `line` is what a folded card says. {fewerVisitors} depends on the game, {gift} on the place. */
 export const NOVELTY_TEXTS: Record<Novelty, { title: string; line: string; body: string }> = {
   heat: { title: 'Quelle chaleur !', line: 'Pas de climatisation le premier jour.', body: `Le jour, on étouffe dans toute la tour. L’après-midi, des clients renoncent à venir. Une climatisation aide, mais achetée trop tôt, elle te ruine. Une petite tour vit bien sans : attends d’avoir environ ${DESERT_ADVICE.roomsBeforeCooling} pièces.` },
   basement: { title: 'Un sous-sol à partager', line: 'Pas de fondations avant d’en avoir besoin.', body: `Fondations, climatisations et parkings vont tous en dessous, et il n’y a pas la place pour tout. Rien ne presse : le sable porte déjà ${foundations!.freeFloors} étages. Achète ta première fondation quand la tour s’en approche, pas avant.` },
   rubble: { title: 'Des étages à déblayer', line: 'Déblaie d’abord, construis ensuite.', body: 'Choisis un tas et déblaie-le : la place est libre aussitôt. Plus c’est haut, plus c’est cher. Un tas gêne les pièces qui le touchent : finis un coin avant d’aller plus loin.' },
-  finds: { title: 'Que cachent ces tas ?', line: 'Une trouvaille se garde ou se cède.', body: `Fresque, cheminée ou voûte : il en dort une sous certains tas. Garde-la, et les pièces qui la touchent plairont davantage, surtout aux touristes. Ou cède-la à la ville, pour ${finds!.gift.toLocaleString('fr-FR')} €. Mais creuser au hasard coûte plus que cela ne rapporte.` },
+  finds: { title: 'Que cachent ces tas ?', line: 'Une trouvaille se garde ou se cède.', body: `Fresque, cheminée ou voûte : il en dort une sous certains tas. Garde-la, et les pièces qui la touchent plairont davantage, surtout aux touristes. Ou cède-la à la ville, pour {gift}. Mais creuser au hasard coûte plus que cela ne rapporte.` },
   farewell: { title: 'Tu n’as plus besoin de moi', line: 'Je reviens s’il se passe du nouveau.', body: 'Tu sais tout ce que je sais. Je retourne à ma loge, et je reviens s’il se passe du nouveau.' },
   policy: { title: 'Ta première politique', line: 'Une pièce nouvelle t’attend.', body: 'Une pièce nouvelle t’attend dans « Construire ». Deux politiques de la même vocation décident du grand projet de la tour.' },
   overdraft: { title: 'La caisse est vide', line: 'Plus de travaux avant les loyers.', body: 'Tant que tu es à découvert, plus de travaux. Attends les loyers de minuit, ou accepte le prêt de relance.' },

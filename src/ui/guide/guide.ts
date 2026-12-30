@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
 import { FIGURE_TEXTS, atFloor, fewerVisitors, formatCount, formatMoney } from '../../data/texts.ts'
 import { ADVISED_RESERVE, GUIDE_STEPS, type GuideStep, type Sight } from '../../data/guide.ts'
+import { PLACES } from '../../data/places.ts'
 import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, CLEAR_FIRST, GUIDE_TEXTS, MARK_LABELS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
 import { heightOf } from '../../sim/building.ts'
 import type { Target } from '../../sim/commands.ts'
@@ -122,7 +123,7 @@ export function useGuide() {
     }
     if (note.value) {
       const { title, body, line } = NOVELTY_TEXTS[note.value]
-      const fill = (text: string) => text.replace('{fewerVisitors}', fewerVisitors(status.value))
+      const fill = (text: string) => text.replace('{fewerVisitors}', fewerVisitors(status.value)).replace('{gift}', formatMoney(PLACES[status.value.place].finds?.gift ?? 0))
       return { key: `note/${note.value}`, from: FIGURE_TEXTS.odette.name, title, todo: fill(body), reminder: fill(line), isNote: true }
     }
     return step.value && stepCard(step.value)

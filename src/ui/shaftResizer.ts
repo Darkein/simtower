@@ -95,7 +95,7 @@ export class ShaftResizer {
       return
     }
     const isChanged = next.bottom !== bottom || next.top !== top
-    const isWithoutHall = shaft.kind === 'express' && !view.rooms.some((room) => room.type === 'hall' && room.level === floor + basements)
+    const isWithoutHall = shaft.kind === 'express' && !view.rooms.some((room) => room.type === 'hall' && room.level === floor + basements && isSameOutline(view, room.x, shaft.x))
     const pulled: PulledShaft = { shaft: id, end, ...next, isChanged, isWithoutHall, limit, cost: before?.cost ?? 0, cutOffRooms: 0, error: undefined }
     this.show(pulled, shaft, view)
     if (isChanged) void this.quote(pulled, shaft, view)
