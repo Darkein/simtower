@@ -15,6 +15,8 @@ const PLASTER = tones('#b7a286')
 const BRICKS = tones('#a2614a')
 const FALLEN_TILE = tones('#ad6448')
 const BEAM = tones('#7a5638')
+/** Marble that has seen the rain: it must not shine among the stones at night. */
+const WORN = tones('#a3937a')
 const SHADOW = '#33241c'
 
 type Stone = readonly [width: number, height: number, tone: ReturnType<typeof tones>]
@@ -89,7 +91,7 @@ const THINGS: readonly ((p: Pixels) => void)[] = [
   // A barrel.
   (p) => void p.ellipse(20, 26, 12, 14, OAK.dark).rect(9, 15, 22, 24, OAK.base).rect(11, 15, 4, 24, OAK.light).rect(26, 15, 5, 24, OAK.dark).rect(8, 19, 24, 2, '#4c4640').rect(8, 32, 24, 2, '#4c4640').ellipse(20, 14, 11, 3, OAK.rim).ellipse(20, 14, 9, 2, OAK.dark),
   // The head of a statue, as calm as ever.
-  (p) => void p.ellipse(20, 24, 9, 11, STONE.light).rect(15, 32, 10, 8, STONE.base).ellipse(20, 17, 10, 7, STONE.base).ellipse(17, 15, 4, 3, STONE.rim).rect(14, 23, 3, 1, STONE.deep).rect(20, 23, 3, 1, STONE.deep).rect(17, 24, 2, 5, STONE.rim).rect(16, 31, 5, 1, STONE.dark).rect(25, 22, 4, 11, STONE.dark),
+  (p) => void p.ellipse(20, 24, 9, 11, WORN.light).rect(15, 32, 10, 8, WORN.base).ellipse(20, 17, 10, 7, WORN.base).ellipse(17, 15, 4, 3, WORN.rim).rect(14, 23, 3, 1, WORN.deep).rect(20, 23, 3, 1, WORN.deep).rect(17, 24, 2, 5, WORN.rim).rect(16, 31, 5, 1, WORN.dark).rect(25, 22, 4, 11, WORN.dark),
 ]
 
 export function paintThing(index: number): Pixels {
