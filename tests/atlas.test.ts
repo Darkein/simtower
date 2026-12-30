@@ -4,7 +4,7 @@ import { LINKED_ROOMS, ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../sr
 import { FEAT_ROOMS } from '../src/data/feats.ts'
 import { PLACE_IDS } from '../src/data/places.ts'
 import { JOBS, TEAMS } from '../src/data/staff.ts'
-import { INNER_STAIRS_STYLES } from '../src/render/atlas/parts.ts'
+import { COOLING_FANS, COOLING_FAN_PX, COOLING_FAN_TURNS, INNER_STAIRS_STYLES } from '../src/render/atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
 import { POSTURES } from '../tools/art/people/postures.ts'
 
@@ -127,6 +127,19 @@ describe('atlas', () => {
         if (type !== 'cinema') for (const { name, y } of spots) expect((height - y) % LEVEL_PX, `${type} ${plan} ${name}`).toBeLessThanOrEqual(ROOM_PX)
       }
     }
+  })
+
+  it('has fans that turn in a cooling, and another picture of it once it stopped', () => {
+    const [cooling] = atlas.rooms.filter(({ type }) => type === 'cooling')
+    for (const { x, y } of COOLING_FANS) expect(x >= 0 && y >= 0 && x + COOLING_FAN_PX <= cooling.width && y + COOLING_FAN_PX <= cooling.height).toBe(true)
+    const turns = Array.from({ length: COOLING_FAN_TURNS }, (_, turn) => atlas.parts[`cooling.fan.${turn}.day`])
+    expect(new Set(turns.map(({ page, x, y }) => `${page} ${x} ${y}`)).size).toBe(COOLING_FAN_TURNS)
+    expect(atlas.parts['cooling.mist.day']).toBeDefined()
+    expect(cooling.back.dayOff).not.toEqual(cooling.back.dayOn)
+    // Blue at work, red once stopped: from afar too.
+    const [atWork, stopped] = (['dayOn', 'dayOff'] as const).map((state) => (cooling.far[state] >> 16) - (cooling.far[state] & 255))
+    expect(atWork).toBeLessThan(0)
+    expect(stopped).toBeGreaterThan(0)
   })
 
   it('turns the lamps down in the rooms with shows only', () => {

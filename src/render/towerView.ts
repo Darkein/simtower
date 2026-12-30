@@ -11,7 +11,7 @@ import { FloorNumbers } from './floorNumbers.ts'
 import { Layer, colorOf } from './layer.ts'
 import { MarksView, hasCornerSigns, type GhostMark } from './marks/marksView.ts'
 import { Crowd } from './people/crowd.ts'
-import { placeRooms, type PlacedRoom } from './placedRooms.ts'
+import { placeRooms, usualPictures, type PlacedRoom } from './placedRooms.ts'
 import { findProblems, type TowerProblem } from './problems.ts'
 import { RoomsView, type VisibleArea } from './roomsView.ts'
 import { StructureView } from './structureView.ts'
@@ -169,7 +169,8 @@ export class TowerView {
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
     const { previous, current, progress, night } = frame
     this.structure.setLight(night, frame.sky)
-    this.roomsView.draw(area, night)
+    this.roomsView.hasMotion = this.hasMotion
+    this.roomsView.draw(area, night, frame.ticksPerSecond === 0 ? 0 : frame.elapsed)
     this.numbers.clear()
     if (current) {
       this.drawCars(view, previous ?? current, current, progress, night, area)
@@ -220,7 +221,7 @@ export class TowerView {
   showChoice(selected: Target | undefined, ghost: Ghost | undefined, zoom: number, isNight: boolean): void {
     const area = ghost && this.areaOfGhost(ghost)
     const mark: GhostMark | undefined = ghost && area && { ...area, kind: ghost.isDemolition ? 'demolish' : ghost.isAllowed ? 'build' : 'refused', removed: ghost.removed && this.areaOfGhost({ ...ghost, ...ghost.removed }) }
-    const pictures = ghost?.room && this.atlas.roomsOf(ghost.room)[0]
+    const pictures = ghost?.room && usualPictures(this.atlas, ghost.room, this.view?.place)
     const state = isNight ? 'nightOn' : 'dayOn'
     for (const [index, picture] of [pictures?.back[state], pictures?.front?.[state]].entries()) {
       const sprite = this.ghostRoom[index]

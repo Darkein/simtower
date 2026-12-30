@@ -1,6 +1,6 @@
 import { BRASS, COGNAC, GREEN, IVORY, LINEN, OAK, SAGE, STEEL, TERRACOTTA, YELLOW } from '../../colors.ts'
 import { writeDots } from '../../engine.ts'
-import { mirrored, onStorey, standInFront, type Designs } from '../design.ts'
+import { mirrored, standInFront, type Designs } from '../design.ts'
 import {
   electricCabinet, linen, linenTrolley, lockers, parkedCar, pipe, screenWall, shelves, tank, washingMachine,
 } from '../equipment.ts'
@@ -184,36 +184,10 @@ function breakRoom(s: Scene): void {
   cup(s, 93, 38)
 }
 
-/** Provisional: bare concrete on two floors, with tanks and a pipe for the coolings. */
-function machineRoom(s: Scene): void {
-  for (const storey of [0, 1]) {
-    onStorey(s, storey, () => {
-      serviceWalls(s)
-      pipe(s, 0, 8, s.width, 3, SAGE)
-      for (let x = 14; x < s.width - 40; x += 62) {
-        tank(s, x, 55, 34, 34, SAGE)
-        tube(s, x, 34)
-      }
-    })
-  }
-}
-
-function bareConcrete(s: Scene): void {
-  for (const storey of [0, 1]) {
-    onStorey(s, storey, () => {
-      serviceWalls(s)
-      for (let x = 20; x < s.width; x += 88) s.pixels.rect(x, 0, 28, 58, '#a29c8f').rect(x, 0, 2, 58, '#c3bdb0').rect(x + 26, 0, 2, 58, '#6f6a61')
-      tube(s, 56, 40)
-    })
-  }
-}
-
 const COLD_WHITE = [0.98, 0.98, 0.82] as const
 
 export const SERVICES: Designs = {
   parking: { lampColor: COLD_WHITE, schemes: 3, levels: 'basement', plans: [parkingWithAFreeBay, parkingLeftFree] },
-  cooling: { lampColor: COLD_WHITE, levels: 'basement', plans: [machineRoom] },
-  foundation: { lampColor: COLD_WHITE, levels: 'basement', plans: [bareConcrete] },
   janitor: { lampColor: COLD_WHITE, levels: 'both', plans: [linenRoom, broomCupboard] },
   technical: { lampColor: COLD_WHITE, levels: 'both', plans: [boilerRoom, liftMachinery] },
   breakRoom: { lampColor: [1, 0.88, 0.64], levels: 'both', plans: [breakRoom, mirrored(breakRoom)] },

@@ -1,5 +1,5 @@
 import { PLACE_IDS } from '../../../../src/data/places.ts'
-import { BRASS, BURGUNDY, COPPER, GREEN, MARBLE, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
+import { BRASS, BURGUNDY, COPPER, GREEN, MARBLE, PETROL, TERRACOTTA, WALNUT, mix, tones, type Color, type Tones } from '../../colors.ts'
 import { Surface } from '../../engine.ts'
 import { standInFront, type Designs } from '../design.ts'
 import { asFurniture, plant } from '../furniture.ts'
@@ -22,14 +22,16 @@ interface HallFinish {
   panel: Color
   bench: Tones
   pot: Tones
+  /** Pointed arches filled with a wooden screen between the pillars, tiles at their foot, and brass lanterns. */
+  hasScreens?: boolean
 }
 
-/** City: honey stone and walnut. Sea: whitewash, pine and terracotta. Mountain: larch, grey stone and copper. */
+/** City: honey stone and walnut. Sea: whitewash, pine and terracotta. Mountain: larch, grey stone and copper. Desert: sandstone, cedar and glazed tiles. */
 const FINISHES: readonly HallFinish[] = [
   { stone: '#d3c19a', joint: '#bba87f', rim: '#e2d3b0', pillar: '#c4b189', floor: '#b7a47e', isWooden: false, desk: '#8a5630', panel: '#744628', bench: BURGUNDY, pot: BRASS },
   { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
   { stone: '#aca08d', joint: '#8f8371', rim: '#c4b9a6', pillar: '#8a5c36', floor: '#93643a', isWooden: true, desk: '#6f4526', panel: '#8f5e36', bench: GREEN, pot: COPPER },
-  { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
+  { stone: '#e3c896', joint: '#c9a970', rim: '#f3deb2', pillar: '#d3b27a', floor: '#d9bd8c', isWooden: false, desk: '#8a5a34', panel: '#7a4c2b', bench: PETROL, pot: COPPER, hasScreens: true },
 ]
 
 function hallWalls(s: Scene, finish: HallFinish): void {
@@ -41,6 +43,7 @@ function hallWalls(s: Scene, finish: HallFinish): void {
     for (let i = 0; i < 9; i++) pixels.rect(random() * width, y + 2 + random() * 7, 6 + random() * 14, 1, mix(finish.stone, finish.joint, 0.4))
   }
   pixels.rect(0, 0, width, 2, '#5a4a30').rect(0, 2, width, 1, BRASS.light)
+  if (finish.hasScreens) tileBand(s)
   skirting(s, mix(finish.joint, '#5a3a18', 0.45))
   if (finish.isWooden) woodFloor(s, finish.floor, 15)
   else slabFloor(s, finish.floor, 26)
@@ -50,6 +53,54 @@ function pillars({ pixels }: Scene, finish: HallFinish, positions: readonly numb
   const tone = tones(finish.pillar)
   for (const x of positions) pixels.rect(x, 3, 3, 43, tone.base).rect(x, 3, 1, 43, tone.rim).rect(x + 3, 3, 1, 43, tone.dark).rect(x - 1, 3, 5, 3, BRASS.base)
 }
+
+const CEDAR = '#8a5a34'
+const TILE_COLORS = ['#1f6a66', '#e8dcc0', '#c8703a', '#e8dcc0']
+
+/** A moucharabieh in a pointed arch: light passes behind the wood. */
+function screenArch(s: Scene, x: number, width: number): void {
+  const { pixels } = s
+  const [top, bottom] = [7, 36]
+  const insetAt = (y: number) => Math.max(0, Math.round((width / 2) * (1 - Math.sqrt(Math.min(1, (y - top + 1) / 11)))))
+  const isInside = (column: number, y: number) => column >= insetAt(y) && column < width - insetAt(y)
+  for (let y = top - 2; y < bottom; y++) {
+    const inset = y < top ? width / 2 - 2 : insetAt(y)
+    pixels.rect(x + inset - 2, y, width - inset * 2 + 4, 1, '#c29b60')
+  }
+  pixels.as(s.isEmpty ? Surface.Wall : Surface.Lit, () => {
+    for (let y = top; y < bottom; y++) pixels.rect(x + insetAt(y), y, width - insetAt(y) * 2, 1, s.isEmpty ? '#8d7a58' : s.isNight ? '#e9a951' : '#fbe6b4')
+  })
+  for (let y = top; y < bottom; y++) {
+    for (let i = 0; i < width; i++) {
+      if (!isInside(i, y)) continue
+      const isWood = (i + y) % 6 === 0 || (i - y + 60) % 6 === 0 || i % 6 === 3 || !isInside(i - 1, y) || !isInside(i + 1, y) || !isInside(i, y - 1)
+      if (isWood) pixels.dot(x + i, y, CEDAR)
+    }
+  }
+  pixels.rect(x - 2, bottom, width + 4, 2, tones(CEDAR).light).rect(x - 2, bottom + 1, width + 4, 1, tones(CEDAR).dark)
+  glow(s, x + width / 2, 24, 30, 30, { strength: 0.3 })
+}
+
+/** Glazed tiles along the foot of the walls. */
+function tileBand({ pixels, width }: Scene): void {
+  pixels.rect(0, 38, width, 7, '#e8dcc0').rect(0, 37, width, 1, BRASS.base)
+  for (let x = 0; x < width; x += 8) {
+    const color = TILE_COLORS[(x / 8) % 4 === 0 ? 0 : (x / 8) % 4 === 2 ? 2 : 1]
+    for (let i = 0; i < 4; i++) pixels.rect(x + 3 - i, 38 + i, i * 2 + 1, 1, color).rect(x + 3 - i, 44 - i, i * 2 + 1, 1, color)
+    pixels.dot(x + 7, 41, '#1f6a66')
+  }
+  pixels.rect(0, 45, width, 1, '#8c6b43')
+}
+
+/** A pierced brass lantern. */
+function lantern(s: Scene, x: number, y: number): void {
+  s.pixels.rect(x, 2, 1, y, BRASS.dark).polygon([[x - 3, y + 3], [x + 0.5, y], [x + 4, y + 3]], BRASS.base).rect(x - 3, y + 9, 7, 1, BRASS.base).rect(x - 1, y + 10, 3, 2, BRASS.dark)
+  shine(s, (pixels) => pixels.rect(x - 3, y + 3, 7, 6, bulb(s)))
+  for (const i of [-3, 0, 3]) s.pixels.rect(x + i, y + 3, 1, 6, BRASS.base)
+  glow(s, x, y + 6, 44, 52, { strength: 0.75, radiusUp: 14 })
+}
+
+const hangLamp = (s: Scene, finish: HallFinish, x: number) => (finish.hasScreens ? lantern(s, x, 5) : globeLamp(s, x, 4))
 
 /** The reception, on the right, under the number of the floor. */
 function reception(s: Scene, finish: HallFinish): void {
@@ -95,7 +146,8 @@ function skyLobby(s: Scene): void {
   letDaylightIn(s, 215, 7, 42, 34, 3, 2)
   // Sun of the glazed doors that stand outside the picture, on the elevators' side.
   if (!s.isNight) for (const x of [6, 66, 126]) s.sunWindows.push({ x, y: -4, width: 34, height: 60, columns: 2, rows: 3 })
-  for (const x of [24, 74, 124, 172, 236]) globeLamp(s, x, 4)
+  if (finish.hasScreens) for (const x of [16, 38, 66, 88, 116, 138, 168, 190]) screenArch(s, x, 18)
+  for (const x of finish.hasScreens ? [36, 86, 136, 187, 236] : [24, 74, 124, 172, 236]) hangLamp(s, finish, x)
   pillars(s, finish, [10, 60, 110, 160])
   reception(s, finish)
   hallBench(s, 198, finish)
@@ -120,7 +172,8 @@ function streetLobby(s: Scene): void {
   pixels.as(Surface.Glass, () => pixels.rect(204, 15, 11, 33, '#dff0e81e').rect(217, 15, 12, 33, '#0b1d2626'))
   pixels.rect(214, 30, 4, 1, BRASS.rim).rect(196, 48, 41, 2, '#5c4a3a').rect(190, 50, 54, 3, tones(finish.bench.dark).base)
   letDaylightIn(s, 172, 6, 88, 40, 4, 2)
-  for (const x of [24, 74, 124, 184, 247]) globeLamp(s, x, 4)
+  if (finish.hasScreens) for (const x of [16, 38, 66, 88]) screenArch(s, x, 18)
+  for (const x of finish.hasScreens ? [36, 86, 140, 184, 247] : [24, 74, 124, 184, 247]) hangLamp(s, finish, x)
   pillars(s, finish, [10, 60, 110, 160])
   // Letter boxes.
   pixels.rect(124, 12, 32, 22, BRASS.dark)

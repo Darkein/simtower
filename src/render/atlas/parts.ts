@@ -16,3 +16,9 @@ const CONCRETE: readonly RoomType[] = ['parking', 'janitor', 'technical', 'secur
 
 /** The stairs between two linked floors go with their rooms. */
 export const innerStairsStyle = (type: RoomType): InnerStairsStyle => (WOODEN.includes(type) ? 'wood' : CONCRETE.includes(type) ? 'concrete' : 'glass')
+
+/** The fans of a cooling, from the left and top of the room: painted still in the room, their moving pictures are laid over them. */
+export const COOLING_FANS = [12, 68, 135, 191].map((x) => ({ x, y: 50 }))
+export const COOLING_FAN_PX = 50
+/** Pictures of a fan, from one blade to the next. */
+export const COOLING_FAN_TURNS = 4
