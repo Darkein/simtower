@@ -21,7 +21,10 @@ const SHAFT: { day: Color; night: Color } = { day: [0.36, 0.34, 0.28], night: [0
 /** Heaps are dark, the old stairwells that lead up between them are light. */
 const RUBBLE: { day: Color; night: Color } = { day: [0.4, 0.33, 0.26], night: [0.055, 0.042, 0.036] }
 const STAIRWELL: { day: Color; night: Color } = { day: [0.95, 0.91, 0.81], night: [0.26, 0.21, 0.155] }
-const FIND: { day: Color; night: Color } = { day: [1, 0.76, 0.33], night: [1, 0.78, 0.4] }
+/** The wall of a find, and its three arches. */
+const FIND: { day: Color; night: Color } = { day: [0.66, 0.47, 0.22], night: [0.5, 0.34, 0.16] }
+const FIND_LIGHT: { day: Color; night: Color } = { day: [1, 0.85, 0.5], night: [1, 0.8, 0.45] }
+const FIND_ARCHES = { count: 3, width: 28, height: 40 }
 const FLIGHT: { day: Color; night: Color } = { day: [0.97, 0.94, 0.86], night: [0.5, 0.42, 0.33] }
 const INNER_FLIGHT: { day: Color; night: Color } = { day: [0.63, 0.5, 0.33], night: [0.4, 0.3, 0.2] }
 const CAR: { day: Color; night: Color } = { day: [0.9, 0.83, 0.66], night: [0.73, 0.55, 0.31] }
@@ -120,7 +123,7 @@ export class FarView {
       const lines = isHall ? this.rooms : this.walls
       lines.addRectangle(start * CELL_PX, topOfLevel(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
     }
-    this.drawHeaps(view, topOfLevel, [STAIRWELL, RUBBLE, FIND].map((color) => colorOf(...lit(between(color, night), air))), night, air)
+    this.drawHeaps(view, topOfLevel, [STAIRWELL, RUBBLE, FIND, FIND_LIGHT].map((color) => colorOf(...lit(between(color, night), air))), night, air)
     for (const { kind, x, bottom, top } of view.shafts) {
       this.walls.addRectangle(x * CELL_PX, topOfLevel(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
     }
@@ -228,7 +231,7 @@ export class FarView {
     this.walls.addRectangle(left + 28, y + 38, length - 56, 10, colorOf(color[0] * 1.15, color[1] * 1.15, color[2] * 1.15))
   }
 
-  private drawHeaps(view: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find]: number[], night: number, air: Color): void {
+  private drawHeaps(view: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find, light]: number[], night: number, air: Color): void {
     const { freeAtStart = [], heaps = [] } = view
     for (const { x, width, bottom, top } of freeAtStart) {
       if (top > bottom) this.walls.addRectangle(x * CELL_PX, topOf(top), width * CELL_PX, (top - bottom + 1) * LEVEL_PX - FLOOR_LINE_PX, stairwell)
@@ -239,6 +242,13 @@ export class FarView {
         continue
       }
       this.walls.addRectangle(heap.x * CELL_PX + HEAP_GAP_PX, topOf(heap.level), heap.width * CELL_PX - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
+      if (!heap.find) continue
+      const [left, step, foot] = [heap.x * CELL_PX, (heap.width * CELL_PX) / FIND_ARCHES.count, topOf(heap.level) + LEVEL_PX - FLOOR_LINE_PX - 6]
+      for (let index = 0; index < FIND_ARCHES.count; index++) {
+        const x = left + (index + 0.5) * step - FIND_ARCHES.width / 2
+        this.walls.addRectangle(x, foot - FIND_ARCHES.height, FIND_ARCHES.width, FIND_ARCHES.height, light)
+        this.walls.addRectangle(x + 7, foot - FIND_ARCHES.height - 6, FIND_ARCHES.width - 14, 6, light)
+      }
     }
   }
 

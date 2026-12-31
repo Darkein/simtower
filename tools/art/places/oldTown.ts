@@ -517,7 +517,19 @@ function street(picture: NewPicture): Pictures {
 
 const EARTH = { tile: 768, height: 224 }
 
-/** Roots, broken pots, pipes of lead and walls that nobody remembers: the ground beside the cellars. */
+/** What is found here and there in it: a jar, a piece of column, the foot of a wall that nobody remembers, a coin. */
+function relics(picture: NewPicture): Pictures {
+  const jar = picture(34, 20).ellipse(13, 10, 11, 8, 'relic').ellipse(15, 12, 8, 6, 'relicDark').rect(23, 7, 8, 5, 'relic').rect(31, 5, 2, 9, 'relic').ellipse(10, 7, 5, 3, 'relicLight')
+  const shaft = picture(52, 18).rect(0, 1, 46, 15, 'relic').rect(0, 1, 46, 3, 'relicLight').rect(0, 11, 46, 5, 'relicDark').ellipse(46, 8.5, 4, 8, 'relicLight').ellipse(46, 8.5, 2, 5, 'relic').rect(0, 6, 42, 1, 'relicDark')
+  const wall = picture(100, 56)
+  for (let row = 0; row < 7; row++) for (let brick = row === 0 ? 2 : 0; brick < 5; brick++) {
+    const [left, y] = [14 + brick * 15 + (row % 2) * 7 - row * 2, row * 8]
+    wall.rect(left, y, 14, 7, 'soilBrick').rect(left, y, 14, 1, 'soilStone').rect(left, y + 6, 14, 1, 'soilDark')
+  }
+  return { 'relic/0': jar, 'relic/1': shaft, 'relic/2': wall, 'relic/3': picture(7, 7).ellipse(3, 3, 3, 3, 'relicLight').dot(2, 2, 'relic') }
+}
+
+/** Roots, stones and ashes: the ground beside the cellars. */
 function ground(picture: NewPicture): InkPixels {
   const { tile, height } = EARTH
   const p = picture(tile, height).rect(0, 0, tile, height, 'soil')
@@ -533,16 +545,6 @@ function ground(picture: NewPicture): InkPixels {
   for (let x = 0; x < tile; x += 8) p.ellipse(x + 3, 8 + next() * 4, 3 + next() * 2, 2, next() < 0.5 ? 'soilStone' : 'soilLight')
   for (let x = 0; x < tile; x++) p.rect(x, 74 + bed(x, 5) * 7, 1, 3, 'soilDark')
   for (let stone = 0; stone < 90; stone++) p.ellipse(next() * tile, 20 + next() * (height - 40), 2 + next() * 3, 1 + next() * 2, next() < 0.6 ? 'soilStone' : 'soilLight')
-  /* Foundations of a house that is gone. */
-  for (const [x, top, courses] of [[96, 40, 5], [520, 96, 7]]) for (let row = 0; row < courses; row++) for (let brick = 0; brick < 5; brick++) {
-    if (row === 0 && brick > 2) continue
-    const [left, y] = [x + brick * 15 + (row % 2) * 7 - row * 2, top + row * 8]
-    p.rect(left, y, 14, 7, 'soilBrick').rect(left, y, 14, 1, 'soilStone').rect(left, y + 6, 14, 1, 'soilDark')
-  }
-  /* An amphora, a piece of column, a coin that shines. */
-  p.ellipse(300, 52, 11, 8, 'relic').ellipse(302, 54, 8, 6, 'relicDark').rect(310, 49, 8, 5, 'relic').rect(318, 47, 2, 9, 'relic').ellipse(297, 49, 5, 3, 'relicLight')
-  p.rect(400, 128, 46, 15, 'relic').rect(400, 128, 46, 3, 'relicLight').rect(400, 138, 46, 5, 'relicDark').ellipse(446, 135.5, 4, 8, 'relicLight').ellipse(446, 135.5, 2, 5, 'relic').rect(400, 133, 42, 1, 'relicDark')
-  p.ellipse(690, 60, 3, 3, 'relicLight').dot(689, 59, 'relic')
   /* Roots that look for water. */
   for (const [x, reach] of [[30, 90], [232, 120], [470, 80], [650, 130]]) for (const lean of [-0.5, 0.05, 0.6]) {
     let [px, py, width] = [x + lean * 8, 8, 3]
@@ -570,7 +572,7 @@ export function paintOldTown(picture: NewPicture): Pictures {
     'cypress/0': tallCypress(picture, 172), 'cypress/1': tallCypress(picture, 134), 'cypress/2': tallCypress(picture, 104), oleander: oleander(picture, 5),
     'house/0': house(picture, 190, 2, 27, 'ochre', 'bloomDark', true), 'house/1': house(picture, 156, 3, 38, 'rose', 'shutter', false), ...church(picture), gate: gate(picture), aqueduct: aqueduct(picture),
     ...alleys(picture), 'thing/0': fountain(picture), 'thing/1': lemons(picture), 'thing/2': terrace(picture), 'thing/3': well(picture),
-    ...street(picture), 'earth/top': ground(picture),
+    ...street(picture), 'earth/top': ground(picture), ...relics(picture),
     lamp: lantern(picture), lampPool: picture(96, 6).ellipse(48, 3, 48, 3, 'halo2').ellipse(48, 2.5, 30, 2, 'pool'), ...halos(picture), beam: beam(picture),
     'vehicle/0': vespa(picture, 'mint', 'marble'), 'vehicle/1': bicycle(picture, 'bloomDark', 'azure', 'woodDark'), 'vehicle/2': vespa(picture, 'cream', 'azure', 'bloom'), 'vehicle/3': bicycle(picture, 'verdigris', 'lemon', 'trunk'), 'vehicle/4': vespa(picture, 'cherry', 'cream'),
   }

@@ -207,7 +207,11 @@ function drawOldTown(pixels: Pixels): void {
         }
       }
     }
-    if (index !== 2) {
+    if (index === 3) {
+      pixels.rect(x - 2, top - 2, width + 4, 2, paint.light).rect(x - 2, top - 7, width + 4, 1, paint.light)
+      for (let post = x; post < x + width; post += 3) pixels.rect(post, top - 6, 1, 4, paint.base)
+      for (const statue of [x - 1, x + 11, x + width - 13, x + width - 1]) pixels.rect(statue, top - 13, 2, 6, paint.light).rect(statue, top - 15, 2, 2, paint.rim)
+    } else if (index !== 2) {
       pixels.polygon([[x - 3, top], [x + 4, top - 8], [x + width - 4, top - 8], [x + width + 3, top]], tile.base).rect(x + 4, top - 8, width - 8, 1, tile.light).rect(x - 3, top - 1, width + 6, 1, tile.dark)
       for (let line = x; line < x + width; line += 4) pixels.line(line, top - 2, line + 1, top - 7, tile.light)
     }

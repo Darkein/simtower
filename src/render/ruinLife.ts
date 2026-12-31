@@ -147,7 +147,7 @@ export class RuinLife {
       const kind = hash(luck, index)
       if (kind % 6 === 0) continue
       const picture = this.atlas.part(`linen.${kind % FRONTS.linen}`)
-      const wind = Math.round(Math.sin(this.motion / LINEN.sway + x / 40) * 1.2)
+      const wind = Math.round(Math.sin(this.motion / LINEN.sway + x / 40 + (luck % 63) / 10) * 1.2)
       if (picture) this.front.addPicture(picture, x + wind, Math.round(heightAt(x + 9)), color)
     }
   }

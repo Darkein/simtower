@@ -438,7 +438,17 @@ function paintAltana({ wall, detail }: PaintedCrown, width: number, height: numb
   }
   const floor = height - 62
   const [left, right] = [92, width - 92]
-  for (let x = left + 6; x < right; x += 44) detail.rect(x, floor, 4, 62, OAK.dark).rect(x, floor, 1, 62, OAK.base).line(x + 3, floor + 22, x + 20, floor + 4, OAK.dark, 2)
+  // It stands on a room of the attic, not in the air.
+  const attic = { x: left + 10, width: right - left - 20, y: floor + 6 }
+  wall.rect(attic.x, attic.y, attic.width, height - attic.y, PALE.base).rect(attic.x, attic.y, 4, height - attic.y, PALE.light).rect(attic.x + attic.width - 10, attic.y, 10, height - attic.y, PALE.dark).rect(attic.x, attic.y, attic.width, 3, PALE.dark)
+  for (let index = 0; index < 4; index++) {
+    const x = Math.round(attic.x + ((index + 0.5) * attic.width) / 4) - 11
+    wall.rect(x - 3, attic.y + 11, 28, 34, PALE.light)
+    lamps(detail, isNight && index % 3 === 0, (color) => detail.rect(x, attic.y + 14, 22, 28, color('#7fa3a8', '#ffd079')))
+    detail.rect(x + 10, attic.y + 14, 2, 28, '#f3e7cf').rect(x, attic.y + 27, 22, 1, '#f3e7cf')
+    for (const side of [x - 12, x + 25]) detail.rect(side, attic.y + 12, 9, 32, SHUTTER.base).rect(side, attic.y + 12, 1, 32, SHUTTER.light)
+  }
+  for (const x of [left - 2, right - 2]) detail.rect(x, floor, 4, 62, OAK.dark).rect(x, floor, 1, 62, OAK.base)
   detail.rect(left - 6, floor, right - left + 12, 5, OAK.light).rect(left - 6, floor, right - left + 12, 1, OAK.rim).rect(left - 6, floor + 5, right - left + 12, 1, OAK.deep)
   // Its rail, then the pergola and its vine.
   detail.rect(left - 4, floor - 22, right - left + 8, 2, OAK.light)

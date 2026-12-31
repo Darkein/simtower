@@ -145,6 +145,8 @@ export class FloorNumbers {
       const halfWidth = (widthOf(floor) / 2 + PLATE_PADDING.x) * edgeScale
       /** End of the building before, on this level. */
       let endBefore = -Infinity
+      /** From far, buildings side by side share the numbers of the first one: the streets are too narrow for them. */
+      let isWritten = false
       for (const { walls, spans: own, shafts: ownShafts, outerWall, chosen } of buildings) {
         const span = own[level]
         const streetFrom = endBefore
@@ -174,7 +176,8 @@ export class FloorNumbers {
         const middleX = Math.max(outside - halfWidth < streetFrom + face ? wall : outside, camera.x + EDGE_GAP_PX / zoom + halfWidth)
         // Of several buildings, one that is out of sight has no number, and neither has one behind a street too narrow for it.
         const isOutOfSight = view.outlines !== undefined && middleX > (walls.x + walls.width) * CELL_PX
-        if (isOutOfSight || (!isChosen && middleX - halfWidth < streetFrom) || isTaken(middleX, halfWidth + EDGE_GAP_PX / 2 / zoom)) continue
+        if (isOutOfSight || (!isChosen && isWritten && step > 1) || (!isChosen && middleX - halfWidth < streetFrom) || isTaken(middleX, halfWidth + EDGE_GAP_PX / 2 / zoom)) continue
+        isWritten = true
         if (isChosen) this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, INK, BRASS)
         else this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, isHall ? IVORY : SOFT, DARK_PLATE)
       }

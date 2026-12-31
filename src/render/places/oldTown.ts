@@ -1,4 +1,4 @@
-import { CELL_PX } from '../atlas/types.ts'
+import { CELL_PX, LEVEL_PX } from '../atlas/types.ts'
 import type { Brush } from './brush.ts'
 import {
   drawClouds, drawHeavens, drawLamp, drawLandscape, drawNeighbours, drawRoad, drawStrip, drawTraffic,
@@ -72,7 +72,7 @@ function drawSwifts(brush: Brush, { view, calmMotion }: Moment): void {
   }
 }
 
-const STARLINGS = { step: 1500, depth: 0.12, up: 400, count: 190 }
+const STARLINGS = { step: 1500, depth: 0.12, up: 400, count: 320 }
 
 /** The great flocks of the evening: hundreds of starlings that turn together before the night. Their ink only shows at dusk. */
 function drawStarlings(brush: Brush, { view, tick, calmMotion }: Moment): void {
@@ -83,9 +83,10 @@ function drawStarlings(brush: Brush, { view, tick, calmMotion }: Moment): void {
   const [first, last] = view.landscapeSlots(step, depth, 0, 420)
   for (let slot = first; slot <= last; slot++) {
     const [middle, height] = [slot * step - 330 + 170 * Math.sin(seconds * 0.11 + slot), up + 46 * Math.sin(seconds * 0.17 + slot * 2)]
-    const [wide, tall] = [104 + 34 * Math.sin(seconds * 0.23), 34 + 12 * Math.cos(seconds * 0.31)]
+    const [wide, tall] = [84 + 30 * Math.sin(seconds * 0.23), 26 + 10 * Math.cos(seconds * 0.31)]
     for (let bird = 0; bird < count; bird++) {
-      const reach = Math.sqrt(chance(bird, 81))
+      /* Thicker in the middle: a cloud, not a handful of dots. */
+      const reach = chance(bird, 81) ** 0.8
       const turn = bird * 2.399 + seconds * 0.35 + reach * 2
       const x = Math.cos(turn) * wide * reach
       const y = Math.sin(turn) * tall * reach + 24 * Math.sin(x / 46 + seconds * 0.8)
@@ -118,8 +119,8 @@ const RIGHT = [standing('pine/1', 140, 26), standing('house/0', 190, 24), grove(
 
 /** The things of a street stand behind those who cross it. */
 const BEHIND_PEOPLE_UP = 7
-const ALLEYS = 3
-const THINGS = [2, 0, 1, 3, 2]
+/** The end of the street that suits each thing: the water falls before dark trees, nothing high stands before the bell tower. */
+const STREETS = [{ alley: 0, thing: 2 }, { alley: 2, thing: 0 }, { alley: 1, thing: 1 }, { alley: 0, thing: 3 }, { alley: 2, thing: 2 }]
 /** Where the lantern of an alley shines, from its left and above its foot. */
 const ALLEY_LANTERN = { x: 26, up: 96 }
 
@@ -128,10 +129,11 @@ function drawAlleys(brush: Brush, { view, standing: built, groundLevel }: Moment
   const spans = [...(built[groundLevel] ?? [])].sort((a, b) => a.start - b.start)
   for (let index = 1; index < spans.length; index++) {
     const middle = ((spans[index - 1].end + spans[index].start) / 2) * CELL_PX
-    const alley = `alley/${(index - 1) % ALLEYS}`
+    const street = STREETS[(index - 1) % STREETS.length]
+    const alley = `alley/${street.alley}`
     const { width, height } = brush.sizeOf(alley)
     brush.picture(alley, view.worldX(middle - width / 2), view.worldY(height + BEHIND_PEOPLE_UP - 3), view.zoom)
-    const thing = `thing/${THINGS[(index - 1) % THINGS.length]}`
+    const thing = `thing/${street.thing}`
     const size = brush.sizeOf(thing)
     brush.picture(thing, view.worldX(middle - size.width / 2), view.worldY(size.height + BEHIND_PEOPLE_UP), view.zoom)
     const light = (ring: string, x: number, up: number, scale = 1) => {
@@ -147,15 +149,42 @@ function drawAlleys(brush: Brush, { view, standing: built, groundLevel }: Moment
 /** Rows of the picture of the depths where its rock has not begun everywhere. */
 const RAGGED_PX = 20
 
-/** The ground beside the cellars, then everything that the town forgot: those depths stay readable when the town itself is tiny. */
-function drawDepths(brush: Brush, view: Viewpoint): void {
+/** On a phone the whole town is hardly higher than a temple: what is under it then gets smaller too. */
+const SMALL_DEPTHS = { from: 0.18, to: 0.12 }
+/** Solid ground, in screen pixels, that keeps the caves away from the cellars when both are small. */
+const SOLID_PX = 22
+
+/** What the diggers of the town left in the ground: pictures `relic/<number>`, each at its own height. */
+const RELICS = { count: 4, step: 390, from: 34, to: 172, wall: 64, nearestZoom: 0.3 }
+
+function drawRelics(brush: Brush, { view, standing: built, groundLevel }: Moment): void {
+  if (view.zoom < RELICS.nearestZoom) return
+  const [first, last] = view.worldSlots(RELICS.step, 0, 120)
+  for (let slot = first; slot <= last; slot++) {
+    const name = `relic/${Math.floor(chance(slot, 91) * RELICS.count)}`
+    const { width } = brush.sizeOf(name)
+    const x = slot * RELICS.step + chance(slot, 92) * (RELICS.step - width)
+    const down = RELICS.from + chance(slot, 93) * (RELICS.to - RELICS.from)
+    /* None is cut by the wall of a cellar. */
+    const isInCellar = built.slice(0, groundLevel).some((spans, level) => (groundLevel - level) * LEVEL_PX > down - 8 && spans.some(({ start, end }) => x + width > start * CELL_PX - RELICS.wall && x < end * CELL_PX + RELICS.wall))
+    if (!isInCellar) brush.picture(name, view.worldX(x), view.worldY(-down), view.zoom, { isFlipped: chance(slot, 94) < 0.5 })
+  }
+}
+
+/** The ground beside the cellars, then everything that the town forgot. */
+function drawDepths(brush: Brush, moment: Moment): void {
+  const { view } = moment
   if (view.ground >= view.height) return
+  const small = Math.min(1, Math.max(0, (SMALL_DEPTHS.from - view.zoom) / (SMALL_DEPTHS.from - SMALL_DEPTHS.to)))
+  const scale = view.scale + (view.smallScale - view.scale) * small
+  const top = view.worldY(-brush.sizeOf('earth/top').height) + SOLID_PX * (1 - nearness(view)) - RAGGED_PX * scale
   brush.fill('abyss', 0, view.ground, view.width, view.height - view.ground)
+  brush.fill('soil', 0, view.ground, view.width, top + RAGGED_PX * scale - view.ground)
   drawStrip(brush, view, 'earth/top', 0)
+  drawRelics(brush, moment)
   const { width } = brush.sizeOf('undertown')
-  const top = view.worldY(-brush.sizeOf('earth/top').height) - RAGGED_PX * view.scale
-  const [first, last] = view.landscapeSlots(width, 1, -width / 2, 0)
-  for (let slot = first; slot < last; slot++) brush.picture('undertown', view.landscapeX((slot - 0.5) * width, 1), top, view.scale)
+  const [first, last] = view.landscapeSlots(width, 1, -width / 2, 0, scale)
+  for (let slot = first; slot < last; slot++) brush.picture('undertown', view.landscapeX((slot - 0.5) * width, 1, scale), top, scale)
 }
 
 const LAMP_STEP = 420
@@ -178,7 +207,7 @@ export const OLD_TOWN_SCENE: PlaceScene = {
     drawStrip(brush, view, 'backWall', brush.sizeOf('backWall').height)
     drawNeighbours(brush, view, LEFT, RIGHT, 1600)
     drawAlleys(brush, moment)
-    drawDepths(brush, view)
+    drawDepths(brush, moment)
   },
   drawStreet(brush, moment) {
     const { view } = moment

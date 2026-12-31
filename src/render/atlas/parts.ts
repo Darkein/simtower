@@ -24,7 +24,7 @@ export const COOLING_FAN_PX = 50
 export const COOLING_FAN_TURNS = 4
 
 /** A heap of rubble: an end of two cells, pieces of one cell, then another end, mirrored. */
-export const RUBBLE = { ends: 3, endCells: 2, middles: 3 }
+export const RUBBLE = { ends: 5, endCells: 2, middles: 3 }
 /** What the display lays on a heap and behind it. */
 export const RUIN = { scars: 4, things: 7, thingPx: 40, weeds: 2, ivies: 2 }
 /** Rows of the floor left free in front of a heap, and height of the heap in its middle. */

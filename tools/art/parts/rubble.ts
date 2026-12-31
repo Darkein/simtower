@@ -49,15 +49,28 @@ function pile(p: Pixels, seed: number, heightAt: (x: number) => number): void {
   for (let grain = 0; grain < p.width / 3; grain++) p.rect(next() * (p.width - 2), PILE_BOTTOM - 1 - next() * 3, 2, 1, ['#d8c4a4', '#a4896b', '#b4623f'][Math.floor(next() * 3)])
 }
 
+/** How high each end is, from the edge of its heap: only some have a beam, or a row of heaps would look like a pattern. */
+const ENDS: readonly ((x: number) => number)[] = [
+  (x) => PILE_PX * Math.sin(Math.min(1, (x + 5) / 56) * Math.PI * 0.5) ** 1.1 + Math.sin(x / 6) * 1.5,
+  (x) => Math.min(PILE_PX + 5, PILE_PX * ((x + 4) / 38) ** 0.8) - Math.max(0, x - 44) * 0.25,
+  (x) => PILE_PX * Math.sin(Math.min(1, (x + 5) / 56) * Math.PI * 0.5) ** 1.1 + Math.sin(x / 6) * 1.5,
+  // A second small heap at the foot of the large one.
+  (x) => Math.max(11 - Math.abs(x - 13) * 0.75, PILE_PX * Math.min(1, Math.max(0.12, (x - 14) / 34)) ** 0.8),
+  // Piled up against something that is gone.
+  (x) => Math.min(PILE_PX + 7, 7 + x * 0.85) - Math.max(0, x - 30) * 0.21,
+]
+
 /** The left end of a heap, two cells wide; its mirror closes the right. */
 export function paintRubbleEnd(variant: number): Pixels {
   const p = new Pixels(2 * CELL_PX, ROOM_PX)
   if (variant === 0) beam(p, 30, PILE_BOTTOM - 12, 58, 12)
-  pile(p, 70 + variant * 9, (x) => (variant !== 1 ? PILE_PX * Math.sin(Math.min(1, (x + 5) / 56) * Math.PI * 0.5) ** 1.1 + Math.sin(x / 6) * 1.5 : Math.min(PILE_PX + 5, PILE_PX * ((x + 4) / 38) ** 0.8) - Math.max(0, x - 44) * 0.25))
+  pile(p, 70 + variant * 9, ENDS[variant])
   if (variant === 1) {
     beam(p, 4, PILE_BOTTOM - 5, 40, PILE_BOTTOM - 22)
     p.line(10, PILE_BOTTOM - 9, 10, PILE_BOTTOM - 17, '#5a4a40').line(33, PILE_BOTTOM - 20, 31, PILE_BOTTOM - 29, '#5a4a40')
   }
+  // A slab of floor, fallen flat.
+  if (variant === 3) p.polygon([[22, PILE_BOTTOM - 13], [49, PILE_BOTTOM - 19], [52, PILE_BOTTOM - 14], [25, PILE_BOTTOM - 8]], PLASTER.base).line(22, PILE_BOTTOM - 13, 49, PILE_BOTTOM - 19, PLASTER.rim).line(25, PILE_BOTTOM - 8, 52, PILE_BOTTOM - 14, PLASTER.deep)
   // Gravel up to the edge.
   return p.rect(0, PILE_BOTTOM - 2, 3, 2, '#a4896b').rect(5, PILE_BOTTOM - 4, 3, 2, BRICKS.light)
 }

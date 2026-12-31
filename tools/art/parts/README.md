@@ -39,7 +39,7 @@ These names end without `.day` or `.night`: they are painted once, in full light
 | `roof.tiles.0`, `.1`, `roof.tiles.broken.*`, `roof.tiles.end` | 32 × 42, 46 × 42 | A roof of tiles, on the top of the floor below |
 | `roof.balustrade`, `.end`, `roof.statue.*` | 32 × 36, 46 × 58, 20 × 58, pale | A terrace |
 | `crown.<name>.wall` (pale), `.detail`, `.lit`, and `.wall.far`, `.detail.far` | `CROWNS` of `facades.ts` | What tells a building from the others over its roof. `.far`: one pixel for 8 × 8, for the far view and the plan |
-| `rubble.end.0` to `.2`, `rubble.middle.*` | 64 × 58, 32 × 58 | A heap at the back of its floor: an end, cells between, then an end mirrored. At least 4 cells. The last 5 rows are free: people walk there |
+| `rubble.end.0` to `.4`, `rubble.middle.*` | 64 × 58, 32 × 58 | A heap at the back of its floor: an end, cells between, then an end mirrored. At least 4 cells. The last 5 rows are free: people walk there |
 | `ruin.scars.*`, `ruin.thing.*`, `ruin.weeds.*`, `ruin.ivy.*`, `ruin.fig`, `ruin.ray` | free | Behind and on the heaps. `ray` is white: the display gives it the color of the hour |
 | `cat.<pose>.<coat>`, `pigeon.*`, `bat.*`, `puff`, `linen.*` | free | What moves. Cats look right, pigeons left |
 
