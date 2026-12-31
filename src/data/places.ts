@@ -153,7 +153,7 @@ export const PLACES: Record<PlaceId, Place> = {
       ],
     },
     // To look for a find costs more than its gift, even in the smallest building: a dearer gift needs a dearer rubble.
-    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { mood: 8, moodLimit: 8, salesPercent: 200 } },
+    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { mood: 8, moodLimit: 8, salesPercent: 180 } },
   },
 }
 
