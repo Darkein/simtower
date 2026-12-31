@@ -68,14 +68,15 @@ export function isInsideWalls(ground: Ground, { x, width, bottom, top }: Area): 
   return x >= walls.x && x + width <= walls.x + walls.width && bottom >= walls.bottom && top <= walls.top
 }
 
-/** Side by side, or one right above the other. Corners do not count. */
-export function touches(one: Area, other: Area): boolean {
-  const isLevel = one.bottom <= other.top && other.bottom <= one.top
-  const isAligned = one.x < other.x + other.width && other.x < one.x + one.width
-  const isBeside = one.x + one.width === other.x || other.x + other.width === one.x
-  const isOver = one.top + 1 === other.bottom || other.top + 1 === one.bottom
-  return (isLevel && isBeside) || (isAligned && isOver)
+/** An area and the cells on its left and on its right: right beside it, or up to so many, no farther than the walls. */
+export function spanAround(ground: Ground, area: Area, cells = 1): Area {
+  const walls = wallsOf(ground, nearestOutline(ground, area.x))
+  const x = Math.max(walls.x, area.x - cells)
+  return { ...area, x, width: Math.min(walls.x + walls.width, area.x + area.width + cells) - x }
 }
+
+export const overlaps = (one: Area, other: Area): boolean =>
+  one.x < other.x + other.width && other.x < one.x + one.width && one.bottom <= other.top && other.bottom <= one.top
 
 /** Highest floor that the building of this cell has or may have. */
 export const topFloorAt = (ground: Ground, x: number): number => wallsOf(ground, nearestOutline(ground, x)).top - ground.size.basements

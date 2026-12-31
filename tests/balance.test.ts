@@ -196,11 +196,11 @@ test('in a high tower, the staff gets a second elevator right above the first on
   expect(lifts).toEqual([[5, 0, 45], [5, 46, 60]])
 })
 
-/** Two small buildings in ruin around a street. */
+/** Two small buildings in ruin around a street. The rubble has a price of its own: the balance of a place of the game must not change where these players build. */
 function ruins(config: Partial<WorldConfig> = {}): Simulation {
   const ruin = (x: number, doorX: number) => ({ x, width: 30, floors: 5, basements: 1, doorX, standing: { bottom: -1, top: 5 }, isFixed: true })
   const { rubble, finds } = PLACES.oldTown
-  const place = { ...PLACES.oldTown, width: 65, floors: 6, basements: 1, hallX: 2, finds: { ...finds!, count: 6 }, rubble: { ...rubble!, free: [] }, outlines: [ruin(0, 6), ruin(35, 40)] }
+  const place = { ...PLACES.oldTown, width: 65, floors: 6, basements: 1, hallX: 2, finds: { ...finds!, count: 6 }, rubble: { ...rubble!, costPerCell: 1_700, costPerFloor: 300, free: [] }, outlines: [ruin(0, 6), ruin(35, 40)] }
   return Simulation.create({ ...defaultConfig(3), place, money: 20_000_000, hasTutorial: false, ...config })
 }
 
@@ -284,7 +284,7 @@ test('the careful player keeps a find where its shops will earn more than the gi
   const { world } = simulation
   world.star = 3
   world.tick = 70 * TICKS_PER_DAY
-  const rich = finds.filter((heap) => !simulation.apply({ type: 'buildRoom', room: 'cafe', x: heap.x, floor: floorOf(heap) + 1 }))
+  const rich = finds.filter((heap) => [heap.x - ROOMS.cafe.width, heap.x + heap.width].filter((x) => !simulation.apply({ type: 'buildRoom', room: 'cafe', x, floor: floorOf(heap) })).length > 0)
   town.tidy(0)
   // Some of them stand where an elevator or the great project will.
   expect(rich.some(isKeptFind)).toBe(true)
@@ -292,6 +292,30 @@ test('the careful player keeps a find where its shops will earn more than the gi
   world.star = LAST_STAR
   town.tidy(0)
   expect(finds.filter(isKeptFind)).toEqual([])
+})
+
+test('the careful player puts the rooms with clients within the reach of the finds that it keeps, before anywhere else', () => {
+  const { simulation: { world: { building } }, simulation, town, heaps, floorOf } = openRuins({ finds: 'keep' })
+  heaps.forEach((heap, id) => {
+    if (isRubble(heap)) simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+  })
+  const floors = [-1, 0, 1, 2, 3, 4, 5]
+  const kept = heaps.filter(isKeptFind)
+  const { cells } = PLACES.oldTown.finds!.effect
+  const farAway = ({ x, width }: Heap, left: number) => Math.max(x - left - ROOMS.cafe.width, left - x - width)
+  const plans = []
+  for (let plan = town.findNearFind('cafe', floors, () => true); plan; plan = town.findNearFind('cafe', floors, () => true)) {
+    const { x, floor } = plan
+    expect(kept.some((find) => floorOf(find) === floor && find.x < 35 === x < 35 && farAway(find, x) < cells!)).toBe(true)
+    expect(simulation.apply({ type: 'buildRoom', room: 'cafe', x, floor })).toBeUndefined()
+    plans.push(plan)
+  }
+  simulation.refresh()
+  expect(plans.length).toBeGreaterThan(kept.length)
+  // Not only right beside them.
+  expect(plans.some(({ x, floor }) => kept.every((find) => floorOf(find) !== floor || farAway(find, x) > 0))).toBe(true)
+  expect(building.activeRooms('cafe').map(({ touched }) => (touched?.finds.length ?? 0) > 0)).toEqual(plans.map(() => true))
+  expect(town.findNearFind('cafe', floors, () => false)).toBeUndefined()
 })
 
 test('once the great project is under way, the prices stay low until its people are clearly happy', () => {

@@ -67,7 +67,7 @@ export type CommandError =
   | 'nothing-to-undo'
   | 'unavailable'
 
-/** The rubble and the finds that a room touches, by a side, from above or from below. */
+/** The rubble and the finds that reach a room, on its left and on its right. */
 export interface Touched {
   heaps: number
   finds: FindKind[]
@@ -99,7 +99,7 @@ export interface Quote {
   basementCellsLeft?: number
   /** In a building that takes no other floor: its free cells that would be left. Rubble is not free. */
   cellsLeft?: number
-  /** Only for a room that people pay for, and that would touch some. */
+  /** Only for a room that people pay for, and that some would reach. */
   touched?: TouchedView
 }
 

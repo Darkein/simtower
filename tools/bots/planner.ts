@@ -347,6 +347,7 @@ export class Bot {
     const wanted = this.nextRooms()
     if (wanted.length === 0) return false
     if (this.spots && wanted[0] === 'parking' && (this.place('parking') || this.dig(-this.world.config.place.basements))) return true
+    if (this.placeNearFind(wanted)) return true
     const isNearPeople = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar'
     const near = wanted[0] === 'bakery' ? this.busiestZone(residentsPerBakery) : isNearPeople ? zone : undefined
     if (this.town?.isOrdered && ((near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.town.clearInOrder(this.spendable))) return true
@@ -735,6 +736,15 @@ export class Bot {
         if (isQuiet && this.disturbs(type, x, floor)) continue
         return this.tryToBuild(command) !== 'refused'
       }
+    }
+    return false
+  }
+
+  private placeNearFind(wanted: readonly RoomType[]): boolean {
+    if (!this.town) return false
+    for (const type of wanted) {
+      const plan = roomSpec(type).use === 'client' ? this.town.findNearFind(type, this.floorsFor(type), (x, floor) => !this.disturbs(type, x, floor)) : undefined
+      if (plan) return this.settleIn(type, plan)
     }
     return false
   }

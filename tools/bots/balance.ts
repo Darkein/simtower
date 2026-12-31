@@ -29,9 +29,10 @@ const isRubbleKind = (kind: Kind) => RUBBLE_STYLES.some((style) => style === kin
 
 /**
  * The players whose end is only compared with the one of the careful player: by how many percent of its days their checks want them later.
+ * Rubble bothers no more than the room on its left and the one on its right: to leave it there only has to cost a little.
  * The checks read these numbers. Never here: a player whose checks need the exact end, that it finishes, or what happens in its last days.
  */
-const LATER = { stacker: 0, enthusiast: 0, collector: 0, payer: 15, unrepaired: 10, uncooled: 20, chilled: 0, even: 0, carless: 8, swapped: 0, switcher: 0, rowByRow: 3, tolerant: 3, cheapest: 3, homely: 10 } satisfies Partial<Record<Kind, number>>
+const LATER = { stacker: 0, enthusiast: 0, collector: 0, payer: 15, unrepaired: 10, uncooled: 20, chilled: 0, even: 0, carless: 8, swapped: 0, switcher: 0, rowByRow: 3, tolerant: 1, cheapest: 3, homely: 10 } satisfies Partial<Record<Kind, number>>
 /** The same for who never thinks about a find. Their exact end counts too, to compare them. */
 const FINDS_LATER = 3
 const FINDS_GAP = 8

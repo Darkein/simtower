@@ -25,7 +25,7 @@ export function surveyRooms(world: World, router: Router): void {
     room.isReachable = router.isReachable(room)
     room.amenities = offers.filter(({ levels, floors }) => isWithin(levels, room.level, floors)).map(({ name }) => name)
     room.noise = noiseAround(world, room, byLevel, isWithin(gardens, room.level, GARDEN_FLOORS))
-    if (building.heaps) room.touched = touchedBy(building, room)
+    if (building.heaps) room.touched = touchedBy(world, room)
   }
 }
 

@@ -88,7 +88,7 @@ export interface HeapView {
   width: number
   /** To clear it. Below zero for a find: what the town gives for it. */
   cost: number
-  /** Rooms that people pay for, and that touch it. */
+  /** Rooms that people pay for, and that it reaches. */
   neighbours: number
   /** Missing on rubble. */
   find?: FindKind
@@ -256,7 +256,7 @@ export interface RoomDetail {
   dirt: number
   mood: number | undefined
   factors: MoodFactor[]
-  /** Missing when it touches none, and in a room that nobody pays for. */
+  /** Missing when none reaches it, and in a room that nobody pays for. */
   touched?: TouchedView
   /** What these changed in the revenue of yesterday. */
   touchedYesterday: number
@@ -291,7 +291,7 @@ export interface FindDetail {
   floor: number
   /** What the town gives for it. */
   gift: number
-  /** Rooms that people pay for, and that touch it. */
+  /** Rooms that people pay for, and that it reaches. */
   neighbours: number
   /** Those of them that receive clients, and what they sold more yesterday thanks to it. */
   shops: number

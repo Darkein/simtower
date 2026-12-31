@@ -58,10 +58,10 @@ function randomPlace(rng: Rng): Place {
   if (!rng.chance(75)) return place
   const min = rng.between(1, 6)
   const free: FloorArea[] = Array.from({ length: rng.between(0, 4) }, () => ({ x: rng.between(-2, size.width), width: rng.between(1, 30), bottom: rng.between(-3, 2), top: rng.between(0, 20) }))
-  const effect = { mood: -rng.between(0, 6), moodLimit: -rng.between(0, 24), ...(rng.chance(60) && { demandPercent: { family: 50 }, salesPercent: 80 }) }
+  const effect = { mood: -rng.between(0, 6), ...(rng.chance(60) && { demandPercent: { family: 50 }, salesPercent: 80 }) }
   place.rubble = { width: { min, max: min + rng.between(0, 5) }, costPerCell: rng.between(0, 900), costPerFloor: rng.between(0, 300), effect, free }
   if (rng.chance(75)) {
-    place.finds = { count: rng.between(0, 15), minPerOutline: rng.between(0, 3), nearEntrance: rng.between(0, 4), gift: rng.chance(15) ? 0 : rng.between(1, 60_000), effect: { mood: rng.between(0, 10), moodLimit: 10, demandPercent: { tourist: 140 }, salesPercent: rng.between(100, 250) } }
+    place.finds = { count: rng.between(0, 15), minPerOutline: rng.between(0, 3), nearEntrance: rng.between(0, 4), gift: rng.chance(15) ? 0 : rng.between(1, 60_000), effect: { ...(rng.chance(70) && { cells: rng.between(1, 20) }), mood: rng.between(0, 10), demandPercent: { tourist: 140 }, salesPercent: rng.between(100, 250) } }
   }
   return place
 }
@@ -114,7 +114,7 @@ class Player {
     return { type: 'buildShaft', kind: rng.chance(85) ? 'standard' : 'service', x: rng.between(x, x + width - 2), bottom: rng.chance(30) ? -1 : 0, top, cars: rng.between(1, 4) }
   }
 
-  /** A room for clients that they can reach, against a find or a heap: chance alone hardly ever finds one. */
+  /** A room for clients that they can reach, against a find or a heap, sometimes above or below it: chance alone hardly ever finds one. */
   private shopBeside(): Command | undefined {
     const { rng, building } = this
     const heaps = building.heaps?.filter((heap) => isKeptFind(heap) || (isRubble(heap) && rng.chance(10))) ?? []
@@ -281,14 +281,15 @@ function watchSales(player: Player): (what: string) => void {
   }
 }
 
-/** The sheet of each find counts the rooms around it, cell by cell. */
-function checkFinds({ simulation, name }: Player): void {
+/** The sheet of each find counts the rooms on its left and on its right, as far as it reaches inside its walls, cell by cell. */
+function checkFinds({ simulation, place, name }: Player): void {
   const { building } = simulation.world
   building.heaps?.forEach((heap, id) => {
     if (!isKeptFind(heap)) return
     const around = new Set<number>()
-    for (let x = heap.x; x < heap.x + heap.width; x++) for (const level of [heap.level - 1, heap.level + 1]) around.add(level * 1000 + x)
-    for (const x of [heap.x - 1, heap.x + heap.width]) around.add(heap.level * 1000 + x)
+    for (let away = 0; away < (place.finds!.effect.cells ?? 1); away++) {
+      for (const x of [heap.x - 1 - away, heap.x + heap.width + away]) if (!place.outlines || place.outlines.some((outline) => [x, heap.x].every((cell) => cell >= outline.x && cell < outline.x + outline.width))) around.add(heap.level * 1000 + x)
+    }
     const beside = building.rooms.filter((room) => {
       const cells = Array.from({ length: ROOMS[room.type].width * heightOf(room.type) }, (_, index) => (room.level + Math.floor(index / ROOMS[room.type].width)) * 1000 + room.x + (index % ROOMS[room.type].width))
       return !room.isDemolished && roomSpec(room.type).income > 0 && cells.some((cell) => around.has(cell))
@@ -344,7 +345,7 @@ function checkTown({ simulation, place, name }: Player): void {
   }
   for (const each of building.rooms) if (!each.isDemolished) {
     expect(each.isReachable, name).toBe(router.isReachable(each))
-    expect(each.touched, name).toEqual(touchedBy(building, each))
+    expect(each.touched, name).toEqual(touchedBy(simulation.world, each))
   }
   for (let level = 0; level <= building.levels; level += 1 + (level % 2)) for (let x = -1; x <= place.width; x += 1 + (level % 3)) {
     const floor = building.toFloor(level)

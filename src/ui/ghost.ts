@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { COOLING_CELLS } from '../data/places.ts'
-import { CAUSE_NAMES, COOLING_LATER, COOLNESS_LABEL, OUT_OF_REACH, STAFF_ONLY_REACH, USELESS_COOLING, basementLeftText, besideFinds, cellsLeftText, coolnessText, entryText, linkText, partlyUsedText, shareChangeText, touchText } from '../data/texts.ts'
+import { CAUSE_NAMES, COOLING_LATER, COOLNESS_LABEL, OUT_OF_REACH, STAFF_ONLY_REACH, USELESS_COOLING, basementLeftText, cellsLeftText, coolnessText, entryText, linkText, nearFinds, partlyUsedText, shareChangeText, touchText } from '../data/texts.ts'
 import type { ScreenRect } from '../render/viewApi.ts'
 import { isStaffRoom } from '../sim/building.ts'
 import { isSameOutline } from '../sim/outlines.ts'
@@ -59,12 +59,12 @@ export function useGhostPlace() {
     if (cooling.supply >= needed) return USELESS_COOLING.full
     return needed - cooling.supply < COOLING_CELLS / 2 ? partlyUsedText(needed - cooling.supply) : undefined
   })
-  /** What touches the room: rubble first. */
+  /** What reaches the room: rubble first. */
   const touched = computed((): { text: string; isLoss: boolean }[] => {
     const { heaps = 0, finds = [], rubbleMood = 0, findMood = 0, moreSales } = game.ui.quoted?.touched ?? {}
     const lines = []
     if (heaps > 0) lines.push({ text: touchText(CAUSE_NAMES.rubble, rubbleMood), isLoss: true })
-    if (finds.length > 0) lines.push({ text: touchText(besideFinds(finds), findMood, moreSales), isLoss: false })
+    if (finds.length > 0) lines.push({ text: touchText(nearFinds(finds), findMood, moreSales), isLoss: false })
     return lines
   })
   /** The coolness that the room would have, or would give, then the place left. */

@@ -122,7 +122,7 @@ export class GuidePlayer {
     while (this.step) this.playStep()
   }
 
-  /** Clears the heap that Odette shows, then gives up what was under it when no shop touches it. */
+  /** Clears the heap that Odette shows, then gives up what was under it when it reaches no shop. */
   private clearFor(room: RoomType): boolean {
     const heap = rubbleToClear(room, buildingView(this.simulation))
     if (!heap) return false

@@ -4,7 +4,7 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FIND_SALES, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, besideFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FIND_SALES, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, nearFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
@@ -51,7 +51,7 @@ const NO_FIGURE = '–'
 /** What makes people happy or not, with what is known of it. */
 export function causeName({ coolness, touched }: RoomDetail, cause: RoomDetail['factors'][number]['cause']): string {
   if (cause === 'heat' && coolness !== undefined) return hotText(coolness)
-  return cause === 'find' && touched?.finds.length ? besideFinds(touched.finds) : CAUSE_NAMES[cause]
+  return cause === 'find' && touched?.finds.length ? nearFinds(touched.finds) : CAUSE_NAMES[cause]
 }
 const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 

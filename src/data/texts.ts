@@ -119,22 +119,22 @@ export const DEMOLISH_TEXTS = {
 export const RUBBLE_TEXTS = {
   name: 'Déblais', action: 'Déblayer', mark: 'À déblayer',
   /** Said before it is cleared. */
-  bothers: (rooms: number) => (rooms === 0 ? 'Ne gêne aucune pièce.' : `Gêne ${plural(rooms, 'pièce voisine', 'pièces voisines')}.`),
+  bothers: (rooms: number) => (rooms === 0 ? 'Ne gêne aucune pièce.' : `Gêne ${plural(rooms, 'pièce')} à côté.`),
 }
-/** `of` goes after « À côté ». */
+/** `of` goes after « Près ». */
 export const FIND_TEXTS: Record<FindKind, { name: string; of: string; found: string }> = {
   fresco: { name: 'Fresque', of: 'd’une fresque', found: 'Une fresque' },
   fireplace: { name: 'Vieille cheminée', of: 'd’une vieille cheminée', found: 'Une vieille cheminée' },
   vault: { name: 'Vieille voûte', of: 'd’une vieille voûte', found: 'Une vieille voûte' },
 }
-export const besideFinds = (finds: readonly FindKind[]): string => `À côté ${enumerate([...new Set(finds)].map((find) => FIND_TEXTS[find].of))}`
+export const nearFinds = (finds: readonly FindKind[]): string => `Près ${enumerate([...new Set(finds)].map((find) => FIND_TEXTS[find].of))}`
 export const foundText = (find: FindKind): string => `${FIND_TEXTS[find].found} sous les déblais ! Garde-la, ou cède-la dans sa fiche.`
 export const KEEP_FIND = 'La garder'
 export const GIVE_FIND = { action: 'La céder', mark: 'À céder', about: 'Cédée à la ville, elle laisse la place libre. C’est définitif.', confirm: 'Clique encore pour la céder à la ville. C’est définitif.' }
-/** What a find does to the rooms around it, in its sheet. */
-export const findAboutText = (mood: number, moreSales: number) => `Gardée : revenus${NO_BREAK_SPACE}${formatSigned(moreSales)}${NO_BREAK_SPACE}% pour les commerces qui la touchent, humeur${NO_BREAK_SPACE}${formatSigned(mood)} pour toutes les pièces autour. On ne construit rien à sa place.`
+/** What a find does to the rooms in its reach, in its sheet. */
+export const findAboutText = (cells: number, mood: number, moreSales: number) => `Gardée, elle profite aux pièces de son étage, jusqu’à ${cells} cases à gauche et à droite : humeur${NO_BREAK_SPACE}${formatSigned(mood)}, et revenus${NO_BREAK_SPACE}${formatSigned(moreSales)}${NO_BREAK_SPACE}% pour les commerces. On ne construit rien à sa place.`
 export const findNeighboursText = (rooms: number, shops: number) =>
-  rooms === 0 ? 'Aucune pièce ne la touche encore.' : `${plural(rooms, 'pièce la touche', 'pièces la touchent')}, ${shops === 0 ? 'mais aucun commerce' : `dont ${plural(shops, 'commerce')}`}.`
+  rooms === 0 ? 'Aucune pièce n’en profite pour l’instant.' : `${plural(rooms, 'pièce en profite', 'pièces en profitent')}, ${shops === 0 ? 'mais aucun commerce' : `dont ${plural(shops, 'commerce')}`}.`
 export const findSalesText = (money: number) => `Hier, elle a rapporté ${formatMoney(money)} de plus.`
 /** In the sheet of a room, under its revenue. */
 export const FIND_SALES = 'Gagnés hier grâce à la trouvaille'
@@ -468,7 +468,7 @@ export const CAUSE_NAMES: Record<MoodCause, string> = {
   shortTrips: 'Trajets courts', cafe: 'Café ou boulangerie', parking: 'Parking', highRoom: 'Chambre en hauteur',
   restaurant: 'Restaurant sur place', calm: 'Calme', garden: 'Jardin accessible', shop: 'Boutique ou grand magasin',
   workspace: 'Un lieu pour travailler', gallery: 'Galerie sur place', skyBar: 'Bar panoramique', show: 'Spectacles sur place',
-  heat: 'Trop chaud', cool: 'Fraîcheur', seaView: 'Vue sur la mer', cleanAir: 'Air pur', rubble: 'Déblais à côté', find: 'À côté d’une trouvaille', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
+  heat: 'Trop chaud', cool: 'Fraîcheur', seaView: 'Vue sur la mer', cleanAir: 'Air pur', rubble: 'Déblais à côté', find: 'Près d’une trouvaille', event: 'Promesse tenue', trouble: 'Panne ou incident', full: 'Complet', reception: 'Attente à l’accueil', strike: 'Grève du personnel', service: 'Service', neutral: 'Rien à signaler',
 }
 
 /** {minutes} is replaced by the longest wait of the day. */
@@ -499,7 +499,7 @@ export const REVIEW_TEXTS: Record<MoodCause, [string, string, ...string[]]> = {
   seaView: ['La mer au réveil. Je ne veux plus partir.', 'J’ai compté les voiliers depuis mon lit.'],
   cleanAir: ['Cet air ! J’ai dix ans de moins.', 'On respire, enfin.'],
   rubble: ['Derrière la cloison, un tas de gravats. J’ai de la poussière jusque dans le café.', 'Vivre à côté d’un chantier qui n’avance pas, quelle aventure.', 'Un caillou a roulé jusqu’à mes pieds. Il se plaît ici, lui.'],
-  find: ['Un morceau d’histoire, juste à côté. J’ai pris douze photos.', 'Trois siècles à un mètre de moi, et personne pour me presser.', 'On vient pour le lieu, on reste pour les vieilles pierres.'],
+  find: ['Un morceau d’histoire à mon étage. J’ai pris douze photos.', 'Trois siècles sur un mur, et personne pour me presser.', 'On vient pour le lieu, on reste pour les vieilles pierres.'],
   trouble: ['Encore un contretemps, et personne pour l’expliquer.', 'Journée agitée. On fera mieux demain, paraît-il.'],
   full: ['Complet. Je suis reparti comme je suis venu.', 'Pas une place de libre. Un deuxième, ce serait trop demander ?'],
   reception: ['Une demi-heure à l’accueil. Je connais le tapis par cœur.', 'La file de l’accueil sortait du bâtiment. Moi aussi, du coup.'],

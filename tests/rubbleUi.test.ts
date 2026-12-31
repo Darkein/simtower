@@ -24,8 +24,8 @@ const RUINS: Place = {
     { x: 45, width: 20, floors: 4, basements: 0, doorX: 50, standing: { bottom: 0, top: 4 }, isFixed: true },
     { x: 70, width: 40, floors: 9, basements: 1, doorX: 80 },
   ],
-  rubble: { width: { min: 4, max: 4 }, costPerCell: 100, costPerFloor: 10, effect: { mood: -3, moodLimit: -12 }, free: [{ x: 12, width: 2, bottom: -1, top: 6 }, { x: 63, width: 2, bottom: 0, top: 4 }, { x: 2, width: 20, bottom: 0, top: 0 }] },
-  finds: { count: 6, minPerOutline: 1, nearEntrance: 2, gift: 7_000, effect: { mood: 8, moodLimit: 8 } },
+  rubble: { width: { min: 4, max: 4 }, costPerCell: 100, costPerFloor: 10, effect: { mood: -3 }, free: [{ x: 12, width: 2, bottom: -1, top: 6 }, { x: 63, width: 2, bottom: 0, top: 4 }, { x: 2, width: 20, bottom: 0, top: 0 }] },
+  finds: { count: 6, minPerOutline: 1, nearEntrance: 2, gift: 7_000, effect: { mood: 8 } },
 }
 const HALL_COLUMN = 12
 const OTHER_COLUMN = 63
@@ -247,11 +247,14 @@ describe('the pointer on rubble', () => {
     expect(sent).toHaveLength(2)
   })
   it('says how many rooms a heap bothers, and that there is not enough money', async () => {
-    start([room('cafe', 14, 0)])
+    start([room('cafe', 18, 0)])
     ui.tool = { kind: 'demolish' }
-    const above = row(1).find(({ x, width }) => x < 18 && x + width > 14)!
-    at('pointermove', above.x, 1, 'mouse')
-    expect(ui.hint?.text).toBe(RUBBLE_TEXTS.bothers(1))
+    const [beside] = row(0).filter(({ x }) => x >= 18)
+    const above = row(1).find(({ x, width }) => x < 22 && x + width > 18)!
+    for (const [{ x }, floor, rooms] of [[beside, 0, 1], [above, 1, 0]] as const) {
+      at('pointermove', x, floor, 'mouse')
+      expect(ui.hint?.text, `floor ${floor}`).toBe(RUBBLE_TEXTS.bothers(rooms))
+    }
     simulation.world.money = 100
     pointer['game'].status.value = gameStatus(simulation, undefined, 'none')
     at('pointermove', 30, 5, 'mouse')

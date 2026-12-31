@@ -5,10 +5,12 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import type { Browser, Page } from '@playwright/test'
+import { ROOMS } from '../../src/data/catalog.ts'
 import { PLACES, PLACE_IDS } from '../../src/data/places.ts'
 import type { Command } from '../../src/sim/commands.ts'
 import { saveWorld, toSaveFile } from '../../src/sim/save.ts'
 import { Simulation, defaultConfig } from '../../src/sim/simulation.ts'
+import { spanAround } from '../../src/sim/outlines.ts'
 import type { World } from '../../src/sim/world.ts'
 import type { HeapView } from '../../src/worker/protocol.ts'
 import { buildingView } from '../../src/worker/writeStatus.ts'
@@ -176,29 +178,33 @@ async function visit(browser: Browser, address: string, screen: Screen): Promise
   assert.equal(second.x, bothered.x + bothered.width, 'the heap beside it')
   await dropTool()
 
-  // ---- Then a room goes there, and says what touches it and the place left.
+  // ---- Then a room goes there, against the next heap, and says what is beside it and the place left.
+  const cell = second.x + second.width - 2
   await takeTool('rental', 'build-office')
-  await point(bothered.x + 2, 2)
+  await point(cell, 2)
   assert.match(await textOf('quote'), /Déblais à côté : humeur −/)
   assert.match(await textOf('quote'), /Il restera \d+ cases libres dans ce bâtiment/)
   await picture('room-preview')
   if (isTouch) await press('ghost-confirm')
   else {
-    const at = await onScreen(bothered.x + 2, 2)
+    const at = await onScreen(cell, 2)
     await page.mouse.click(at.x, at.y)
   }
   await page.waitForTimeout(500)
   const office = (await building()).rooms.find(({ type }) => type === 'office')!
   assert.equal(office.level, bothered.level)
   await dropTool()
-  const beside = (await heaps()).find(({ neighbours }) => neighbours > 0)!
+  const bothers = (await heaps()).filter(({ neighbours }) => neighbours > 0)
+  assert.deepEqual(bothers.map(({ x, level }) => [x, level]), [[office.x + ROOMS.office.width, office.level]], 'the one beside it, none above nor below')
+  const [beside] = bothers
   await takeTool('move', 'demolish')
   await point(...middleOf(beside))
-  assert.match(await textOf(isTouch ? 'sheet' : 'quote'), /Gêne 1 pièce voisine/)
+  assert.match(await textOf(isTouch ? 'sheet' : 'quote'), /Gêne 1 pièce à côté/)
   await dropTool()
 
   // ---- A find is kept without a question. Its sheet gives it up, now or later.
-  const { save, hidden } = newTown()
+  const lift: Command = { type: 'buildShaft', kind: 'standard', x: ownStairwell.x, bottom: 0, top: 3, cars: 2 }
+  const { save, hidden } = newTown([lift])
   await open(save)
   assert.ok((await heaps()).every(({ find }) => !find), 'nothing tells where the finds are')
   await takeTool('move', 'demolish')
@@ -219,9 +225,36 @@ async function visit(browser: Browser, address: string, screen: Screen): Promise
   await openSheet()
   assert.match(await textOf('sheet'), /La garder/)
   assert.match(await textOf('sheet'), new RegExp(`La céder, \\+${place.finds!.gift.toLocaleString('fr-FR').replace(/\s/g, ' ')} €`))
+  // How far it reaches is lit, and said.
+  const reach = spanAround(await building(), { x: found.x, width: found.width, bottom: found.level, top: found.level }, place.finds!.effect.cells)
+  const litCells = async () => {
+    await page.waitForTimeout(200)
+    const areas = await page.locator('[data-test="find-reach"]').evaluateAll((all) => all.map((light) => light.getBoundingClientRect().toJSON() as DOMRect))
+    const [{ x, y }, next] = [await onScreen(0, 0), await onScreen(1, 1)]
+    return areas.map((area) => ({ x: Math.round((area.x - x) / (next.x - x) + 0.5), width: Math.round(area.width / (next.x - x)), level: Math.round((y - area.y) / (y - next.y) - 0.5) + basements }))
+  }
+  const lit = [{ x: reach.x, width: reach.width, level: found.level }]
+  assert.deepEqual(await litCells(), lit)
+  assert.match(await textOf('sheet'), new RegExp(`pièces de son étage, jusqu’à ${place.finds!.effect.cells} cases à gauche et à droite`))
   await picture('find-sheet')
   await press('find-keep')
+  assert.deepEqual(await litCells(), [])
   assert.equal((await heaps()).filter(({ find }) => find).length, 1, 'kept')
+  // A room some cells away is near it, and one right above is not.
+  // The second time gives up what was found there: this one stays alone.
+  const others = (await heaps()).filter(({ find, level }) => !find && [found.level, found.level + 1].includes(level)).flatMap(({ id }) => [id, id])
+  for (const other of others) await page.evaluate((id) => window.testApi.game.command({ type: 'demolish', target: { kind: 'heap', id } }), other)
+  const isRight = reach.x + reach.width - found.x - found.width > found.x - reach.x
+  const away = isRight ? reach.x + reach.width - 2 : reach.x + 1
+  await takeTool('client', 'build-cafe')
+  await point(away, found.level - basements)
+  assert.match(await textOf('quote'), /Près d’une [a-z ûé]+ : humeur \+\d+, revenus \+\d+ %/)
+  assert.deepEqual(await litCells(), lit)
+  await picture('near-find')
+  await point(found.x + 2, found.level - basements + 1)
+  assert.doesNotMatch(await textOf('quote'), /Près d’/)
+  assert.deepEqual(await litCells(), [])
+  await dropTool()
   const rich = await money()
   await openSheet()
   await press('find-give')
@@ -257,7 +290,6 @@ async function visit(browser: Browser, address: string, screen: Screen): Promise
   }
   // ---- A finger: « Défaire » leaves the label of the next room alone.
   else {
-    const lift: Command = { type: 'buildShaft', kind: 'standard', x: ownStairwell.x, bottom: 0, top: 3, cars: 2 }
     await open(newTown().save)
     assert.equal(await page.evaluate((command) => window.testApi.game.command(command), lift), undefined)
     await takeTool('rental', 'build-office')

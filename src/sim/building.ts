@@ -69,7 +69,7 @@ export interface Room {
   isReachable: boolean
   noise: Noise
   amenities: Amenity[]
-  /** The same. Missing when it touches neither rubble nor a find. */
+  /** The same. Missing when neither rubble nor a find reaches it. */
   touched?: Touched
   /** What its finds, or its rubble, change in the revenue of the day, then of the day before. Missing until they change something. */
   touchedToday?: number

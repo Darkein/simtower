@@ -68,7 +68,7 @@ export function buildingView({ world }: Simulation): BuildingView {
 
 function viewHeaps(world: World): HeapView[] {
   const { building } = world
-  const neighbours = countNeighbours(building)
+  const neighbours = countNeighbours(world)
   return building.heaps!.flatMap((heap, id) => {
     if (!isRubble(heap) && !isKeptFind(heap)) return []
     const { x, level, width, find } = heap
@@ -238,7 +238,7 @@ function describeFind(world: World, id: number): FindDetail | undefined {
   const { building } = world
   const heap = building.heaps?.[id]
   if (!heap || !isKeptFind(heap)) return undefined
-  const neighbours = neighboursOf(building, heap)
+  const neighbours = neighboursOf(world, heap)
   return {
     kind: 'find', id, find: heap.find!, floor: building.toFloor(heap.level), gift: -clearingCost(world, heap), neighbours: neighbours.length,
     shops: neighbours.filter(({ type }) => roomSpec(type).use === 'client').length,

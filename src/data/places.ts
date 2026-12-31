@@ -36,14 +36,15 @@ export interface FloorArea {
   top: number
 }
 
-/** What something does to the rooms that touch it, by a side, from above or from below. */
+/** What something does to the rooms on its left and on its right, never to those above or below. */
 export interface TouchEffect {
-  /** Points for each one that touches the room, then the most that they do together. */
+  /** How far it reaches on each side, inside the walls. Missing: only the rooms right beside it. */
+  cells?: number
+  /** Points for each heap that reaches a room. Those of a find count once, however many are there, like all that follows. */
   mood: number
-  moodLimit: number
-  /** Share of the usual demand of these publics, once, however many touch the room. */
+  /** Share of the usual demand of these publics. */
   demandPercent?: Partial<Record<Public, number>>
-  /** Share of the usual sales of a room that receives clients, once too. */
+  /** Share of the usual sales of a room that receives clients. */
   salesPercent?: number
 }
 
@@ -145,7 +146,7 @@ export const PLACES: Record<PlaceId, Place> = {
       oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
     ],
     rubble: {
-      width: { min: 4, max: 6 }, costPerCell: 1_700, costPerFloor: 300, effect: RELAXED_RULES.rubble,
+      width: { min: 4, max: 6 }, costPerCell: 1_700, costPerFloor: 400, effect: RELAXED_RULES.rubble,
       free: [
         // The old stairwells, on the side of the palazzo, then its ground floor.
         stairwell(42, 4, 1), stairwell(71, 10, 1), stairwell(88, 14, 0), stairwell(95, 11, 3), stairwell(130, 12, 2), stairwell(165, 9, 2),
@@ -153,7 +154,7 @@ export const PLACES: Record<PlaceId, Place> = {
       ],
     },
     // To look for a find costs more than its gift, even in the smallest building: a dearer gift needs a dearer rubble.
-    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { mood: 8, moodLimit: 8, salesPercent: 180 } },
+    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { cells: 12, mood: 8, salesPercent: 200 } },
   },
 }
 

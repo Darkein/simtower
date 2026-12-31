@@ -9,7 +9,7 @@ import type { BuildCommand, Command } from '../src/sim/commands.ts'
 import { demandFor } from '../src/sim/demand.ts'
 import { worksPrice } from '../src/sim/economy.ts'
 import { moodFactors } from '../src/sim/moods.ts'
-import { touches, wallsOf } from '../src/sim/outlines.ts'
+import { overlaps, spanAround, wallsOf, type Area, type Ground } from '../src/sim/outlines.ts'
 import { Role } from '../src/sim/people.ts'
 import { clearingCost } from '../src/sim/rubble.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
@@ -18,8 +18,8 @@ import type { MoodCause, WorldConfig } from '../src/sim/world.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 import { copyOf, newTower, room, runTo } from './towers.ts'
 
-const RUBBLE: Rubble = { width: { min: 4, max: 6 }, costPerCell: 100, costPerFloor: 10, effect: { mood: -3, moodLimit: -12 }, free: [] }
-const FINDS: Finds = { count: 9, minPerOutline: 3, nearEntrance: 2, gift: 7_000, effect: { mood: 8, moodLimit: 8, demandPercent: { tourist: 140 } } }
+const RUBBLE: Rubble = { width: { min: 4, max: 6 }, costPerCell: 100, costPerFloor: 10, effect: { mood: -3 }, free: [] }
+const FINDS: Finds = { count: 9, minPerOutline: 3, nearEntrance: 2, gift: 7_000, effect: { mood: 8, demandPercent: { tourist: 140 } } }
 
 /** Invented places. An ordinary tower, that rises over ground full of rubble. */
 const ORDINARY: Place = { ...PLACES.sea, hasSeasons: false, rubble: RUBBLE }
@@ -60,13 +60,31 @@ function pointsIn(simulation: Simulation, cause: MoodCause, room = simulation.wo
   return moodFactors(world, person, room).find((factor) => factor.cause === cause)?.points ?? 0
 }
 
-test('only the four sides touch', () => {
+const reaches = (ground: Ground, one: Area, other: Area, cells?: number) => overlaps(spanAround(ground, one, cells), other)
+
+test('only the left and the right touch, on one floor at least', () => {
+  const ground: Ground = { size: { width: 40, floors: 20, basements: 0 } }
   const area = { x: 10, width: 4, bottom: 3, top: 4 }
-  const beside = [{ x: 14, width: 2, bottom: 3, top: 3 }, { x: 6, width: 4, bottom: 1, top: 9 }, { x: 13, width: 9, bottom: 5, top: 5 }, { x: 1, width: 10, bottom: 1, top: 2 }]
-  const apart = [{ x: 14, width: 2, bottom: 5, top: 5 }, { x: 8, width: 2, bottom: 2, top: 2 }, { x: 15, width: 2, bottom: 3, top: 3 }, { x: 10, width: 4, bottom: 6, top: 6 }]
+  const beside = [{ x: 14, width: 2, bottom: 3, top: 3 }, { x: 14, width: 2, bottom: 4, top: 6 }, { x: 6, width: 4, bottom: 1, top: 9 }]
+  const above = [{ x: 10, width: 4, bottom: 5, top: 5 }, { x: 13, width: 9, bottom: 5, top: 5 }]
+  const below = [{ x: 10, width: 4, bottom: 2, top: 2 }, { x: 1, width: 10, bottom: 1, top: 2 }]
+  const apart = [...above, ...below, { x: 14, width: 2, bottom: 5, top: 5 }, { x: 8, width: 2, bottom: 2, top: 2 }, { x: 15, width: 2, bottom: 3, top: 3 }, { x: 10, width: 4, bottom: 6, top: 6 }]
   for (const [others, expected] of [[beside, true], [apart, false]] as const) {
-    for (const other of others) expect([touches(area, other), touches(other, area)], JSON.stringify(other)).toEqual([expected, expected])
+    for (const other of others) expect([reaches(ground, area, other), reaches(ground, other, area)], JSON.stringify(other)).toEqual([expected, expected])
   }
+})
+
+test('a longer reach counts its cells on both sides of the same floors, and stops at the walls', () => {
+  const ground: Ground = { size: { width: 40, floors: 20, basements: 0 }, outlines: [{ x: 5, width: 20, floors: 10, basements: 0, doorX: 6 }, { x: 25, width: 15, floors: 10, basements: 0, doorX: 26 }] }
+  const find = { x: 15, width: 4, bottom: 3, top: 3 }
+  expect(spanAround(ground, find)).toEqual({ x: 14, width: 6, bottom: 3, top: 3 })
+  expect(spanAround(ground, find, 5)).toEqual({ x: 10, width: 14, bottom: 3, top: 3 })
+  expect(spanAround(ground, find, 12)).toEqual({ x: 5, width: 20, bottom: 3, top: 3 })
+  const room = (x: number, bottom = 3, top = bottom) => ({ x, width: 4, bottom, top })
+  expect([6, 7, 23, 24].map((x) => reaches(ground, find, room(x), 5))).toEqual([false, true, true, false])
+  expect([room(7, 2), room(7, 4), room(15, 2), room(15, 4), room(7, 2, 3)].map((each) => reaches(ground, find, each, 5))).toEqual([false, false, false, false, true])
+  // The next building starts right behind the wall.
+  expect(reaches(ground, find, room(25), 12)).toBe(false)
 })
 
 describe('rubble alone, in an ordinary tower', () => {
@@ -97,7 +115,9 @@ describe('rubble alone, in an ordinary tower', () => {
     expect(simulation.quote(room('cafe', HALL_X - 2, 0)).error).toBe('occupied')
     expect(simulation.quote(room('office', x, 1)).error).toBeUndefined()
     for (const cell of [x, x + 3]) if (isRubble(heapsOf(simulation)[heapAt(simulation, cell, 0)])) expect(simulation.apply(clear(heapAt(simulation, cell, 0)))).toBeUndefined()
-    expect(simulation.quote(room('cafe', x, 0))).toMatchObject({ error: undefined, touched: { finds: [], findMood: 0 } })
+    const next = heapsOf(simulation).findIndex((heap) => heap.level === simulation.world.building.groundLevel && isRubble(heap) && heap.x > x)
+    const last = heapsOf(simulation)[next].x - ROOMS.cafe.width
+    expect(simulation.quote(room('cafe', last, 0))).toMatchObject({ error: undefined, touched: { heaps: 1, finds: [], rubbleMood: -3, findMood: 0 } })
     expect(simulation.apply(room('cafe', x, 0))).toBeUndefined()
     expect(simulation.quote(lift(x, -1, 5)).error).toBe('occupied')
     // An ordinary tower may still grow: its place is not counted.
@@ -155,51 +175,56 @@ describe('rubble alone, in an ordinary tower', () => {
   })
 })
 
-describe('what a room touches', () => {
-  /** An office at x 10 on floor 2, with heaps around: left, right, two above, two below, and two at the corners. */
-  const AROUND: [number, number][] = [[6, 2], [14, 2], [8, 3], [12, 3], [8, 1], [12, 1]]
-  const CORNERS: [number, number][] = [[14, 3], [6, 1]]
+describe('what is beside a room', () => {
+  /** An office at x 10 on floor 2, with a heap on its left and another on its right. Then all those that it never notices: above, below, and at the corners. */
+  const BESIDE: [number, number][] = [[6, 2], [14, 2]]
+  const UNNOTICED: [number, number][] = [[10, 3], [8, 1], [12, 1], [14, 3], [6, 3]]
   const OFFICE = room('office', 10, 2)
   /** Those of the invented places in a relaxed game, and those of the rules in a demanding one. */
   const RELAXED = RUBBLE.effect
   const DEMANDING = rulesOf({ isDemanding: true }).rubble
 
-  it('each heap bothers it, up to a limit, and the corners do not count', () => {
-    expect([DEMANDING.mood, DEMANDING.moodLimit].every((points, index) => points < [RELAXED.mood, RELAXED.moodLimit][index])).toBe(true)
-    for (const [isDemanding, { mood, moodLimit }] of [[false, RELAXED], [true, DEMANDING]] as const) {
-      for (let count = 0; count <= AROUND.length; count++) {
-        const expected = count === 0 ? 0 : Math.max(mood * count, moodLimit)
-        const simulation = withHeaps([...AROUND.slice(0, count), ...CORNERS.slice(0, count === 0 ? 2 : 0)], [], { isDemanding })
+  it('each heap on its left or on its right bothers it, and neither those above or below, nor those at the corners', () => {
+    expect(DEMANDING.mood).toBeLessThan(RELAXED.mood)
+    for (const [isDemanding, { mood }] of [[false, RELAXED], [true, DEMANDING]] as const) {
+      for (let count = 0; count <= BESIDE.length; count++) {
+        const expected = count === 0 ? 0 : mood * count
+        const simulation = withHeaps([...BESIDE.slice(0, count), ...UNNOTICED], [], { isDemanding })
         const { touched } = simulation.quote(OFFICE)
         expect(touched, String(count)).toEqual(count === 0 ? undefined : { heaps: count, finds: [], rubbleMood: expected, findMood: 0 })
         simulation.apply(OFFICE)
         simulation.refresh()
         expect(pointsIn(simulation, 'rubble'), String(count)).toBe(expected)
         expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject(count === 0 ? { touched: undefined } : { touched })
+        // Each of these heaps says the same of it.
+        expect(buildingView(simulation).heaps!.map(({ neighbours }) => neighbours)).toEqual([...BESIDE.slice(0, count).map(() => 1), ...UNNOTICED.map(() => 0)])
       }
     }
   })
 
   it('a cleared heap bothers nobody any more, even in pause, and a relaxed game is bothered less', () => {
-    const simulation = withHeaps(AROUND, [OFFICE], { isDemanding: true })
-    expect(pointsIn(simulation, 'rubble')).toBe(DEMANDING.moodLimit)
+    const simulation = withHeaps([...BESIDE, ...UNNOTICED], [OFFICE], { isDemanding: true })
+    expect(pointsIn(simulation, 'rubble')).toBe(2 * DEMANDING.mood)
     simulation.apply({ type: 'relax' })
-    expect(pointsIn(simulation, 'rubble')).toBe(-12)
-    for (const id of [0, 1, 2, 3, 4]) simulation.apply(clear(id))
+    expect(pointsIn(simulation, 'rubble')).toBe(-6)
+    simulation.apply(clear(0))
     simulation.refresh()
     expect(pointsIn(simulation, 'rubble')).toBe(-3)
-    simulation.apply(clear(5))
+    simulation.apply(clear(1))
     simulation.refresh()
     expect([pointsIn(simulation, 'rubble'), simulation.world.building.rooms[1].touched]).toEqual([0, undefined])
   })
 
-  it('two finds do no more than one, and they add up with the rubble', () => {
-    for (const finds of [1, 2]) {
-      const uncovered = ([[6, 2, 'fresco'], [14, 2, 'vault']] as [number, number, FindKind][]).slice(0, finds)
-      const simulation = withHeaps([...uncovered, [8, 3], [12, 3]], [OFFICE])
-      expect([pointsIn(simulation, 'find'), pointsIn(simulation, 'rubble')]).toEqual([8, -6])
-      expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject({ touched: { heaps: 2, finds: uncovered.map(([, , find]) => find), rubbleMood: -6, findMood: 8 } })
+  it('two finds do no more than one, a find above or below does nothing, and it adds up with the rubble', () => {
+    const [left, right, above, below]: [number, number, FindKind][] = [[6, 2, 'fresco'], [14, 2, 'vault'], [10, 3, 'fireplace'], [10, 1, 'fresco']]
+    for (const [heaps, finds, rubbleMood] of [[[left, [14, 2]], ['fresco'], -3], [[left, right], ['fresco', 'vault'], 0], [[left, above, below], ['fresco'], 0]] as const) {
+      const simulation = withHeaps(heaps.map(([x, floor, find]) => [x, floor, find]), [OFFICE])
+      expect([pointsIn(simulation, 'find'), pointsIn(simulation, 'rubble')]).toEqual([8, rubbleMood])
+      expect(gameStatus(simulation, { kind: 'room', id: 1 }, 'none').detail).toMatchObject({ touched: { heaps: heaps.length - finds.length - (heaps.length === 3 ? 2 : 0), finds, rubbleMood, findMood: 8 } })
     }
+    const alone = withHeaps([above, below], [OFFICE])
+    expect([pointsIn(alone, 'find'), alone.quote(room('cafe', 10, 4)).touched]).toEqual([0, undefined])
+    expect(gameStatus(alone, { kind: 'heap', id: 0 }, 'none').detail).toMatchObject({ kind: 'find', neighbours: 0, shops: 0 })
   })
 
   it('a find brings more tourists, once, to those who have some, and nobody else', () => {
@@ -218,7 +243,7 @@ describe('what a room touches', () => {
   })
 
   it('a room with clients sells more beside a find, once, and the ledger, the quote and the sheets all say so', () => {
-    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 8, moodLimit: 8, salesPercent: 150 } } }
+    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 8, salesPercent: 150 } } }
     const finds: Parameters<typeof withHeaps>[0] = [[6, 2, 'fresco'], [14, 2, 'vault']]
     const clientsOf = (heaps: Parameters<typeof withHeaps>[0]) => {
       const simulation = withHeaps(heaps, [lift(20, 0, 5), room('cafe', 10, 2)], { place })
@@ -247,8 +272,38 @@ describe('what a room touches', () => {
     }
   })
 
+  it('a find may reach farther than the rubble: the quote, the rooms, the sheets and the heaps all count the same ones', () => {
+    const place: Place = { ...BARE, finds: { ...FINDS, effect: { cells: 6, mood: 8, salesPercent: 150 } } }
+    const heaps: Parameters<typeof withHeaps>[0] = [[14, 2, 'fresco'], [28, 2]]
+    // The first and the last ones have one cell in its reach. The heap has its own neighbours: right beside it.
+    const near = [room('cafe', 5, 2), room('office', 9, 2), room('cafe', 23, 2)]
+    const far = [room('cafe', 1, 2), room('cafe', 14, 3), room('cafe', 14, 1), room('office', 8, 3), room('cafe', 32, 2)]
+    const simulation = withHeaps(heaps, [lift(20, 0, 5), ...near, ...far], { place })
+    const { rooms } = simulation.world.building
+    const touchedOf = (from: number, count: number) => rooms.slice(-(near.length + far.length)).slice(from, from + count).map(({ touched }) => touched)
+    expect(touchedOf(0, near.length)).toEqual(near.map(() => ({ heaps: 0, finds: ['fresco'] })))
+    expect(touchedOf(near.length, far.length)).toEqual([...far.slice(1).map(() => undefined), { heaps: 1, finds: [] }])
+    for (const [commands, touched] of [[near, { finds: ['fresco'], findMood: 8 }], [[...far.slice(0, 4), room('cafe', 4, 2)], undefined]] as const) {
+      for (const command of commands) {
+        const quoted = withHeaps(heaps, [], { place }).quote(command as BuildCommand).touched
+        if (touched) expect(quoted).toMatchObject(touched)
+        else expect(quoted).toBeUndefined()
+      }
+    }
+    expect(gameStatus(simulation, { kind: 'heap', id: 0 }, 'none').detail).toMatchObject({ kind: 'find', neighbours: 3, shops: 2 })
+    expect(buildingView(simulation).heaps!.map(({ neighbours }) => neighbours)).toEqual([3, 1])
+    // Hidden under its heap, it says nothing yet.
+    const hidden = withHeaps([[14, 2]], near, { place })
+    heapsOf(hidden)[0].find = 'fresco'
+    hidden.refresh()
+    expect(buildingView(hidden).heaps!.map(({ neighbours }) => neighbours)).toEqual([0])
+    expect(hidden.apply(clear(0))).toBeUndefined()
+    hidden.refresh()
+    expect(buildingView(hidden).heaps!.map(({ neighbours }) => neighbours)).toEqual([3])
+  })
+
   it('a find changes neither a rent nor the price of a night', () => {
-    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 0, moodLimit: 0, salesPercent: 150 } } }
+    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 0, salesPercent: 150 } } }
     const rooms = [lift(20, 0, 5), room('office', 10, 2), room('hotelRoom', 10, 3)]
     const play = (heaps: Parameters<typeof withHeaps>[0]) => {
       const simulation = withHeaps(heaps, rooms, { place })
@@ -260,14 +315,17 @@ describe('what a room touches', () => {
     expect(play([[6, 2, 'fresco'], [6, 3, 'vault']])).toEqual(play([]))
   })
 
-  it('a room that nobody pays for touches nothing, and a tall one touches along all its floors', () => {
+  it('a room that nobody pays for touches nothing, and a tall one touches on each of its floors', () => {
     const simulation = withHeaps([[6, 2], [6, 3], [14, 3], [10, 4], [14, 4]], [], { star: 3 })
     expect(simulation.quote(room('janitor', 10, 2)).touched).toBeUndefined()
-    expect(simulation.quote(room('duplex', 10, 2)).touched).toMatchObject({ heaps: 4 })
-    simulation.apply(room('janitor', 10, 2))
-    simulation.apply(room('office', 10, 3))
-    // The janitor room is no neighbour, the office is one of the four that it touches.
-    expect(buildingView(simulation).heaps!.map(({ neighbours }) => neighbours)).toEqual([0, 1, 1, 1, 0])
+    expect(simulation.quote(room('duplex', 10, 2)).touched).toMatchObject({ heaps: 3, rubbleMood: -9 })
+    const neighboursWith = (command: Command) => {
+      const each = withHeaps([[6, 2], [6, 3], [14, 3], [10, 4], [14, 4]], [command], { star: 3 })
+      return buildingView(each).heaps!.map(({ neighbours }) => neighbours)
+    }
+    expect(neighboursWith(room('janitor', 10, 2))).toEqual([0, 0, 0, 0, 0])
+    expect(neighboursWith(room('office', 10, 3))).toEqual([0, 1, 1, 0, 0])
+    expect(neighboursWith(room('duplex', 10, 2))).toEqual([1, 1, 1, 0, 0])
   })
 })
 
@@ -361,7 +419,7 @@ describe('finds', () => {
 
 test('a game with rubble goes on from a save as if it had never stopped', () => {
   const simulation = inPlace(RUINS, [lift(20, 0, 6)])
-  for (let id = 0; id < heapsOf(simulation).length; id += 2) expect(simulation.apply(clear(id))).toBeUndefined()
+  for (let id = 0; id < heapsOf(simulation).length; id++) if (id % 3 > 0) expect(simulation.apply(clear(id))).toBeUndefined()
   const { building } = simulation.world
   for (let floor = 1; floor <= 6; floor++) for (let x = 0; x < 37; x++) if (!simulation.quote(room('hotelRoom', x, floor)).error) simulation.apply(room('hotelRoom', x, floor))
   simulation.refresh()

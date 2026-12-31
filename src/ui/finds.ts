@@ -13,8 +13,8 @@ export function useFind(detail: () => FindDetail) {
     place: computed(() => floorName(detail().floor)),
     floorNumber: computed(() => formatFloor(detail().floor)),
     about: computed(() => {
-      const { mood, salesPercent = 100 } = PLACES[status.value.place].finds!.effect
-      return findAboutText(mood, salesPercent - 100)
+      const { cells = 1, mood, salesPercent = 100 } = PLACES[status.value.place].finds!.effect
+      return findAboutText(cells, mood, salesPercent - 100)
     }),
     neighbours: computed(() => findNeighboursText(detail().neighbours, detail().shops)),
     sales: computed(() => (detail().moreSalesYesterday > 0 ? findSalesText(detail().moreSalesYesterday) : undefined)),

@@ -4,7 +4,7 @@ import { FIND_KINDS, type Finds, type Place, type Rubble, type TouchEffect } fro
 import { areaOfHeap, areaOfRoom, isKeptFind, isRubble, type Building, type Heap, type Room } from './building.ts'
 import type { CommandError, Touched, TouchedView } from './commands.ts'
 import { earn, spend } from './economy.ts'
-import { countOutlines, touches, wallsOf, type Area } from './outlines.ts'
+import { countOutlines, overlaps, spanAround, wallsOf, type Area } from './outlines.ts'
 import { Rng } from './rng.ts'
 import type { MoodCause, World, WorldConfig } from './world.ts'
 
@@ -104,54 +104,57 @@ export function demolishHeap(world: World, id: number): CommandError | undefined
 /** Rubble and finds only matter to those who pay. */
 const isPaid = ({ type }: Pick<Room, 'type'>): boolean => roomSpec(type).income > 0
 
-/** The heaps and the finds that touch this area, by their ids. */
-function heapsAround(building: Building, area: Area): number[] {
+/** Where a heap bothers people, or a find pleases them. */
+export function reachOf({ building, config: { place } }: World, heap: Heap): Area {
+  const { effect } = isKeptFind(heap) ? place.finds! : place.rubble!
+  return spanAround(building, areaOfHeap(heap), effect.cells)
+}
+
+/** The heaps and the finds that reach this area, by their ids. */
+function heapsAround(world: World, area: Area): number[] {
+  const { building } = world
   const ids: number[] = []
-  for (let level = area.bottom - 1; level <= area.top + 1; level++) {
-    for (const id of building.heapsOn(level)) {
-      const heap = building.heaps![id]
-      // Most of them are far on the same floor.
-      const isNear = heap.x <= area.x + area.width && heap.x + heap.width >= area.x
-      if (isNear && touches(area, areaOfHeap(heap))) ids.push(id)
-    }
+  for (let level = area.bottom; level <= area.top; level++) {
+    for (const id of building.heapsOn(level)) if (overlaps(area, reachOf(world, building.heaps![id]))) ids.push(id)
   }
   return ids
 }
 
-/** Nothing for a room that touches none, or that nobody pays for. */
-export function touchedBy(building: Building, room: Pick<Room, 'type' | 'x' | 'level'>): Touched | undefined {
+/** Nothing for a room that none reaches, or that nobody pays for. */
+export function touchedBy(world: World, room: Pick<Room, 'type' | 'x' | 'level'>): Touched | undefined {
   if (!isPaid(room)) return undefined
-  const around = heapsAround(building, areaOfRoom(room)).map((id) => building.heaps![id])
+  const around = heapsAround(world, areaOfRoom(room)).map((id) => world.building.heaps![id])
   if (around.length === 0) return undefined
   return { heaps: around.filter(isRubble).length, finds: around.filter(isKeptFind).map(({ find }) => find!) }
 }
 
-/** For each heap, how many rooms that people pay for touch it. */
-export function countNeighbours(building: Building): number[] {
+/** For each heap, how many rooms that people pay for it reaches. */
+export function countNeighbours(world: World): number[] {
+  const { building } = world
   const counts = building.heaps!.map(() => 0)
-  for (const room of building.rooms) if (!room.isDemolished && isPaid(room)) for (const id of heapsAround(building, areaOfRoom(room))) counts[id]++
+  for (const room of building.rooms) if (!room.isDemolished && isPaid(room)) for (const id of heapsAround(world, areaOfRoom(room))) counts[id]++
   return counts
 }
 
-/** The rooms that people pay for, and that touch this heap or this find. */
-export const neighboursOf = (building: Building, heap: Heap): Room[] =>
-  building.rooms.filter((room) => !room.isDemolished && isPaid(room) && touches(areaOfRoom(room), areaOfHeap(heap)))
+/** The rooms that people pay for, and that this heap or this find reaches. */
+export function neighboursOf(world: World, heap: Heap): Room[] {
+  const reach = reachOf(world, heap)
+  return world.building.rooms.filter((room) => !room.isDemolished && isPaid(room) && overlaps(areaOfRoom(room), reach))
+}
 
-const NONE: TouchEffect = { mood: 0, moodLimit: 0 }
+const NONE: TouchEffect = { mood: 0 }
 
 function effectsOf({ place, isDemanding }: WorldConfig): { rubble: TouchEffect; find: TouchEffect } {
   const rubble = place.rubble?.effect ?? NONE
   return { rubble: isDemanding ? { ...rubble, ...rulesOf({ isDemanding }).rubble } : rubble, find: place.finds?.effect ?? NONE }
 }
 
-const moodOf = ({ mood, moodLimit }: TouchEffect, count: number): number => Math.sign(mood) * Math.min(Math.abs(mood) * count, Math.abs(moodLimit))
-
 export function describeTouched(world: World, room: Pick<Room, 'type' | 'touched'>): TouchedView | undefined {
   const { touched } = room
   if (!touched) return undefined
   const { rubble, find } = effectsOf(world.config)
   const moreSales = touchedSalesPercent(world, room) - 100
-  return { ...touched, rubbleMood: moodOf(rubble, touched.heaps), findMood: moodOf(find, touched.finds.length), ...(moreSales !== 0 && { moreSales }) }
+  return { ...touched, rubbleMood: touched.heaps > 0 ? rubble.mood * touched.heaps : 0, findMood: touched.finds.length > 0 ? find.mood : 0, ...(moreSales !== 0 && { moreSales }) }
 }
 
 export function touchFactors(world: World, room: Room): { cause: MoodCause; points: number }[] {

@@ -54,7 +54,7 @@ const OUTLINES: Outline[] = [
   { x: 36, width: 64, floors: 20, basements: 1, doorX: 45 },
 ]
 const PLACE: Place = { ...PLACES.sea, hasSeasons: false, hallX: 40, outlines: OUTLINES, width: 100, floors: 21, basements: 1 }
-const RUBBLE: Place = { ...PLACE, rubble: { width: { min: 4, max: 6 }, costPerCell: 100, costPerFloor: 0, effect: { mood: -1, moodLimit: -1 }, free: [{ x: 28, width: 2, bottom: -1, top: 6 }] }, finds: { ...PLACES.oldTown.finds!, count: 40, minPerOutline: 1 } }
+const RUBBLE: Place = { ...PLACE, rubble: { width: { min: 4, max: 6 }, costPerCell: 100, costPerFloor: 0, effect: { mood: -1 }, free: [{ x: 28, width: 2, bottom: -1, top: 6 }] }, finds: { ...PLACES.oldTown.finds!, count: 40, minPerOutline: 1 } }
 const lift = (x: number, bottom: number, top: number): Command => ({ type: 'buildShaft', kind: 'standard', x, bottom, top, cars: 1 })
 const viewOf = (place: Place, commands: Command[] = []) => buildingView(newTower(commands, { place, money: 1e8 }))
 const STREET = { left: 30 * CELL_PX, right: 36 * CELL_PX }
