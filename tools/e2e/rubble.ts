@@ -23,9 +23,16 @@ const home = outlines.findIndex(({ x, width }) => place.hallX >= x && place.hall
 const stairwells = place.rubble!.free.filter(({ top }) => top > 0)
 const ownStairwell = stairwells.find(({ x }) => x >= outlines[home].x && x < outlines[home].x + outlines[home].width)!
 
+/** The first game where the rows cleared here, on floors 2 and 3 beside the hall, hide nothing: a find would stay in the way. */
+const SEED = Array.from({ length: 100 }, (_, seed) => seed).find((seed) => {
+  const { x: left, width } = outlines[home]
+  const { heaps } = Simulation.create({ ...defaultConfig(seed, place.id), maxPeople: 10 }).world.building
+  return heaps!.every(({ find, x, level }) => !find || x < left || x >= left + width || ![2, 3].includes(level - basements))
+})!
+
 /** Without Odette, unless she is asked for. The heap that hides a find is only known here: the game never tells. */
 function newTown(commands: Command[] = [], money = 5_000_000, hasTutorial = false, prepare?: (world: World) => void): { save: string; hidden: HeapView } {
-  const simulation = Simulation.create({ ...defaultConfig(3, place.id), hasTutorial, money })
+  const simulation = Simulation.create({ ...defaultConfig(SEED, place.id), hasTutorial, money })
   for (const command of commands) assert.equal(simulation.apply(command), undefined, JSON.stringify(command))
   prepare?.(simulation.world)
   const { heaps } = simulation.world.building
