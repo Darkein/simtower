@@ -5,7 +5,7 @@ import { WEAR } from '../data/staff.ts'
 import { isOnLevel, type Room } from './building.ts'
 import { pickOne } from './goals.ts'
 import { breakdownOf } from './moods.ts'
-import { isCalm, openTrouble } from './requests.ts'
+import { isCalm, isInBuildingOf, openTrouble } from './requests.ts'
 import type { Shaft } from './shaft.ts'
 import { TICKS_PER_DAY, timeOfDay } from './time.ts'
 import type { Traffic } from './traffic.ts'
@@ -56,7 +56,7 @@ function worsenBreakdowns(world: World, traffic: Traffic): void {
     const isDue = tick > since && (tick - since) % TICKS_PER_DAY === 0 && until === undefined && contractorAt === undefined
     const worn = building.rooms[breakdown.room]
     const { id: room, level } = worn
-    const isFloorTroubled = world.requests.some((request) => request.kind === 'incident' && isOnLevel(worn, request.level))
+    const isFloorTroubled = world.requests.some((request) => request.kind === 'incident' && isOnLevel(worn, request.level) && isInBuildingOf(world, request, worn))
     if (!isDue || isFloorTroubled || !rng.chance(WEAR.worsenPercent)) continue
     world.breakdowns = world.breakdowns!.filter((other) => other !== breakdown)
     // The ground floor and the basements never lose their power.

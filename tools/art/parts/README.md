@@ -20,7 +20,34 @@
 | `dirt.0`, `dirt.1`, `dirt.2` | 32 × 58 | Over a dirty room, cell by cell |
 | `cooling.fan.0` to `.3`, `cooling.mist` | 50 × 50, 150 × 14 | Over a `cooling` at work, at `COOLING_FANS` of `src/render/atlas/parts.ts`: the fans turn, the mist drifts. Its states without lamps are the ones of a cooling that stopped |
 | `closed`, `closed.sign` | 32 × 58, 43 × 24 | Grille over a closed room, cell by cell; the sign hangs once, in the middle, from row 8 |
+| `stairwell` | 64 × 58 | One floor of an old stairwell, mirrored on every other level. It has its own walls: no bare floor is needed under it |
 | `site.palace.0` to `.2`, same for `worldSeat` and `opera` | 320 × 186 | The works, from the foundations to the last scaffolding, instead of the room |
+
+## Old buildings
+
+These names end without `.day` or `.night`: they are painted once, in full light, and the display makes their night (`src/render/facadeView.ts`, `ruinView.ts`, `ruinLife.ts`). `.lit` is what shines, laid over at night. What is said "pale" is in light greys, to be multiplied by the color of a building: a place describes its buildings in `src/render/facades.ts` with a color, a kind of wall, a roof and a crown, without any new picture.
+
+| Name | Size | What |
+|---|---|---|
+| `front.plaster`, `.brick`, `.stone`, and `.ground` | 40 × 64, pale | The front on the left of the rooms, one floor; its right side touches the first cell. `.ground` has the arch of the street. Mirror it for the right |
+| `front.cellar` | 40 × 64 | The same below ground |
+| `front.cracks.0` to `.2`, `front.cracks.light.*`, `front.ivy.*` | 40 (46) × 64 | Laid over a front in ruin. Ivy goes 6 pixels over the street |
+| `front.window.0` to `.4`, `front.door.0` to `.4`, and `front.door.lit` (its lantern) | 40 × 64 | By `Face`: in ruin, cleaned, painted, with shutters, with flowers |
+| `front.arcade` | 64 × 16, pale | Corners of the arches over the rooms of the ground floor, on even cells |
+| `old.floor`, `old.floor.ground`, `old.floor.blank`, `old.cellar`, `old.cellar.clean`, `old.cellar.blank` | 64 × 64, pale but the cellars | Bare floors and their slab, like `floor`: as time left them, with open holes. `.blank` has no opening: it goes behind a find, on whole tiles |
+| `old.trim` | 32 × 58 | Laid over each repaired cell: cornice, skirting, floor |
+| `old.window.0`, `.1`, same for `old.door` and `old.shop` (ground floor) | 32 × 58 | What closes the hole of a repaired tile, one leaf in each cell: rubble may stop between them |
+| `old.edge.<bay>.<side>.0`, `.1` (pale but in a cellar), and `.own.0`, `.1` | 32 × 58 | On a ruined cell, 0 or 1 in its tile, next to a repaired one on that side. Its floor is painted as a repaired one first: this is the ruin that covers it but for a torn edge, then bricks and the last slabs |
+| `old.pier.window`, `.arch`, `.cellar` | 5 to 8 × 64, pale but the cellar | Closes the last bay before a wall without windows |
+| `old.stairwell` | 64 × 58 | Over an old stairwell whose floor is repaired |
+| `find.<kind>.stone` (pale), `.own`, `.lit` | 128 × 58 | A find, without any background: it is built in the wall of its floor and goes up to its cornice. In the middle of its cells |
+| `find.glow` | 176 × 76 | The light around it |
+| `roof.tiles.0`, `.1`, `roof.tiles.broken.*`, `roof.tiles.end` | 32 × 42, 46 × 42 | A roof of tiles, on the top of the floor below |
+| `roof.balustrade`, `.end`, `roof.statue.*` | 32 × 36, 46 × 58, 20 × 58, pale | A terrace |
+| `crown.<name>.wall` (pale), `.detail`, `.lit`, and `.wall.far`, `.detail.far` | `CROWNS` of `facades.ts` | What tells a building from the others over its roof. `.far`: one pixel for 8 × 8, for the far view and the plan |
+| `rubble.end.0` to `.4`, `rubble.middle.*` | 64 × 58, 32 × 58 | A heap at the back of its floor: an end, cells between, then an end mirrored. At least 4 cells. The last 5 rows are free: people walk there |
+| `ruin.scars.<cell>.*` (half a tile), `ruin.thing.*`, `ruin.weeds.*`, `ruin.ivy.*`, `ruin.fig`, `ruin.ray` | free | Behind and on the heaps. `ray` is white: the display gives it the color of the hour |
+| `cat.<pose>.<coat>`, `pigeon.*`, `bat.*`, `puff`, `linen.*` | free | What moves. Cats look right, pigeons left |
 
 ## Rooms
 

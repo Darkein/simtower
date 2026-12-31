@@ -1,5 +1,6 @@
 import { reactive, watch } from 'vue'
 import type { PlaceId } from '../data/places.ts'
+import type { WheelDevice } from '../ui/wheel.ts'
 import { storageName } from './storageName.ts'
 
 const KEY = storageName('tower-game-settings')
@@ -9,6 +10,10 @@ const DEFAULTS = {
   effectsVolume: 0.7,
   reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   slowOnIncident: false,
+  /** For a mouse that no browser can tell from a trackpad. */
+  isWheelZoom: false,
+  /** The last one recognised, for the first gesture of the next visit. */
+  wheelDevice: undefined as WheelDevice | undefined,
   hasTutorial: true,
   /** The pay and the morale of the staff, told once to those who come back to an older game. */
   isStaffPayNewsRead: false,

@@ -6,7 +6,7 @@ const RULES = {
     loanDelayDays: 9,
     /** Of a review under BAD_RATING. */
     badReviewWeight: 0.08,
-    /** The next ones only count where the place has a noisy street, seasons, storms or heat. */
+    /** The next ones only count where the place has a noisy street, seasons, storms, heat or rubble. */
     streetNoiseUpTo: 5,
     lowSeasonPercent: 40,
     /** Days between two storms. */
@@ -14,6 +14,8 @@ const RULES = {
     stormVisitorsPercent: 50,
     /** In a room without any coolness. */
     heatMood: 12,
+    /** For each heap of rubble beside a room. */
+    rubble: { mood: -10 },
   },
   demanding: {
     loanTarget: 25_000,
@@ -25,6 +27,7 @@ const RULES = {
     stormInterval: { min: 5, max: 10 },
     stormVisitorsPercent: 35,
     heatMood: 18,
+    rubble: { mood: -15 },
   },
 }
 export const RELAXED_RULES = RULES.relaxed

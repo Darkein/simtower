@@ -12,8 +12,8 @@ const takenText = computed(() => taken.value.map(({ name, vocation }) => `${name
 </script>
 
 <template>
-  <BottomSheet label="Politique de la tour" size="large" @close="close">
-    <template #head><SheetHead title="Quelle tour veux-tu bâtir ?" /></template>
+  <BottomSheet label="Tes politiques" size="large" @close="close">
+    <template #head><SheetHead title="Quelle voie veux-tu suivre ?" /></template>
     <p class="rule">Ce choix est définitif : les deux autres pièces resteront fermées dans cette partie. {{ VOCATION_RULE }}</p>
     <p v-if="taken.length > 0" class="second taken">{{ taken.length > 1 ? 'Déjà choisies' : 'Déjà choisie' }} : <b>{{ takenText }}</b>.</p>
     <div class="cards" role="group" aria-label="Politiques">

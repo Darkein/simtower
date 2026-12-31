@@ -3,7 +3,7 @@ import { FURIOUS_AFTER_TICKS, IMPATIENT_AFTER_TICKS, PUBLICS, ROOM_TYPES, roomSp
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import { PAYS, TRADES, TRADE_OF_JOB, shiftsOf, type Pay, type Trade } from '../data/staff.ts'
 import type { Sought } from '../data/tastes.ts'
-import type { Room } from '../sim/building.ts'
+import { isKeptFind, isRubble, type Room } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
 import { coolingOf, coolnessFromSunrise, coolnessOf } from '../sim/cooling.ts'
 import { demandBalance, isAttended, isRentalOccupant, seatsServed } from '../sim/demand.ts'
@@ -18,11 +18,13 @@ import { featStates } from '../sim/feats.ts'
 import { guideView } from '../sim/guide.ts'
 import { linkSide } from '../sim/links.ts'
 import { dailyReception, deskRate, deskWait, groundHalls, isInLine } from '../sim/hall.ts'
+import { storeyAt } from '../sim/outlines.ts'
 import type { Shaft } from '../sim/shaft.ts'
 import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
 import { helperOf, neglectedRooms, repairPlace, repairState } from '../sim/repairs.ts'
 import { isAnswered } from '../sim/requests.ts'
+import { clearedPercents, clearingCost, countNeighbours, describeTouched, neighboursOf } from '../sim/rubble.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { isOpenHour, postsOf, postsOnShift, teamOf } from '../sim/shifts.ts'
 import { picketsOf } from '../sim/strikes.ts'
@@ -33,16 +35,18 @@ import { dailyWages, isOnStrike, nextPayOf, tradeOf, wagesOf } from '../sim/trad
 import { isStormy, seasonOf } from '../sim/weather.ts'
 import { establishmentKey, type World } from '../sim/world.ts'
 import {
-  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CoolingView, type CrewView, type Detail, type GameStatus, type GroundView, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
+  NO_MOOD, RATING_LEVELS, RoomFlag, SLOW_PAYBACK_DAYS, UNHAPPY_UNDER, type BuildingView, type CoolingView, type CrewView, type Detail, type GameStatus, type FindDetail, type GroundView, type HeapView, type Overlay, type ReceptionView, type RequestView, type RoomDetail, type ShaftDetail, type StaffView,
   type TradeView,
 } from './protocol.ts'
 
 export function buildingView({ world }: Simulation): BuildingView {
   const { building } = world
-  const { size, rooms, stairs, shafts, slabStart, slabEnd } = building
+  const { size, rooms, stairs, shafts, levels } = building
+  const spans = Array.from({ length: levels }, (_, level) => building.spansAt(level))
   return {
     place: world.config.place.id,
     size,
+    outlines: building.outlines,
     rooms: rooms.filter(({ isDemolished }) => !isDemolished).map((room) => {
       const { id, type, x, level, price } = room
       return { id, type, x, level, price, isOpenLeft: building.blockOf(room).some((row) => row.indexOf(room) > 0) }
@@ -53,8 +57,23 @@ export function buildingView({ world }: Simulation): BuildingView {
     shafts: shafts.filter(({ isDemolished }) => !isDemolished).map(({ id, kind, x, bottom, top, carCount, served }) => ({
       id, kind, x, bottom, top, carCount, served: Array.from(served, (value) => value === 1),
     })),
-    slabs: Array.from(slabStart, (start, level) => ({ start, end: slabEnd[level] })),
+    ...(building.heaps && {
+      heaps: viewHeaps(world),
+      clearedPercent: clearedPercents(building),
+      freeAtStart: (world.config.place.rubble?.free ?? []).map((area) => ({ ...area, bottom: building.toLevel(area.bottom), top: building.toLevel(area.top) })),
+    }),
+    spans,
   }
+}
+
+function viewHeaps(world: World): HeapView[] {
+  const { building } = world
+  const neighbours = countNeighbours(world)
+  return building.heaps!.flatMap((heap, id) => {
+    if (!isRubble(heap) && !isKeptFind(heap)) return []
+    const { x, level, width, find } = heap
+    return [{ id, x, level, width, cost: clearingCost(world, heap), neighbours: neighbours[id], ...(isKeptFind(heap) && { find }) }]
+  })
 }
 
 export function gameStatus(simulation: Simulation, selected: Target | undefined, overlay: Overlay): GameStatus {
@@ -210,8 +229,21 @@ function describe(world: World, { kind, id }: Target, repairs: Tasks, members: R
     const shaft = building.shafts[id]
     return shaft && !shaft.isDemolished ? describeShaft(world, shaft) : undefined
   }
+  if (kind === 'heap') return describeFind(world, id)
   const room = building.rooms[id]
   return room && !room.isDemolished ? describeRoom(world, room, repairs, members.get(id) ?? []) : undefined
+}
+
+function describeFind(world: World, id: number): FindDetail | undefined {
+  const { building } = world
+  const heap = building.heaps?.[id]
+  if (!heap || !isKeptFind(heap)) return undefined
+  const neighbours = neighboursOf(world, heap)
+  return {
+    kind: 'find', id, find: heap.find!, floor: building.toFloor(heap.level), gift: -clearingCost(world, heap), neighbours: neighbours.length,
+    shops: neighbours.filter(({ type }) => roomSpec(type).use === 'client').length,
+    moreSalesYesterday: neighbours.reduce((sum, { touchedYesterday = 0 }) => sum + touchedYesterday, 0),
+  }
 }
 
 function describeRoom(world: World, room: Room, repairs: Tasks, members: number[]): RoomDetail {
@@ -268,6 +300,8 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     reviewCount: world.establishments[establishmentKey(room)]?.reviewCount ?? 0,
     dirt: room.dirt,
     mood: users === 0 ? undefined : Math.round(moods / users),
+    touched: describeTouched(world, room),
+    touchedYesterday: room.touchedYesterday ?? 0,
     factors: factors.filter(({ points }) => points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
     missing: Array.from(lacks).filter(([, count]) => count * MISSING_ONE_IN >= users).sort(([, a], [, b]) => b - a).map(([sought]) => sought),
   }
@@ -399,7 +433,8 @@ function knownRating(world: World, room: Room): number | undefined {
 const NOISE_LEVEL = { low: 1, medium: 2, high: 3 }
 
 function overlayLevels(world: World, overlay: Overlay): Uint8Array {
-  const { rooms, levels, publicShafts } = world.building
+  const { building } = world
+  const { rooms, levels, storeys, publicShafts } = building
   if (overlay === 'noise') return Uint8Array.from(rooms, (room) => (roomSpec(room.type).income > 0 ? NOISE_LEVEL[currentNoise(world, room)] : 0))
   if (overlay === 'cool') return Uint8Array.from(rooms, (room) => {
     const coolness = room.isDemolished ? undefined : coolnessOf(world, room)
@@ -416,19 +451,19 @@ function overlayLevels(world: World, overlay: Overlay): Uint8Array {
     return profit === undefined ? 0 : profit < 0 ? 3 : profit * SLOW_PAYBACK_DAYS < roomSpec(room.type).cost ? 2 : 1
   })
   if (overlay === 'traffic') {
-    const waitOfLevel = Array.from({ length: levels }, (_, level) => {
-      let minutes = 0
-      let boardings = 0
-      for (const { levelWait, levelBoardings } of publicShafts) {
+    const waits = Array.from({ length: storeys }, () => ({ minutes: 0, boardings: 0 }))
+    for (const { x, levelWait, levelBoardings } of publicShafts) {
+      for (let level = 0; level < levels; level++) {
+        const wait = waits[storeyAt(building, x, level)]
         for (const index of [level, levels + level]) {
-          minutes += levelWait[index]
-          boardings += levelBoardings[index]
+          wait.minutes += levelWait[index]
+          wait.boardings += levelBoardings[index]
         }
       }
-      return boardings === 0 ? undefined : minutes / boardings
-    })
-    return Uint8Array.from(rooms, ({ level }) => {
-      const minutes = waitOfLevel[level]
+    }
+    return Uint8Array.from(rooms, ({ x, level }) => {
+      const { minutes: total, boardings } = waits[storeyAt(building, x, level)]
+      const minutes = boardings === 0 ? undefined : total / boardings
       return minutes === undefined ? 0 : minutes > FURIOUS_AFTER_TICKS ? 3 : minutes > IMPATIENT_AFTER_TICKS ? 2 : 1
     })
   }

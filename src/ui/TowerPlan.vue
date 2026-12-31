@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { formatFloor } from '../data/texts.ts'
 import type { PlanLayout } from '../render/viewApi.ts'
 import { useUi } from './context.ts'
@@ -8,18 +8,22 @@ import DigitText from './parts/DigitText.vue'
 import ProblemSign from './parts/ProblemSign.vue'
 import { useWholeTower } from './wholeTower.ts'
 
-/** The whole tower in miniature, with the part on screen. Folded, only its buttons are left. */
-const { width, height, isBare = false, isFolded = false } = defineProps<{ width: number; height: number; isBare?: boolean; isFolded?: boolean }>()
-const foldLabel = `${isFolded ? 'Ouvrir' : 'Fermer'} le plan de la tour`
+/** The whole ground in miniature, with the part on screen. Folded, only its buttons are left. Wide, its frame also tells what is seen from left to right. */
+const { width, height, isBare = false, isFolded = false, isWide = false } = defineProps<{ width: number; height: number; isBare?: boolean; isFolded?: boolean; isWide?: boolean }>()
+const foldLabel = `${isFolded ? 'Ouvrir' : 'Fermer'} le plan`
 const emit = defineEmits<{ fold: [event: MouseEvent] }>()
 const { game, view, centerCell } = useUi()
 const { toggle } = useWholeTower()
+const hasBuildings = computed(() => (game.building.value?.outlines?.length ?? 0) > 1)
+const wholeLabel = computed(() => (hasBuildings.value ? 'Tous les bâtiments' : 'Tour entière'))
 const canvas = useTemplateRef('canvas')
 const marks = ref<PlanLayout>()
 const REPAINT_MS = 1000
 const DENSITY = 2
 /** Signs stay clear of the numbers and of the edge of the screen. */
 const EDGE = 8
+/** The frame goes around what is seen. */
+const FRAME = 2
 
 const paint = () => canvas.value && view.drawPlan(canvas.value)
 const place = () => (marks.value = view.planLayout(width, height))
@@ -27,6 +31,12 @@ const isVisible = (floor: number) => {
   const mark = marks.value?.floors.find((other) => other.floor === floor)
   return mark && marks.value && mark.y >= marks.value.visible.y && mark.y <= marks.value.visible.y + marks.value.visible.height
 }
+
+/** A plan as thin as a tower only shows the height. */
+const frameStyle = computed(() => {
+  const { x, y, width: across, height: upright } = marks.value!.visible
+  return { top: `${y}px`, height: `${upright}px`, ...(isWide && { left: `${x - FRAME}px`, width: `${across + FRAME * 2}px` }) }
+})
 
 let timer = 0
 let stop = () => {}
@@ -60,13 +70,13 @@ const pull = (event: PointerEvent) => event.buttons === 1 && goTo(event)
 </script>
 
 <template>
-  <aside class="walnut plan" :class="{ bare: isBare, folded: isFolded }" aria-label="Plan de la tour" data-test="tower-plan">
+  <aside class="walnut plan" :class="{ bare: isBare, folded: isFolded, wide: isWide }" aria-label="Plan" data-test="tower-plan">
     <button v-if="!isBare" class="button" :aria-label="foldLabel" :title="`${foldLabel} (P)`" :aria-expanded="!isFolded" data-test="toggle-plan" @click="emit('fold', $event)"><AppIcon :name="isFolded ? 'left' : 'right'" /></button>
     <div v-if="!isFolded" class="strip" @pointerdown="press" @pointermove="pull"><div class="miniature" :style="{ width: `${width}px`, height: `${height}px` }">
       <canvas ref="canvas" :width="width * DENSITY" :height="height * DENSITY" data-test="plan"></canvas>
       <template v-if="marks">
         <template v-if="!isBare"><span v-for="{ floor, y, isHall } in marks.floors" :key="floor" class="notch" :class="{ hall: isHall, here: isVisible(floor) }" :style="{ top: `${y}px` }"><DigitText :text="formatFloor(floor)" /></span></template>
-        <i class="visible" :style="{ top: `${marks.visible.y}px`, height: `${marks.visible.height}px` }"></i>
+        <i class="visible" :style="frameStyle"></i>
         <ProblemSign v-for="{ kind, x, y } in marks.marks" :key="`${kind}-${x}-${y}`" :kind="kind" :size="17" :style="{ left: `${isBare ? x : Math.max(EDGE, Math.min(width - EDGE, x))}px`, top: `${y}px` }" />
       </template>
     </div></div>
@@ -74,7 +84,7 @@ const pull = (event: PointerEvent) => event.buttons === 1 && goTo(event)
       <button class="button" aria-label="Zoomer" title="Zoomer (molette ou +)" data-test="zoom-in" :disabled="!view.canZoomIn.value" @click="view.zoomBy(1)"><AppIcon name="plus" /></button>
       <button class="button" aria-label="Dézoomer" title="Dézoomer (molette ou −)" data-test="zoom-out" :disabled="!view.canZoomOut.value" @click="view.zoomBy(-1)"><AppIcon name="minus" /></button>
     </div>
-    <button class="whole" title="Tour entière (0)" data-test="whole-tower" :aria-pressed="view.isWholeTower.value" @click="toggle"><AppIcon name="tower" /><span :class="{ 'hidden-text': !isBare }">Tour<br />entière</span></button>
+    <button class="whole" :title="`${wholeLabel} (0)`" data-test="whole-tower" :aria-pressed="view.isWholeTower.value" @click="toggle"><AppIcon name="tower" /><span :class="{ 'hidden-text': !isBare }"><template v-if="hasBuildings">{{ wholeLabel }}</template><template v-else>Tour <br />entière</template></span></button>
   </aside>
 </template>
 
@@ -89,7 +99,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .notch.here { color: var(--ivory); }
 .notch.hall { color: var(--lamp); }
 .notch.hall .digits { --t: var(--n-s); }
-.visible { position: absolute; left: -2px; right: -2px; min-height: 6px; border: 2px solid var(--ivory); border-radius: 2px; box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1px var(--outline); pointer-events: none; }
+.visible { position: absolute; left: -2px; right: -2px; min-width: 6px; min-height: 6px; border: 2px solid var(--ivory); border-radius: 2px; box-shadow: 0 0 0 1px var(--outline), inset 0 0 0 1px var(--outline); pointer-events: none; }
 .sign { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
 .zoom { display: grid; }
 .zoom .button { padding: 0; }
@@ -103,4 +113,12 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .bare .miniature { margin: 0 auto; }
 .bare .visible { left: -4px; right: -4px; }
 .bare .whole { gap: var(--s-xs); min-height: var(--h-block); text-align: center; font-size: var(--t-legend); line-height: var(--lh-title); }
+.wide:not(.bare) { display: grid; grid-template: 1fr 1fr / auto auto auto; align-items: center; padding: 0 var(--s-xs) 0 0; }
+.wide:not(.bare) > .button { width: var(--target); }
+.wide:not(.bare) > .strip { grid-area: 1 / 2 / 3; padding-right: var(--s-m); }
+.wide:not(.bare) > .zoom { grid-area: 1 / 3 / 3; width: var(--target); }
+.wide:not(.bare) > .whole { grid-area: 2 / 1; width: var(--target); }
+.wide.bare > .whole { grid-auto-flow: column; justify-content: center; margin-top: var(--s-s); min-height: var(--target); }
+.wide.bare .whole .icon { width: 22px; }
+.wide.bare br { display: none; }
 </style>

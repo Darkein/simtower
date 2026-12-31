@@ -323,6 +323,13 @@ class Performer {
       for (const beat of [0.5, 2, 3.5]) if (this.random() < 0.3) hit('rim', beat, 0.2, 0.65)
       return
     }
+    if (drums === 'tambourine') {
+      // Six quick beats in two halves: the skin, then the rim that answers. The jingles run in between.
+      hit('drum', 0, 0.65, 0.3)
+      hit('rim', 3, 0.5, 0.45)
+      for (const beat of index % 2 === 0 ? [2, 5] : [2, 4, 5]) if (this.random() < 0.7) hit('shaker', beat, 0.45, 0.55)
+      return
+    }
     for (let beat = 0; beat < bar.beats; beat += 0.5) if (this.random() < 0.85) hit('shaker', beat, beat % 2 === 1 ? 0.65 : 0.35, beat % 1 === 0 ? 0.45 : 0.55)
     for (const beat of index % 2 === 0 ? [0, 1.5, 3] : [1, 2.5]) if (this.random() < 0.8) hit('wood', beat, 0.4, 0.65)
   }

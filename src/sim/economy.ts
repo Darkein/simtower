@@ -5,6 +5,7 @@ import { FIGURE_BONUS } from '../data/figures.ts'
 import { LOCAL_INCOME_PERCENT } from '../data/places.ts'
 import { POLICIES } from '../data/policies.ts'
 import type { Room } from './building.ts'
+import { touchedSalesPercent } from './rubble.ts'
 import { employees } from './tasks.ts'
 import { TICKS_PER_DAY } from './time.ts'
 import { dailyWageOf, dailyWages } from './trades.ts'
@@ -13,7 +14,11 @@ import type { LedgerLine, World } from './world.ts'
 export function earn(world: World, line: LedgerLine, amount: number, room?: Room): void {
   world.money += amount
   world.ledgers[0][line] += amount
-  if (room) room.revenueToday += amount
+  if (room) {
+    room.revenueToday += amount
+    const percent = touchedSalesPercent(world, room)
+    if (percent !== 100) room.touchedToday = (room.touchedToday ?? 0) + amount - Math.round((amount * 100) / percent)
+  }
   const repaid = Math.min(world.debt, Math.floor((amount * rulesOf(world.config).loanRepayPercent) / 100))
   if (repaid === 0) return
   world.debt -= repaid
@@ -33,7 +38,7 @@ function localPercent(world: World, type: RoomType): number {
 }
 
 export function clientIncome(world: World, room: Room): number {
-  return Math.round((roomSpec(room.type).income * PRICES[room.price].income * localPercent(world, room.type)) / 10_000)
+  return Math.round((roomSpec(room.type).income * PRICES[room.price].income * localPercent(world, room.type) * touchedSalesPercent(world, room)) / 1_000_000)
 }
 
 export function dailyRent(world: World, room: Room): number {

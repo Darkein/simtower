@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { PLACES, type PlaceId } from '../../data/places.ts'
 import { DEMANDING_MARK, HARD_PLACE, PLACE_TEXTS, placeLock, placePerks } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
+import { isPreview } from '../../storage/storageName.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import FineText from '../parts/FineText.vue'
@@ -10,7 +11,8 @@ import FineText from '../parts/FineText.vue'
 /** `isLeaving` when a game is under way; `isFolded` keeps the first strengths only, on the phone; `isDemanding` tells the rules of the game to start. */
 const { place, isLeaving, isFolded = false, isDemanding = false } = defineProps<{ place: PlaceId; isLeaving: boolean; isFolded?: boolean; isDemanding?: boolean }>()
 const { game } = useUi()
-const isOpen = computed(() => settings.finishedTowers >= PLACES[place].opensAfter)
+/** The preview is there to try everything. */
+const isOpen = computed(() => isPreview || settings.finishedTowers >= PLACES[place].opensAfter)
 /** Never lost, whatever is played after. */
 const isMastered = computed(() => settings.demandingPlaces.includes(place))
 const FOLDED_PERKS = 2
@@ -58,13 +60,14 @@ h3 { font-size: var(--t-title-l); }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-xs) var(--s-s); }
 .hard { padding: 0 calc(var(--s-xs) + var(--s-hair)); font-weight: 600; color: var(--loss); border: 1px solid currentColor; border-radius: var(--radius); }
 .about { margin: var(--s-s) 0 var(--s-s); line-height: var(--lh-text); }
+ul { margin-bottom: var(--s-s); }
 li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid var(--paper-line); }
 .place > .words > :last-child { margin-top: auto; }
 .button { min-height: var(--h-tall); font-size: var(--t-strong); }
 .locked img { filter: brightness(.62) saturate(.7); }
 .lock { min-height: var(--h-tall); display: flex; align-items: center; justify-content: center; gap: var(--s-s); padding: var(--s-s) var(--s-l); font-weight: 600; font-size: var(--t-legend); line-height: var(--lh-label); text-wrap-style: balance; border: 1px dashed var(--second); border-radius: var(--radius); }
 .compact h3 { font-size: var(--t-title); }
-.compact .place > .words { padding: var(--s-s) var(--s-s) var(--s-s); font-size: var(--t-legend); }
+.compact .place > .words { padding: var(--s-s) var(--s-xs) var(--s-xs); font-size: var(--t-legend); font-stretch: var(--w-narrow); }
 .compact .about { margin: var(--s-s) 0; }
 .compact li { padding: var(--s-hair) 0; }
 .compact .button, .compact .lock { margin-top: var(--s-s); }
@@ -75,9 +78,9 @@ li { padding: var(--s-xs) 0; line-height: var(--lh-label); border-top: 1px solid
 .phone img[data-place='sea'] { --focus: 96%; }
 .phone img[data-place='mountain'] { --focus: 72%; }
 .phone img[data-place='desert'] { --focus: 68%; }
+.phone img[data-place='oldTown'] { --focus: 77%; }
 .phone .place > .words { padding: var(--s-xs) var(--s-s) 0; }
 .phone li { padding: var(--s-xs) 0; font-size: var(--t-legend); line-height: var(--lh-label); }
 .phone .about { margin: 0 0 var(--s-xs); line-height: var(--lh-label); }
 .phone .place > .words > :last-child { min-height: var(--target); margin-top: auto; }
-.phone ul { margin-bottom: var(--s-s); }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isWideGround } from '../../render/wideGround.ts'
 import { useStatus, useUi } from '../context.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
@@ -7,7 +8,7 @@ import { useSummary } from '../summary.ts'
 import { useWholeTower } from '../wholeTower.ts'
 
 /** Beside the whole tower: the aim, how to go somewhere, and the way back. */
-const { vCover } = useUi()
+const { game, vCover } = useUi()
 const { toggle } = useWholeTower()
 const status = useStatus()
 const { aim } = useSummary()
@@ -15,7 +16,7 @@ const { aim } = useSummary()
 
 <template>
   <i v-cover="'left'" class="room at-start"></i>
-  <i v-cover="'right'" class="room at-end"></i>
+  <i v-cover="'right'" class="room at-end" :class="{ slim: isWideGround(game.building.value!.size) }"></i>
   <section v-if="status.star === 5" class="walnut flat aim">
     <p class="title"><FineText :text="aim.title" /></p>
     <p v-for="(detail, index) in aim.details" :key="detail" :class="index > 0 && aim.isReady ? 'ready' : 'soft'"><AppIcon v-if="index > 0 && aim.isReady" name="check" :size="18" />{{ detail }}</p>
@@ -30,6 +31,9 @@ const { aim } = useSummary()
 .at-start { left: 0; width: 38px; }
 .at-end { right: 0; width: 162px; }
 .landscape .at-end { width: calc(var(--bar) + 162px); }
+/* A wide town has its labels over its roofs. */
+.at-end.slim { width: 8px; }
+.landscape .at-end.slim { width: calc(var(--bar) + 8px); }
 .aim { position: absolute; right: 0; top: var(--head); width: 152px; padding: var(--s-m); font-size: var(--t-legend); line-height: var(--lh-label); font-stretch: var(--w-snug); }
 .aim .title { font-size: var(--t-title-s); margin-bottom: var(--s-s); }
 .ready { display: flex; align-items: center; gap: var(--s-xs); margin: var(--s-xs) 0 0 -3px; font-weight: 600; font-stretch: var(--w-snug); }

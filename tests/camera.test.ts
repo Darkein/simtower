@@ -12,7 +12,7 @@ const INSETS = { normal: { top: 40, right: 0, bottom: 50, left: 28 }, whole: { t
 function show({ width, height, density }: typeof PHONE, tower: { cells: number; floors: number }) {
   const camera = new Camera(width, height, density)
   const size = PLACES.city
-  const slabs = Array.from({ length: size.floors + size.basements }, (_, level) => ({ start: 0, end: level >= size.basements && level < size.basements + tower.floors ? tower.cells : 0 }))
+  const spans = Array.from({ length: size.floors + size.basements }, (_, level) => (level >= size.basements && level < size.basements + tower.floors ? [{ start: 0, end: tower.cells }] : []))
   let now = 1000
   let shownWhole: boolean | undefined
   const zooms: number[] = []
@@ -32,7 +32,7 @@ function show({ width, height, density }: typeof PHONE, tower: { cells: number; 
       wait(1)
     }
   }
-  camera.setBuilding({ size, slabs })
+  camera.setBuilding({ size, spans })
   camera.showGround(tower.cells / 2)
   wait(1)
   return { camera, zooms, wait, pinch, devicePixels: () => camera.zoom * density }
@@ -86,6 +86,33 @@ describe.each(TOWERS)('a tower of $cells cells and $floors floors', (tower) => {
     wait(60)
     expect(camera.isWholeTower).toBe(true)
     expect(zooms.filter((zoom, index) => index > 0 && zoom > zooms[index - 1] * 1.0001)).toEqual([])
+  })
+})
+
+describe('a wheel that zooms little by little', () => {
+  const tower = { cells: 56, floors: 40 }
+
+  it('goes one step further at each small turn, and never comes back', () => {
+    const { camera, zooms, wait } = show(DESKTOP, tower)
+    const [start] = zooms.slice(-1)
+    for (const gap of [40, 40, 14, 15, 16, 18, 14, 14]) {
+      camera.zoomAt(1.03, 800, 480, 1000 + zooms.length * FRAME_MS, true)
+      wait(gap)
+    }
+    wait(60)
+    expect(camera.zoom).toBeGreaterThan(start * 2)
+    expect(zooms.filter((zoom, index) => index > 0 && zoom < zooms[index - 1] * 0.9999)).toEqual([])
+  })
+
+  it('leaves the whole tower too', () => {
+    const { camera, zooms, wait } = show(DESKTOP, tower)
+    camera.fitTower()
+    wait(80)
+    const [whole] = zooms.slice(-1)
+    camera.zoomAt(1.03, 800, 480, 1000 + zooms.length * FRAME_MS, true)
+    wait(60)
+    expect(camera.isWholeTower).toBe(false)
+    expect(camera.zoom).toBeGreaterThan(whole)
   })
 })
 

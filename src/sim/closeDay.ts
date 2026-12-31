@@ -46,6 +46,10 @@ export function closeDay(world: World): void {
       room.lostToHeatYesterday = room.lostToHeatToday
       room.lostToHeatToday = 0
     }
+    if (room.touchedToday !== undefined) {
+      room.touchedYesterday = room.touchedToday
+      room.touchedToday = 0
+    }
     if (room.deskWaits) room.deskWaits = [0, room.deskWaits[0]]
     const team = teamOf(world.building, room)
     const trade = team && TRADE_OF_JOB[team.job]

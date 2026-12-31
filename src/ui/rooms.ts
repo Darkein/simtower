@@ -4,12 +4,13 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FIND_SALES, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, nearFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
 import { heightOf, isOnLevel } from '../sim/building.ts'
 import { refundFor } from '../sim/economy.ts'
+import { isSameOutline } from '../sim/outlines.ts'
 import { isOpenHour, showEnd } from '../sim/shifts.ts'
 import { RATING_LEVELS, RoomFlag, type ContractorView, type RoomDetail } from '../worker/protocol.ts'
 import { hasEntranceFloor, placeName } from './building.ts'
@@ -47,6 +48,11 @@ interface Headline {
   icon?: IconName
 }
 const NO_FIGURE = '–'
+/** What makes people happy or not, with what is known of it. */
+export function causeName({ coolness, touched }: RoomDetail, cause: RoomDetail['factors'][number]['cause']): string {
+  if (cause === 'heat' && coolness !== undefined) return hotText(coolness)
+  return cause === 'find' && touched?.finds.length ? nearFinds(touched.finds) : CAUSE_NAMES[cause]
+}
 const formatProfit = (amount: number) => `${formatSigned(amount)}\u00a0€`
 
 /** Something that could go better, while the room stays open. */
@@ -70,6 +76,12 @@ export function useRoom(detail: () => RoomDetail) {
   const { cards, adviceFor } = useRequests()
   const spec = computed(() => roomSpec(detail().type))
   const level = computed(() => detail().floor + (game.building.value?.size.basements ?? 0))
+  /** Another building has the same floors. */
+  const isInSameBuilding = (x: number | undefined): boolean => {
+    const { value: building } = game.building
+    const own = building?.rooms.find(({ id }) => id === detail().id)
+    return !building || !own || x === undefined || isSameOutline(building, own.x, x)
+  }
 
   /** Tenants and guests have a bed or a desk, clients a seat for a moment. */
   const occupancy = computed(() => {
@@ -83,7 +95,7 @@ export function useRoom(detail: () => RoomDetail) {
 
   const incident = computed(() => {
     const request = status.value.requests.find(({ kind, room, level: where, template }) =>
-      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (isOnLevel({ type: detail().type, level: level.value }, where) && FLOOR_INCIDENTS.includes(template))))
+      (kind === 'incident' || kind === 'conflict') && (room === detail().id || (FLOOR_INCIDENTS.includes(template) && isOnLevel({ type: detail().type, level: level.value }, where) && isInSameBuilding(game.building.value?.rooms.find(({ id }) => id === room)?.x))))
     const card = request && cards.value.find(({ id }) => id === request.id)
     if (!card || request.room !== detail().id || FLOOR_INCIDENTS.includes(request.template)) return card && { ...card, sentence: card.body }
     const { title } = REQUEST_TEXTS[request.template]
@@ -100,7 +112,7 @@ export function useRoom(detail: () => RoomDetail) {
   const closedText = computed(() => (detail().closedMinutes > 0 && !incident.value ? `Rouvre dans ${Math.ceil(detail().closedMinutes / 60)} h.` : undefined))
   const unreachableText = computed(() => {
     if (detail().isReachable) return undefined
-    const hasServiceLift = game.building.value?.shafts.some(({ kind, served }) => kind === 'service' && served[level.value])
+    const hasServiceLift = game.building.value?.shafts.some(({ kind, x, served }) => kind === 'service' && served[level.value] && isInSameBuilding(x))
     return UNREACHABLE_TEXTS[hasServiceLift ? 'staffOnly' : 'nothing']
   })
   /** Nobody to open the room, or not enough. */
@@ -170,7 +182,7 @@ export function useRoom(detail: () => RoomDetail) {
     const worst = factors.find(({ points }) => points < 0)
     if (missing.length > 0 && (!worst || worst.points > -MOOD.sought / 2)) return { text: missingText(missing.slice(0, 1)) }
     const factor = worst ?? factors[0]
-    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: factor.cause === 'heat' && detail().coolness !== undefined ? hotText(detail().coolness!) : CAUSE_NAMES[factor.cause] }
+    return factor && { points: formatSigned(factor.points), isLoss: factor.points < 0, text: causeName(detail(), factor.cause) }
   }
   /** The cold of the whole tower, then what a foundation carries. */
   function machineFacts(): KeyFigure[] {
@@ -283,11 +295,12 @@ export function useRoom(detail: () => RoomDetail) {
       return leftToday > 0 ? [...facts, { value: formatCount(leftToday), label: 'Repartis sans entrer', isLoss: true }] : facts
     }),
     facts: computed<Fact[]>(() => {
-      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear, coolness } = detail()
+      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear, coolness, touched, touchedYesterday } = detail()
       const { use, capacity, income, upkeep } = spec.value
       const facts: Fact[] = [...machineFacts()]
       if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Clients par jour au plus' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
+      if (touched?.finds.length && touchedYesterday > 0) facts.push({ value: formatMoney(touchedYesterday), label: FIND_SALES })
       if (profitYesterday !== undefined) facts.push({ value: formatProfit(profitYesterday), label: 'Bénéfice hier, salaires payés', isLoss: profitYesterday < 0 })
       if (upkeep > 0) facts.push({ value: formatMoney(upkeep), label: 'Charges par jour' })
       if (income > 0) {

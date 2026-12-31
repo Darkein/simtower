@@ -2,6 +2,7 @@ import { createSSRApp, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PLACES, PLACE_IDS, SUN_HOURS, hasRoomType, type Place, type PlaceId } from '../src/data/places.ts'
+import { newPlacesText } from '../src/data/texts.ts'
 import { Game } from '../src/game.ts'
 import type { ViewApi } from '../src/render/viewApi.ts'
 import { sunCourse } from '../src/render/places/scenery.ts'
@@ -25,9 +26,10 @@ import { describeSave } from '../src/ui/saves.ts'
 import type { GameStatus } from '../src/worker/protocol.ts'
 import { gameStatus } from '../src/worker/writeStatus.ts'
 
+const preview = vi.hoisted(() => ({ isOn: false }))
+vi.mock('../src/storage/storageName.ts', () => ({ get isPreview() { return preview.isOn }, storageName: (name: string) => name }))
 vi.mock('../src/storage/settings.ts', () => ({ settings: { reduceMotion: true, finishedTowers: 0, demandingPlaces: [], hasTutorial: true } }))
 vi.mock('../src/ui/install.ts', async () => ({ installWay: (await import('vue')).ref(), askToInstall() {} }))
-vi.mock('../src/storage/storageName.ts', () => ({ storageName: (name: string) => name }))
 vi.mock('../src/ui/layout.ts', () => ({ layout: { kind: 'desktop', isLandscape: false } }))
 
 const newGame = (place: PlaceId) => Simulation.create({ ...defaultConfig(1, place), hasTutorial: false })
@@ -62,15 +64,16 @@ afterEach(() => {
   Object.assign(PLACES, structuredClone(usual))
   settings.finishedTowers = 0
   settings.demandingPlaces = []
+  preview.isOn = false
 })
 
 describe('a room that a place keeps for itself', () => {
   const cafe = { type: 'buildRoom', room: 'cafe', x: 40, floor: 0 } as const
 
   it('is locked everywhere else, whatever the star', () => {
-    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([true, true, true, true])
+    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([true, true, true, true, true])
     change('sea', { ownRooms: ['cafe'] })
-    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([false, true, false, false])
+    expect(PLACE_IDS.map((id) => hasRoomType(PLACES[id], 'cafe'))).toEqual([false, true, false, false, false])
     for (const id of PLACE_IDS) expect(hasRoomType(PLACES[id], 'shop')).toBe(true)
     const [city, sea] = [newGame('city'), newGame('sea')]
     city.world.star = 5
@@ -96,6 +99,17 @@ describe('a room that a place keeps for itself', () => {
   })
 })
 
+it('the express elevator is only listed where a building can have a hall upstairs', async () => {
+  const listed = async (place: PlaceId) => (await use(() => useBuildItems().families.value, statusOf(place))).flatMap(({ items }) => items).map(({ id }) => id)
+  expect(await listed('sea')).toContain('express')
+  const outline = { x: 0, width: 60, basements: 1, doorX: 5 }
+  change('sea', { outlines: [{ ...outline, floors: 14 }, { ...outline, x: 70, floors: 9 }] })
+  expect(await listed('sea')).not.toContain('express')
+  expect(await listed('sea')).toEqual(expect.arrayContaining(['standard', 'service', 'hall']))
+  change('sea', { outlines: [{ ...outline, floors: 14 }, { ...outline, x: 70, floors: 15 }] })
+  expect(await listed('sea')).toContain('express')
+})
+
 it('the services say which rooms of the place never link', async () => {
   const advice = (place: PlaceId) => use(() => {
     const items = useBuildItems()
@@ -108,10 +122,10 @@ it('the services say which rooms of the place never link', async () => {
 
 describe('the opening of the places', () => {
   const card = (place: PlaceId, props: object = {}) => render(PlaceCard, { place, isLeaving: false, ...props })
-  const newPlace = async () => (await use(useOpening)).newPlace.value
+  const newPlaces = async () => (await use(useOpening)).newPlaces.value
 
   it('gives the three first ones from the first game', async () => {
-    for (const place of PLACE_IDS.filter((id) => id !== 'desert')) {
+    for (const place of PLACE_IDS.filter((id) => id !== 'desert' && id !== 'oldTown')) {
       const html = await card(place)
       expect(html).toContain(`data-test="new-${place}"`)
       expect(html).not.toContain('Difficile')
@@ -124,11 +138,26 @@ describe('the opening of the places', () => {
     expect(closed).toContain('Difficile')
     settings.finishedTowers = 1
     expect(await card('desert')).toContain('data-test="new-desert"')
-    expect(await newPlace()).toBe('désert')
+    expect(await newPlaces()).toBe('De nouveaux lieux s’ouvrent : désert et vieille ville.')
+  })
+
+  it('gives the old town, a hard one, after a finished tower', async () => {
+    const closed = await card('oldTown')
+    expect(closed).toContain('data-test="locked-oldTown"')
+    expect(closed).toContain('Difficile')
+    settings.finishedTowers = 1
+    expect(await card('oldTown')).toContain('data-test="new-oldTown"')
+  })
+
+  it('gives them all at once in the preview, which announces none', async () => {
+    preview.isOn = true
+    for (const place of PLACE_IDS) expect(await card(place)).toContain(`data-test="new-${place}"`)
+    settings.finishedTowers = 1
+    expect(await newPlaces()).toBeUndefined()
   })
 
   it('announces no place that was already open', async () => {
-    for (settings.finishedTowers = 2; settings.finishedTowers < 6; settings.finishedTowers++) expect(await newPlace()).toBeUndefined()
+    for (settings.finishedTowers = 2; settings.finishedTowers < 6; settings.finishedTowers++) expect(await newPlaces()).toBeUndefined()
   })
 
   it('keeps a hard one closed until a tower is finished, which announces it once', async () => {
@@ -139,9 +168,10 @@ describe('the opening of the places', () => {
     expect(closed).toContain('Difficile')
     settings.finishedTowers = 1
     expect(await card('sea')).toContain('data-test="new-sea"')
-    expect(await newPlace()).toBe('bord de mer')
+    expect(await newPlaces()).toBe('De nouveaux lieux s’ouvrent : bord de mer, désert et vieille ville.')
+    expect(newPlacesText(['sea'])).toBe('Un nouveau lieu s’ouvre : bord de mer.')
     settings.finishedTowers = 2
-    expect(await newPlace()).toBeUndefined()
+    expect(await newPlaces()).toBeUndefined()
   })
 
   it('tells on the card the rules of the game to start', async () => {

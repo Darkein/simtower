@@ -6,6 +6,7 @@ import { POLICIES, POLICY_ATTENDANCE_PERCENT, VOCATION_PUBLICS } from '../data/p
 import { TEAMS, TRADE_OF_JOB } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { NOBODY, OUTSIDE_ROOM, PersonState, Role } from './people.ts'
+import { touchPercent } from './rubble.ts'
 import { isOpenHour } from './shifts.ts'
 import { employees } from './tasks.ts'
 import { TICKS_PER_DAY, at, dayOf, isWeekend, timeOfDay } from './time.ts'
@@ -39,7 +40,7 @@ function servedRooms(world: World, type: RoomType): Room[] {
 export const isAttended = ({ staffIn }: World, { id, type }: Room): boolean => roomSpec(type).use !== 'client' || staffIn[id] > 0
 
 /** A room, or the idea of one not built yet. */
-type RatedRoom = Pick<Room, 'type' | 'price' | 'id'>
+type RatedRoom = Pick<Room, 'type' | 'price' | 'id' | 'touched'>
 
 /** People of a public who want this very room, before its capacity is applied. */
 export function demandFor(world: World, room: RatedRoom, audience: Public, sharedBetween: number, reputation: number): number {
@@ -52,6 +53,7 @@ export function demandFor(world: World, room: RatedRoom, audience: Public, share
     ((favoredPercent[audience] ?? 100) / 100) *
     (bonusPercent(world, room.type, audience) / 100) *
     (seasonPercent(world, audience) / 100) *
+    (touchPercent(world, room, audience) / 100) *
     (world.config.demandPercent / 100)
   return (base * factors) / sharedBetween
 }
@@ -151,7 +153,7 @@ function planTenants(world: World, type: RoomType, maxChange: number, only?: Roo
       const person = world.addPerson(role, publicIndex, room.id)
       if (person === NOBODY) return
       room.occupants++
-      world.people.nextActionTick[person] = firstArrival(world, role)
+      world.people.actAt(person, firstArrival(world, role))
     }
   }
   for (const room of world.building.activeRooms(type)) {
@@ -187,7 +189,7 @@ export function sendAway(world: World, person: number): void {
   if (isRentalOccupant(people.role[person]) || isCheckedInGuest) building.rooms[people.home[person]].occupants--
   people.role[person] = Role.Leaving
   if (people.state[person] === PersonState.Outside) people.remove(person)
-  else people.nextActionTick[person] = world.tick
+  else people.actAt(person, world.tick)
 }
 
 function planGuests(world: World, type: RoomType, only?: Room): void {
@@ -202,7 +204,7 @@ function planGuests(world: World, type: RoomType, only?: Room): void {
       const person = world.addPerson(Role.Guest, PUBLICS.indexOf(room.audience!), room.id)
       if (person === NOBODY) return
       room.bookedToday++
-      people.nextActionTick[person] = dayStart + (groupTime ?? rng.between(earliest, at(20)))
+      people.actAt(person, dayStart + (groupTime ?? rng.between(earliest, at(20))))
       if (type === 'familyRoom') people.figure[person] = FIGURES.length + 1 + FAMILY_ROLES.indexOf(booked < PARENTS ? 'parent' : 'child')
     }
   }
@@ -230,7 +232,7 @@ function planVisitors(world: World, type: RoomType, rooms: Room[], partOfDay: nu
         if (person === NOBODY) return
         const [from, to] = next[rng.next() % next.length]
         room.bookedToday++
-        people.nextActionTick[person] = dayStart + rng.between(Math.max(at(from), now + 1), at(to) - 1)
+        people.actAt(person, dayStart + rng.between(Math.max(at(from), now + 1), at(to) - 1))
       }
     }
   })
@@ -255,8 +257,8 @@ export function closestClientRoom(world: World, nearLevel: number, isWanted: (ty
   const types = new Set(ROOM_TYPES.filter((type) => isWanted(type) && isOpenHour(type, tick)))
   let best: Room | undefined
   let bestDistance = Infinity
-  for (const room of building.rooms) {
-    if (!types.has(room.type) || room.isDemolished || !room.isReachable || room.closedUntil > tick || !isAttended(world, room)) continue
+  for (const room of building.openingRooms) {
+    if (!types.has(room.type) || !room.isReachable || room.closedUntil > tick || !isAttended(world, room)) continue
     if (room.bookedToday >= roomSpec(room.type).capacity) continue
     const distance = Math.abs(room.level - nearLevel) + rng.between(0, 12) + (hasFreeSeat(world, room) ? 0 : FULL_ROOM_DISTANCE)
     if (distance < bestDistance) {

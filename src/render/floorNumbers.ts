@@ -1,8 +1,10 @@
 import { Rectangle, Texture } from 'pixi.js'
 import { HALL_LEVEL_STEP, SHAFTS } from '../data/catalog.ts'
+import { countOutlines, outlineAt, wallsOf } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
+import { FACE_PX, facadeAt } from './facades.ts'
 import { Layer, colorFrom } from './layer.ts'
 
 /** The numbers of the interface, engraved in the grain of the tower: from 0 to 9, side by side. */
@@ -80,11 +82,11 @@ export interface FloorNumbersFrame {
   isUnderView: boolean
 }
 
-/** The number of each floor at the back of its shafts, or at the edge of the tower where no shaft on screen stops. */
+/** The number of each floor at the back of its shafts, or at the edge of its building where no shaft on screen stops. */
 export class FloorNumbers {
   /** Under the cars. */
   readonly inShafts = new Layer(true)
-  /** Over the tower. */
+  /** Over the buildings. */
   readonly atEdge = new Layer(true)
   private shown: unknown[] = []
 
@@ -110,7 +112,7 @@ export class FloorNumbers {
     this.inShafts.clear()
     this.atEdge.clear()
 
-    const { size, slabs, shafts } = view
+    const { size, spans, shafts } = view
     const topLevel = size.floors + size.basements - 1
     const free = camera.freeArea
     const [left, right] = [camera.x + free.x / zoom, camera.x + (free.x + free.width) / zoom]
@@ -121,41 +123,64 @@ export class FloorNumbers {
       const middleX = (x + SHAFTS[kind].width / 2) * CELL_PX
       return middleX > left && middleX < right
     })
-    const built = slabs.filter(({ start, end }) => end > start)
-    const outerWall = Math.min(...built.map(({ start }) => start))
+    const aimedCell = ghost ? ghost.x : selectedArea ? selectedArea.x / CELL_PX : undefined
+    const buildings = Array.from({ length: countOutlines(view) }, (_, index) => {
+      const isInside = (x: number) => outlineAt(view, x) === index
+      const own = spans.map((onLevel) => onLevel.find(({ start }) => isInside(start)))
+      const starts = own.flatMap((span) => (span ? [span.start] : []))
+      const walls = wallsOf(view, index)
+      return {
+        walls, spans: own, shafts: seenShafts.filter(({ x }) => isInside(x)), outerWall: starts.length > 0 ? Math.min(...starts) : walls.x,
+        chosen: aimedCell === undefined || isInside(aimedCell) ? chosenFloors : [],
+      }
+    })
     /** Never smaller on screen than in the grain of the tower. */
     const shaftScale = Math.max(1, 1 / zoom)
     const edgeScale = 1 / zoom
 
     for (let level = Math.max(0, levelAt(free.y + free.height)); level <= Math.min(topLevel, levelAt(free.y)); level++) {
       const floor = level - size.basements
-      const isChosen = chosenFloors.includes(floor)
-      const isHiddenByChosen = chosenFloors.some((other) => Math.abs(other - floor) * LEVEL_PX * zoom < PLATE_HEIGHT)
-      if (!isChosen && (floor % step !== 0 || isHiddenByChosen)) continue
       const isHall = floor >= 0 && floor % HALL_LEVEL_STEP === 0
       const middleY = (topLevel - level + 0.5) * LEVEL_PX
-      const here = seenShafts.filter(({ served }) => served[level])
       const halfWidth = (widthOf(floor) / 2 + PLATE_PADDING.x) * edgeScale
-      const taken = ghost && floor >= ghost.bottomFloor && floor <= ghost.topFloor ? [{ from: ghost.x * CELL_PX, to: (ghost.x + ghost.width) * CELL_PX }] : []
-      const isTaken = (middleX: number, half: number) => taken.some(({ from, to }) => middleX + half > from && middleX - half < to)
-      for (const { kind, x } of here) {
-        const middleX = (x + SHAFTS[kind].width / 2) * CELL_PX
-        const half = (widthOf(floor) / 2 + PLATE_PADDING.x) * shaftScale
-        if (isTaken(middleX, half)) continue
-        if (isChosen) this.write(this.inShafts, floor, middleX, middleY, shaftScale, zoom, INK, BRASS)
-        else this.write(this.inShafts, floor, middleX, middleY, shaftScale, zoom, isUnderView ? IN_SHAFT_UNDER_VIEW : isHall ? HALL_IN_SHAFT : IN_SHAFT)
-        taken.push({ from: middleX - half, to: middleX + half })
+      /** End of the building before, on this level. */
+      let endBefore = -Infinity
+      /** From far, buildings side by side share the numbers of the first one: the streets are too narrow for them. */
+      let isWritten = false
+      for (const { walls, spans: own, shafts: ownShafts, outerWall, chosen } of buildings) {
+        const span = own[level]
+        const streetFrom = endBefore
+        if (span) endBefore = span.end * CELL_PX
+        const isChosen = chosen.includes(floor)
+        const isHiddenByChosen = chosen.some((other) => Math.abs(other - floor) * LEVEL_PX * zoom < PLATE_HEIGHT)
+        if (!isChosen && (floor % step !== 0 || isHiddenByChosen)) continue
+        const here = ownShafts.filter(({ served }) => served[level])
+        const taken = ghost && floor >= ghost.bottomFloor && floor <= ghost.topFloor ? [{ from: ghost.x * CELL_PX, to: (ghost.x + ghost.width) * CELL_PX }] : []
+        const isTaken = (middleX: number, half: number) => taken.some(({ from, to }) => middleX + half > from && middleX - half < to)
+        for (const { kind, x } of here) {
+          const middleX = (x + SHAFTS[kind].width / 2) * CELL_PX
+          const half = (widthOf(floor) / 2 + PLATE_PADDING.x) * shaftScale
+          if (isTaken(middleX, half)) continue
+          if (isChosen) this.write(this.inShafts, floor, middleX, middleY, shaftScale, zoom, INK, BRASS)
+          else this.write(this.inShafts, floor, middleX, middleY, shaftScale, zoom, isUnderView ? IN_SHAFT_UNDER_VIEW : isHall ? HALL_IN_SHAFT : IN_SHAFT)
+          taken.push({ from: middleX - half, to: middleX + half })
+        }
+        if (isChosen && selectedArea) taken.push({ from: selectedArea.x, to: selectedArea.x + selectedArea.width })
+        const canBeBuilt = isBuilding && level >= walls.bottom && level <= walls.top
+        // A car may hide the chosen floor in its shaft: it is always written at the edge too.
+        if (!isChosen && (here.length > 0 || !(span || canBeBuilt))) continue
+        const wall = (span?.start ?? outerWall) * CELL_PX - EDGE_GAP_PX / zoom - halfWidth
+        // An old front has windows beside the rooms: the numbers leave them free where the street is wide enough.
+        const face = facadeAt(view, walls.x) ? FACE_PX : 0
+        const outside = wall - face
+        const middleX = Math.max(outside - halfWidth < streetFrom + face ? wall : outside, camera.x + EDGE_GAP_PX / zoom + halfWidth)
+        // Of several buildings, one that is out of sight has no number, and neither has one behind a street too narrow for it.
+        const isOutOfSight = view.outlines !== undefined && middleX > (walls.x + walls.width) * CELL_PX
+        if (isOutOfSight || (!isChosen && isWritten && step > 1) || (!isChosen && middleX - halfWidth < streetFrom) || isTaken(middleX, halfWidth + EDGE_GAP_PX / 2 / zoom)) continue
+        isWritten = true
+        if (isChosen) this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, INK, BRASS)
+        else this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, isHall ? IVORY : SOFT, DARK_PLATE)
       }
-      if (isChosen && selectedArea) taken.push({ from: selectedArea.x, to: selectedArea.x + selectedArea.width })
-      const { start, end } = slabs[level]
-      const isBuilt = end > start
-      // A car may hide the chosen floor in its shaft: it is always written at the edge too.
-      if (!isChosen && (here.length > 0 || !(isBuilt || isBuilding))) continue
-      const wall = (isBuilt ? start : outerWall) * CELL_PX - EDGE_GAP_PX / zoom - halfWidth
-      const middleX = Math.max(wall, camera.x + EDGE_GAP_PX / zoom + halfWidth)
-      if (isTaken(middleX, halfWidth + EDGE_GAP_PX / 2 / zoom)) continue
-      if (isChosen) this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, INK, BRASS)
-      else this.write(this.atEdge, floor, middleX, middleY, edgeScale, zoom, isHall ? IVORY : SOFT, DARK_PLATE)
     }
     this.inShafts.flush()
     this.atEdge.flush()

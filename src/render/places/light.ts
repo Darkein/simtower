@@ -3,7 +3,11 @@ import type { Season } from '../../sim/weather.ts'
 import { TICKS_PER_DAY, at, dayOf, timeOfDay } from '../../sim/time.ts'
 import { INKS, MAX_INKS, channelsOf, type Hours, type Ink } from './inks.ts'
 
-const RAIN_CYCLE_DAYS = 4
+/** One day in so many, between two times of the day. */
+const RAINS: Partial<Record<PlaceId, { everyDays: number; day: number; from: number; to: number }>> = {
+  city: { everyDays: 4, day: 1, from: at(9), to: TICKS_PER_DAY },
+  oldTown: { everyDays: 5, day: 3, from: at(14, 20), to: at(17, 40) },
+}
 const SNOW_CYCLE_DAYS = 3
 
 /** 0 in full day, 1 in full night. */
@@ -19,7 +23,8 @@ export type Weather = 'rain' | 'snow' | 'storm' | undefined
 
 export function weatherOf(place: PlaceId, tick: number, isStormy: boolean): Weather {
   if (isStormy) return 'storm'
-  if (place === 'city' && dayOf(tick) % RAIN_CYCLE_DAYS === 1 && timeOfDay(tick) > at(9)) return 'rain'
+  const rain = RAINS[place]
+  if (rain && dayOf(tick) % rain.everyDays === rain.day && timeOfDay(tick) > rain.from && timeOfDay(tick) < rain.to) return 'rain'
   if (place === 'mountain' && dayOf(tick) % SNOW_CYCLE_DAYS === 1) return 'snow'
   return undefined
 }
@@ -82,6 +87,7 @@ const OUTSIDE: Record<PlaceId, Hours> = {
   sea: ['#405468', '#f2ccb8', '#ffffff', '#eea472'],
   mountain: ['#485a7c', '#f4d0c8', '#ffffff', '#eca890'],
   desert: ['#465478', '#f8ceb0', '#fffaee', '#f49a68'],
+  oldTown: ['#4a5a7c', '#f6d6c4', '#fffaf0', '#f0b090'],
 }
 
 export function outsideLight(place: PlaceId, tick: number): number {

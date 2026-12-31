@@ -2,14 +2,15 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
 import { FIGURE_TEXTS, atFloor, fewerVisitors, formatCount, formatMoney } from '../../data/texts.ts'
 import { ADVISED_RESERVE, GUIDE_STEPS, type GuideStep, type Sight } from '../../data/guide.ts'
-import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, GUIDE_TEXTS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
+import { PLACES } from '../../data/places.ts'
+import { ADVISED_ROOM_NAMES, BAKERY_TEXTS, CLEAR_FIRST, GUIDE_TEXTS, MARK_LABELS, NOVELTY_TEXTS, STAR_ADVICE, STRANDED_TEXTS } from '../../data/guideTexts.ts'
 import { heightOf } from '../../sim/building.ts'
 import type { Target } from '../../sim/commands.ts'
 import { worksPrice } from '../../sim/economy.ts'
-import type { BuildingView } from '../../worker/protocol.ts'
+import type { BuildingView, HeapView } from '../../worker/protocol.ts'
 import { useStatus, useUi } from '../context.ts'
 import { celebration, moment, type Celebration } from './celebrations.ts'
-import { ROOM_OF_STEP, floorToRaise, roomToAdvise, spotFor, spotForNew, tallestLift, type Spot } from './spots.ts'
+import { ROOM_OF_STEP, floorToRaise, hasEmptyBuilding, roomToAdvise, rubbleToClear, spotFor, spotForNew, tallestLift, type Spot } from './spots.ts'
 
 export interface GuideCardContent {
   /** Changes with what Odette says. */
@@ -56,11 +57,20 @@ export function useGuide() {
     const canPay = (type: RoomType) => money >= worksPrice(ROOMS[type].cost, star) + ADVISED_RESERVE
     if (!canPay(room)) return 'save'
     if (spotForNew(room, game.building.value)) return 'build'
+    if (rubbleToClear(room, game.building.value)) return 'clear'
     if (floorToRaise(game.building.value, ground?.highestFloor) !== undefined) return 'full'
+    if (hasEmptyBuilding(game.building.value)) return 'elsewhere'
     if (!ground || ground.highestFloor >= game.building.value.size.floors - 1) return 'wide'
     return canPay('foundation') ? 'foundation' : 'save'
   })
   const advisedRoom = computed((): RoomType | undefined => (starAdvice.value === 'foundation' ? 'foundation' : starAdvice.value === 'build' ? wantedRoom.value : undefined))
+
+  /** Rubble takes the place of what the step asks for. */
+  const heapToClear = computed((): HeapView | undefined => {
+    const building = game.building.value
+    const room = starAdvice.value === 'clear' ? wantedRoom.value : step.value && ROOM_OF_STEP[step.value]
+    return building && room && !spotForNew(room, building) ? rubbleToClear(room, building) : undefined
+  })
 
   /** The floor that one end of the elevator has to reach: asked by the step, or by a room built out of reach. */
   const floorToReach = computed((): number | undefined => {
@@ -87,6 +97,9 @@ export function useGuide() {
     } else if (isWaiting.value && texts.waiting) {
       todo = pick(texts.waiting, texts.touchWaiting)
       reminder = texts.waitingReminder!
+    } else if (heapToClear.value && !starAdvice.value) {
+      reminder = CLEAR_FIRST.reminder
+      todo += ` ${CLEAR_FIRST.todo}`
     } else if (starAdvice.value) {
       reminder = STAR_ADVICE[starAdvice.value]
       todo += ` ${reminder}`
@@ -110,7 +123,7 @@ export function useGuide() {
     }
     if (note.value) {
       const { title, body, line } = NOVELTY_TEXTS[note.value]
-      const fill = (text: string) => text.replace('{fewerVisitors}', fewerVisitors(status.value))
+      const fill = (text: string) => text.replace('{fewerVisitors}', fewerVisitors(status.value)).replace('{gift}', formatMoney(PLACES[status.value.place].finds?.gift ?? 0))
       return { key: `note/${note.value}`, from: FIGURE_TEXTS.odette.name, title, todo: fill(body), reminder: fill(line), isNote: true }
     }
     return step.value && stepCard(step.value)
@@ -126,7 +139,7 @@ export function useGuide() {
 
   const act = (action: 'skip' | 'stop' | 'resume' | 'closeNote') => game.command({ type: 'guide', action })
   return {
-    guide, isActive, step, note, card, advisedRoom, starAdvice, floorToReach, isToolAsked, act,
+    guide, isActive, step, note, card, advisedRoom, starAdvice, heapToClear, floorToReach, isToolAsked, act,
     /** One line to keep in sight while a panel hides the card. What has just succeeded is said first. */
     reminder: computed(() => {
       if (note.value || !step.value || celebration.value || moment.value !== undefined) return undefined
@@ -138,18 +151,24 @@ export function useGuide() {
 
 export interface GuideMark extends Spot {
   label?: string
+  /** Not a place to build yet. */
+  isRubble?: boolean
 }
 
 /** Where the step happens in the tower: a place to build, or what is already there. */
 export function useGuideMark() {
   const { game, view } = useUi()
-  const { guide, step, note, isToolAsked, floorToReach } = useGuide()
+  const { guide, step, note, isToolAsked, heapToClear, floorToReach } = useGuide()
 
-  function areaOf({ kind, id }: Target, { rooms, shafts, stairs, size }: BuildingView): Spot | undefined {
+  function areaOf({ kind, id }: Target, { rooms, shafts, stairs, heaps, size }: BuildingView): Spot | undefined {
     const spot = (x: number, width: number, bottom: number, top: number) => ({ x, width, bottomFloor: bottom - size.basements, topFloor: top - size.basements })
     if (kind === 'room') {
       const room = rooms.find((other) => other.id === id)
       return room && spot(room.x, ROOMS[room.type].width, room.level, room.level + heightOf(room.type) - 1)
+    }
+    if (kind === 'heap') {
+      const heap = heaps?.find((other) => other.id === id)
+      return heap && spot(heap.x, heap.width, heap.level, heap.level)
     }
     if (kind === 'shaft') {
       const shaft = shafts.find((other) => other.id === id)
@@ -172,6 +191,12 @@ export function useGuideMark() {
     return { x: lift.x, width: SHAFTS[lift.kind].width, ...floors, label: `Tire le ${isUp ? 'haut' : 'bas'} jusqu’${atFloor(floor)}` }
   }
 
+  function markOfRubble(building: BuildingView): GuideMark | undefined {
+    const heap = heapToClear.value
+    const area = heap && areaOf({ kind: 'heap', id: heap.id }, building)
+    return area && { ...area, label: MARK_LABELS.clear, isRubble: true }
+  }
+
   return computed((): GuideMark | undefined => {
     // The stamp first, then the next place.
     if (celebration.value?.step) return undefined
@@ -191,8 +216,9 @@ export function useGuideMark() {
       case 'cafe':
       case 'janitor':
       case 'hotel': {
+        if (heapToClear.value) return !tool || tool.kind === 'demolish' || isToolAsked.value ? markOfRubble(building) : undefined
         const spot = tool && !isToolAsked.value ? undefined : spotFor(step.value, building)
-        return spot && { ...spot, label: 'Ici, par exemple' }
+        return spot && { ...spot, label: MARK_LABELS.here }
       }
       case 'sheet':
       case 'car':
@@ -203,6 +229,7 @@ export function useGuideMark() {
       }
       // It lasts for days: the place only shows once the advised room is in hand.
       case 'star':
+        if (heapToClear.value) return tool?.kind === 'demolish' ? markOfRubble(building) : undefined
         return tool?.kind === 'room' && isToolAsked.value ? spotForNew(tool.room, building) : undefined
       default:
         return undefined

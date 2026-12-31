@@ -208,8 +208,8 @@ Une étoile acquise n'est jamais perdue.
 
 | | Affaires | Tourisme | Culture |
 |---|---|---|---|
-| 2★ | Pôle d'innovation → coworking | Bien-être → spa | Tour ouverte → galerie |
-| 3★ | Tour connectée → centre de conférences | Grand standing → suite | Savoir pour tous → médiathèque |
+| 2★ | Pôle d'innovation → coworking | Bien-être → spa | Portes ouvertes → galerie |
+| 3★ | Carnet d'adresses → centre de conférences | Grand standing → suite | Savoir pour tous → médiathèque |
 | 4★ | Quartier d'affaires → siège d'entreprise | Vue imprenable → bar panoramique | Scène vivante → salle de spectacle |
 
 Chaque politique débloque sa pièce et augmente de 10 % la fréquentation des publics de sa colonne. La **vocation** est la colonne majoritaire ; en cas d'égalité, celle choisie à 4★. Les tours hybrides sont donc possibles.

@@ -1,5 +1,5 @@
 import { reactive, shallowRef } from 'vue'
-import { UNPAID_TEXT, peaceText, refusalText, resignedText, stormText } from './data/texts.ts'
+import { UNPAID_TEXT, foundText, peaceText, refusalText, resignedText, stormText } from './data/texts.ts'
 import type { Advice } from './sim/advisor.ts'
 import type { RoomType, ShaftKind } from './data/catalog.ts'
 import type { PlaceId } from './data/places.ts'
@@ -257,7 +257,7 @@ export class Game {
     const url = URL.createObjectURL(new Blob([toSaveFile(saved.data, saved.checksum)], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = `tour-jour-${Math.floor(this.tick / 1440) + 1}.json`
+    link.download = `partie-jour-${Math.floor(this.tick / 1440) + 1}.json`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -500,6 +500,7 @@ export class Game {
     }
     if (event.type === 'wagesUnpaid') this.toast(UNPAID_TEXT, true)
     if (event.type === 'peace') this.toast(peaceText(event))
+    if (event.type === 'cleared' && event.find) this.toast(foundText(event.find))
     if (event.type === 'finished') this.finish()
     if (event.type === 'incident' && settings.slowOnIncident && this.ui.speed > 1) this.setSpeed(1)
     this.onEvent?.(event)

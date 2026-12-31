@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ArrivalNotice from '../content/ArrivalNotice.vue'
 import GameStrip from '../content/GameStrip.vue'
 import NoticeList from '../content/NoticeList.vue'
+import { isWideGround } from '../../render/wideGround.ts'
 import { settings } from '../../storage/settings.ts'
 import { useUi } from '../context.ts'
 import GuideCard from '../guide/GuideCard.vue'
@@ -14,9 +15,11 @@ import AppIcon from '../parts/AppIcon.vue'
 import { useRequests, type RequestCard } from '../requests.ts'
 import { useShortcuts } from '../shortcuts.ts'
 import { useWholeTower } from '../wholeTower.ts'
+import { widePlanSize } from '../planSize.ts'
 import TowerPlan from '../TowerPlan.vue'
 import WholeTowerMarks from '../WholeTowerMarks.vue'
 import BuildTray from './BuildTray.vue'
+import FindSheet from './FindSheet.vue'
 import GhostQuote from './GhostQuote.vue'
 import MenuDialog from './MenuDialog.vue'
 import OpeningDialog from './OpeningDialog.vue'
@@ -41,21 +44,28 @@ const isBoardOpen = computed(() => isRegisterOpen(game.ui.panel))
 const detail = computed(() => (isBoardOpen.value || !game.ui.selected ? undefined : game.status.value?.detail))
 /** The goals and the offers hang from the middle of the bar, where the full card of Odette may reach. */
 const OFFERS_BESIDE_ODETTE_FROM_PX = 1200
-const hasRoomForOdette = computed(() => !isBoardOpen.value && !detail.value && game.ui.panel !== 'goals' && (layout.width >= OFFERS_BESIDE_ODETTE_FROM_PX || !(canChoosePolicy.value || canTakeLoan.value)))
+/** Under a wide plan, on a lower screen, the tray would hide the buttons of her full card. */
+const CARD_OVER_TRAY_FROM_PX = 680
+const isTrayInHerWay = computed(() => planBand.value > 0 && game.ui.panel === 'build' && layout.height < CARD_OVER_TRAY_FROM_PX)
+const hasRoomForOdette = computed(() => !isBoardOpen.value && !detail.value && game.ui.panel !== 'goals' && !isTrayInHerWay.value && (layout.width >= OFFERS_BESIDE_ODETTE_FROM_PX || !(canChoosePolicy.value || canTakeLoan.value)))
 
 const EDGE = 12
-const PLAN = { width: 50, miniatureWidth: 16 }
+/** `wideShare`: of the screen, what the offers that hang from the bar leave to a wide plan. */
+const PLAN = { width: 50, miniatureWidth: 16, wideShare: 0.21 }
 /** « Construire » never leaves the corner: what opens at the right ends above it. */
 const BUILD = { width: 182, height: 52 }
-const planArea = computed(() => (settings.isPlanOpen ? PLAN.width + EDGE : EDGE))
+/** The plan of a wide ground hangs under the bar, over the sky, instead of standing at the right. */
+const isWide = computed(() => game.building.value !== undefined && isWideGround(game.building.value.size))
+const planArea = computed(() => (settings.isPlanOpen && !isWide.value ? PLAN.width + EDGE : EDGE))
 /** The miniature fills the height, but for the four buttons and the margins. */
-const planHeight = computed(() => layout.height - TOP_BAR - 4 * layout.buttonHeight - 20)
+const planSize = computed(() => (isWide.value ? widePlanSize(game.building.value!, layout.width * PLAN.wideShare, false) : { width: PLAN.miniatureWidth, height: layout.height - TOP_BAR - 4 * layout.buttonHeight - 20 }))
+const planBand = computed(() => (settings.isPlanOpen && isWide.value ? Math.max(planSize.value.height + 16, 2 * layout.buttonHeight) : 0))
 
 /** The reviews take a second column only when the first one would be cut. */
 const REVIEW_HEIGHT = 84
-const isBoardWide = computed(() => game.ui.panel === 'reviews' && reviews.value.length * REVIEW_HEIGHT > layout.height - TOP_BAR - BUILD.height - 92)
+const isBoardWide = computed(() => game.ui.panel === 'reviews' && reviews.value.length * REVIEW_HEIGHT > layout.height - TOP_BAR - planBand.value - BUILD.height - 92)
 const boardWidth = computed(() => (isBoardWide.value ? 652 : 332))
-const SHEET_WIDTH = { room: 312, stairs: 312, shaft: 680 }
+const SHEET_WIDTH = { room: 312, stairs: 312, find: 312, shaft: 680 }
 const panelWidth = computed(() => (isBoardOpen.value ? boardWidth.value : detail.value && SHEET_WIDTH[detail.value.kind]))
 /** Messages stay in the middle of what is left of the tower. */
 const besidePanel = computed(() => planArea.value + (panelWidth.value ? panelWidth.value + EDGE : 0))
@@ -95,17 +105,18 @@ onBeforeUnmount(() => (view.hasFloorNumbers = false))
 </script>
 
 <template>
-  <div class="desktop" :class="{ compact: layout.isCompact }" :style="{ '--top-bar': `${TOP_BAR}px`, '--plan-area': `${planArea}px`, '--panel': `${panelWidth ?? 0}px`, '--float-right': `${floatRight}px`, '--target': `${layout.buttonHeight}px`, '--build-width': `${BUILD.width}px`, '--build-height': `${BUILD.height}px` }">
+  <div class="desktop" :class="{ compact: layout.isCompact }" :style="{ '--top-bar': `${TOP_BAR}px`, '--plan-band': `${planBand}px`, '--plan-area': `${planArea}px`, '--panel': `${panelWidth ?? 0}px`, '--float-right': `${floatRight}px`, '--target': `${layout.buttonHeight}px`, '--build-width': `${BUILD.width}px`, '--build-height': `${BUILD.height}px` }">
     <WholeTowerMarks v-if="view.isWholeTower.value" @show-request="showRequest" />
     <GuideMarks v-else />
     <TopBar />
-    <TowerPlan v-if="settings.isPlanOpen" v-cover="'right'" class="tower-plan" :width="PLAN.miniatureWidth" :height="planHeight" @fold="foldPlan($event, false)" />
+    <TowerPlan v-if="settings.isPlanOpen" v-cover="isWide ? 'top' : 'right'" class="tower-plan" :class="{ 'under-bar': isWide }" :is-wide="isWide" :width="planSize.width" :height="planSize.height" @fold="foldPlan($event, false)" />
     <TowerPlan v-else is-folded class="flat folded-plan" :width="0" :height="0" :style="{ right: `${foldedRight}px` }" @fold="foldPlan($event, true)" />
     <GhostQuote />
 
     <template v-if="detail">
       <RoomSheet v-if="detail.kind === 'room'" :detail="detail" />
       <ShaftSheet v-else-if="detail.kind === 'shaft'" :detail="detail" />
+      <FindSheet v-else-if="detail.kind === 'find'" :detail="detail" />
       <StairsSheet v-else :id="detail.id" :bottom="detail.bottom" />
     </template>
     <RegisterBoard v-if="isBoardOpen" :is-wide="isBoardWide" @show-request="showRequest" />
@@ -134,12 +145,13 @@ onBeforeUnmount(() => (view.hasFloorNumbers = false))
 </template>
 
 <style scoped>
-.desktop { --below-bar: calc(var(--top-bar) + var(--edge)); --panel-height: calc(100% - var(--below-bar) - var(--build-height) - 2 * var(--edge)); position: absolute; inset: 0; pointer-events: none; }
+.desktop { --below-bar: calc(var(--top-bar) + var(--plan-band) + var(--edge)); --panel-height: calc(100% - var(--below-bar) - var(--build-height) - 2 * var(--edge)); position: absolute; inset: 0; pointer-events: none; }
 /* A mouse needs less room than a finger. */
 @media (pointer: fine) { .desktop { --h-tall: 44px; } }
 .compact { --h-line: 26px; }
 .desktop > :deep(*) { pointer-events: auto; }
 .tower-plan { position: absolute; right: 0; top: var(--top-bar); bottom: 0; z-index: 2; width: v-bind('`${PLAN.width}px`'); }
+.tower-plan.under-bar { bottom: auto; width: auto; height: var(--plan-band); border-radius: 0 0 0 var(--radius-l); }
 .folded-plan { position: absolute; top: var(--below-bar); z-index: 2; width: var(--target); border-radius: var(--radius-l) 0 0 var(--radius-l); }
 .odette-place { position: absolute; right: var(--float-right); top: var(--below-bar); z-index: 2; width: 372px; }
 /* Something else takes the place: two lines are left at the other side. */

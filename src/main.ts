@@ -38,6 +38,7 @@ document.body.prepend(app.canvas)
 const game = new Game()
 const camera = new Camera(innerWidth, innerHeight, devicePixelRatio)
 const controls = new PointerControls(game, camera, app.canvas)
+controls.wheelSettings = settings
 const view = new View(game, camera, controls)
 const scenery = new PlaceView()
 app.stage.addChild(scenery.backdrop, scenery.street, scenery.weather)
@@ -97,7 +98,7 @@ watch(game.building, (building) => {
   if (!building) return
   camera.setBuilding(building)
   tower?.showBuilding(building)
-  scenery.setOutline(building.slabs)
+  scenery.setStanding(building.spans)
   controls.refreshGhost()
   if (isCameraPlaced) return
   isCameraPlaced = true
@@ -194,9 +195,9 @@ function drawFrame(startedAt: number): void {
       statusShownAt = now
       tower.showStatus(status, shown.current)
       ringElevators()
-      game.sound.setAmbience(place, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
+      game.sound.setAmbience(place, tick, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
     }
-    tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond: playback.pace, camera })
+    tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), cloudCover: scenery.cloudCover, now, elapsed, ticksPerSecond: playback.pace, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
     if (view.hasFloorNumbers) tower.showFloorNumbers(camera, game.ui.selected, controls.ghost, game.ui.tool !== undefined)
     else tower.hideFloorNumbers()

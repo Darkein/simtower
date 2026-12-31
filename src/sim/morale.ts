@@ -19,8 +19,14 @@ export function assignBreakRooms(world: World): Map<number, Room> {
     const team = teamOf(building, room)
     if (!team || room.isDemolished) continue
     const posts = postsOf(room, team)
-    const floorsTo = (place: (typeof places)[number]) => Math.abs(place.room.level - room.level)
-    const [closest] = places.filter((place) => place.left >= posts && floorsTo(place) <= BREAK_ROOM.floors).sort((a, b) => floorsTo(a) - floorsTo(b))
+    let closest: (typeof places)[number] | undefined
+    let fewestFloors = BREAK_ROOM.floors + 1
+    for (const place of places) {
+      const floors = Math.abs(place.room.level - room.level)
+      if (place.left < posts || floors >= fewestFloors) continue
+      closest = place
+      fewestFloors = floors
+    }
     if (!closest) continue
     closest.left -= posts
     assigned.set(room.id, closest.room)

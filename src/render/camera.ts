@@ -2,7 +2,9 @@ import type { WorldSize } from '../sim/commands.ts'
 import type { SavedView } from '../storage/saves.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
+import { crownRoom } from './facades.ts'
 import type { Insets, ScreenRect } from './viewApi.ts'
+import { isWideGround } from './wideGround.ts'
 
 /** Device pixels per art pixel where the drawing is crisp. */
 const CRISP_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24]
@@ -22,11 +24,15 @@ const ROOF_PX = 40
 const SKY_LEVELS = 6
 const REVEAL_MARGIN_PX = 60
 const GROUND_FROM_BOTTOM_SHARE = 0.24
+/** On a phone, a wide town is only a strip: seen whole, it stands higher than the messages. */
+const STRIP_FROM_BOTTOM_SHARE = 0.42
 const SETTLE_AFTER_MS = 170
 const GLIDE_MS = 90
 const ARRIVED = 0.001
 /** A pinch that moved less than this returns to the step it came from. */
 const STEP_THRESHOLD = 0.1
+/** A wheel does not tremble as fingers do: the least turn goes on to the next step, or a fine wheel turned slowly would never leave its own. */
+const TURN_THRESHOLD = 0.01
 /** At the smallest zoom, fingers that tremble spread less than this: the view waits for more. */
 const TREMBLE_SHARE = 0.03
 /** The rooms stay painted until their floor is this high on screen, or down to the smallest step. */
@@ -63,6 +69,8 @@ export class Camera implements View {
   private density: number
   private size: WorldSize = { width: 0, floors: 0, basements: 0 }
   private bounds: TowerBounds = { left: 0, right: 1, bottom: 0, top: 1 }
+  /** Over the highest floor. */
+  private roofPx = ROOF_PX
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
   private target: View | undefined
   /**
@@ -79,6 +87,8 @@ export class Camera implements View {
   /** How far the fingers went out once the zoom had stopped. */
   private lowestAskedZoom = 1
   private zoomedAt = 0
+  /** What a wheel changed since the view last came to rest or began to. Missing for a pinch. */
+  private turned: number | undefined
   private isHeld = false
   private updatedAt = 0
 
@@ -107,8 +117,13 @@ export class Camera implements View {
 
   /** Screen pixels between the ground and the bottom of the screen in the first view of a game. */
   get groundFromBottom(): number {
+    return this.fromBottom(GROUND_FROM_BOTTOM_SHARE)
+  }
+
+  /** Screen pixels between the bottom of the screen and a height in the free area, as a share of it. */
+  private fromBottom(share: number): number {
     const { y, height } = this.freeArea
-    return this.screen.height - y - height * (1 - GROUND_FROM_BOTTOM_SHARE)
+    return this.screen.height - y - height * (1 - share)
   }
 
   private get largestZoom(): number {
@@ -171,7 +186,7 @@ export class Camera implements View {
 
   /** The zoom at which so many cells and levels fill an area. */
   private zoomFor(area: { width: number; height: number }, { cells, levels } = this.towerSize): number {
-    return Math.min((area.width * FIT_SHARE) / (cells * CELL_PX), (area.height * FIT_SHARE) / (levels * LEVEL_PX + ROOF_PX))
+    return Math.min((area.width * FIT_SHARE) / (cells * CELL_PX), (area.height * FIT_SHARE) / (levels * LEVEL_PX + this.roofPx))
   }
 
   private get towerSize(): { cells: number; levels: number } {
@@ -184,9 +199,11 @@ export class Camera implements View {
   }
 
   /** To call after each change of the building. */
-  setBuilding({ size, slabs }: Pick<BuildingView, 'size' | 'slabs'>): void {
+  setBuilding(view: Pick<BuildingView, 'size' | 'spans'> & Partial<Pick<BuildingView, 'place' | 'outlines'>>): void {
+    const { size, spans } = view
+    this.roofPx = Math.max(ROOF_PX, crownRoom(view))
     this.size = size
-    const built = slabs.map((slab, level) => ({ ...slab, level })).filter(({ start, end }) => end > start)
+    const built = spans.flatMap((onLevel, level) => onLevel.map((span) => ({ ...span, level })))
     if (built.length === 0) return
     this.bounds = {
       left: Math.min(...built.map(({ start }) => start)), right: Math.max(...built.map(({ end }) => end)),
@@ -266,12 +283,13 @@ export class Camera implements View {
   fitTower(): void {
     const { left, right, bottom, top } = this.bounds
     const foot = (this.topLevel - bottom + 1) * LEVEL_PX
-    const middleY = ((this.topLevel - top) * LEVEL_PX - ROOF_PX + foot) / 2
+    const middleY = ((this.topLevel - top) * LEVEL_PX - this.roofPx + foot) / 2
     const zoom = this.fitZoom
     const view = this.viewAround(((left + right) / 2) * CELL_PX, middleY, zoom)
     // A low tower stands at the bottom, under its sky, rather than in the middle of the earth.
     const free = this.freeArea
-    const withGroundLow = this.size.floors * LEVEL_PX - (this.screen.height - this.groundFromBottom) / zoom
+    const isStrip = isWideGround(this.size) && free.height > free.width
+    const withGroundLow = this.size.floors * LEVEL_PX - (this.screen.height - this.fromBottom(isStrip ? STRIP_FROM_BOTTOM_SHARE : GROUND_FROM_BOTTOM_SHARE)) / zoom
     const withFootSeen = foot - (free.y + free.height * FIT_SHARE) / zoom
     view.y = Math.min(view.y, Math.max(withGroundLow, withFootSeen))
     this.glideTo(view, true)
@@ -318,14 +336,15 @@ export class Camera implements View {
   }
 
   /** A pinch or a wheel: the point under the fingers stays under them. The limits stop the zoom, they never push it back. */
-  zoomAt(factor: number, screenX: number, screenY: number, now: number): void {
+  zoomAt(factor: number, screenX: number, screenY: number, now: number, isWheel = false): void {
     this.target = undefined
+    this.turned = isWheel ? (this.turned ?? 1) * factor : undefined
     const isStopped = this.anchor !== undefined && this.zoom <= this.fitZoom
     this.askedZoom = (this.anchor ? this.askedZoom : this.zoom) * factor
     this.lowestAskedZoom = isStopped ? Math.min(this.lowestAskedZoom, this.askedZoom) : this.askedZoom
     const isTrembling = isStopped && this.askedZoom < this.lowestAskedZoom * (1 + TREMBLE_SHARE)
     const zoom = isTrembling ? this.zoom : clamp(this.zoom * factor, Math.min(this.fitZoom, this.zoom), this.largestZoom)
-    if (factor > 1 && zoom > this.fitZoom * (1 + STEP_THRESHOLD)) this.isWhole = false
+    if (factor > 1 && zoom > this.fitZoom * (1 + (isWheel ? TURN_THRESHOLD : STEP_THRESHOLD))) this.isWhole = false
     Object.assign(this, this.viewWithFixedPoint(screenX, screenY, zoom))
     this.anchor = { x: screenX, y: screenY }
     this.zoomedAt = now
@@ -384,8 +403,8 @@ export class Camera implements View {
 
   private settle(anchor: { x: number; y: number }): void {
     this.anchor = undefined
-    const change = this.askedZoom / this.settledZoom
-    const direction = change > 1 + STEP_THRESHOLD ? 1 : change < 1 - STEP_THRESHOLD ? -1 : 0
+    const [change, threshold] = this.turned ? [this.turned, TURN_THRESHOLD] : [this.askedZoom / this.settledZoom, STEP_THRESHOLD]
+    const direction = change > 1 + threshold ? 1 : change < 1 - threshold ? -1 : 0
     if (this.isWhole || (direction < 0 && this.zoom <= this.fitZoom * 1.05)) this.fitTower()
     else this.glideTo(this.viewWithFixedPoint(anchor.x, anchor.y, this.restingZoom(this.zoom, direction)))
   }
@@ -432,6 +451,7 @@ export class Camera implements View {
   private glideTo(view: View, isWhole = false): void {
     if (this.isHeld) return
     this.anchor = undefined
+    this.turned = undefined
     this.settledZoom = view.zoom
     this.isWhole = isWhole
     this.target = view

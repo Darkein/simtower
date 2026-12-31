@@ -3,12 +3,13 @@ import { IMPATIENT_AFTER_TICKS, roomSpec, type RoomType } from '../data/catalog.
 import { STORY_STEPS } from '../data/figures.ts'
 import { DESERT_ADVICE, GUIDE_GOALS, GUIDE_STEPS, NOVELTIES, OPENING_NOTES, guideStepIndex, type GuideStep, type Novelty, type Sight } from '../data/guide.ts'
 import { MORALE, RECEPTION, TRADES } from '../data/staff.ts'
-import type { Room } from './building.ts'
+import { isRubble, type Room } from './building.ts'
 import type { GuideAction, Target } from './commands.ts'
 import { earn, spend } from './economy.ts'
 import { highestFloor } from './foundations.ts'
 import { deskWait, groundHalls } from './hall.ts'
 import { averageMorale } from './morale.ts'
+import { topFloorAt } from './outlines.ts'
 import { Parking, PersonState, isStaff } from './people.ts'
 import { projectType, reachableRooms, starConditions, vocationOf } from './progress.ts'
 import { openDemand } from './requests.ts'
@@ -99,8 +100,10 @@ function progressOf(world: World, guide: GuideProgress, step: GuideStep): { valu
     case 'car':
       return { value: Math.max(0, ...activeShafts(world).map(({ carCount }) => carCount)), goal: GUIDE_GOALS.cars }
     case 'stretch': {
-      const top = tallestShaft(world)?.top
-      return { value: top === undefined ? 0 : world.building.toFloor(top), goal: guide.stretchTo }
+      const shaft = tallestShaft(world)
+      if (!shaft) return { value: 0, goal: guide.stretchTo }
+      // Another elevator may be the tallest since the step opened, in a lower building.
+      return { value: world.building.toFloor(shaft.top), goal: Math.min(guide.stretchTo, topFloorAt(world.building, shaft.x)) }
     }
     case 'star':
       return { value: world.population, goal: STAR_RULES[GUIDE_GOALS.star].population }
@@ -258,6 +261,10 @@ function isHeldBackByRatings(world: World): boolean {
   return missing.length === 1 && missing[0].name === 'reputation' && missing[0].goal - missing[0].value <= DESERT_ADVICE.reputationGap
 }
 
+const hasRubble = ({ building }: World): boolean => building.heaps?.some(isRubble) === true
+const cannotGrow = ({ config }: World): boolean => config.place.outlines?.every(({ isFixed }) => isFixed) === true
+const hasProject = ({ building }: World): boolean => building.rooms.some(({ type, isDemolished }) => roomSpec(type).use === 'project' && !isDemolished)
+
 function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
   switch (novelty) {
     // How to begin: too late for a tower that has grown without her.
@@ -265,6 +272,15 @@ function isNews(world: World, guide: GuideProgress, novelty: Novelty): boolean {
       return world.config.place.heat !== undefined && world.building.activeRooms('cooling').length === 0 && world.building.rooms.length < DESERT_ADVICE.roomsBeforeCooling
     case 'basement':
       return world.config.place.foundations !== undefined && world.building.activeRooms('foundation').length === 0
+    case 'rubble':
+      return hasRubble(world)
+    case 'finds':
+      return world.config.place.finds !== undefined && hasRubble(world)
+    // Once she has shown what brings visitors in, and before the homes have taken everything.
+    case 'crampedPlace':
+      return world.star < GUIDE_GOALS.star && guide.step > guideStepIndex('cafe') && cannotGrow(world)
+    case 'keepPlace':
+      return world.star >= GUIDE_GOALS.keepPlaceStar && cannotGrow(world) && !hasProject(world)
     case 'farewell':
       return guide.step >= GUIDE_STEPS.length
     case 'policy':
@@ -346,7 +362,10 @@ export function guideView(world: World): GuideView | undefined {
   const { isStopped, seen, note } = guide
   const isWaiting = (step === 'reviews' && world.reviews.length === 0) || (step === 'policy' && world.star < GUIDE_GOALS.star)
   const types = step && ROOMS_OF_STEP[step]
-  const stranded = types && world.building.rooms.findLast(({ type, isDemolished, isReachable }) => types.includes(type) && !isDemolished && !isReachable)
+  const lift = tallestShaft(world)
+  // In another building, that elevator would never reach it.
+  const isLeftOut = (room: Room) => !room.isDemolished && !room.isReachable && lift !== undefined && world.building.isTogether(lift, room)
+  const stranded = types && world.building.rooms.findLast((room) => types.includes(room.type) && isLeftOut(room))
   return {
     step, isStopped, seen, note, isWaiting,
     index: step === 'lift' ? 0 : guide.step,

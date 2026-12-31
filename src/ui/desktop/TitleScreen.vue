@@ -26,7 +26,7 @@ const sentences = TAGLINE.split(/(?<=\.) /)
     <div class="welcome">
       <h1>{{ GAME_NAME }}</h1>
       <p class="tagline">{{ sentences.slice(0, 2).join(' ') }}<br />{{ sentences.slice(2).join(' ') }}</p>
-      <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle tour.</p>
+      <p v-if="game.ui.isSaveDamaged" class="walnut flat damaged" role="alert" data-test="damaged"><AppIcon name="warning" />Ta dernière partie ne s’ouvre plus. Rien n’est effacé : essaie une autre sauvegarde, ou commence une nouvelle partie.</p>
       <button v-if="game.status.value" class="button major resume" data-test="resume" @click="game.ui.dialog = undefined"><span>Revenir à la partie</span></button>
       <button v-else-if="automatic" class="button major resume" data-test="continue" @click="game.resume()"><span>Continuer</span><span class="where">{{ automatic.summary }}</span></button>
       <div class="walnut flat saves">
@@ -69,9 +69,9 @@ header h2 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); white-spac
 /* The choice between the title and the box of Odette, its sentence under the three. */
 .strictness { display: contents; }
 .strictness :deep(p) { order: 1; flex: 0 0 100%; }
-/* Four of them, then the row slides sideways. */
-.places { --gap: var(--s-l); display: grid; grid-auto-flow: column; grid-template-rows: minmax(90px, 420px) minmax(auto, 1fr); grid-auto-columns: max(180px, calc((100% - 3 * var(--gap)) / 4)); column-gap: var(--gap); min-height: 0; padding-bottom: 3px; overflow: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #a67c38aa transparent; }
-.compact .title-screen { grid-template-columns: 330px minmax(0, 1fr); gap: var(--s-2xl); padding: var(--s-xl) var(--s-xl) var(--s-xl) var(--s-2xl); }
+/* Five of them, then the row slides sideways. */
+.places { --gap: var(--s-l); display: grid; grid-auto-flow: column; grid-template-rows: minmax(90px, 420px) minmax(auto, 1fr); grid-auto-columns: max(150px, calc((100% - 4 * var(--gap)) / 5)); column-gap: var(--gap); min-height: 0; padding-bottom: 3px; overflow: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: #a67c38aa transparent; }
+.compact .title-screen { grid-template-columns: 310px minmax(0, 1fr); gap: var(--s-xl); padding: var(--s-xl) var(--s-l) var(--s-xl) var(--s-2xl); }
 .compact .welcome { padding-top: var(--s-xl); }
 @media (max-height: 760px) { .compact .welcome { padding-top: 0; } }
 .compact .tagline { font-size: var(--t-strong); margin: var(--s-m) 0 var(--s-xl); }
@@ -79,5 +79,5 @@ header h2 { font: 400 var(--t-title-xl)/var(--lh-title) var(--title); white-spac
 .compact .new .leather { padding: var(--s-l) var(--s-l); gap: var(--s-m); }
 .places > * { scroll-snap-align: start; }
 .compact header h2 { font-size: var(--t-title-l); }
-.compact .places { --gap: var(--s-m); }
+.compact .places { --gap: var(--s-s); }
 </style>

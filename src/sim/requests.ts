@@ -273,18 +273,25 @@ export function openTrouble(world: World, traffic: Traffic, template: 'brokenCar
   startIncident(world, open(world, 'incident', template, details, NEVER), traffic)
 }
 
+/** What happens on a floor stays in its building. */
+export const isInBuildingOf = ({ building }: World, { room: id }: Request, room: Room): boolean => id === -1 || building.isTogether(building.rooms[id], room)
+
 /** Does this incident close this room? */
-function isClosedBy({ template, room: id, level }: Request, room: Room): boolean {
-  if (template === 'powerCut') return isOnLevel(room, level) && roomSpec(room.type).income > 0
+function isClosedBy(world: World, request: Request, room: Room): boolean {
+  const { template, room: id, level } = request
+  if (template === 'powerCut') return isOnLevel(room, level) && isInBuildingOf(world, request, room) && roomSpec(room.type).income > 0
   return (template === 'waterLeak' || template === 'inspection' || template === 'lateDelivery') && room.id === id
 }
 
 /** To do again each time the end of an incident changes, or for a new room: another one may keep the same room closed for longer. */
 export function closeRooms(world: World, cause: Request): void {
   for (const room of world.building.rooms) {
-    if (isClosedBy(cause, room)) room.closedUntil = Math.max(...world.requests.filter((request) => isClosedBy(request, room)).map(({ expiresAt }) => expiresAt))
+    if (isClosedBy(world, cause, room)) room.closedUntil = Math.max(...world.requests.filter((request) => isClosedBy(world, request, room)).map(({ expiresAt }) => expiresAt))
   }
 }
+
+/** Only where it is read: nothing changes in the other places. */
+const sourceOf = ({ building }: World, room: number): { room?: number } => (building.outlines ? { room } : {})
 
 function startIncident(world: World, request: Request, traffic: Traffic): void {
   const { building } = world
@@ -294,7 +301,7 @@ function startIncident(world: World, request: Request, traffic: Traffic): void {
     traffic.releasePassengers(shaft, shaft.carCount - 1, () => (shaft.brokenCars = 1))
   }
   if (template === 'waterLeak') building.rooms[room].dirt = 100
-  if (template === 'noiseComplaint') world.loudLevels.push({ level, until, request: id })
+  if (template === 'noiseComplaint') world.loudLevels.push({ level, until, request: id, ...sourceOf(world, room) })
   if (template === 'crowd') {
     world.effects.push({ kind: 'mood', amount: TROUBLE_MOOD, until, request: id })
     inviteVisitors(world, 'tourist', request.amount, room, world.tick + CROWD_ARRIVAL.from, world.tick + CROWD_ARRIVAL.to)
@@ -333,7 +340,7 @@ function prepareOpportunity(world: World, template: OpportunityTemplate): Detail
 function startOpportunity(world: World, { template, level, room, amount }: Request): void {
   const { money, public: audience, rooms, percent, isLoud } = opportunity(template as OpportunityTemplate)
   earn(world, 'rewards', money)
-  if (isLoud) world.loudLevels.push({ level, until: world.tick + TICKS_PER_DAY })
+  if (isLoud) world.loudLevels.push({ level, until: world.tick + TICKS_PER_DAY, ...sourceOf(world, room) })
   if (rooms && percent) {
     world.effects.push({ kind: 'attendance', roomTypes: [...rooms], amount: percent, until: world.tick + 2 * TICKS_PER_DAY })
   }
@@ -347,7 +354,7 @@ function inviteVisitors(world: World, audience: Public, count: number, room: num
   for (let added = 0; added < count; added++) {
     const person = world.addPerson(Role.Visitor, PUBLICS.indexOf(audience), room)
     if (person === NOBODY) return
-    world.people.nextActionTick[person] = world.rng.between(from, to)
+    world.people.actAt(person, world.rng.between(from, to))
     // Only where it is read: nothing changes in the other places.
     if (world.config.place.heat) markInvited(world.people, person)
   }

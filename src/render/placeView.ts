@@ -6,7 +6,7 @@ import type { Frame } from './atlas/types.ts'
 import { OutsideClock } from './places/clock.ts'
 import { InkColors, type Weather } from './places/light.ts'
 import { InkTexture, QuadMesh, type Sheet } from './places/quadMesh.ts'
-import type { Moment, Outline } from './places/scenery.ts'
+import type { Moment, Standing } from './places/scenery.ts'
 import { SCENES } from './places/scenes.ts'
 import { Viewpoint, type CameraPosition } from './places/viewpoint.ts'
 import { MOST_DROPS, drawWeather, roofHeights } from './places/weather.ts'
@@ -46,7 +46,7 @@ export class PlaceView {
   private readonly waitingSky = new Sprite(Texture.WHITE)
   private place: PlaceId = 'city'
   private size: WorldSize = PLACES.city
-  private outline: Outline = []
+  private standing: Standing = []
   private roofs: Float32Array = new Float32Array(0)
   private readonly colors = new InkColors('city')
   private readonly inks = new InkTexture(this.colors.bytes)
@@ -69,7 +69,7 @@ export class PlaceView {
       this.weatherAmount = 0
       this.hasSheet = false
     }
-    this.setOutline(this.outline)
+    this.setStanding(this.standing)
     if (!sheet) return
     this.hasSheet = true
     this.useSheet({ place, source: sheet.source, x: sheet.frame.x - sheet.frame.offsetX, y: sheet.frame.y - sheet.frame.offsetY })
@@ -90,10 +90,15 @@ export class PlaceView {
     this.weather.addChild(this.planes.falling.mesh)
   }
 
-  /** Where the tower stands: one entry per level, the deepest basement first. */
-  setOutline(outline: Outline): void {
-    this.outline = outline
-    this.roofs = roofHeights(outline, this.size.basements, this.size.width)
+  /** How much of the sun the bad weather hides, from 0 to 1. */
+  get cloudCover(): number {
+    return this.weatherAmount
+  }
+
+  /** What is built: the spans of each level, the deepest basement first. */
+  setStanding(standing: Standing): void {
+    this.standing = standing
+    this.roofs = roofHeights(standing, this.size.basements, this.size.width)
   }
 
   update({ tick, elapsed, speed, camera, screenWidth, screenHeight, weather, season, groundFromBottom = GROUND_FROM_BOTTOM_PX }: PlaceFrame): void {
@@ -119,7 +124,7 @@ export class PlaceView {
 
     const density = globalThis.devicePixelRatio || 1
     const view = new Viewpoint(camera, this.size, screenWidth, screenHeight, groundFromBottom, density)
-    const moment: Moment = { view, tick, motion, calmMotion, season, outline: this.outline, groundLevel: this.size.basements }
+    const moment: Moment = { view, tick, motion, calmMotion, season, standing: this.standing, groundLevel: this.size.basements }
     const { behind, front, falling } = planes
     const scene = SCENES[this.place]
     for (const plane of [behind, front, falling]) plane.start(screenWidth, screenHeight, density)

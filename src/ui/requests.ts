@@ -130,8 +130,8 @@ export function useRequests() {
     if (place) return { x: place.x + ROOMS[place.type].width / 2, level: place.level }
     const cage = game.building.value?.shafts.find(({ id }) => id === shaft)
     if (cage) return { x: cage.x + 1, level: Math.round((cage.bottom + cage.top) / 2) }
-    const slab = level > 0 ? game.building.value?.slabs[level] : undefined
-    return slab && { x: (slab.start + slab.end) / 2, level }
+    const [span] = level > 0 ? (game.building.value?.spans[level] ?? []) : []
+    return span && { x: (span.start + span.end) / 2, level }
   }
 
   /** The room or the shaft that the request is about, or else its floor. */
@@ -139,7 +139,7 @@ export function useRequests() {
     const { room, shaft, level } = request
     if (!isAboutFloor(request) && rooms.value.has(room)) return { kind: 'room', id: room }
     if (game.building.value?.shafts.some(({ id }) => id === shaft)) return { kind: 'shaft', id: shaft }
-    return level > 0 ? { kind: 'floor', level } : undefined
+    return level > 0 ? { kind: 'floor', level, x: game.building.value?.outlines && rooms.value.get(room)?.x } : undefined
   }
 
   function toCard(request: RequestView): RequestCard {

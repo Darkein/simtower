@@ -2,6 +2,7 @@ import { Container, Sprite } from 'pixi.js'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import type { Target } from '../sim/commands.ts'
+import { isSameOutline } from '../sim/outlines.ts'
 import { MAX_CARS_PER_SHAFT, RoomFlag, TINTED_OVERLAYS, type BuildingView, type GameStatus, type Snapshot } from '../worker/protocol.ts'
 import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
@@ -14,6 +15,7 @@ import { Crowd } from './people/crowd.ts'
 import { placeRooms, usualPictures, type PlacedRoom } from './placedRooms.ts'
 import { findProblems, type TowerProblem } from './problems.ts'
 import { RoomsView, type VisibleArea } from './roomsView.ts'
+import { RuinLife } from './ruinLife.ts'
 import { StructureView } from './structureView.ts'
 import type { ScreenRect } from './viewApi.ts'
 
@@ -43,6 +45,8 @@ export interface TowerFrame {
   night: number
   /** Color of the open air, on walls and roofs. */
   sky: number
+  /** How much of the sun the bad weather hides, from 0 to 1. */
+  cloudCover: number
   now: number
   elapsed: number
   ticksPerSecond: number
@@ -65,7 +69,8 @@ export class TowerView {
   private readonly structure: StructureView
   private readonly roomsView: RoomsView
   private readonly crowd: Crowd
-  private readonly far = new FarView()
+  private readonly ruinLife: RuinLife
+  private readonly far: FarView
   private readonly cars = new Layer()
   private readonly planes = [new Layer(), new Layer(), new Layer(), new Layer()]
   private readonly numbers = new Layer()
@@ -86,12 +91,14 @@ export class TowerView {
     this.structure = new StructureView(atlas)
     this.roomsView = new RoomsView(atlas)
     this.crowd = new Crowd(atlas)
+    this.ruinLife = new RuinLife(atlas)
+    this.far = new FarView(atlas)
     const containers = (layers: readonly Layer[]) => layers.map(({ container }) => container)
     this.near.addChild(
-      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.floorNumbers.inShafts.container, this.cars.container,
-      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.structure.greenhouseLamps.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
+      this.structure.outsideDay.container, this.structure.outsideNight.container, this.structure.day.container, this.structure.night.container, this.structure.findLight.container, this.structure.rays.container, this.ruinLife.behind.container, this.floorNumbers.inShafts.container, this.cars.container,
+      ...containers(this.roomsView.back), this.roomsView.partitions.container, this.structure.arcadesDay.container, this.structure.arcadesNight.container, this.structure.greenhousesDay.container, this.structure.greenhousesNight.container, this.structure.greenhouseLamps.container, this.planes[0].container, ...containers(this.roomsView.front), this.roomsView.cover.container,
       this.planes[1].container, this.planes[2].container,
-      this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container,
+      this.structure.stairsDay.container, this.structure.stairsNight.container, this.planes[3].container, this.structure.railDay.container, this.structure.railNight.container, this.roomsView.closedSigns.container, this.ruinLife.front.container,
     )
     this.world.addChild(this.near, this.far.container)
     this.marksWorld.addChild(this.floorNumbers.atEdge.container, this.numbers.container, ...this.ghostRoom, this.marks.container)
@@ -110,12 +117,14 @@ export class TowerView {
     this.status = undefined
     this.crowd.reset()
     this.roomsView.reset()
+    this.ruinLife.reset()
   }
 
   showBuilding(view: BuildingView): void {
     this.view = view
     this.rooms = placeRooms(view, this.atlas, this.rooms)
     this.structure.show(view)
+    this.ruinLife.show(view, performance.now())
     this.roomsView.show(this.rooms, view.place)
     this.crowd.showRooms(this.rooms, view)
     this.lastSnapshot = undefined
@@ -168,9 +177,11 @@ export class TowerView {
 
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
     const { previous, current, progress, night } = frame
-    this.structure.setLight(night, frame.sky)
+    this.structure.setLight(night, frame.sky, frame.cloudCover)
+    this.structure.glowFinds(frame.now, night, this.hasMotion)
     this.roomsView.hasMotion = this.hasMotion
     this.roomsView.draw(area, night, frame.ticksPerSecond === 0 ? 0 : frame.elapsed)
+    this.ruinLife.draw({ view, area, tick: frame.tick, now: frame.now, elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, night, cloudCover: frame.cloudCover, hasMotion: this.hasMotion })
     this.numbers.clear()
     if (current) {
       this.drawCars(view, previous ?? current, current, progress, night, area)
@@ -213,7 +224,7 @@ export class TowerView {
     if (key === this.marksKey) return
     this.marksKey = key
     this.marks.showProblems({
-      problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), isTinted: this.status !== undefined && TINTED_OVERLAYS.includes(this.status.overlay), rooms: this.rooms, slabs: this.view?.slabs ?? [],
+      problems: this.problems, repairs: this.repairs, levels: this.status?.overlayLevels ?? new Uint8Array(0), isTinted: this.status !== undefined && TINTED_OVERLAYS.includes(this.status.overlay), rooms: this.rooms, spans: this.view?.spans ?? [],
       peopleIn: (room) => this.crowd.peopleOnTop(room), zoom, farShare,
     })
   }
@@ -251,17 +262,17 @@ export class TowerView {
     return this.view && { x: x * CELL_PX, y: (this.view.size.floors - 1 - topFloor) * LEVEL_PX, width: width * CELL_PX, height: (topFloor - bottomFloor + 1) * LEVEL_PX }
   }
 
-  /** What is built of a floor, in art pixels. */
-  areaOfFloor(level: number): ScreenRect | undefined {
-    const slab = this.view?.slabs[level]
-    if (!this.view || !slab || slab.end <= slab.start) return undefined
-    return { x: slab.start * CELL_PX, y: (this.view.slabs.length - 1 - level) * LEVEL_PX, width: (slab.end - slab.start) * CELL_PX, height: LEVEL_PX }
+  /** What is built of a floor in one building, in art pixels. */
+  areaOfFloor({ level, x }: { level: number; x?: number }): ScreenRect | undefined {
+    const { view } = this
+    const span = view?.spans[level]?.find(({ start }) => x === undefined || isSameOutline(view, start, x))
+    return view && span && { x: span.start * CELL_PX, y: (view.spans.length - 1 - level) * LEVEL_PX, width: (span.end - span.start) * CELL_PX, height: LEVEL_PX }
   }
 
   /** The area of an item, in art pixels. */
   areaOf({ kind, id }: Target): ScreenRect | undefined {
     if (!this.view) return undefined
-    const { size, rooms, shafts, stairs } = this.view
+    const { size, rooms, shafts, stairs, heaps } = this.view
     const areaOf = (x: number, width: number, bottom: number, top: number) => ({
       x: x * CELL_PX, y: (size.floors + size.basements - 1 - top) * LEVEL_PX, width: width * CELL_PX, height: (top - bottom + 1) * LEVEL_PX,
     })
@@ -272,6 +283,10 @@ export class TowerView {
     if (kind === 'shaft') {
       const shaft = shafts.find((other) => other.id === id)
       return shaft && areaOf(shaft.x, SHAFTS[shaft.kind].width, shaft.bottom, shaft.top)
+    }
+    if (kind === 'heap') {
+      const heap = heaps?.find((other) => other.id === id)
+      return heap && areaOf(heap.x, heap.width, heap.level, heap.level)
     }
     const flight = stairs.find((other) => other.id === id)
     return flight && areaOf(flight.x, STAIRS.width, flight.bottom, flight.bottom + 1)

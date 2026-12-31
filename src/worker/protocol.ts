@@ -2,13 +2,14 @@ import type { StressOptions } from '../data/scenes.ts'
 import { PUBLICS, type Public, type RoomType, type ShaftKind } from '../data/catalog.ts'
 import type { Price } from '../data/balance.ts'
 import { FAMILY_ROLES, FIGURES, type FigureName } from '../data/figures.ts'
-import type { CoolingGroup, PlaceId } from '../data/places.ts'
+import type { CoolingGroup, FindKind, Outline, PlaceId } from '../data/places.ts'
 import type { Sought } from '../data/tastes.ts'
+import type { Area, Span } from '../sim/outlines.ts'
 import type { PolicyId, Vocation } from '../data/policies.ts'
 import { JOBS, type Job, type Pay, type Shift, type Trade } from '../data/staff.ts'
 import type { Advice } from '../sim/advisor.ts'
 import type { Stairs } from '../sim/building.ts'
-import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, WorldSize } from '../sim/commands.ts'
+import type { BuildCommand, Command, CommandError, Priorities, Quote, ResizeCommand, Target, TouchedView, WorldSize } from '../sim/commands.ts'
 import type { ByGroup } from '../sim/cooling.ts'
 import type { InnerStairs } from '../sim/links.ts'
 import type { FeatState } from '../sim/feats.ts'
@@ -78,9 +79,26 @@ export interface ShaftView {
   served: boolean[]
 }
 
+/** Rubble that stands, or a find that has been uncovered. What is still hidden is never told. */
+export interface HeapView {
+  /** For the target { kind: 'heap', id }. */
+  id: number
+  x: number
+  level: number
+  width: number
+  /** To clear it. Below zero for a find: what the town gives for it. */
+  cost: number
+  /** Rooms that people pay for, and that it reaches. */
+  neighbours: number
+  /** Missing on rubble. */
+  find?: FindKind
+}
+
 export interface BuildingView {
   place: PlaceId
   size: WorldSize
+  /** The buildings of the place: see outlines.ts. Missing: a single one, over the whole ground. */
+  outlines?: readonly Outline[]
   rooms: RoomView[]
   stairs: (Stairs & { id: number })[]
   /** Those that come with two linked floors. They are part of their rooms: nobody selects them. */
@@ -88,7 +106,14 @@ export interface BuildingView {
   /** Gardens linked to the one right above them. */
   greenhouses: { x: number; bottom: number }[]
   shafts: ShaftView[]
-  slabs: { start: number; end: number }[]
+  /** Missing where there has never been any. */
+  heaps?: HeapView[]
+  /** For each building of the place, from the left: the part of its rubble that is cleared, from 0 to 100. Goes with heaps. */
+  clearedPercent?: number[]
+  /** Where there was no rubble from the start: old stairwells, for instance. Goes with heaps. */
+  freeAtStart?: Area[]
+  /** Floors of each level, one span for each building that has some. */
+  spans: Span[][]
 }
 
 /** What weighs on the morale of a trade, on average. */
@@ -231,6 +256,10 @@ export interface RoomDetail {
   dirt: number
   mood: number | undefined
   factors: MoodFactor[]
+  /** Missing when none reaches it, and in a room that nobody pays for. */
+  touched?: TouchedView
+  /** What these changed in the revenue of yesterday. */
+  touchedYesterday: number
   /** What several of those inside look for in vain, the most wanted first. */
   missing: Sought[]
 }
@@ -254,7 +283,22 @@ export interface ShaftDetail {
   waiting: number
 }
 
-export type Detail = RoomDetail | ShaftDetail | { kind: 'stairs'; id: number; bottom: number }
+/** Of the target { kind: 'heap' }, only once uncovered: rubble has no sheet. */
+export interface FindDetail {
+  kind: 'find'
+  id: number
+  find: FindKind
+  floor: number
+  /** What the town gives for it. */
+  gift: number
+  /** Rooms that people pay for, and that it reaches. */
+  neighbours: number
+  /** Those of them that receive clients, and what they sold more yesterday thanks to it. */
+  shops: number
+  moreSalesYesterday: number
+}
+
+export type Detail = RoomDetail | ShaftDetail | FindDetail | { kind: 'stairs'; id: number; bottom: number }
 
 export interface DemandView {
   type: RoomType

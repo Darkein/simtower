@@ -49,7 +49,7 @@ function showNoise(): void {
         <HallFacts :detail="detail" />
         <CrewBlock :detail="detail" />
         <MoodBlock :detail="detail" />
-        <button v-if="isNoisy" class="button link" data-test="show-noise" @click="showNoise"><AppIcon name="noise" />Voir le bruit dans la tour<AppIcon name="right" :size="18" /></button>
+        <button v-if="isNoisy" class="button link" data-test="show-noise" @click="showNoise"><AppIcon name="noise" />Voir d’où vient le bruit<AppIcon name="right" :size="18" /></button>
         <ProjectProgress v-if="project" />
         <RoomFacts :detail="detail" />
         <PriceChoice v-if="spec.income > 0" :detail="detail" />

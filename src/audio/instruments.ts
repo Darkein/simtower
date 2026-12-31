@@ -5,6 +5,8 @@ interface Struck {
   /** Each partial fades at its own speed, as in a real string or bar: the bright ones first. */
   partials: { ratio: number; level: number; fade: number }[]
   attack: number
+  /** A note at least `from` seconds long is struck again and again, so that it can last. */
+  tremolo?: { perSecond: number; from: number }
 }
 interface Sustained {
   kind: 'sustained'
@@ -34,9 +36,13 @@ const TONES = {
   /** Two strings per note, never quite in tune with each other. */
   oud: { kind: 'struck', attack: 0.005, partials: [{ ratio: 1, level: 0.8, fade: 0.55 }, { ratio: 1.003, level: 0.3, fade: 0.45 }, { ratio: 2, level: 0.36, fade: 0.26 }, { ratio: 3, level: 0.18, fade: 0.13 }, { ratio: 4, level: 0.06, fade: 0.07 }] },
   qanun: { kind: 'struck', attack: 0.004, partials: [{ ratio: 1, level: 0.9, fade: 0.7 }, { ratio: 2, level: 0.36, fade: 0.4 }, { ratio: 3, level: 0.12, fade: 0.2 }] },
+  /** Two strings per note, as the lute, but higher, brighter and shorter. */
+  mandolin: { kind: 'struck', attack: 0.004, tremolo: { perSecond: 12.5, from: 0.9 }, partials: [{ ratio: 1, level: 0.85, fade: 0.34 }, { ratio: 1.0016, level: 0.32, fade: 0.3 }, { ratio: 2, level: 0.42, fade: 0.19 }, { ratio: 3, level: 0.2, fade: 0.1 }, { ratio: 4, level: 0.09, fade: 0.06 }, { ratio: 5, level: 0.04, fade: 0.04 }] },
   harp: { kind: 'struck', attack: 0.005, partials: [{ ratio: 1, level: 1, fade: 0.8 }, { ratio: 2, level: 0.28, fade: 0.4 }, { ratio: 3, level: 0.08, fade: 0.18 }] },
   bass: { kind: 'struck', attack: 0.012, partials: [{ ratio: 1, level: 1, fade: 0.7 }, { ratio: 2, level: 0.45, fade: 0.45 }, { ratio: 3, level: 0.14, fade: 0.2 }] },
   bell: { kind: 'struck', attack: 0.003, partials: [{ ratio: 1, level: 1, fade: 0.4 }, { ratio: 2.76, level: 0.22, fade: 0.14 }, { ratio: 5.4, level: 0.05, fade: 0.05 }] },
+  /** Far away. The hum an octave below outlives everything, and the third is minor. */
+  churchBell: { kind: 'struck', attack: 0.006, partials: [{ ratio: 0.5, level: 0.4, fade: 1.9 }, { ratio: 1, level: 0.7, fade: 1.2 }, { ratio: 1.19, level: 0.45, fade: 0.9 }, { ratio: 1.5, level: 0.2, fade: 0.6 }, { ratio: 2, level: 0.5, fade: 0.55 }, { ratio: 2.6, level: 0.15, fade: 0.25 }] },
   wood: { kind: 'struck', attack: 0.002, partials: [{ ratio: 1, level: 1, fade: 0.028 }, { ratio: 2.57, level: 0.3, fade: 0.012 }] },
   /** The middle and the rim of a frame drum. The notes of the drums are all C5: the middle sounds far below. */
   drum: { kind: 'struck', attack: 0.006, partials: [{ ratio: 0.17, level: 2, fade: 0.14 }, { ratio: 0.31, level: 0.5, fade: 0.05 }] },
@@ -46,6 +52,7 @@ const TONES = {
   cello: { kind: 'sustained', attack: 0.25, release: 0.3, vibrato: 5, spread: 0, harmonics: [1, 0.4, 0.2, 0.09, 0.04] },
   brush: { kind: 'rubbed', center: 2600, width: 0.6, attack: 0.03, fade: 0.09 },
   rim: { kind: 'rubbed', center: 1900, width: 1.4, attack: 0.004, fade: 0.026 },
+  gravel: { kind: 'rubbed', center: 850, width: 0.45, attack: 0.02, fade: 0.13 },
   shaker: { kind: 'rubbed', center: 4200, width: 1.1, attack: 0.018, fade: 0.03 },
 } satisfies Record<string, Struck | Sustained | Rubbed>
 
@@ -56,10 +63,26 @@ const HIGHEST_PARTIAL = 5200
 const VIBRATO_HERTZ = 4.8
 const VIBRATO_DELAY = 0.35
 const NOISE_SECONDS = 2
+/** How loud a tremolo is once the first pick has faded, then at the end of the note. The hand comes back lighter than it goes. */
+const TREMOLO = { start: 0.5, end: 0.72, back: 0.82 }
+/** The pick stops the string for an instant before it lets go: without it, the ear would hear one long note. */
+const PICK_CONTACT_SECONDS = 0.008
 /** Time constants after which a note cannot be heard any more. */
 const SILENT_AFTER = 6
 
 export const frequencyOf = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12)
+
+/** Every pick after the first one, in seconds from the start of the note. None so late that the end of the note would cut it. */
+function tremoloPicks(duration: number, perSecond: number): { at: number; strength: number }[] {
+  const picks: { at: number; strength: number }[] = []
+  let at = 1.5 / perSecond
+  while (at < duration - 1 / perSecond) {
+    const swell = TREMOLO.start + (TREMOLO.end - TREMOLO.start) * (at / duration)
+    picks.push({ at, strength: swell * (picks.length % 2 === 0 ? TREMOLO.back : 1) * (0.93 + Math.random() * 0.14) })
+    at += (0.94 + Math.random() * 0.12) / perSecond
+  }
+  return picks
+}
 
 export interface Played {
   tone: Tone
@@ -102,17 +125,23 @@ export class Instruments {
     source.onended = () => this.sources.delete(source)
   }
 
-  private strike({ partials, attack }: Struck, { frequency, start, duration, volume, output }: Played): void {
+  private strike({ partials, attack, tremolo }: Struck, { frequency, start, duration, volume, output }: Played): void {
     const release = 0.12
+    const picks = tremolo && duration >= tremolo.from ? tremoloPicks(duration, tremolo.perSecond) : []
     for (const { ratio, level, fade } of partials) {
       if (ratio > 1 && frequency * ratio > HIGHEST_PARTIAL) continue
       const end = start + Math.max(duration, attack)
-      const stop = Math.min(start + fade * SILENT_AFTER, end + release * SILENT_AFTER)
+      const stop = Math.min(start + (picks.length > 0 ? duration : 0) + fade * SILENT_AFTER, end + release * SILENT_AFTER)
       const oscillator = new OscillatorNode(this.context, { frequency: frequency * ratio })
       const envelope = new GainNode(this.context, { gain: 0 })
       envelope.gain.setValueAtTime(0, start)
       envelope.gain.linearRampToValueAtTime(volume * level, start + attack)
       envelope.gain.setTargetAtTime(0, start + attack, fade)
+      for (const { at, strength } of picks) {
+        envelope.gain.setTargetAtTime(0, start + at - PICK_CONTACT_SECONDS, PICK_CONTACT_SECONDS * 1.5)
+        envelope.gain.setTargetAtTime(volume * level * strength, start + at, attack / 2)
+        envelope.gain.setTargetAtTime(0, start + at + attack * 1.5, fade)
+      }
       if (end < stop) envelope.gain.setTargetAtTime(0, end, Math.min(release, fade))
       oscillator.connect(envelope).connect(output)
       this.run(oscillator, start, stop)

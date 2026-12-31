@@ -2,6 +2,7 @@ import type { Texture } from 'pixi.js'
 import { PUBLICS, SHAFTS, STAIRS, type Public, type RoomType } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
 import { JOBS, TEAMS, type Job } from '../../data/staff.ts'
+import { nearestOutline } from '../../sim/outlines.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
 import {
   CHILD_KIND, MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, STAFF_KIND, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
@@ -51,6 +52,7 @@ const ELBOW_ROOM_PX = 15
 const CHILD_BEHIND_PX = 11
 const CHILD_BESIDE_PX = 8
 const QUEUE_STEP_PX = 17
+const HALF_BODY_PX = 12
 const QUEUE_FIRST_PX = 14
 const QUEUE_PLACES_PER_SIDE = 9
 /** From the left of an entrance hall: the simulation puts there everybody after the sixth, and only their number is shown. */
@@ -343,17 +345,17 @@ export class Crowd {
   }
 
   /**
-   * A queue stops at the next shaft, even one that does not serve the level, and at the upper levels of a tall room.
+   * A queue stops at the wall of its building, at the next shaft, even one that does not serve the level, and at the upper levels of a tall room.
    * Two queues that face each other share the places between them.
    */
-  private placeQueues({ shafts, slabs }: BuildingView): void {
+  private placeQueues({ shafts, spans }: BuildingView): void {
     const known = new Map(this.queuePlaces)
     this.queuePlaces.clear()
     const sorted = [...shafts].sort((a, b) => a.x - b.x)
     const rooms = [...this.places.values()].map(({ room }) => room)
     const tallRooms = rooms.filter(({ levels }) => levels > 1)
     const entrances = rooms.filter(isEntrance)
-    slabs.forEach(({ start, end }, level) => {
+    spans.forEach((onLevel, level) => {
       const passing = sorted.filter((shaft) => level >= shaft.bottom && level <= shaft.top)
       const here = passing.filter((shaft) => shaft.served[level])
       const obstacles = [
@@ -368,6 +370,7 @@ export class Crowd {
         const right = shaft.x + SHAFTS[shaft.kind].width
         if (here[index + 1]?.x === right) return
         const [left, key] = [group[0].x, `${level}/${group[0].x}`]
+        const { start, end } = onLevel.find((span) => left >= span.start && left < span.end)!
         const placesFor = (freeCells: number) => Math.max(0, Math.floor((freeCells * CELL_PX - QUEUE_FIRST_PX) / QUEUE_STEP_PX))
         const freeFrom = Math.max(start, ...obstacles.filter(({ to }) => to <= left).map(({ to }) => to))
         const freeTo = Math.min(end, ...obstacles.filter(({ from }) => from >= right).map(({ from }) => from))
@@ -699,7 +702,7 @@ export class Crowd {
       }
       const previousState = lookState(previousLooks[person])
       const isNew = previousState === PersonState.Outside || previousState === PersonState.Free
-      const share = isNew ? 1 : progress
+      const share = isNew || this.hasChangedBuilding(person, current, previous) ? 1 : progress
       const level = (yBefore + (y - yBefore) * share) / Y_UNITS_PER_LEVEL
       const floorY = (this.topLevel - level) * LEVEL_PX + ROOM_PX
       const x = (previousX[person] + (currentX[person] - previousX[person]) * share) * UNIT_PX
@@ -750,7 +753,7 @@ export class Crowd {
           this.drawBody(frame, STAIRS_PLANE, child, CHILD_WALK, person, childX, childY, facing, this.light.outside)
         }
       } else {
-        const direction = this.moveTowards(person, x, catchUpStep)
+        const direction = this.moveTowards(person, this.insideWalls(x, Math.floor(y / Y_UNITS_PER_LEVEL)), catchUpStep)
         const facing = direction !== 0 ? direction : hash(person, 3) % 2 === 0 ? 1 : -1
         const isMoving = direction !== 0 || previousX[person] !== currentX[person]
         const color = this.corridorColor(Math.floor(y / Y_UNITS_PER_LEVEL), this.shownX[person])
@@ -758,6 +761,25 @@ export class Crowd {
         if (child) this.drawBody(frame, 2, child, isMoving ? CHILD_WALK : CHILD_WAIT, person, this.shownX[person] - facing * CHILD_BEHIND_PX, floorY, facing, color)
       }
     }
+  }
+
+  /** Only seen when time runs very fast: upstairs in one building, then in another. Nobody glides over the street to get there. */
+  private hasChangedBuilding(person: number, { x, y }: Snapshot, previous: Snapshot): boolean {
+    const { outlines, size } = this.view!
+    if (!outlines) return false
+    const outline = nearestOutline(this.view!, Math.floor(x[person] / UNITS_PER_CELL))
+    const isElsewhere = (cell: number) => nearestOutline(this.view!, cell) !== outline
+    const isUpstairs = (height: number) => Math.floor(height / Y_UNITS_PER_LEVEL) !== size.basements
+    if (isUpstairs(y[person]) && !Number.isNaN(this.shownX[person]) && isElsewhere(Math.floor(this.shownX[person] / CELL_PX))) this.shownX[person] = NaN
+    return isElsewhere(Math.floor(previous.x[person] / UNITS_PER_CELL)) && (isUpstairs(y[person]) || isUpstairs(previous.y[person]))
+  }
+
+  /** Elevators stand against the walls of old buildings: over the streets, nobody leans out of a wall to wait for one. */
+  private insideWalls(x: number, level: number): number {
+    const { outlines, spans, size } = this.view!
+    if (!outlines || level === size.basements) return x
+    const span = spans[level].find(({ start, end }) => x >= start * CELL_PX - HALF_BODY_PX && x <= end * CELL_PX + HALF_BODY_PX)
+    return span ? Math.max(span.start * CELL_PX + HALF_BODY_PX, Math.min(span.end * CELL_PX - HALF_BODY_PX, x)) : x
   }
 
   /** In a room, where they came in and in front of the furniture. Without a room, beside the elevator they repair. */

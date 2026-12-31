@@ -32,7 +32,7 @@ const nextGoals = computed(() => goals.value.filter(({ isDone }) => !isDone).sli
       <li><DigitText :text="`${formatSigned(result)} €`" :class="result < 0 ? 'loss' : result > 0 ? 'plus' : undefined" /><span class="second">Gain par jour</span></li>
       <li><DigitText :text="reputation ?? '–'" /><span class="second">{{ reputation ? 'Réputation' : 'Pas encore d’avis' }}</span></li>
     </ul>
-    <div v-if="isUnfolded" class="rank"><span>{{ place }}, tour {{ plural(status.star, 'étoile') }}</span><StarRow :star="status.star" /></div>
+    <div v-if="isUnfolded" class="rank"><span>{{ place }}, {{ plural(status.star, 'étoile') }}</span><StarRow :star="status.star" /></div>
     <p v-if="isUnfolded && status.isDemanding" class="demanding"><AppIcon name="demanding" :size="20" />{{ DEMANDING_GAME.name }}</p>
     <div v-if="weather" class="weather"><AppIcon :name="weather.icon" /><p><b>{{ weather.name }}</b>. {{ weather.about }}</p></div>
     <template v-if="isUnfolded">

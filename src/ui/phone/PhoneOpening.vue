@@ -10,7 +10,7 @@ import FineText from '../parts/FineText.vue'
 import PaintedCanvas from '../parts/PaintedCanvas.vue'
 
 const { view } = useUi()
-const { room, title, ending, facts, policies, storyCount, stories, newPlace, keepPlaying, buildAnother } = useOpening()
+const { room, title, ending, facts, policies, storyCount, stories, newPlaces, keepPlaying, buildAnother } = useOpening()
 const dialog = useTemplateRef('dialog')
 useDialogFocus(dialog)
 </script>
@@ -24,9 +24,9 @@ useDialogFocus(dialog)
       <ul><li v-for="{ value, label } in facts" :key="label"><DigitText :text="value" size="l" /><span class="second">{{ label }}</span></li></ul>
       <p class="story"><span class="second">Politiques</span><b>{{ policies }}</b></p>
       <p class="story"><span class="second">Histoires menées à terme : {{ storyCount }}</span><b v-if="stories"><FineText :text="`${stories}.`" /></b></p>
-      <p v-if="newPlace" class="new"><AppIcon name="key" /><b><FineText :text="`Un nouveau lieu s’ouvre : ${newPlace}.`" /></b></p>
+      <p v-if="newPlaces" class="new"><AppIcon name="key" /><b><FineText :text="newPlaces" /></b></p>
       <button class="button major medium wide centered" data-test="keep-playing" @click="keepPlaying">Continuer en jeu libre</button>
-      <button class="button outlined wide centered" data-test="build-another" @click="buildAnother">Bâtir une autre tour</button>
+      <button class="button outlined wide centered" data-test="build-another" @click="buildAnother">Bâtir ailleurs</button>
     </section>
   </div>
 </template>

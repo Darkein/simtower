@@ -6,7 +6,7 @@ type ChordHit = [beat: number, voices: string, beats: number]
 /** R root, 3 third, 5 fifth, 8 octave, N the step that leads to the next bass note. */
 type BassHit = [beat: number, degree: 'R' | '3' | '5' | '8' | 'N', beats: number]
 
-export type Drums = 'brushes' | 'shaker' | 'frame'
+export type Drums = 'brushes' | 'shaker' | 'frame' | 'tambourine'
 
 export interface Section {
   /** One line per bar: the chords, then the melody as `note:beats`, `-` for a rest. */
@@ -125,6 +125,36 @@ const DUNE_BASS: BassHit[][] = [
   [[0, 'R', 3.6]],
   [[0, 'R', 1.4], [1.5, 'R', 0.9], [3, '5', 0.9]],
   [[0, 'R', 2.4], [3, 'N', 0.9]],
+]
+
+/** Six quick beats in a bar, as a boat that rocks. */
+const PIAZZA_CHORDS: ChordHit[][] = [
+  [[0, '0', 5], [1, '12', 2], [2, '3', 1], [4, '12', 1.5]],
+  [[0, '01', 5], [2, '23', 1], [3, '1', 2], [5, '2', 1]],
+  [[0, '012', 2.5], [2, '3', 1], [3, '12', 2.5]],
+  [[0, '0', 5], [1, '1', 2], [2, '23', 3.5]],
+]
+const PIAZZA_ARPEGGIOS: ChordHit[][] = [
+  [[0, '0', 5], [1, '1', 3], [2, '2', 3], [3, '3', 3], [4, '2', 2], [5, '1', 1]],
+  [[0, '0', 5], [1, '2', 3], [2, '1', 3], [3, '3', 3], [5, '2', 1]],
+  [[0, '01', 5], [1, '2', 2], [2, '3', 3], [4, '2', 2]],
+  [[0, '0', 5], [2, '1', 3], [3, '2', 3], [4, '3', 2]],
+]
+const PIAZZA_BASS: BassHit[][] = [
+  [[0, 'R', 2.8], [3, '5', 2.6]],
+  [[0, 'R', 5.4]],
+  [[0, 'R', 2.8], [3, '5', 1.8], [5, 'N', 0.9]],
+  [[0, 'R', 2.8], [3, '3', 1.8], [5, 'N', 0.9]],
+]
+const PIAZZA_HELD_BASS: BassHit[][] = [
+  [[0, 'R', 5.5]],
+  [[0, 'R', 3.8], [4, '5', 1.6]],
+  [[0, 'R', 4.5]],
+]
+const PIAZZA_STEPS: BassHit[][] = [
+  [[0, 'R', 1.6], [2, 'R', 0.7], [3, '5', 1.6], [5, 'N', 0.8]],
+  [[0, 'R', 1.6], [3, '8', 1.6]],
+  [[0, 'R', 1.6], [3, '5', 1.6], [5, '5', 0.7]],
 ]
 
 /** F major, a hotel lounge late in the evening. The bridge goes to D flat. */
@@ -491,4 +521,110 @@ const DESERT: Score = {
   },
 }
 
-export const SCORES: Record<PlaceId, Score> = { city: CITY, sea: SEA, mountain: MOUNTAIN, desert: DESERT }
+/** A serenade in six quick beats: the guitar sings the verse in A minor, the mandolin answers in A major, where every piece ends. Its long notes are tremolos: they stay in two parts, so that the ear can rest. */
+const OLD_TOWN: Score = {
+  beatsPerMinute: 168, beatsPerBar: 6, swing: 0, chordTone: 'guitar', level: 1.12,
+  forms: [
+    ['intro', 'verse', 'refrain', 'rest', 'dance', 'reprise'],
+    ['rest', 'dance', 'verse', 'refrain', 'intro', 'reprise'],
+    ['intro', 'dance', 'rest', 'verse', 'refrain', 'reprise'],
+  ],
+  sections: {
+    intro: {
+      lead: 'guitar', chordHits: PIAZZA_ARPEGGIOS, bassHits: PIAZZA_HELD_BASS, hasGlints: true,
+      bars: `
+        Amadd9    | -:6
+        Dm6       | -:6
+        Fmaj7     | -:3 C5:1 E5:1 A5:1
+        E7        | G#5:3 -:3
+        Amadd9/C  | -:6
+        Dm7       | -:3 D5:1 F5:1 E5:1
+        Bm7b5     | D5:3 -:3
+        Esus4 E7  | -:6`,
+    },
+    verse: {
+      lead: 'guitar', chordHits: PIAZZA_CHORDS, bassHits: PIAZZA_BASS,
+      bars: `
+        Am        | -:1 A4:1 C5:1 E5:2 D5:1
+        Dm6       | F5:2 E5:1 D5:3
+        E7        | -:1 B4:1 D5:1 G#4:2 B4:1
+        Am        | C5:3 A4:2 -:1
+        Am/G      | -:1 A4:1 C5:1 E5:2 A5:1
+        Fmaj7     | G5:2 F5:1 E5:3
+        Bbmaj7    | D5:2 F5:1 D5:2 C5:1
+        E7        | B4:5 -:1
+        Fmaj7     | -:1 C5:1 F5:1 A5:2 G5:1
+        G7        | F5:2 E5:1 D5:3
+        Cmaj7     | -:1 G4:1 C5:1 E5:2 D5:1
+        Am        | C5:2 B4:1 A4:3
+        Dm7       | F5:2 D5:1 A5:2 F5:1
+        Am/E      | E5:3 C5:2 -:1
+        B7 E7     | F#5:2 D#5:1 E5:2 D5:1
+        Am        | C5:1 B4:1 A4:3 -:1`,
+    },
+    refrain: {
+      lead: 'mandolin', chordHits: PIAZZA_ARPEGGIOS, bassHits: PIAZZA_BASS, hasCounter: true,
+      bars: `
+        A         | C#5:3 E5:3
+        A69       | F#5:2 E5:1 E5:3
+        Bm7       | D5:3 F#5:3
+        E7        | G#5:2 F#5:1 E5:3
+        A         | C#5:3 A5:3
+        C#m7      | G#5:2 F#5:1 E5:3
+        D         | F#5:2 E5:1 D5:2 F#5:1
+        Esus4 E7  | E5:5 -:1
+        A         | C#5:3 E5:3
+        A7        | G5:2 F#5:1 E5:3
+        D         | F#5:3 A5:3
+        Dm6       | F5:2 E5:1 D5:3
+        A/E       | E5:3 C#5:2 D5:1
+        F#7       | C#5:2 E5:1 A#4:3
+        Bm7 E7    | D5:2 C#5:1 B4:2 G#4:1
+        A         | A4:5 -:1`,
+    },
+    dance: {
+      lead: 'mandolin', chordHits: PIAZZA_CHORDS, bassHits: PIAZZA_STEPS, drums: 'tambourine',
+      bars: `
+        Am        | E5:1 C5:1 E5:1 A5:2 E5:1
+        Dm7       | F5:1 D5:1 F5:1 A5:2 F5:1
+        G7        | D5:1 B4:1 D5:1 G5:2 D5:1
+        Cmaj7     | E5:2 C5:1 E5:2 -:1
+        Fmaj7     | A5:1 G5:1 F5:1 E5:2 F5:1
+        Bm7b5     | D5:1 F5:1 D5:1 B4:2 D5:1
+        E7b9      | G#4:1 B4:1 D5:1 F5:2 E5:1
+        Am        | C5:2 B4:1 A4:2 -:1
+        F         | C5:1 A4:1 C5:1 F5:2 A5:1
+        C/E       | G5:2 E5:1 C5:2 E5:1
+        Dm7 E7    | D5:1 F5:1 A5:1 G#5:1 E5:1 D5:1
+        Am        | C5:2 E5:1 A4:2 -:1`,
+    },
+    rest: {
+      lead: 'guitar', chordHits: PIAZZA_ARPEGGIOS, bassHits: PIAZZA_HELD_BASS, hasGlints: true,
+      bars: `
+        Amadd9    | -:6
+        Fmaj7     | -:6
+        C/E       | -:6
+        Dm7       | -:6
+        Bbmaj7    | -:6
+        Esus4 E7  | -:6`,
+    },
+    reprise: {
+      lead: 'mandolin', chordHits: PIAZZA_ARPEGGIOS, bassHits: PIAZZA_BASS, hasCounter: true,
+      bars: `
+        Am        | -:1 A4:1 C5:1 E5:2 D5:1
+        Dm6       | F5:2 E5:1 D5:2 -:1
+        E7        | -:1 B4:1 D5:1 G#5:2 F#5:1
+        A         | E5:2 C#5:1 E5:2 -:1
+        D         | F#5:3 A5:3
+        Dm6       | F5:2 E5:1 D5:2 -:1
+        A/E       | C#5:2 E5:1 E5:2 D5:1
+        Bm7 E7    | D5:2 C#5:1 B4:2 G#4:1
+        A         | A4:5 -:1
+        A69       | -:6`,
+    },
+  },
+}
+
+export const SCORES: Record<PlaceId, Score> = {
+  city: CITY, sea: SEA, mountain: MOUNTAIN, desert: DESERT, oldTown: OLD_TOWN,
+}

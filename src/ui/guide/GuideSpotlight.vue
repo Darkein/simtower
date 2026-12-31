@@ -11,7 +11,7 @@ import { ROOM_OF_STEP, tallestLift } from './spots.ts'
 
 /** A golden ring around the button that the step needs next. The buttons are found by their data-test name. */
 const { game, view } = useUi()
-const { guide, step, note, advisedRoom, starAdvice, floorToReach } = useGuide()
+const { guide, step, note, advisedRoom, starAdvice, heapToClear, floorToReach } = useGuide()
 
 const LOOK_EVERY_MS = 150
 const MARGIN = 2
@@ -29,6 +29,7 @@ function toBuild(tool: Tool, item: string, tab: string): string[] {
   if (isSameTool(held, tool)) return placement.value?.canConfirm && !placement.value.isOutOfReach ? ['ghost-confirm'] : []
   return panel === 'build' ? [`build-${item}`, tab] : ['open-build', ...LEAVE]
 }
+const toClear = (): string[] => (isSameTool(game.ui.tool, { kind: 'demolish' }) ? (view.placement.value?.canConfirm ? ['ghost-confirm'] : []) : game.ui.panel === 'build' ? ['demolish'] : ['open-build', ...LEAVE])
 const toBuildRoom = (room: RoomType) => toBuild({ kind: 'room', room }, room, `tab-${familyOf(room)}`)
 
 function isLiftToRaise(): boolean {
@@ -43,6 +44,7 @@ const targets = computed((): string[] => {
   const isInTower = floorToReach.value !== undefined || ['sheet', 'car', 'price'].includes(step.value)
   if (isInTower && panel === 'build' && layout.kind === 'phone') return LEAVE
   if (floorToReach.value !== undefined) return [isLiftToRaise() ? 'shaft-top' : 'shaft-bottom']
+  if (heapToClear.value) return toClear()
   const room = ROOM_OF_STEP[step.value]
   if (step.value === 'tenants' && tool?.kind === 'room' && tool.room === 'apartment') return []
   if (room) return toBuildRoom(room)

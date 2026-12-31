@@ -40,7 +40,7 @@ const doubtful = computed(() => moves.value.find(({ id }) => id === confirming.v
       <p class="doubt loss" role="alert">{{ cutOffText(doubtful.cutOffRooms) }}</p>
       <button class="button destructive wide centered" data-test="move-confirm" @click="apply(doubtful)">Raccourcir quand même</button>
     </template>
-    <p class="second hint">Tu peux aussi tirer ses deux bouts, directement dans la tour.</p>
+    <p class="second hint">Tu peux aussi tirer ses deux bouts, directement à l’écran.</p>
   </div>
 </template>
 

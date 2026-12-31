@@ -1,4 +1,5 @@
 import type { PlaceId } from '../../../src/data/places.ts'
+import { PARTITION_PX } from '../../../src/render/atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { mix, seeThrough, tones, type Color } from '../colors.ts'
 import { Pixels, atNight } from '../engine.ts'
@@ -12,7 +13,7 @@ interface Finish {
   slabUnder: Color
 }
 
-/** What the tower is built with. City: pale concrete. Sea: whitewash and pine. Mountain: larch and dark stone. Desert: pale sandstone. */
+/** What the tower is built with. City: pale concrete. Sea: whitewash and pine. Mountain: larch and dark stone. Desert: pale sandstone. Old town: travertine. */
 const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
   city: {
     day: { wall: '#9c968a', slab: '#cdc7b9', slabTop: '#fbf5e4', slabUnder: '#6d675d' },
@@ -29,6 +30,11 @@ const FINISHES: Record<PlaceId, { day: Finish; night: Finish }> = {
   desert: {
     day: { wall: '#b39a72', slab: '#e2c794', slabTop: '#fbeac2', slabUnder: '#8c6b43' },
     night: { wall: '#1b1510', slab: '#46382a', slabTop: '#725c42', slabUnder: '#150f0a' },
+  },
+  // Only for shafts and stairs: its buildings have their own fronts and floors, see facades.ts and rubble.ts.
+  oldTown: {
+    day: { wall: '#b8a88e', slab: '#d6c4a2', slabTop: '#f3e5c8', slabUnder: '#7d6a52' },
+    night: { wall: '#1b1614', slab: '#4a4038', slabTop: '#6f6152', slabUnder: '#171210' },
   },
 }
 
@@ -93,6 +99,7 @@ const FRAMES: Record<PlaceId, { day: Color; night: Color }> = {
   sea: { day: '#e2dac6', night: '#24211e' },
   mountain: { day: '#9a6c42', night: '#38281b' },
   desert: { day: '#d8bb86', night: '#2e251b' },
+  oldTown: { day: '#b9b2a2', night: '#24211e' },
 }
 
 /** Outer face on the left of a floor: a strip of glass in its frame, with the slab ending in front of it. */
@@ -126,8 +133,7 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
   return pixels
 }
 
-const PARTITION_PX = 6
-const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c' }
+const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c', oldTown: '#cdb893' }
 
 /** The edge of the wall between two rooms, laid over the line where they meet. */
 export function paintPartition(place: PlaceId, isNight: boolean): Pixels {

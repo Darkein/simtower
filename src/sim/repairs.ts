@@ -2,6 +2,7 @@ import { REPAIR_MINUTES } from '../data/balance.ts'
 import { JOB_OF_INCIDENT, TRADE_OF_JOB, WEAR, type Job } from '../data/staff.ts'
 import type { Room } from './building.ts'
 import { breakdownOf } from './moods.ts'
+import { storeyAt } from './outlines.ts'
 import { Role, UNITS_PER_CELL, jobOf, roleOf, shaftDestination, shaftOfDestination } from './people.ts'
 import { nextRequestCheck, shortenIncident } from './requests.ts'
 import type { Request } from './requestTypes.ts'
@@ -47,17 +48,19 @@ const atShaft = ({ id, repairLevel: level, x }: Shaft, wear = 0): Place => ({ pl
 /** The most worn, then the closest, where nobody of the same job goes yet. */
 function choosePlace(world: World, { router }: Traffic, person: number, places: Place[]): number | undefined {
   if (places.length === 0) return undefined
-  const { people } = world
+  const { people, building } = world
   const taken = tasksOf(world, people.role[person])
-  /** By level: working out every route would be too slow. */
+  const here = storeyAt(building, people.x[person] / UNITS_PER_CELL, people.level[person])
+  /** By storey: working out every route would be too slow. */
   const travelTo: number[] = []
   let best: number | undefined
   let bestScore = -Infinity
   for (const { place, level, x, wear } of places) {
     if (taken.has(place)) continue
-    const isHere = level === people.level[person]
-    const travel = (!isHere && travelTo[level]) || router.travelTicks(people, person, level, x * UNITS_PER_CELL)
-    travelTo[level] = travel
+    const storey = storeyAt(building, x, level)
+    const isHere = storey === here
+    const travel = (!isHere && travelTo[storey]) || router.travelTicks(people, person, level, x * UNITS_PER_CELL)
+    travelTo[storey] = travel
     if (wear - travel <= bestScore) continue
     best = place
     bestScore = wear - travel

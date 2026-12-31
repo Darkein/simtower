@@ -2,7 +2,9 @@ import { CLEANING_MINUTES, DIRTY_FROM, HOME_CLEANING_HOURS, HOTEL_CLEANING_FROM,
 import { roomSpec } from '../data/catalog.ts'
 import { FIGURE_BONUS } from '../data/figures.ts'
 import { isOnLevel, type Room } from './building.ts'
+import { storeyAt } from './outlines.ts'
 import { Role, UNITS_PER_CELL } from './people.ts'
+import { isInBuildingOf } from './requests.ts'
 import { tasksOf } from './tasks.ts'
 import { at, timeOfDay } from './time.ts'
 import type { Traffic } from './traffic.ts'
@@ -16,8 +18,8 @@ const QUIET_SHARE = 4
 const isBetween = (time: number, { from, to }: { from: number; to: number }) => time >= at(from) && time < at(to)
 
 /** Without power, a floor is closed and empty: a good time to clean it. A kitchen closed by an inspection waits for just that. */
-const mayEnterClosed = ({ requests }: World, room: Room) =>
-  requests.some((request) => (request.template === 'powerCut' && isOnLevel(room, request.level)) || (request.template === 'inspection' && request.room === room.id))
+const mayEnterClosed = (world: World, room: Room) =>
+  world.requests.some((request) => (request.template === 'powerCut' && isOnLevel(room, request.level) && isInBuildingOf(world, request, room)) || (request.template === 'inspection' && request.room === room.id))
 
 const isOffLimits = (world: World, room: Room) => room.isDemolished || (room.closedUntil > world.tick && !mayEnterClosed(world, room))
 
@@ -51,29 +53,31 @@ export function findRoomToClean(world: World, { router }: Traffic, person: numbe
   if (staffing!.areWagesUnpaid) return undefined
   const taken = tasksOf(world, Role.Cleaner)
   const rooms = building.rooms.filter((room) => !taken.has(room.id) && isCleanable(world, room))
-  const roomsAt = countByLevel(rooms)
-  const agentsAt = countByLevel([...taken.keys()].map((id) => building.rooms[id]))
+  const storeyOf = ({ x, level }: Pick<Room, 'x' | 'level'>) => storeyAt(building, x, level)
+  const count = (counted: Room[]) => {
+    const counts: number[] = []
+    for (const room of counted) counts[storeyOf(room)] = (counts[storeyOf(room)] ?? 0) + 1
+    return counts
+  }
+  const roomsAt = count(rooms)
+  const agentsAt = count([...taken.keys()].map((id) => building.rooms[id]))
+  const here = storeyOf({ x: people.x[person] / UNITS_PER_CELL, level: people.level[person] })
   const roomsInCart = ROOMS_PER_CART - people.moodDays[person]
-  /** By level. The trip to its first room stands for the others: working out every route would be too slow. */
+  /** By storey. The trip to its first room stands for the others: working out every route would be too slow. */
   const travelTo: number[] = []
   let best: number | undefined
   let bestScore = Infinity
   for (const { id, level, x, dirt } of rooms) {
-    const isHere = level === people.level[person]
-    const travel = (!isHere && travelTo[level]) || router.travelTicks(people, person, level, x * UNITS_PER_CELL)
-    travelTo[level] = travel
+    const storey = storeyOf({ x, level })
+    const isHere = storey === here
+    const travel = (!isHere && travelTo[storey]) || router.travelTicks(people, person, level, x * UNITS_PER_CELL)
+    travelTo[storey] = travel
     // One trip serves for all the rooms that are left to this agent on that floor.
-    const roomsForTrip = isHere ? 1 : Math.min(roomsInCart, roomsAt[level] / ((agentsAt[level] ?? 0) + 1))
+    const roomsForTrip = isHere ? 1 : Math.min(roomsInCart, roomsAt[storey] / ((agentsAt[storey] ?? 0) + 1))
     const score = travel / roomsForTrip - dirt / DIRT_PER_MINUTE
     if (score >= bestScore) continue
     best = id
     bestScore = score
   }
   return best
-}
-
-function countByLevel(rooms: Room[]): number[] {
-  const counts: number[] = []
-  for (const { level } of rooms) counts[level] = (counts[level] ?? 0) + 1
-  return counts
 }

@@ -19,7 +19,7 @@ export interface SaveData {
 }
 
 const TRANSIENT = ['config', 'building', 'people', 'rng', 'events', 'lastBuild', 'comingTo', 'staff', 'staffIn', 'cooling']
-const BUILDING_PLAIN = ['rooms', 'stairs', 'version']
+const BUILDING_PLAIN = ['rooms', 'stairs', 'heaps', 'version']
 const BUILDING_ARRAYS = ['slabStart', 'slabEnd']
 
 const pickFields = (owner: object, keep: (key: string) => boolean): Fields =>
@@ -31,6 +31,7 @@ export function plainState(world: World): Fields {
     ...pickFields(world, (key) => !TRANSIENT.includes(key)),
     rooms: world.building.rooms,
     stairs: world.building.stairs,
+    heaps: world.building.heaps,
     freeSlots: world.people.freeSlots,
     peopleCount: world.people.count,
     shafts: world.building.shafts.map((shaft) => pickFields(shaft, (key) => !ArrayBuffer.isView(shaft[key as keyof Shaft]))),

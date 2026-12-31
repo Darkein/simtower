@@ -19,6 +19,7 @@ const MATERIALS: Record<PlaceId, { tread: Tones; stringer: Tones }> = {
   sea: { tread: OAK, stringer: IVORY },
   mountain: { tread: tones('#c08a54'), stringer: tones('#5b3a22') },
   desert: { tread: tones('#e6c993'), stringer: tones('#9c6238') },
+  oldTown: { tread: tones('#c98062'), stringer: tones('#4a3a34') },
 }
 
 /** Steps go from the lower floor, on the left, to the edge of the upper one, on the right. */

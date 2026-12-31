@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { SHAFTS } from '../../data/catalog.ts'
 import { DEMOLISH_TEXTS, formatCount, formatMoney } from '../../data/texts.ts'
 import type { Tool } from '../../game.ts'
-import { designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
+import { amountText, designate, isSameTool, useBuildItems, type FamilyId } from '../building.ts'
 import BuildCard from '../content/BuildCard.vue'
 import FoundationOffer from '../content/FoundationOffer.vue'
 import { useUi } from '../context.ts'
 import { useFoundationOffer } from '../ground.ts'
+import { spotFor } from '../guide/spots.ts'
 import { layout } from '../layout.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import DigitText from '../parts/DigitText.vue'
@@ -55,10 +55,9 @@ function pick(tool: Tool): void {
 }
 /** The very first lift goes beside the hall, where the hint shows it. */
 function placeNear(): void {
-  const { tool } = game.ui
-  const hall = game.building.value?.rooms.find(({ type }) => type === 'hall')
-  const isFirstLift = tool?.kind === 'shaft' && game.building.value?.shafts.length === 0
-  if (isFirstLift && hall) view.placeGhost(hall.x - SHAFTS.standard.width, 0)
+  const building = game.building.value!
+  const spot = game.ui.tool?.kind === 'shaft' && building.shafts.length === 0 ? spotFor('lift', building) : undefined
+  if (spot) view.placeGhost(spot.x, 0)
   else view.placeGhost()
   followGhost()
 }
@@ -81,6 +80,7 @@ function close(): void {
 }
 const placement = computed(() => view.placement.value)
 const LONG_PRICE = 100_000
+const hasRubble = computed(() => game.building.value?.heaps?.some(({ find }) => !find))
 const condemned = computed(() => {
   const building = game.building.value
   return placement.value?.target && building ? designate(placement.value.target, building) : undefined
@@ -110,7 +110,7 @@ watch(() => game.ui.tool, () => {
     </template>
     <div v-if="isDemolishing" class="paper condemned">
       <p class="title">{{ condemned ? `${condemned.name}, ${condemned.place.toLowerCase()}` : 'Que veux-tu démolir ?' }}</p>
-      <p class="second">{{ condemned ? placement!.text : 'Touche une pièce, un ascenseur ou un escalier.' }}</p>
+      <p class="second">{{ condemned ? placement!.text : hasRubble ? DEMOLISH_TEXTS.touchRubble : DEMOLISH_TEXTS.touch }}</p>
     </div>
     <div v-else-if="isUnfolded" class="catalog" role="tabpanel" data-test="catalog" @pointerdown="letGo" @wheel.passive="letGo" @focusin="letGo">
       <section v-for="{ id, name, items } in families" :key="id" :data-family="id">
@@ -125,8 +125,8 @@ watch(() => game.ui.tool, () => {
     </div>
     <template v-if="game.ui.tool" #foot>
       <DecisionFoot cancel-label="Fermer" @cancel="close">
-        <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />Démolir<DigitText v-if="condemned" :text="`+${formatMoney(condemned.refund)}`" /></button>
-        <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
+        <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />{{ condemned?.action ?? DEMOLISH_TEXTS.name }}<DigitText v-if="condemned" :text="amountText(condemned)" /></button>
+        <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="(!placement?.canConfirm && !placement?.isAsking) || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>
     </template>
   </BottomSheet>

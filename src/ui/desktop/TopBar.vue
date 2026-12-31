@@ -33,7 +33,7 @@ const areAimsOpen = computed(() => game.ui.panel === 'goals' && !game.ui.dialog)
 /** Sheets, boards and dialogs may come as far as the stars: the offers wait behind them. */
 const hasOffer = computed(() => (canChoosePolicy.value || canTakeLoan.value) && !game.ui.dialog && !game.ui.selected && !isRegisterOpen(game.ui.panel))
 const moneyNote = computed(() => `Argent disponible${dailyResult.value === undefined ? '' : `. Résultat du dernier jour complet, hors travaux : ${formatSigned(dailyResult.value)} €`}`)
-const reputationNote = computed(() => `Avis des visiteurs. Note moyenne de la tour sur 3 jours, selon le nombre de passages${neededReputation.value ? `. Il faut ${neededReputation.value}` : ''}`)
+const reputationNote = computed(() => `Avis des visiteurs. Note moyenne sur 3 jours, selon le nombre de passages${neededReputation.value ? `. Il faut ${neededReputation.value}` : ''}`)
 const requestsNote = computed(() => `${countLabel.value}${placelessIncident.value ? `. Urgent : ${placelessIncident.value}` : ''}`)
 
 function toggle(panel: Panel): void {

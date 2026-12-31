@@ -23,6 +23,7 @@ watch([family, () => game.ui.tool], () => (asked.value = undefined))
 const explained = computed(() => chosen.value ?? asked.value)
 const items = computed(() => families.value.find(({ id }) => id === family.value)!.items)
 const isDemolishing = computed(() => game.ui.tool?.kind === 'demolish')
+const hasRubble = computed(() => game.building.value?.heaps?.some(({ find }) => !find))
 
 const rail = useTemplateRef('rail')
 const { hidden, countHidden, scroll } = useRail(rail, () => `${family.value}-${layout.width}`)
@@ -56,7 +57,7 @@ function moveTab(step: 1 | -1): void {
   <section v-cover="'bottom'" class="walnut flat tray" aria-label="Construire" data-test="build-tray">
     <div class="leather">
       <FoundationOffer v-if="foundation" :offer="foundation" class="offer" />
-      <p v-else-if="isDemolishing || explained" class="about"><template v-if="isDemolishing"><b>Démolir.</b> Choisis quoi démolir dans la tour. {{ DEMOLISH_TEXTS.about }}</template><template v-else><b>{{ explained!.name }}. </b><FineText :text="explained!.about" /></template></p>
+      <p v-else-if="isDemolishing || explained" class="about"><template v-if="isDemolishing"><b>Démolir.</b> {{ DEMOLISH_TEXTS.what }} {{ DEMOLISH_TEXTS.about }}{{ hasRubble ? ` ${DEMOLISH_TEXTS.rubble}` : '' }}</template><template v-else><b>{{ explained!.name }}. </b><FineText :text="explained!.about" /></template></p>
       <div class="heads">
         <div class="tools">
           <button class="button" data-test="demolish" :aria-pressed="isDemolishing" :title="DEMOLISH_TEXTS.about" @click="game.setTool(isDemolishing ? undefined : { kind: 'demolish' })"><AppIcon name="demolish" />{{ DEMOLISH_TEXTS.name }}</button>

@@ -23,6 +23,8 @@ export class Viewpoint {
    * it is then a whole number of device pixels, to stay crisp.
    */
   readonly scale: number
+  /** The smallest scale where a picture stays crisp, half of `scale` from far on a dense screen. */
+  readonly smallScale: number
   /** Screen position of the ground line. */
   readonly ground: number
   /** Width of the ground, in art pixels. Worked out from its two ends on screen, it would change a little with the zoom. */
@@ -38,7 +40,9 @@ export class Viewpoint {
     this.width = width
     this.height = height
     this.zoom = camera.zoom
-    this.scale = Math.max(Math.max(1, Math.round(density)) / density, camera.zoom)
+    const dots = Math.max(1, Math.round(density))
+    this.scale = Math.max(dots / density, camera.zoom)
+    this.smallScale = Math.max(Math.ceil(dots / 2) / density, camera.zoom)
     this.worldLeft = Math.round(-camera.x * camera.zoom * density) / density
     this.ground = Math.round(-camera.y * camera.zoom * density) / density + size.floors * LEVEL_PX * camera.zoom
     this.restGround = Math.min(height, Math.max(height - groundFromBottom, this.ground))
@@ -58,8 +62,8 @@ export class Viewpoint {
   }
 
   /** Screen position of a point of a landscape. Its x starts from the middle of the ground. */
-  landscapeX(x: number, depth: number): number {
-    return this.width / 2 - this.sideways * depth + x * this.scale
+  landscapeX(x: number, depth: number, scale = this.scale): number {
+    return this.width / 2 - this.sideways * depth + x * scale
   }
 
   landscapeY(up: number, depth: number): number {
@@ -72,9 +76,9 @@ export class Viewpoint {
     return [Math.floor((left - margin) / step), Math.ceil((left + this.width / this.zoom + margin) / step)]
   }
 
-  landscapeSlots(step: number, depth: number, shift = 0, margin = step): [first: number, last: number] {
-    const left = (this.sideways * depth - this.width / 2) / this.scale - shift
-    return [Math.floor((left - margin) / step), Math.ceil((left + this.width / this.scale + margin) / step)]
+  landscapeSlots(step: number, depth: number, shift = 0, margin = step, scale = this.scale): [first: number, last: number] {
+    const left = (this.sideways * depth - this.width / 2) / scale - shift
+    return [Math.floor((left - margin) / step), Math.ceil((left + this.width / scale + margin) / step)]
   }
 }
 

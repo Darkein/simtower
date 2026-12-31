@@ -2,12 +2,13 @@
 import { ROOMS } from '../../src/data/catalog.ts'
 import { FEAT_ROOMS } from '../../src/data/feats.ts'
 import { GUIDE_STEPS, NOVELTIES } from '../../src/data/guide.ts'
+import { PLACE_IDS } from '../../src/data/places.ts'
 import { TICKS_PER_DAY, at } from '../../src/sim/time.ts'
 import type { GameEvent } from '../../src/sim/world.ts'
 import { RoomFlag } from '../../src/worker/protocol.ts'
 import type { Stage } from './textStage.ts'
 import {
-  ANGRY_STAFF, CONFLICTS, DESERT, DESERT_QUOTES, DESERT_ROOMS, FEATS_UNDER_WAY, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
+  ANGRY_STAFF, BESIDE_RUBBLE, CONFLICTS, DESERT, DESERT_QUOTES, DESERT_ROOMS, FEATS_UNDER_WAY, FIND, FIRST_ROOM, guideFake, HALL_ID, HALL_WITH_QUEUE, HEAP, INCIDENTS, LONG_SHAFT, MONEY, noteFake, poorFake, REPAIRS, RICH, ROOM, ROOMS_TO_OPEN, RUBBLE_QUOTE, STAFF, starFake, STRIKES, troubledFake, WISHES, type Fake,
 } from './textValues.ts'
 
 /** The same tower, with everything wrong, then without money either. */
@@ -23,6 +24,7 @@ export async function visitEveryScreen(stage: Stage, save: string): Promise<void
   await visitSheets(stage, trouble)
   await visitPulledLift(stage)
   await visitDesert(stage)
+  await visitRubble(stage)
   await visitPanels(stage, trouble)
   await visitWholeTower(stage, trouble)
   await visitDialogs(stage, trouble)
@@ -56,7 +58,7 @@ async function visitTitle({ page, isTouch, isPhone, show, press }: Stage): Promi
     await press('install')
     await show('title-install')
   }
-  for (const place of isPhone ? ['sea', 'mountain', 'desert'] : []) {
+  for (const place of isPhone ? PLACE_IDS.slice(1) : []) {
     await press(`about-${place}`)
     await show(`title-${place}`)
   }
@@ -283,8 +285,8 @@ async function visitBuilding(stage: Stage, { troubled, poor }: Trouble): Promise
 async function addServiceLift(page: Stage['page']): Promise<() => Promise<void>> {
   await page.evaluate(() => {
     const { building } = window.testApi.game
-    const { shafts, slabs } = building.value!
-    building.value = { ...building.value!, shafts: [...shafts, { ...shafts[0], id: shafts.length, kind: 'service', served: slabs.map(() => true) }] }
+    const { shafts, spans } = building.value!
+    building.value = { ...building.value!, shafts: [...shafts, { ...shafts[0], id: shafts.length, kind: 'service', served: spans.map(() => true) }] }
   })
   return () => page.evaluate(() => {
     const { building } = window.testApi.game
@@ -443,6 +445,72 @@ async function visitDesert({ page, isPhone, settle, show, press, fake, clear, op
   }
   await page.evaluate(() => (window.testApi.game.ui.quoted = { cost: 0, error: 'needs-foundation', cutOffRooms: 0 }))
   await show('desert-too-high', true)
+  await clear()
+}
+
+/** Heaps and finds, in a tower that has none: the words are the same everywhere. */
+async function visitRubble({ page, isTouch, isPhone, settle, show, press, fake, clear, openPanel, select, waitForView }: Stage): Promise<void> {
+  await fake({ detail: { ...ROOM, ...BESIDE_RUBBLE } })
+  await select('room', ROOM.id)
+  await show('beside-rubble')
+  if (isPhone) {
+    await press('fold')
+    await show('beside-rubble-unfolded')
+  }
+  await clear()
+  await fake(FIND)
+  await select('heap', HEAP.id)
+  await show('find')
+  await clear()
+
+  await openPanel('build')
+  await press('demolish')
+  await show('demolish-nothing')
+  await waitForView()
+  for (const find of [undefined, 'fireplace'] as const) {
+    const at = await page.evaluate(([heap, kind]) => {
+      const { game, view } = window.testApi
+      const { rooms, size } = game.building.value!
+      // Over the highest room there is only the sky.
+      const level = Math.max(...rooms.map((room) => room.level)) + 4
+      const x = rooms[0].x
+      game.building.value = { ...game.building.value!, heaps: [{ ...heap, x, level, ...(kind && { find: kind, cost: -25_000 }) }] }
+      view.centerOn(x + 3, level)
+      return { x: x + 3, floor: level - size.basements }
+    }, [HEAP, find] as const)
+    await waitForView()
+    await settle()
+    const place = await page.evaluate(({ x, floor }) => window.testApi.screenOf(x, floor), at)
+    if (isTouch) await page.touchscreen.tap(place.x, place.y)
+    else await page.mouse.move(place.x, place.y, { steps: 3 })
+    await show(find ? 'give-find' : 'clear-heap')
+  }
+  await page.evaluate(() => {
+    const { heaps, ...building } = window.testApi.game.building.value!
+    window.testApi.game.building.value = building
+  })
+  await clear()
+
+  await openPanel('build')
+  await press('tab-rental')
+  await press('build-office')
+  await waitForView()
+  await page.evaluate(() => window.testApi.view.placeGhost())
+  await settle()
+  if (!isPhone) {
+    await page.evaluate(() => window.testApi.view.cancelGhost())
+    await page.mouse.move(380, 280)
+    await page.mouse.move(400, 300, { steps: 3 })
+    await settle()
+  }
+  await page.evaluate((quote) => {
+    const { game, view } = window.testApi
+    const text = 'Étage 47 : 100 000 €'
+    game.ui.quoted = quote
+    if (view.placement.value) view.placement.value = { ...view.placement.value, error: undefined, canConfirm: true, isOutOfReach: false, text }
+    if (game.ui.hint) Object.assign(game.ui.hint, { isError: false, isOutOfReach: false, text })
+  }, RUBBLE_QUOTE)
+  await show('rubble-quote', true)
   await clear()
 }
 

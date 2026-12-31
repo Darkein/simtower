@@ -1,11 +1,12 @@
 import { MOOD } from '../data/balance.ts'
 import { ROOMS, STAIRS } from '../data/catalog.ts'
 import type { Room } from './building.ts'
+import { doorAt, nearestOutline, wallsOf } from './outlines.ts'
 import { MAX_LEGS, NOBODY, OUTSIDE_ROOM, PersonState, UNITS_PER_CELL, isStaff, shaftOfDestination } from './people.ts'
 import { Router, WALK_UNITS_PER_TICK } from './routing.ts'
 import { DOWN, UP, callIndex, type Shaft } from './shaft.ts'
 import { StaffPhase } from './tasks.ts'
-import { slotIndex } from './time.ts'
+import { NEVER, slotIndex } from './time.ts'
 import type { World } from './world.ts'
 
 const ROOM_EDGE_UNITS = 2
@@ -44,6 +45,12 @@ export class Traffic {
     for (const shaft of this.world.building.shafts) this.moveCars(shaft)
   }
 
+  /** The door of the building that holds this place, both in units. */
+  private doorNear(x: number): number {
+    const door = doorAt(this.world.building, x / UNITS_PER_CELL)
+    return door === undefined ? this.entranceX : door * UNITS_PER_CELL
+  }
+
   /** Starts a new trip to a room, or out of the tower with OUTSIDE_ROOM. */
   sendTo(person: number, destination: number): void {
     const { people, building } = this.world
@@ -56,7 +63,7 @@ export class Traffic {
     people.tripWalk[person] = 0
     if (people.state[person] === PersonState.Outside) {
       people.level[person] = building.groundLevel
-      people.x[person] = this.entranceX
+      people.x[person] = this.doorNear(this.destinationX(person))
     }
     this.continueTrip(person, MAX_LEGS)
   }
@@ -68,6 +75,7 @@ export class Traffic {
     people.level[person] = room.level
     people.x[person] = this.destinationX(person)
     people.state[person] = PersonState.InRoom
+    people.wake(person)
     this.countInside(person, 1)
   }
 
@@ -175,13 +183,16 @@ export class Traffic {
 
   private movePeople(): void {
     const { people, tick } = this.world
-    const { state, x, targetX, nextActionTick, climbLeft } = people
+    const { state, x, targetX, nextActionTick, climbLeft, wakesAt } = people
     for (let person = 0; person < people.count; person++) {
+      // Nearly everybody stays still.
+      if (wakesAt[person] > tick) continue
       switch (state[person]) {
         case PersonState.Outside:
         case PersonState.InRoom:
         case PersonState.Repairing:
           if (nextActionTick[person] <= tick) this.listener.onDepartureDue(person)
+          else wakesAt[person] = nextActionTick[person]
           break
         case PersonState.Walking: {
           const distance = targetX[person] - x[person]
@@ -196,6 +207,9 @@ export class Traffic {
         case PersonState.Climbing:
           if (--climbLeft[person] === 0) this.finishLeg(person)
           break
+        // Those whom somebody else moves, and the free slots.
+        default:
+          wakesAt[person] = NEVER
       }
     }
   }
@@ -227,7 +241,7 @@ export class Traffic {
     const room = this.destinationRoom(person)
     if (!room) {
       const shaft = this.destinationShaft(person)
-      return shaft ? shaft.x * UNITS_PER_CELL : this.entranceX
+      return shaft ? shaft.x * UNITS_PER_CELL : this.doorNear(this.world.people.x[person])
     }
     const usableUnits = ROOMS[room.type].width * UNITS_PER_CELL - ROOM_EDGE_UNITS * 2
     return room.x * UNITS_PER_CELL + ROOM_EDGE_UNITS + ((person * 3) % usableUnits)
@@ -241,6 +255,7 @@ export class Traffic {
     people.targetX[person] = target
     people.tripWalk[person] += Math.abs(target - people.x[person]) / UNITS_PER_CELL
     people.state[person] = PersonState.Walking
+    people.wake(person)
   }
 
   private finishWalk(person: number): void {
@@ -290,6 +305,7 @@ export class Traffic {
     const { people } = this.world
     this.countComing(person, -1)
     people.state[person] = PersonState.Outside
+    people.wake(person)
     people.destination[person] = OUTSIDE_ROOM
     this.listener.onLeftTower(person)
   }
@@ -307,7 +323,9 @@ export class Traffic {
     shaft.waitingTotal++
     shaft.queueTail[call] = person
     const slot = shaft.queueSize[call]++ % MAX_QUEUE_SLOTS
-    people.x[person] = Math.max(0, (shaft.x - 0.5) * UNITS_PER_CELL - slot * QUEUE_SPACING_UNITS)
+    const { building } = this.world
+    const wall = wallsOf(building, nearestOutline(building, shaft.x)).x * UNITS_PER_CELL
+    people.x[person] = Math.max(wall, (shaft.x - 0.5) * UNITS_PER_CELL - slot * QUEUE_SPACING_UNITS)
     people.waitStart[person] = tick
     people.state[person] = PersonState.Waiting
   }

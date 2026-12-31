@@ -12,6 +12,7 @@ import { heatPenalty, isPleasantlyCool } from './cooling.ts'
 import { servicePoints } from './morale.ts'
 import { Parking, Role, hasParked } from './people.ts'
 import { isUnlocked } from './progress.ts'
+import { touchFactors } from './rubble.ts'
 import { currentNoise } from './survey.ts'
 import { isOnStrike } from './trades.ts'
 import type { Breakdown, MoodCause, World } from './world.ts'
@@ -43,6 +44,7 @@ export function moodFactors(world: World, person: number, room: Room): MoodFacto
     room.price === 'high' ? penalty('highPrice', -PRICES.high.mood) : { cause: 'lowPrice', points: PRICES[room.price].mood },
     penalty('heat', heatPenalty(world, room)),
     ...placeFactors(world, room),
+    ...touchFactors(world, room),
     { cause: 'parking', points: people.parking[person] === Parking.InVain ? -(world.config.place.cars?.mood ?? 0) : 0 },
     { cause: 'trouble', points: breakdownOf(world, room.id) || room.closedUntil > world.tick ? BREAKDOWN_MOOD : 0 },
     { cause: 'reception', points: -receptionPenalty(world, person) },

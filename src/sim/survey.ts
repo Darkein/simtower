@@ -4,6 +4,7 @@ import { rulesOf } from '../data/demanding.ts'
 import { AMENITIES, AMENITY_NAMES } from '../data/tastes.ts'
 import { isCrossed, isOnLevel, levelsOf, type Room } from './building.ts'
 import type { Router } from './routing.ts'
+import { touchedBy } from './rubble.ts'
 import type { World, WorldConfig } from './world.ts'
 
 const NOISE_LEVELS: Noise[] = ['low', 'medium', 'high']
@@ -24,6 +25,7 @@ export function surveyRooms(world: World, router: Router): void {
     room.isReachable = router.isReachable(room)
     room.amenities = offers.filter(({ levels, floors }) => isWithin(levels, room.level, floors)).map(({ name }) => name)
     room.noise = noiseAround(world, room, byLevel, isWithin(gardens, room.level, GARDEN_FLOORS))
+    if (building.heaps) room.touched = touchedBy(world, room)
   }
 }
 
@@ -45,7 +47,7 @@ function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear:
   for (const level of [bottom - 1, ...levels, top + 1]) {
     const margin = levels.includes(level) ? NOISE_CELLS : 0
     for (const other of byLevel[level] ?? []) {
-      const isNear = other !== room && other.x < end + margin && other.x + ROOMS[other.type].width > room.x - margin
+      const isNear = other !== room && other.x < end + margin && other.x + ROOMS[other.type].width > room.x - margin && building.isTogether(room, other)
       if (isNear) loudest = Math.max(loudest, NOISE_LEVELS.indexOf(roomSpec(other.type).noise))
     }
   }
@@ -53,6 +55,7 @@ function noiseAround(world: World, room: Room, byLevel: Room[][], hasGardenNear:
 }
 
 export function currentNoise(world: World, room: Room): Noise {
-  const isLoud = world.loudLevels.some(({ level }) => isOnLevel(room, level))
+  const { building, loudLevels } = world
+  const isLoud = loudLevels.some(({ level, room: source }) => isOnLevel(room, level) && (source === undefined || building.isTogether(room, building.rooms[source])))
   return isLoud && roomSpec(room.type).noise === 'low' ? 'high' : room.noise
 }

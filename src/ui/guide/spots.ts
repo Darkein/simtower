@@ -2,7 +2,9 @@ import { NOISE_CELLS } from '../../data/balance.ts'
 import { ROOMS, SHAFTS, STAIRS, type RoomType } from '../../data/catalog.ts'
 import { GUIDE_GOALS, type GuideStep } from '../../data/guide.ts'
 import { heightOf } from '../../sim/building.ts'
-import type { BuildingView, DemandView, ShaftView } from '../../worker/protocol.ts'
+import { isSameOutline, topFloorAt } from '../../sim/outlines.ts'
+import type { BuildingView, DemandView, HeapView, ShaftView } from '../../worker/protocol.ts'
+import { isAreaFree } from '../building.ts'
 
 /** A place to build, in cells and floors. */
 export interface Spot {
@@ -31,10 +33,6 @@ function blocksOf({ rooms, shafts, stairs }: BuildingView): Block[] {
   ]
 }
 
-function isFree(blocks: Block[], x: number, width: number, bottom: number, top: number): boolean {
-  return blocks.every((block) => block.x >= x + width || block.end <= x || block.bottom > top || block.top < bottom)
-}
-
 /** Cafés and shops are heard a few cells away, and right above and below. */
 function isQuiet(blocks: Block[], x: number, width: number, low: number, high: number): boolean {
   return blocks.every(({ isLoud, x: start, end, bottom, top }) => {
@@ -50,24 +48,18 @@ export function tallestLift({ shafts, size }: BuildingView): ShaftView | undefin
 const groundHall = ({ rooms, size }: BuildingView) => rooms.find(({ type, level }) => type === 'hall' && level === size.basements)
 
 /** Beside the hall, the ground floor keeps the place of a second one. */
-function secondHallBlock(building: BuildingView): Block[] {
-  const hall = groundHall(building)
-  if (!hall) return []
-  const { basements } = building.size
-  const { width } = ROOMS.hall
-  return [{ x: hall.x + width, end: hall.x + 2 * width, bottom: basements, top: basements, isLoud: false }]
+function isKeptForHall(building: BuildingView, x: number, width: number, floor: number): boolean {
+  const start = (groundHall(building)?.x ?? Infinity) + ROOMS.hall.width
+  return floor === 0 && x + width > start && x < start + ROOMS.hall.width
 }
 
 function spotForLift(building: BuildingView): Spot | undefined {
-  const { basements, width: ground } = building.size
   const { width } = SHAFTS.standard
   const hall = groundHall(building)
   if (!hall) return undefined
-  const blocks = blocksOf(building)
   for (let away = 0; away < FARTHEST_CELLS; away++) {
     for (const x of [hall.x - width - away, hall.x + ROOMS.hall.width + away]) {
-      if (x < 0 || x + width > ground || !isFree(blocks, x, width, basements, basements + GUIDE_GOALS.liftFloor)) continue
-      return { x, width, bottomFloor: 0, topFloor: GUIDE_GOALS.liftFloor }
+      if (isSameOutline(building, x, hall.x) && isAreaFree(building, x, width, 0, GUIDE_GOALS.liftFloor)) return { x, width, bottomFloor: 0, topFloor: GUIDE_GOALS.liftFloor }
     }
   }
   return undefined
@@ -77,10 +69,10 @@ function spotForLift(building: BuildingView): Spot | undefined {
 function spotForRoom(building: BuildingView, room: RoomType, floors: number[], needsQuiet: boolean): Spot | undefined {
   const lift = tallestLift(building)
   if (!lift) return undefined
-  const { basements, width: ground, floors: allFloors } = building.size
+  const { basements, floors: allFloors } = building.size
   const { width } = ROOMS[room]
   const height = heightOf(room)
-  const blocks = [...blocksOf(building), ...secondHallBlock(building)]
+  const blocks = blocksOf(building)
   const served = floors.filter((floor) => lift.served[floor + basements] && floor + height <= allFloors)
   for (const isStrict of needsQuiet ? [true, false] : [false]) {
     for (const floor of served) {
@@ -88,8 +80,8 @@ function spotForRoom(building: BuildingView, room: RoomType, floors: number[], n
       const top = level + height - 1
       for (let away = 0; away < FARTHEST_CELLS; away++) {
         for (const x of [lift.x - width - away, lift.x + SHAFTS[lift.kind].width + away]) {
-          const isInside = x >= 0 && x + width <= ground
-          if (isInside && isFree(blocks, x, width, level, top) && (!isStrict || isQuiet(blocks, x, width, level, top))) return { x, width, bottomFloor: floor, topFloor: top - basements }
+          const isFree = isSameOutline(building, x, lift.x) && isAreaFree(building, x, width, floor, top - basements) && !isKeptForHall(building, x, width, floor)
+          if (isFree && (!isStrict || isQuiet(blocks, x, width, level, top))) return { x, width, bottomFloor: floor, topFloor: top - basements }
         }
       }
     }
@@ -99,14 +91,33 @@ function spotForRoom(building: BuildingView, room: RoomType, floors: number[], n
 
 const upFrom = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
 
-/** Where Odette would build this room: clients at the bottom, travellers at the top, homes in the calm. She shows no place under the ground. */
-export function spotForNew(room: RoomType, building: BuildingView): Spot | undefined {
+/** The floors where Odette would build this room, the best first: clients at the bottom, travellers at the top, homes in the calm. She shows no place under the ground. */
+function floorsFor(room: RoomType, building: BuildingView): number[] {
   const top = (tallestLift(building)?.top ?? 0) - building.size.basements
   const { use, floors } = ROOMS[room]
-  if (floors === 'basement') return undefined
-  if (use === 'client') return spotForRoom(building, room, upFrom(0, top), false)
-  if (use === 'service') return spotForRoom(building, room, upFrom(1, top), false)
-  return spotForRoom(building, room, use === 'hotel' ? upFrom(1, top).reverse() : [...upFrom(2, top), 1], ROOMS[room].noise === 'low')
+  if (floors === 'basement') return []
+  if (use === 'client') return upFrom(0, top)
+  if (use === 'service') return upFrom(1, top)
+  return use === 'hotel' ? upFrom(1, top).reverse() : [...upFrom(2, top), 1]
+}
+
+export function spotForNew(room: RoomType, building: BuildingView): Spot | undefined {
+  const { use, noise } = ROOMS[room]
+  return spotForRoom(building, room, floorsFor(room, building), use !== 'client' && use !== 'service' && noise === 'low')
+}
+
+/** What to clear when that room finds no place: the rubble nearest to the elevator, on the first of these floors that has some. */
+export function rubbleToClear(room: RoomType, building: BuildingView): HeapView | undefined {
+  const lift = tallestLift(building)
+  if (!lift || !building.heaps) return undefined
+  const distance = ({ x, width }: HeapView) => Math.abs(x + width / 2 - lift.x)
+  const near = building.heaps.filter((heap) => !heap.find && isSameOutline(building, heap.x, lift.x)).toSorted((one, two) => distance(one) - distance(two))
+  for (const floor of floorsFor(room, building)) {
+    const level = floor + building.size.basements
+    const heap = lift.served[level] ? near.find((other) => other.level === level) : undefined
+    if (heap) return heap
+  }
+  return undefined
 }
 
 export const ROOM_OF_STEP: Partial<Record<GuideStep, RoomType>> = { tenants: 'office', cafe: 'cafe', janitor: 'janitor', hotel: 'hotelRoom' }
@@ -126,12 +137,17 @@ export function roomToAdvise(demand: DemandView[]): RoomType | undefined {
   return gains.filter(({ people }) => people >= 1).sort((one, two) => two.gain - one.gain)[0]?.type
 }
 
+/** Another building, with nothing that goes up yet. */
+export const hasEmptyBuilding = (building: BuildingView): boolean =>
+  building.outlines?.some(({ x }) => building.shafts.every(({ kind, x: liftX }) => kind === 'service' || !isSameOutline(building, x, liftX))) === true
+
 /** The floor to give to the elevator of a full tower. Nothing once it is as high as it can be. */
 export function floorToRaise(building: BuildingView, highestFloor = building.size.floors - 1): number | undefined {
   const lift = tallestLift(building)
   if (!lift) return undefined
   const top = lift.top - building.size.basements
-  return top < highestFloor ? Math.min(highestFloor, top + GUIDE_GOALS.addedFloors) : undefined
+  const highest = Math.min(highestFloor, topFloorAt(building, lift.x))
+  return top < highest ? Math.min(highest, top + GUIDE_GOALS.addedFloors) : undefined
 }
 
 /** Where Odette would build what the step asks for. */

@@ -297,7 +297,7 @@ it('« Personnel » speaks of the break room once it can be built', async () => 
 it('Odette keeps the place of a second hall on the ground floor', () => {
   const { basements } = building.size
   const hall = building.rooms[HALL_ID]
-  const lift = { id: 0, kind: 'standard', x: hall.x - 2, bottom: basements, top: basements + 3, carCount: 1, served: building.slabs.map(() => true) } as const
+  const lift = { id: 0, kind: 'standard', x: hall.x - 2, bottom: basements, top: basements + 3, carCount: 1, served: building.spans.map(() => true) } as const
   const town: BuildingView = { ...building, shafts: [lift] }
   for (let id = 1; id < 8; id++) {
     const spot = spotForNew('cafe', town)!
@@ -311,7 +311,7 @@ it('Odette keeps the place of a second hall on the ground floor', () => {
 
 it('Odette puts a tall room where its two floors are free', () => {
   const { basements } = building.size
-  const lift = { id: 0, kind: 'standard', x: 30, bottom: basements, top: basements + 4, carCount: 1, served: building.slabs.map(() => true) } as const
+  const lift = { id: 0, kind: 'standard', x: 30, bottom: basements, top: basements + 4, carCount: 1, served: building.spans.map(() => true) } as const
   const town: BuildingView = { ...building, shafts: [lift] }
   const [flat, duplex] = [spotForNew('apartment', town)!, spotForNew('duplex', town)!]
   expect(duplex).toEqual({ ...flat, topFloor: flat.bottomFloor + 1 })

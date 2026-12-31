@@ -1,16 +1,86 @@
+import type { BuildCommand } from '../sim/commands.ts'
 import { at } from '../sim/time.ts'
 import { HOMES, roomSpec, type Public, type RoomType } from './catalog.ts'
 import { RELAXED_RULES } from './demanding.ts'
 import type { Vocation } from './policies.ts'
 
-export const PLACE_IDS = ['city', 'sea', 'mountain', 'desert'] as const
+export const PLACE_IDS = ['city', 'sea', 'mountain', 'desert', 'oldTown'] as const
 export type PlaceId = (typeof PLACE_IDS)[number]
+
+type StartOf<Type extends BuildCommand['type']> = Omit<Extract<BuildCommand, { type: Type }>, 'type'>
+
+/** One of the buildings of a place. They stand from left to right, with a street of at least one cell between two of them. */
+export interface Outline {
+  /** Where all of these are, and what its rooms and its shafts have too, are counted from the left of the ground. */
+  x: number
+  width: number
+  /** Over the ground floor. */
+  floors: number
+  basements: number
+  /** Cell of the entrance: those who live or work here come in and leave by it. */
+  doorX: number
+  /** Floors already there at the start, from wall to wall and free of charge. Missing: none. */
+  standing?: { bottom: number; top: number }
+  /** No floor may be added to those that stand. */
+  isFixed?: boolean
+  /** Already there at the start. */
+  rooms?: readonly StartOf<'buildRoom'>[]
+  shafts?: readonly StartOf<'buildShaft'>[]
+}
+
+/** In cells from the left of the ground, and in floors. */
+export interface FloorArea {
+  x: number
+  width: number
+  bottom: number
+  top: number
+}
+
+/** What something does to the rooms on its left and on its right, never to those above or below. */
+export interface TouchEffect {
+  /** How far it reaches on each side, inside the walls. Missing: only the rooms right beside it. */
+  cells?: number
+  /** Points for each heap that reaches a room. Those of a find count once, however many are there, like all that follows. */
+  mood: number
+  /** Share of the usual demand of these publics. */
+  demandPercent?: Partial<Record<Public, number>>
+  /** Share of the usual sales of a room that receives clients. */
+  salesPercent?: number
+}
+
+/** Heaps one floor high that fill the ground and the floors that stand at the start, except where something is built. Nothing is built on them. */
+export interface Rubble {
+  width: { min: number; max: number }
+  /** To clear a cell on the ground floor or lower, then for each floor above. The star changes nothing: it would pay to clear all before the next one. */
+  costPerCell: number
+  costPerFloor: number
+  /** In a relaxed game. */
+  effect: TouchEffect
+  /** Without rubble at the start. */
+  free: readonly FloorArea[]
+}
+
+export const FIND_KINDS = ['fresco', 'fireplace', 'vault'] as const
+export type FindKind = (typeof FIND_KINDS)[number]
+
+/** Hidden under some heaps. All kinds do the same. */
+export interface Finds {
+  count: number
+  minPerOutline: number
+  /** One of them is under one of so many heaps, the nearest to the entrance from the ground floor up: where a player begins. */
+  nearEntrance: number
+  /** What the town gives for one of them, whatever the star. */
+  gift: number
+  effect: TouchEffect
+}
 
 export interface Place {
   id: PlaceId
   width: number
   floors: number
   basements: number
+  /** The buildings of this place, inside this ground: nothing is built out of their walls. Missing: a single one, over the whole ground. */
+  outlines?: readonly Outline[]
   /** Position of the entrance hall. */
   hallX: number
   favoredPercent: Partial<Record<Public, number>>
@@ -30,12 +100,23 @@ export interface Place {
   cars?: { mood: number }
   /** Floors that the ground carries over the ground floor, then those that each foundation adds. */
   foundations?: { freeFloors: number; floorsEach: number }
+  rubble?: Rubble
+  /** Only under rubble. */
+  finds?: Finds
   /** Rooms that cannot be built in the places that do not list them. */
   ownRooms?: readonly RoomType[]
   /** Towers to finish, anywhere, before building here. */
   opensAfter: number
   isHard?: boolean
 }
+
+/** An old building, whole and closed: its walls take nothing more. */
+const oldBuilding = (x: number, width: number, floors: number, basements: number, doorX = x + width / 2): Outline => ({
+  x, width, floors, basements, doorX, standing: { bottom: -basements, top: floors }, isFixed: true,
+})
+
+/** As wide as an elevator. */
+const stairwell = (x: number, floors: number, basements: number): FloorArea => ({ x, width: 2, bottom: -basements, top: floors })
 
 export const PLACES: Record<PlaceId, Place> = {
   city: {
@@ -54,6 +135,26 @@ export const PLACES: Record<PlaceId, Place> = {
     id: 'desert', width: 90, floors: 60, basements: 4, hallX: 40, streetNoiseUpTo: 0, upkeepPercent: 100, opensAfter: 1, isHard: true,
     favoredPercent: { executive: 130, tourist: 130 }, localVocation: 'business', ownRooms: ['cooling', 'foundation'],
     heat: { mood: RELAXED_RULES.heatMood, lostClientsPercent: 50 }, cars: { mood: 8 }, foundations: { freeFloors: 12, floorsEach: 12 },
+  },
+  oldTown: {
+    id: 'oldTown', width: 205, floors: 15, basements: 3, hallX: 97, streetNoiseUpTo: 0, upkeepPercent: 100, opensAfter: 1, isHard: true,
+    favoredPercent: { tourist: 130, artist: 130 }, localVocation: 'culture',
+    outlines: [
+      // Market halls, merchant's house, bell tower.
+      oldBuilding(0, 44, 4, 1), oldBuilding(49, 24, 10, 1), oldBuilding(78, 12, 14, 0),
+      // Palazzo, with the entrance hall, then hospice and convent.
+      oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
+    ],
+    rubble: {
+      width: { min: 4, max: 6 }, costPerCell: 1_700, costPerFloor: 400, effect: RELAXED_RULES.rubble,
+      free: [
+        // The old stairwells, on the side of the palazzo, then its ground floor.
+        stairwell(42, 4, 1), stairwell(71, 10, 1), stairwell(88, 14, 0), stairwell(95, 11, 3), stairwell(130, 12, 2), stairwell(165, 9, 2),
+        { x: 97, width: 28, bottom: 0, top: 0 },
+      ],
+    },
+    // To look for a find costs more than its gift, even in the smallest building: a dearer gift needs a dearer rubble.
+    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { cells: 12, mood: 8, salesPercent: 200 } },
   },
 }
 

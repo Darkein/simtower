@@ -125,7 +125,7 @@ test('in random plans, a construction never breaks a block', () => {
 
 const cafe = (floor: number, column = 0, type: RoomType = 'cafe') => ({ type: 'buildRoom', room: type, x: 80 + column * ROOMS[type].width, floor }) as const
 const flight = (x: number, floor: number) => ({ type: 'buildStairs' as const, x, floor })
-const isReachable = ({ world: { building } }: Simulation, type: RoomType, floor: number) => new Router(building).isReachable({ type, level: building.toLevel(floor) })
+const isReachable = ({ world: { building } }: Simulation, type: RoomType, floor: number) => new Router(building).isReachable({ type, x: 0, level: building.toLevel(floor) })
 const placesOf = (simulation: Simulation) => buildingView(simulation).innerStairs.map(({ x, bottom }) => [x, simulation.world.building.toFloor(bottom)])
 
 describe('inner stairs', () => {

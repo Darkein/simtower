@@ -1,4 +1,4 @@
-import { roomSpec } from '../src/data/catalog.ts'
+import { roomSpec, type RoomType } from '../src/data/catalog.ts'
 import { ADVISED_RESERVE, GUIDE_STEPS, type GuideStep } from '../src/data/guide.ts'
 import type { PlaceId } from '../src/data/places.ts'
 import { VOCATIONS, POLICIES } from '../src/data/policies.ts'
@@ -7,7 +7,7 @@ import { guideView } from '../src/sim/guide.ts'
 import { availablePolicies } from '../src/sim/progress.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY, at, timeOfDay } from '../src/sim/time.ts'
-import { ROOM_OF_STEP, floorToRaise, roomToAdvise, spotForNew, spotFor } from '../src/ui/guide/spots.ts'
+import { ROOM_OF_STEP, floorToRaise, roomToAdvise, rubbleToClear, spotForNew, spotFor } from '../src/ui/guide/spots.ts'
 import { buildingView, gameStatus } from '../src/worker/writeStatus.ts'
 
 export interface StepLog {
@@ -27,7 +27,11 @@ export class GuidePlayer {
 
   constructor(place: PlaceId, seed = 1) {
     this.simulation = Simulation.create(defaultConfig(seed, place))
-    // What she says of the place comes first.
+    this.closeNotes()
+  }
+
+  /** What she says of the place comes first. */
+  private closeNotes(): void {
     while (guideView(this.simulation.world)?.note) this.apply({ type: 'guide', action: 'closeNote' })
   }
 
@@ -56,6 +60,7 @@ export class GuidePlayer {
 
   /** Follows the current step until it is done. */
   playStep(): void {
+    this.closeNotes()
     const { simulation } = this
     const { world } = simulation
     const { step } = this
@@ -73,6 +78,7 @@ export class GuidePlayer {
       case 'hotel':
         while (isOn()) {
           const spot = spotFor(step, buildingView(simulation))
+          if (!spot && this.clearFor(ROOM_OF_STEP[step]!)) continue
           if (!spot) throw new Error(`no place shown for the step ${step}`)
           this.apply({ type: 'buildRoom', room: ROOM_OF_STEP[step]!, x: spot.x, floor: spot.bottomFloor })
         }
@@ -116,6 +122,17 @@ export class GuidePlayer {
     while (this.step) this.playStep()
   }
 
+  /** Clears the heap that Odette shows, then gives up what was under it when it reaches no shop. */
+  private clearFor(room: RoomType): boolean {
+    const heap = rubbleToClear(room, buildingView(this.simulation))
+    if (!heap) return false
+    const target = { kind: 'heap', id: heap.id } as const
+    this.apply({ type: 'demolish', target })
+    const { detail } = gameStatus(this.simulation, target, 'none')
+    if (detail?.kind === 'find' && detail.shops === 0) this.apply({ type: 'demolish', target })
+    return true
+  }
+
   private stretch(floor: number): void {
     const { building } = this.simulation.world
     const [shaft] = building.shafts
@@ -133,7 +150,7 @@ export class GuidePlayer {
     const building = buildingView(simulation)
     const spot = spotForNew(room, building)
     if (spot) this.apply({ type: 'buildRoom', room, x: spot.x, floor: spot.bottomFloor })
-    else this.stretch(floorToRaise(building, ground?.highestFloor)!)
+    else if (!this.clearFor(room)) this.stretch(floorToRaise(building, ground?.highestFloor)!)
   }
 }
 

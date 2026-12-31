@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { DEMOLISH_TEXTS } from '../../data/texts.ts'
+import { designate } from '../building.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 
 /** On a touch screen, nothing is built before it is confirmed. « Annuler » would seem to take back the room just built. */
-const { view, followGhost } = useUi()
+const { game, view, followGhost } = useUi()
 const placement = computed(() => view.placement.value)
 const isShaft = computed(() => placement.value?.command?.type === 'buildShaft')
+const condemned = computed(() => (placement.value?.target && game.building.value ? designate(placement.value.target, game.building.value) : undefined))
 function move(cells: number, floors: number): void {
   if (isShaft.value && floors !== 0) view.stretchGhost('top', floors)
   else view.nudgeGhost(cells, floors)
@@ -23,7 +26,7 @@ function move(cells: number, floors: number): void {
       <button class="button" :aria-label="isShaft ? 'Un étage de moins en haut' : 'Un étage plus bas'" data-test="ghost-down" @click="move(0, -1)"><AppIcon name="down" /></button>
     </template>
     <button class="button outlined" data-test="ghost-cancel" @click="view.cancelGhost()">Fermer</button>
-    <button class="button major medium" data-test="ghost-confirm" :disabled="!placement.canConfirm" @click="view.confirmGhost()">{{ placement.target ? 'Démolir' : 'Construire' }}</button>
+    <button class="button major medium" data-test="ghost-confirm" :disabled="!placement.canConfirm && !placement.isAsking" @click="view.confirmGhost()">{{ placement.target ? (condemned?.action ?? DEMOLISH_TEXTS.name) : 'Construire' }}</button>
   </div>
 </template>
 

@@ -407,3 +407,31 @@ Limites connues :
 - Personne n'a écouté la musique ni l'ambiance du désert : volume, crêtes et dissonances sont mesurés seulement.
 - Les parkings ne comptent qu'en affaires, et un même sous-sol (3 fondations, 9 climatisations, 16 parkings) convient presque partout.
 - Sans hausse des salaires quand seule la réputation manque, une partie peut attendre des semaines juste sous 4. Odette le dit au joueur, si le guide est actif.
+
+## Neuvièmes retours : la vieille ville (31 décembre 2026)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 850 réussis |
+| Parties dans Chrome | Toute la série réussie, relancée après les retours du joueur. 340 poignées d'ascenseur tirées au hasard : aucune perdue |
+| Ville, mer, montagne, désert | 55 parties, 6 373 jours : chaque jour identique à avant |
+| Lieux inventés | Villes tirées au sort, avec ou sans murs fixes, déblais, trouvailles, chaleur : personne de bloqué entre deux bâtiments, l'écran et la simulation d'accord |
+| Joueur appliqué, 60 parties (graines 1 à 10 et 40 à 49) | Jours 134 à 155, médiane 145. Sur des graines jamais jouées avant (200 à 204) : jours 138 à 153 |
+| 2e étoile | Jour 20, contre 17 en ville |
+| Tout garder, tout céder | +3,4 % et +4,1 % sur 60 parties, pour 3 % demandés. Sur les graines 200 à 204 : +4,1 % et +2,0 % |
+| Déblayer par rangées, au moins cher | +7,6 % et +10,3 % |
+| Ignorer la gêne des déblais | +1,4 %, pour 1 % demandé |
+| Remplir de logements | Jamais fini : la 5e étoile reste hors d'atteinte |
+| Creuser pour vendre | Fait perdre dans tous les bâtiments, dès la 1re trouvaille |
+| Place à la fin | 88 à 95 % des cases utilisées, au plus 18 démolitions pour 400 locaux |
+| Exigeante | +1,4 % pour le joueur appliqué. Tous finissent |
+
+Limites connues :
+
+- Garder ou céder une trouvaille pèse peu sur certaines parties : tout céder ne coûte que 2 % sur les graines 200 à 204.
+- **Critère manqué** : en exigeante, ignorer les déblais ne coûte pas plus qu'en détendue.
+- La molette n'a été essayée qu'avec des gestes simulés, pour chaque sorte de souris et de pavé tactile. Aucun essai dans Safari ni Firefox.
+- Le joueur indifférent voit peu de grèves (2 parties sur 15, pour plus de la moitié demandé). Il finit 6 % plus tard.
+- **Critère manqué** : en exigeante, le retard du joueur distrait ne se creuse pas sur les graines 1 à 5 (de 4,1 à 1,3 %). Sur 45 parties, il passe de 2,3 à 2,9 %.
+- Un joueur hardi (aucune réserve, emprunts, prix hauts près des trouvailles) finit 5 % plus tôt que l'appliqué. Le prix haut sur tous les commerces pleins fait gagner 7 % ici, 3 % en ville.
+- La fluidité n'est pas vérifiée sur un ordinateur avec carte graphique, ni sur un vrai téléphone.

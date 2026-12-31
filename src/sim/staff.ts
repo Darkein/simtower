@@ -37,23 +37,26 @@ const ERRANDS: Partial<Record<Job, Errands>> = {
 /** Fills the empty posts whose time has come, as far as there are people left to add. */
 export function hireStaff(world: World): void {
   countStaff(world)
-  fillTeams(world)
   // The order of the list must not depend on when each one was hired: a loaded game counts them again.
-  countStaff(world)
+  if (fillTeams(world)) countStaff(world)
 }
 
-function fillTeams(world: World): void {
+/** Returns true when somebody has been hired. */
+function fillTeams(world: World): boolean {
   const { people, building, tick } = world
   const members = teams(world)
+  let hasHired = false
   for (const room of building.rooms) {
     const team = teamOf(building, room)
     if (!team || room.isDemolished || !room.isReachable || (room.hireAt ?? 0) > tick) continue
     for (const person of hireTeam(world, room, team, members.get(room.id) ?? [])) {
-      if (person === NOBODY) return
-      people.nextActionTick[person] = firstArrival(world, person)
+      if (person === NOBODY) return hasHired
+      people.actAt(person, firstArrival(world, person))
+      hasHired = true
     }
     delete room.hireAt
   }
+  return hasHired
 }
 
 /** Those who take the empty posts. The last one is NOBODY when the tower is full. */
@@ -114,7 +117,7 @@ export function directStaff(world: World, traffic: Traffic, person: number): voi
   if (isOutside) {
     people.parking[person] = Number(isBreakTime(service, tick))
     if (isWorkTime && home.isReachable) traffic.sendTo(person, home.id)
-    else people.nextActionTick[person] = nextVisit(world, person)
+    else people.actAt(person, nextVisit(world, person))
     return
   }
   if (!isWorkTime) {
@@ -144,13 +147,13 @@ export function directStaff(world: World, traffic: Traffic, person: number): voi
     traffic.sendTo(person, task)
   } else if (isAtHome) {
     const boundary = people.parking[person] ? service.end : Math.min(service.end, service.breakAt ?? Infinity)
-    people.nextActionTick[person] = Math.min(boundary, tick + (errands?.idleMinutes ?? Infinity))
+    people.actAt(person, Math.min(boundary, tick + (errands?.idleMinutes ?? Infinity)))
   } else traffic.sendTo(person, home.id)
 }
 
 function startBreak({ people, tick }: World, person: number): void {
   people.parking[person] = 1
-  people.nextActionTick[person] = tick + BREAK_MINUTES
+  people.actAt(person, tick + BREAK_MINUTES)
 }
 
 /** In a room, or beside a broken elevator. */
@@ -159,7 +162,7 @@ export function startTask(world: World, person: number, room: Room | undefined):
   const home = building.rooms[people.home[person]]
   const { workMinutes, travelMinutes } = home.crew!
   people.waitPenalty[person] += waitPenalty(people.tripOverwait[person])
-  people.nextActionTick[person] = tick
+  people.actAt(person, tick)
   switch (people.phase[person]) {
     case StaffPhase.Leaving:
       return
@@ -178,7 +181,7 @@ export function startTask(world: World, person: number, room: Room | undefined):
   const job = jobOf(people.role[person])
   const minutes = job !== 'cleaner' ? startRepair(world, job, people.destination[person]) : isCleanable(world, room!) ? cleaningMinutes(world, room!) : 0
   changePhase(world, person, minutes > 0 ? StaffPhase.Working : StaffPhase.Idle)
-  people.nextActionTick[person] += minutes
+  people.actAt(person, tick + minutes)
   workMinutes[0] += minutes
 }
 
@@ -234,7 +237,7 @@ export function onStaffOut(world: World, person: number): void {
   }
   people.waitPenalty[person] += waitPenalty(people.tripOverwait[person])
   changePhase(world, person, StaffPhase.Off)
-  people.nextActionTick[person] = nextVisit(world, person)
+  people.actAt(person, nextVisit(world, person))
 }
 
 /** The player chooses the size of some teams. New posts are filled like those of people who resigned. Returns false when it is not possible. */
@@ -265,7 +268,7 @@ export function setTeam(world: World, id: number, size: number): boolean {
 function dismiss(world: World, person: number): void {
   const { people, tick } = world
   changePhase(world, person, StaffPhase.Leaving)
-  people.nextActionTick[person] = tick
+  people.actAt(person, tick)
 }
 
 /** A game saved before the staff was paid: every team is there at once, each at its place at this hour. */
@@ -290,11 +293,11 @@ export function adoptStaff(world: World, traffic: Traffic): void {
 function seat(world: World, traffic: Traffic, person: number, room: Room): void {
   const { people, tick } = world
   const service = serviceOf(world, person)
-  people.nextActionTick[person] = nextVisit(world, person)
+  people.actAt(person, nextVisit(world, person))
   if (tick < service.start || tick >= service.end) return
   people.parking[person] = Number(isBreakTime(service, tick))
   people.phase[person] = StaffPhase.Idle
-  people.nextActionTick[person] = tick
+  people.actAt(person, tick)
   traffic.place(person, room)
 }
 
