@@ -3,15 +3,16 @@ import { HALL_LEVEL_STEP, ROOMS, SHAFTS, STAIRS } from '../data/catalog.ts'
 import { heightOf } from '../sim/building.ts'
 import { isSameOutline, type Span } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
-import { FIND_CELLS, FIND_GLOW_PX, innerStairsStyle, partName } from './atlas/parts.ts'
+import { FIND_GLOW_PX, PARTITION_PX, innerStairsStyle, partName } from './atlas/parts.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
+import { bareFloorsOf } from './bareFloors.ts'
 import { wallBrightness } from './clearedShare.ts'
 import { FacadeView } from './facadeView.ts'
 import { CROWNS, crownSpan, facadeAt } from './facades.ts'
 import { hash } from './hash.ts'
 import { Layer, WHITE, colorFrom, colorOf } from './layer.ts'
-import { RuinView } from './ruinView.ts'
+import { RuinView, repairsColor, type Look } from './ruinView.ts'
 
 const FLOOR_TILE_CELLS = 2
 const ROOF_ORNAMENTS = ['roof.tank', 'roof.antenna', 'roof.vent', 'roof.skylight']
@@ -23,8 +24,8 @@ const STAIRWELL_CELLS = 2
 /** The day leaves the glass in the last part of the dusk, one over this. */
 const GLASS_FADE = 4
 const PLAIN = { floor: { day: 0xcdc7b9, night: 0x24211e }, slab: { day: 0xfbf5e4, night: 0x5c554c }, shaft: { day: 0x5d5648, night: 0x0c0806 } }
-/** The light around a find breathes, slowly. */
-const GLOW = { ms: 3600, faint: 0.6 }
+/** The light around a find breathes, slowly. The day leaves little of it. */
+const GLOW = { ms: 3600, faint: 0.6, day: 0.35 }
 
 /** A stairwell has its own walls too, but its floor is the one of its building. */
 const Cover = { None: 0, Room: 1, UpperRoom: 2, Stairwell: 3 } as const
@@ -32,6 +33,8 @@ const Cover = { None: 0, Room: 1, UpperRoom: 2, Stairwell: 3 } as const
 /** Pieces of a floor tile, for its left and right cells. */
 interface Cuts {
   halves: Texture[]
+  /** Without their slab. */
+  walls: Texture[]
   slabs: Texture[]
 }
 
@@ -46,7 +49,7 @@ export class StructureView {
   readonly outsideNight = new Layer(true)
   /** Around the finds, day and night. */
   readonly findLight = new Layer(true)
-  /** The arcades of old buildings, over the rooms of the ground floor. */
+  /** In old buildings: the arcades over the rooms of the ground floor, and the walls that close a room beside a bare floor. */
   readonly arcadesDay = new Layer(true)
   readonly arcadesNight = new Layer(true)
   /** On two gardens linked one above the other, behind everybody in them. */
@@ -87,8 +90,9 @@ export class StructureView {
     this.ruins.lightRays(this.rays, night, sky, cloudCover)
   }
 
-  glowFinds(now: number, hasMotion: boolean): void {
-    this.findLight.container.alpha = hasMotion ? 1 - (1 - GLOW.faint) * (0.5 + 0.5 * Math.cos((now / GLOW.ms) * Math.PI * 2)) : 1
+  glowFinds(now: number, night: number, hasMotion: boolean): void {
+    const breath = hasMotion ? 1 - (1 - GLOW.faint) * (0.5 + 0.5 * Math.cos((now / GLOW.ms) * Math.PI * 2)) : 1
+    this.findLight.container.alpha = breath * (GLOW.day + (1 - GLOW.day) * night)
   }
 
   show(view: BuildingView): void {
@@ -126,13 +130,13 @@ export class StructureView {
         const { start, end } = span
         const facade = facadeAt(view, start)
         if (facade) {
-          const old = this.ruins.floorOf(view, start, level, moment)
-          if (old) this.paintFloor(layer, old.tile, start, end, y, covers[level], old.color)
+          this.paintFloor(layer, (cell) => this.ruins.wallAt(view, cell, level, moment), start, end, y, covers[level], this.ruins.slabColor(view, start, level, moment))
           this.facades.paintFronts(outside, facade, view, level, span, y, moment)
           for (const { from, to } of openParts(view, level, span)) this.facades.paintRoof(outside, facade, view, level, { start: from, end: to }, y, moment)
           continue
         }
-        if (tile) this.paintFloor(layer, tile, start, end, y, covers[level])
+        const look = tile && { tile, color: WHITE }
+        if (look) this.paintFloor(layer, () => look, start, end, y, covers[level], WHITE)
         else {
           layer.addRectangle(start * CELL_PX, y, (end - start) * CELL_PX, LEVEL_PX, colorFrom(PLAIN.floor[moment]))
           layer.addRectangle(start * CELL_PX, y + LEVEL_PX - 6, (end - start) * CELL_PX, 1, colorFrom(PLAIN.slab[moment]))
@@ -144,6 +148,8 @@ export class StructureView {
       }
     })
     this.ruins.paintScars(layer, view, moment)
+    // What stands on a repaired floor would let its windows show through at dusk.
+    this.ruins.paintRepairs(layer, view, (x, level) => covers[level][x] === Cover.None && !isUnderShaft(view, x, level), moment)
     this.paintHeaps(layer, view, moment)
     const ground = part('floor')
     for (const { kind, x, bottom, top, served } of shafts) {
@@ -166,6 +172,8 @@ export class StructureView {
   private paintStairwells(layer: Layer, view: BuildingView, covers: readonly Uint8Array[], moment: Moment): void {
     const picture = this.atlas.part(partName(this.atlas, view.place, 'stairwell', moment))
     if (!picture) return
+    const repairs = this.atlas.part('old.stairwell')
+    const { ruined } = bareFloorsOf(view)
     const topLevel = view.spans.length - 1
     for (const { x, width, bottom, top } of view.freeAtStart ?? []) {
       if (top === bottom) continue
@@ -175,9 +183,12 @@ export class StructureView {
           covers[level].fill(Cover.Stairwell, cell, cell + STAIRWELL_CELLS)
           // It would show through an elevator at dusk.
           if (view.shafts.some((shaft) => level >= shaft.bottom && level <= shaft.top && shaft.x < cell + STAIRWELL_CELLS && shaft.x + SHAFTS[shaft.kind].width > cell)) continue
-          const y = (topLevel - level) * LEVEL_PX
-          if (level % 2 === 0) layer.addPicture(picture, cell * CELL_PX, y)
-          else layer.addMirrored(picture, cell * CELL_PX, y, STAIRWELL_CELLS * CELL_PX)
+          const isRepaired = [cell - 1, cell + STAIRWELL_CELLS].every((beside) => !ruined[level][beside])
+          const pieces = [[picture, this.ruins.stairwellColor(view, cell, level, moment, isRepaired)], ...(repairs && isRepaired && level >= view.size.basements && facadeAt(view, cell) ? [[repairs, repairsColor(moment)] as const] : [])] as const
+          for (const [piece, color] of pieces) {
+            if (level % 2 === 0) layer.addPicture(piece, cell * CELL_PX, (topLevel - level) * LEVEL_PX, color)
+            else layer.addMirrored(piece, cell * CELL_PX, (topLevel - level) * LEVEL_PX, STAIRWELL_CELLS * CELL_PX, color)
+          }
         }
       }
     }
@@ -186,11 +197,9 @@ export class StructureView {
   /** At the back of their floor: people walk in front of them. */
   private paintHeaps(layer: Layer, view: BuildingView, moment: Moment): void {
     for (const heap of view.heaps ?? []) {
-      const { x, level, width, find } = heap
-      const y = (view.spans.length - 1 - level) * LEVEL_PX
-      const found = find && this.atlas.part(partName(this.atlas, view.place, `find.${find}`, moment))
-      if (found) layer.addPicture(found, x * CELL_PX + ((width - FIND_CELLS) * CELL_PX) / 2, y)
-      if (!find) this.ruins.paintHeap(layer, view, heap, y, moment)
+      const y = (view.spans.length - 1 - heap.level) * LEVEL_PX
+      if (heap.find) this.ruins.paintFind(layer, view, heap, y, moment)
+      else this.ruins.paintHeap(layer, view, heap, y, moment)
     }
   }
 
@@ -199,6 +208,7 @@ export class StructureView {
     const level = view.size.basements
     const covers = coversOf(view)
     layer.clear()
+    this.paintRoomEnds(layer, view, covers, moment)
     for (const { start, end } of view.spans[level]) {
       const facade = facadeAt(view, start)
       if (!facade) continue
@@ -213,8 +223,23 @@ export class StructureView {
     layer.flush()
   }
 
+  private paintRoomEnds(layer: Layer, view: BuildingView, covers: readonly Uint8Array[], moment: Moment): void {
+    const picture = this.atlas.part(partName(this.atlas, view.place, 'partition', moment))
+    if (!picture) return
+    view.spans.forEach((onLevel, level) => {
+      const isRoom = (cell: number) => covers[level][cell] === Cover.Room || covers[level][cell] === Cover.UpperRoom
+      for (const { start, end } of onLevel) {
+        if (!facadeAt(view, start)) continue
+        for (let cell = start + 1; cell < end; cell++) {
+          if (isRoom(cell) === isRoom(cell - 1) || isUnderShaft(view, isRoom(cell) ? cell - 1 : cell, level)) continue
+          layer.addPicture(picture, cell * CELL_PX - PARTITION_PX / 2, (view.spans.length - 1 - level) * LEVEL_PX)
+        }
+      }
+    })
+  }
+
   private paintFindLight(view: BuildingView): void {
-    const glow = this.atlas.part('find.glow.day')
+    const glow = this.atlas.part('find.glow')
     this.findLight.clear()
     for (const { x, level, width, find } of view.heaps ?? []) {
       if (find && glow) this.findLight.addPicture(glow, (x + width / 2) * CELL_PX - FIND_GLOW_PX.width / 2, (view.spans.length - 0.5 - level) * LEVEL_PX - FIND_GLOW_PX.height / 2)
@@ -253,14 +278,27 @@ export class StructureView {
   }
 
   /** A room paints its own walls and windows: only the slab under it is needed. */
-  private paintFloor(layer: Layer, tile: Picture, start: number, end: number, y: number, covers: Uint8Array, color = WHITE): void {
-    const cuts = this.cutsOf(tile)
+  private paintFloor(layer: Layer, lookAt: (cell: number) => Look | undefined, start: number, end: number, y: number, covers: Uint8Array, slabColor: number): void {
+    // Every tile of a floor has the same slab.
+    const first = lookAt(start)
+    if (!first) return
     for (let cell = start; cell < end; cell++) {
+      if (covers[cell] === Cover.UpperRoom) continue
+      const isBare = covers[cell] === Cover.None
+      const { tile, color } = (isBare && lookAt(cell)) || first
       const side = cell % FLOOR_TILE_CELLS
-      const isWhole = side === 0 && cell + 1 < end && covers[cell] === Cover.None && covers[cell + 1] === Cover.None
-      if (isWhole) layer.addPicture(tile, cell++ * CELL_PX, y, color)
-      else if (covers[cell] === Cover.None) layer.add(cuts.halves[side], cell * CELL_PX, y, color)
-      else if (covers[cell] !== Cover.UpperRoom) layer.add(cuts.slabs[side], cell * CELL_PX, y + ROOM_PX, color)
+      const cuts = this.cutsOf(tile)
+      const other = isBare && side === 0 && cell + 1 < end && covers[cell + 1] === Cover.None ? lookAt(cell + 1) : undefined
+      if (isBare && color === slabColor && other?.tile === tile && other.color === color) {
+        layer.addPicture(tile, cell++ * CELL_PX, y, color)
+        continue
+      }
+      if (isBare && color === slabColor) layer.add(cuts.halves[side], cell * CELL_PX, y, color)
+      else {
+        // One beside the other: at dusk, one over the other would be darker than the rest of the slab.
+        if (isBare) layer.add(cuts.walls[side], cell * CELL_PX, y, color)
+        layer.add(cuts.slabs[side], cell * CELL_PX, y + ROOM_PX, slabColor)
+      }
     }
   }
 
@@ -274,9 +312,9 @@ export class StructureView {
     const known = this.cuts.get(tile)
     if (known) return known
     const { source, frame } = tile.texture
-    const cut = (side: number, top: number) =>
-      new Texture({ source, frame: new Rectangle(frame.x + side * CELL_PX, frame.y + top, CELL_PX, frame.height - top) })
-    const cuts = { halves: [cut(0, 0), cut(1, 0)], slabs: [cut(0, ROOM_PX), cut(1, ROOM_PX)] }
+    const cut = (top: number, bottom = frame.height) =>
+      [0, 1].map((side) => new Texture({ source, frame: new Rectangle(frame.x + side * CELL_PX, frame.y + top, CELL_PX, bottom - top) }))
+    const cuts = { halves: cut(0), walls: cut(0, ROOM_PX), slabs: cut(ROOM_PX) }
     this.cuts.set(tile, cuts)
     return cuts
   }
@@ -321,6 +359,9 @@ function openParts(view: BuildingView, level: number, { start, end }: Span): { f
   const parts = above ? [{ from: start, to: above.start }, { from: above.end, to: end }] : [{ from: start, to: end }]
   return parts.filter(({ from, to }) => to > from)
 }
+
+const isUnderShaft = ({ shafts }: BuildingView, cell: number, level: number): boolean =>
+  shafts.some(({ kind, x, bottom, top }) => level >= bottom && level <= top && cell >= x && cell < x + SHAFTS[kind].width)
 
 /** Does the crown of its building hold the machinery of an elevator that ends here? */
 function isInCrown(view: BuildingView, x: number, width: number, level: number): boolean {

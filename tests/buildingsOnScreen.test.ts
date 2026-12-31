@@ -5,7 +5,7 @@ import { TowerAtlas, type Picture } from '../src/render/atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX, type Atlas } from '../src/render/atlas/types.ts'
 import { Camera } from '../src/render/camera.ts'
 import { clearedShareAt } from '../src/render/clearedShare.ts'
-import { CROWNS, EAVES_PX, FACE_PX, Face, faceOf } from '../src/render/facades.ts'
+import { CROWNS, EAVES_PX, FACE_PX, Face, faceAt, faceOf, floorFaceAt } from '../src/render/facades.ts'
 import { FarView } from '../src/render/farView.ts'
 import { Layer } from '../src/render/layer.ts'
 import { Crowd } from '../src/render/people/crowd.ts'
@@ -178,7 +178,7 @@ describe('rubble', () => {
     const { view, day, outside } = show()
     const finds = view.heaps!.filter(({ find }) => find)
     expect(finds.length).toBeGreaterThan(0)
-    expect(day.filter(({ name }) => name?.startsWith('find.'))).toHaveLength(finds.length)
+    expect(day.filter(({ name }) => name?.startsWith('find.') && name.endsWith('.own'))).toHaveLength(finds.length)
     expect(drawnOn(structure.findLight)).toHaveLength(finds.length)
     expect(clearedShareAt(view, 5)).toBeGreaterThan(0)
     const redAt = (drawn: Drawn[], x: number) => (drawn.find((each) => Math.abs(each.x - x) < 32)!.color & 255)
@@ -235,6 +235,61 @@ describe('old fronts', () => {
     const lines = linesOf(show().view)
     expect(lines.length).toBeGreaterThan(0)
     for (const { left, right } of lines) expect([left, right]).toEqual([(merchant.x + merchant.width) * CELL_PX + FACE_PX, campanile.x * CELL_PX - FACE_PX])
+  })
+
+  it('a cleared heap leaves real windows on its own cells at once, and rubble keeps its broken ones', () => {
+    const [halls] = outlines
+    const { view } = show()
+    const level = view.size.basements + 1
+    const y = (view.spans.length - 1 - level) * LEVEL_PX
+    const cellsOf = (part: string, isWanted = (x: number) => x < halls.width) =>
+      named(drawnOn(structure.day), part).filter((each) => each.y >= y && each.y < y + LEVEL_PX && isWanted(each.x / CELL_PX)).map(({ x }) => Math.floor(x / CELL_PX)).sort((a, b) => a - b)
+    const row = view.heaps!.filter((heap) => heap.level === level && heap.x < halls.width).sort((a, b) => a.x - b.x)
+    expect(cellsOf('old.window.')).toEqual([])
+    expect(cellsOf('old.trim')).toEqual([])
+    const target = row.slice(1, -1).find(({ id }) => {
+      const world = (simulation as unknown as { world: { building: { heaps: { find?: string }[] } } }).world
+      return world.building.heaps[id].find === undefined
+    })!
+    expect(simulation.apply({ type: 'demolish', target: { kind: 'heap', id: target.id } })).toBeUndefined()
+    show()
+    const own = Array.from({ length: target.width }, (_, cell) => target.x + cell)
+    expect(cellsOf('old.trim')).toEqual(own)
+    expect(new Set(cellsOf('old.window.'))).toEqual(new Set(own))
+    // Torn plaster on the rubble of both sides, and nowhere else.
+    expect(new Set(cellsOf('old.edge.'))).toEqual(new Set([target.x - 1, target.x + target.width]))
+    expect(named(drawnOn(structure.night), 'old.window.lit').length).toBeGreaterThan(0)
+  })
+
+  it('from far away too, windows come back where rubble is gone', () => {
+    const windowsIn = (from: number, to: number) => drawFar(buildingView(simulation)).filter(({ x, width, height }) => width === 32 && height === 34 && x >= from * CELL_PX && x < to * CELL_PX).length
+    const [halls] = outlines
+    const convent = outlines.at(-1)!
+    expect(windowsIn(0, halls.width)).toBeGreaterThan(0)
+    expect(windowsIn(convent.x, convent.x + convent.width)).toBe(0)
+  })
+
+  it('a floor with nothing left to clear has its windows outside too, whatever the rest of the building', () => {
+    const [halls] = outlines
+    const view = () => buildingView(simulation)
+    const level = view().size.basements + 2
+    expect(floorFaceAt(view(), 1, level)).toBe(Face.Ruin)
+    for (const { id, x, level: own } of view().heaps ?? []) if (own === level && x < halls.width) simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+    expect(floorFaceAt(view(), 1, level)).toBe(Face.Painted)
+    expect(floorFaceAt(view(), 1, level + 1)).toBe(Face.Ruin)
+    expect(faceAt(view(), 1, level), 'its roof waits for the others').toBeLessThan(Face.Painted)
+  })
+
+  it('a find is on a wall without windows, between the bays of its floor', () => {
+    const { view, day } = show()
+    const finds = (view.heaps ?? []).filter(({ find, level }) => find && level > view.size.basements)
+    expect(finds.length).toBeGreaterThan(0)
+    for (const { x, width, level } of finds) {
+      const [left, y] = [(x + (width - 4) / 2) * CELL_PX, (view.spans.length - 1 - level) * LEVEL_PX]
+      const isOver = (each: Drawn) => each.y >= y && each.y < y + LEVEL_PX && each.x + each.width > left && each.x < left + 4 * CELL_PX
+      expect(named(day, 'old.window.').filter(isOver)).toEqual([])
+      expect(named(day, 'old.trim').filter(isOver).length, 'its cornice and its skirting carry on').toBeGreaterThanOrEqual(4)
+    }
   })
 
   it('a spire holds the machinery of the elevators', () => {

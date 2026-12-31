@@ -2,6 +2,7 @@ import type { PlaceId } from '../data/places.ts'
 import { countOutlines, isSameOutline, nearestOutline, wallsOf, type Span } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
+import { isCleared } from './bareFloors.ts'
 import { clearedShareAt } from './clearedShare.ts'
 
 export const WALL_KINDS = ['plaster', 'brick', 'stone'] as const
@@ -99,12 +100,15 @@ export function faceOf(share: number, height: number): number {
   return STEPS.filter((step) => own >= step).length
 }
 
-/** The face of the building of this cell on one level. */
+/** The face of the building of this cell at the height of one level: its roof follows the whole of it. */
 export function faceAt(view: BuildingView, x: number, level: number): number {
   const { basements } = view.size
   const { top } = wallsOf(view, nearestOutline(view, x))
   return faceOf(clearedShareAt(view, x), Math.max(0, level - basements) / Math.max(1, top - basements))
 }
+
+/** The same for the walls and the windows of one floor: they are repaired as soon as nothing is left to clear there. */
+export const floorFaceAt = (view: BuildingView, x: number, level: number): number => Math.max(faceAt(view, x, level), isCleared(view, x, level) ? Face.Painted : Face.Ruin)
 
 type Channels = readonly [number, number, number]
 /** What time leaves of any color. */

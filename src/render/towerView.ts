@@ -178,7 +178,7 @@ export class TowerView {
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
     const { previous, current, progress, night } = frame
     this.structure.setLight(night, frame.sky, frame.cloudCover)
-    this.structure.glowFinds(frame.now, this.hasMotion)
+    this.structure.glowFinds(frame.now, night, this.hasMotion)
     this.roomsView.hasMotion = this.hasMotion
     this.roomsView.draw(area, night, frame.ticksPerSecond === 0 ? 0 : frame.elapsed)
     this.ruinLife.draw({ view, area, tick: frame.tick, now: frame.now, elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, night, cloudCover: frame.cloudCover, hasMotion: this.hasMotion })

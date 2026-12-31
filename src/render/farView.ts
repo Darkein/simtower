@@ -1,13 +1,15 @@
 import { Container } from 'pixi.js'
-import { HALL_LEVEL_STEP, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { HALL_LEVEL_STEP, ROOMS, SHAFTS, roomSpec } from '../data/catalog.ts'
+import { heightOf } from '../sim/building.ts'
 import { at, timeOfDay } from '../sim/time.ts'
-import type { BuildingView, Snapshot } from '../worker/protocol.ts'
+import type { BuildingView, HeapView, Snapshot } from '../worker/protocol.ts'
 import { MAX_CARS_PER_SHAFT } from '../worker/protocol.ts'
 import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import { FAR_CROWN_STEP } from './atlas/parts.ts'
+import { TILE_CELLS, bareFloorsOf, findLeft, isTileLit } from './bareFloors.ts'
 import { wallBrightness } from './clearedShare.ts'
-import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, facadeAt, topOf, wornColor, type Facade } from './facades.ts'
+import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, facadeAt, floorFaceAt, topOf, wornColor, type Facade } from './facades.ts'
 import { hash } from './hash.ts'
 import { Layer, colorOf } from './layer.ts'
 import type { PlacedRoom } from './placedRooms.ts'
@@ -21,10 +23,13 @@ const SHAFT: { day: Color; night: Color } = { day: [0.36, 0.34, 0.28], night: [0
 /** Heaps are dark, the old stairwells that lead up between them are light. */
 const RUBBLE: { day: Color; night: Color } = { day: [0.4, 0.33, 0.26], night: [0.055, 0.042, 0.036] }
 const STAIRWELL: { day: Color; night: Color } = { day: [0.95, 0.91, 0.81], night: [0.26, 0.21, 0.155] }
-/** The wall of a find, and its three arches. */
-const FIND: { day: Color; night: Color } = { day: [0.66, 0.47, 0.22], night: [0.5, 0.34, 0.16] }
-const FIND_LIGHT: { day: Color; night: Color } = { day: [1, 0.85, 0.5], night: [1, 0.8, 0.45] }
-const FIND_ARCHES = { count: 3, width: 28, height: 40 }
+/** The wall that a find brings with it in a tower without old walls. */
+const FIND: { day: Color; night: Color } = { day: [0.76, 0.67, 0.54], night: [0.27, 0.24, 0.25] }
+const FIND_MOON: Color = [0.62, 0.58, 0.6]
+const FIND_COLORS = {
+  sky: [0.55, 0.72, 0.75], gold: [0.82, 0.71, 0.45], hills: [0.55, 0.63, 0.4], robes: [[0.74, 0.29, 0.21], [0.27, 0.44, 0.61], [0.88, 0.65, 0.27], [0.94, 0.89, 0.79]],
+  stone: [0.9, 0.84, 0.75], soot: [0.16, 0.1, 0.08], fire: [1, 0.6, 0.24], night: [0.2, 0.36, 0.52], lamp: [1, 0.85, 0.54],
+} satisfies Record<string, Color | Color[]>
 const FLIGHT: { day: Color; night: Color } = { day: [0.97, 0.94, 0.86], night: [0.5, 0.42, 0.33] }
 const INNER_FLIGHT: { day: Color; night: Color } = { day: [0.63, 0.5, 0.33], night: [0.4, 0.3, 0.2] }
 const CAR: { day: Color; night: Color } = { day: [0.9, 0.83, 0.66], night: [0.73, 0.55, 0.31] }
@@ -53,6 +58,12 @@ const TILES: Color = [0.76, 0.38, 0.23]
 const SHUTTERS: Color = [0.2, 0.44, 0.32]
 const FLOWERS: Color = [0.91, 0.36, 0.3]
 const OPENING: { day: Color; night: Color } = { day: [0.2, 0.15, 0.14], night: [0.05, 0.05, 0.08] }
+const PANE: { day: Color; night: Color } = { day: [0.58, 0.75, 0.83], night: [0.12, 0.17, 0.3] }
+const FRAME: Color = [0.92, 0.87, 0.78]
+/** Bare floors are deeper than the front that is cut open around them. */
+const BARE_LIGHT = { ruined: 0.72, repaired: 0.86 }
+const CELLAR: { day: Color; night: Color } = { day: [0.24, 0.18, 0.16], night: [0.09, 0.07, 0.08] }
+const CLEAN_CELLAR: { day: Color; night: Color } = { day: [0.48, 0.41, 0.35], night: [0.17, 0.15, 0.17] }
 const OLD_PILE: { day: Color; night: Color } = { day: [0.55, 0.41, 0.32], night: [0.27, 0.2, 0.2] }
 /** What the night leaves of a color of the day. */
 const MOON: Color = [0.42, 0.44, 0.56]
@@ -82,6 +93,7 @@ export class FarView {
   private readonly crowns = new Layer()
   private readonly atlas: TowerAtlas
   private lines: { view?: BuildingView; found: ReturnType<typeof linesOf> } = { found: [] }
+  private bare: { view?: BuildingView } & ReturnType<typeof bareOf> = { runs: [], windows: [] }
 
   constructor(atlas: TowerAtlas) {
     this.atlas = atlas
@@ -123,7 +135,8 @@ export class FarView {
       const lines = isHall ? this.rooms : this.walls
       lines.addRectangle(start * CELL_PX, topOfLevel(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
     }
-    this.drawHeaps(view, topOfLevel, [STAIRWELL, RUBBLE, FIND, FIND_LIGHT].map((color) => colorOf(...lit(between(color, night), air))), night, air)
+    this.drawBare(view, topOfLevel, night, lamps, air)
+    this.drawHeaps(view, topOfLevel, night, lamps, air)
     for (const { kind, x, bottom, top } of view.shafts) {
       this.walls.addRectangle(x * CELL_PX, topOfLevel(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
     }
@@ -149,7 +162,7 @@ export class FarView {
   private drawFront(view: BuildingView, facade: Facade, span: { start: number; end: number; level: number }, y: number, night: number, lamps: number, air: Color): void {
     const { start, end, level } = span
     const floor = level - view.size.basements
-    const face = faceAt(view, start, level)
+    const face = floorFaceAt(view, start, level)
     const own = lit(moonlit(wornColor(facade.color, face), night), air)
     const [left, right] = [start * CELL_PX, end * CELL_PX]
     const shade = floor < 0 ? 0.45 : 1
@@ -167,7 +180,9 @@ export class FarView {
       if (face >= Face.Flowers) this.walls.addRectangle(x + 5, y + 46, 30, 7, flowers)
     }
     const top = topOf(view, start)
-    if (top?.level === level) this.drawRoof(view, facade, top, y, face, own, night, air)
+    if (top?.level !== level) return
+    const roofFace = faceAt(view, start, level)
+    this.drawRoof(view, facade, top, y, roofFace, lit(moonlit(wornColor(facade.color, roofFace), night), air), night, air)
   }
 
   private drawRoof(view: BuildingView, facade: Facade, top: { start: number; end: number; level: number }, y: number, face: number, own: Color, night: number, air: Color): void {
@@ -220,34 +235,76 @@ export class FarView {
     }
   }
 
-  /** A dark floor, black windows, and the heap at its foot. */
-  private drawOldHeap({ x, width }: { x: number; width: number }, y: number, isCellar: boolean, night: number, air: Color): void {
-    const [left, length] = [x * CELL_PX, width * CELL_PX]
-    const color = lit(between(OLD_PILE, night), air)
-    const dark = colorOf(...lit(between(OPENING, night), air))
-    this.walls.addRectangle(left, y, length, LEVEL_PX - FLOOR_LINE_PX, colorOf(0.05, 0.03, 0.03, 0.2))
-    if (!isCellar) for (let cell = x + (x % 2); cell + 2 <= x + width; cell += 2) this.walls.addRectangle(cell * CELL_PX + 20, y + 12, 24, 24, dark)
-    this.walls.addRectangle(left + 6, y + 48, length - 12, 12, colorOf(...color))
-    this.walls.addRectangle(left + 28, y + 38, length - 56, 10, colorOf(color[0] * 1.15, color[1] * 1.15, color[2] * 1.15))
-  }
-
-  private drawHeaps(view: BuildingView, topOf: (level: number) => number, [stairwell, rubble, find, light]: number[], night: number, air: Color): void {
-    const { freeAtStart = [], heaps = [] } = view
-    for (const { x, width, bottom, top } of freeAtStart) {
-      if (top > bottom) this.walls.addRectangle(x * CELL_PX, topOf(top), width * CELL_PX, (top - bottom + 1) * LEVEL_PX - FLOOR_LINE_PX, stairwell)
+  /** Bare floors of old buildings, bay by bay: black holes in ruin, windows once repaired, that light up in the evening. */
+  private drawBare(view: BuildingView, topOf: (level: number) => number, night: number, lamps: number, air: Color): void {
+    if (this.bare.view !== view) this.bare = { view, ...bareOf(view) }
+    const { basements } = view.size
+    for (const { x, width, level, isRuined } of this.bare.runs) {
+      const isCellar = level < basements
+      const face = faceAt(view, x, level)
+      const wall = wornColor(facadeAt(view, x)!.color, isRuined ? Math.min(face, Face.Clean) : Math.max(face, Face.Painted))
+      const own = lit(isCellar ? between(isRuined ? CELLAR : CLEAN_CELLAR, night) : moonlit(wall, night), air)
+      const shade = isCellar ? 1 : isRuined ? BARE_LIGHT.ruined : BARE_LIGHT.repaired
+      this.walls.addRectangle(x * CELL_PX, topOf(level), width * CELL_PX, LEVEL_PX - FLOOR_LINE_PX, colorOf(own[0] * shade, own[1] * shade, own[2] * shade))
     }
-    for (const heap of heaps) {
-      if (!heap.find && facadeAt(view, heap.x)) {
-        this.drawOldHeap(heap, topOf(heap.level), heap.level < view.size.basements, night, air)
+    const hole = colorOf(...lit(between(OPENING, night), air))
+    const pane = colorOf(...lit(between(PANE, night), air))
+    const [frame, door] = [FRAME, SHUTTERS].map((color) => colorOf(...lit(moonlit(color, night), air)))
+    for (const { x, level, isRuined, isLit } of this.bare.windows) {
+      const [left, y, isStreet] = [x * CELL_PX, topOf(level), level === basements]
+      if (isRuined) {
+        this.walls.addRectangle(left + 20, y + 12, 24, isStreet ? 36 : 28, hole)
         continue
       }
-      this.walls.addRectangle(heap.x * CELL_PX + HEAP_GAP_PX, topOf(heap.level), heap.width * CELL_PX - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
-      if (!heap.find) continue
-      const [left, step, foot] = [heap.x * CELL_PX, (heap.width * CELL_PX) / FIND_ARCHES.count, topOf(heap.level) + LEVEL_PX - FLOOR_LINE_PX - 6]
-      for (let index = 0; index < FIND_ARCHES.count; index++) {
-        const x = left + (index + 0.5) * step - FIND_ARCHES.width / 2
-        this.walls.addRectangle(x, foot - FIND_ARCHES.height, FIND_ARCHES.width, FIND_ARCHES.height, light)
-        this.walls.addRectangle(x + 7, foot - FIND_ARCHES.height - 6, FIND_ARCHES.width - 14, 6, light)
+      this.walls.addRectangle(left + 17, y + 10, 32, isStreet ? 40 : 34, isStreet ? door : frame)
+      this.walls.addRectangle(left + 21, y + 14, 24, 26, isLit && lamps > 0.05 ? colorOf(...between({ day: PANE.day, night: WINDOW }, lamps)) : pane)
+    }
+  }
+
+  /** On the wall of its building, with the few colors that tell it from afar. */
+  private drawFind({ find, x, width }: HeapView, y: number, night: number, lamps: number, air: Color): void {
+    const left = findLeft(x, width) * CELL_PX
+    // Its colors stay a little brighter than what is around.
+    const add = (from: number, top: number, length: number, height: number, color: Color, isLamp = false) =>
+      this.walls.addRectangle(left + from, y + top, length, height, colorOf(...(isLamp && lamps > 0.05 ? color : lit(between({ day: color, night: lit(color, FIND_MOON) }, night), air))))
+    if (find === 'fresco') {
+      add(8, 11, 108, 14, FIND_COLORS.sky)
+      add(12, 25, 110, 18, FIND_COLORS.gold)
+      add(14, 22, 38, 8, FIND_COLORS.hills)
+      for (const [index, robe] of FIND_COLORS.robes.entries()) add(58 + index * 13, 20, 9, 23, robe)
+    } else if (find === 'fireplace') {
+      add(40, 0, 48, 22, FIND_COLORS.stone)
+      add(26, 20, 76, 8, FIND_COLORS.stone)
+      add(30, 28, 68, 24, FIND_COLORS.stone)
+      add(42, 30, 44, 20, FIND_COLORS.soot)
+      add(52, 36, 24, 14, FIND_COLORS.fire, true)
+    } else {
+      for (const bay of [0, 1, 2]) {
+        add(10 + bay * 38, 9, 32, 22, FIND_COLORS.night)
+        add(22 + bay * 38, 20, 8, 8, FIND_COLORS.lamp, true)
+      }
+      for (const column of [4, 42, 80, 118]) add(column, 24, 8, 28, FIND_COLORS.stone)
+    }
+  }
+
+  private drawHeaps(view: BuildingView, topOf: (level: number) => number, night: number, lamps: number, air: Color): void {
+    const { freeAtStart = [], heaps = [] } = view
+    const [stairwell, rubble, find] = [STAIRWELL, RUBBLE, FIND].map((color) => colorOf(...lit(between(color, night), air)))
+    for (const { x, width, bottom, top } of freeAtStart) {
+      if (top === bottom) continue
+      const facade = facadeAt(view, x)
+      // Paler than the walls of its building.
+      const own = facade && lit(moonlit(wornColor(facade.color, floorFaceAt(view, x, bottom)).map((channel) => channel + (0.92 - channel) * 0.45) as unknown as Color, night), air)
+      this.walls.addRectangle(x * CELL_PX, topOf(top), width * CELL_PX, (top - bottom + 1) * LEVEL_PX - FLOOR_LINE_PX, own ? colorOf(...own) : stairwell)
+    }
+    const pile = lit(between(OLD_PILE, night), air)
+    for (const heap of heaps) {
+      const [left, length, y, isOld] = [heap.x * CELL_PX, heap.width * CELL_PX, topOf(heap.level), facadeAt(view, heap.x) !== undefined]
+      if (!isOld) this.walls.addRectangle(left + HEAP_GAP_PX, y, length - HEAP_GAP_PX * 2, LEVEL_PX - FLOOR_LINE_PX, heap.find ? find : rubble)
+      if (heap.find) this.drawFind(heap, y, night, lamps, air)
+      else if (isOld) {
+        this.walls.addRectangle(left + 6, y + 48, length - 12, 12, colorOf(...pile))
+        this.walls.addRectangle(left + 28, y + 38, length - 56, 10, colorOf(pile[0] * 1.15, pile[1] * 1.15, pile[2] * 1.15))
       }
     }
   }
@@ -279,3 +336,30 @@ const moonlit = (color: Color, night: number): Color => between({ day: color, ni
 const between = ({ day, night }: { day: Color; night: Color }, share: number): Color => [
   day[0] + (night[0] - day[0]) * share, day[1] + (night[1] - day[1]) * share, day[2] + (night[2] - day[2]) * share,
 ]
+
+interface BareRun { x: number; width: number; level: number; isRuined: boolean }
+interface BareWindow { x: number; level: number; isRuined: boolean; isLit: boolean }
+
+/** What is seen of the floors of old buildings where nothing is built. */
+function bareOf(view: BuildingView): { runs: BareRun[]; windows: BareWindow[] } {
+  const { ruined, blank } = bareFloorsOf(view)
+  const isTaken = view.spans.map(() => new Uint8Array(view.size.width))
+  for (const { type, x, level } of view.rooms) for (let step = 0; step < heightOf(type); step++) isTaken[level + step].fill(1, x, x + ROOMS[type].width)
+  for (const { kind, x, bottom, top } of view.shafts) for (let level = bottom; level <= top; level++) isTaken[level].fill(1, x, x + SHAFTS[kind].width)
+  const [runs, windows]: [BareRun[], BareWindow[]] = [[], []]
+  view.spans.forEach((onLevel, level) => {
+    for (const { start, end } of onLevel) {
+      if (!facadeAt(view, start)) continue
+      for (let x = start; x < end; x++) {
+        if (isTaken[level][x]) continue
+        const isRuined = ruined[level][x] === 1
+        const last = runs.at(-1)
+        if (last?.level === level && last.x + last.width === x && last.isRuined === isRuined) last.width++
+        else runs.push({ x, width: 1, level, isRuined })
+        const isWhole = x % TILE_CELLS === 0 && x + 1 < end && !isTaken[level][x + 1] && !blank[level][x]
+        if (isWhole && level >= view.size.basements) windows.push({ x, level, isRuined: isRuined || ruined[level][x + 1] === 1, isLit: isTileLit(x, level) })
+      }
+    }
+  })
+  return { runs, windows }
+}

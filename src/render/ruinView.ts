@@ -1,28 +1,39 @@
 import type { BuildingView, HeapView } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
-import { HEAP_PX, RAY_PX, RUBBLE, RUIN } from './atlas/parts.ts'
-import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
-import { faceAt, facadeAt, wornColor } from './facades.ts'
+import { EDGE_SIDES, FIND_CELLS, HEAP_PX, RAY_PX, RUBBLE, RUIN } from './atlas/parts.ts'
+import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
+import { TILE_CELLS, bareFloorsOf, findLeft, isTileLit } from './bareFloors.ts'
+import { Face, faceAt, facadeAt, floorFaceAt, wornColor } from './facades.ts'
 import { hash } from './hash.ts'
 import { colorOf, type Layer } from './layer.ts'
 
 type Moment = 'day' | 'night'
 type Channels = readonly [number, number, number]
+/** What a bare cell is painted with. */
+export interface Look { tile: Picture; color: number }
 
 /** At night the moon comes in by the windows: the heaps stand out from their walls. */
 const INSIDE: Record<'wall' | 'heap', Record<Moment, Channels>> = {
   wall: { day: [1, 1, 1], night: [0.35, 0.36, 0.47] },
   heap: { day: [0.94, 0.94, 0.94], night: [0.68, 0.63, 0.73] },
 }
-/** A floor is lit less than the front of its building, and its walls are paler. */
-const FLOOR = { light: 0.88, white: 0.42 }
+/** A floor is lit less than the front of its building, and its walls are paler. The stone of what is built in them is paler still. */
+const FLOOR = { light: 0.88, clean: 0.95, white: 0.42, stone: 0.62, stairwell: 0.85 }
+/** Pale walls under the ground, before the light. */
+const STONE: Channels = [0.8, 0.72, 0.62]
+const CLEAN_CELLAR = 0.86
+const MOON_IN_STAIRWELL = 0.82
+/** How much a find keeps of the light of the day. */
+const OWN_LIGHT = 0.3
 /** Rubble hides the light of the windows. */
 const DUSTY = 0.8
-const TILE_CELLS = 2
-/** One heap in so many has this. */
-const ONE_IN = { thing: 3, fig: 7, ivy: 3, weeds: 2, ray: 3 }
+/** One in so many has this. */
+const ONE_IN = { thing: 3, fig: 7, ivy: 3, weeds: 2, ray: 3, door: 3 }
 
 const tint = ([red, green, blue]: Channels, share = 1) => colorOf(red * share, green * share, blue * share)
+
+/** Of what is new and has its own color. */
+export const repairsColor = (moment: Moment): number => tint(INSIDE.wall[moment], FLOOR.clean)
 
 /** Does the sun come in by a hole over this heap? The first cell of the window, or nothing. */
 export function rayCell(view: BuildingView, { id, x, level, width, find }: HeapView): number | undefined {
@@ -31,7 +42,7 @@ export function rayCell(view: BuildingView, { id, x, level, width, find }: HeapV
   return cell * CELL_PX + RAY_PX.left + RAY_PX.width <= (x + width) * CELL_PX ? cell : undefined
 }
 
-/** Old floors, what fell in them and what grew there since. Still: painted again when something is built or cleared. */
+/** Old floors, what fell in them, what grew there since and what repairs them. Still: painted again when something is built or cleared. */
 export class RuinView {
   private readonly atlas: TowerAtlas
 
@@ -39,16 +50,106 @@ export class RuinView {
     this.atlas = atlas
   }
 
-  /** The bare floor of an old building, in the color of its walls. */
-  floorOf(view: BuildingView, x: number, level: number, moment: Moment): { tile: Picture; color: number } | undefined {
+  /** The wall and the floor of a bare cell of an old building: as time left it under a heap, freshly painted once it is cleared. */
+  wallAt(view: BuildingView, x: number, level: number, moment: Moment): Look | undefined {
     const floor = level - view.size.basements
-    const tile = this.atlas.part(floor < 0 ? 'old.cellar' : floor === 0 ? 'old.floor.ground' : 'old.floor')
-    if (!tile) return undefined
+    const { ruined, blank } = bareFloorsOf(view)
+    const [isRuined, isBlank] = [ruined[level][x] === 1, blank[level][x] === 1]
+    if (floor < 0) {
+      const tile = this.atlas.part(isRuined ? 'old.cellar' : isBlank ? 'old.cellar.blank' : 'old.cellar.clean')
+      return tile && { tile, color: tint(INSIDE.wall[moment], isRuined ? 1 : CLEAN_CELLAR) }
+    }
+    const tile = this.atlas.part(isBlank ? 'old.floor.blank' : floor === 0 ? 'old.floor.ground' : 'old.floor')
+    return tile && { tile, color: this.wallColor(view, x, level, moment, isRuined) }
+  }
+
+  /** The slabs between two floors carry on from end to end, whatever is cleared. */
+  slabColor(view: BuildingView, x: number, level: number, moment: Moment): number {
+    if (level < view.size.basements) return tint(INSIDE.wall[moment])
+    return this.wallColor(view, x, level, moment, floorFaceAt(view, x, level) < Face.Painted)
+  }
+
+  private wallColor(view: BuildingView, x: number, level: number, moment: Moment, isRuined: boolean, white = FLOOR.white, share = 1): number {
+    const facade = facadeAt(view, x)
     const light = INSIDE.wall[moment]
-    if (floor < 0) return { tile, color: tint(light) }
-    const own = wornColor(facadeAt(view, x)!.color, faceAt(view, x, level))
-    const channel = (index: number) => (own[index] + (1 - own[index]) * FLOOR.white) * FLOOR.light * light[index]
-    return { tile, color: colorOf(channel(0), channel(1), channel(2)) }
+    // Without walls of its own color, or under the ground: bare stone.
+    if (!facade || level < view.size.basements) return tint([STONE[0] * light[0], STONE[1] * light[1], STONE[2] * light[2]])
+    const face = faceAt(view, x, level)
+    const own = wornColor(facade.color, isRuined ? Math.min(face, Face.Clean) : Math.max(face, Face.Painted))
+    const channel = (index: number) => (own[index] + (1 - own[index]) * white) * (isRuined ? FLOOR.light : FLOOR.clean) * light[index] * share
+    return colorOf(channel(0), channel(1), channel(2))
+  }
+
+  /** The wall of an old stairwell, which has no color of its own. */
+  stairwellColor(view: BuildingView, x: number, level: number, moment: Moment, isRepaired: boolean): number {
+    if (!facadeAt(view, x)) return tint([1, 1, 1])
+    // Its night has been painted: light still comes from above.
+    const share = moment === 'day' ? 1 : MOON_IN_STAIRWELL
+    return level < view.size.basements ? tint(STONE, share) : this.wallColor(view, x, level, 'day', !isRepaired, FLOOR.stairwell, share)
+  }
+
+  /** Windows, cornices and floors, wherever nothing is left to clear. `isBare`: is nothing built on this cell? */
+  paintRepairs(layer: Layer, view: BuildingView, isBare: (x: number, level: number) => boolean, moment: Moment): void {
+    const { ruined, blank } = bareFloorsOf(view)
+    const own = repairsColor(moment)
+    const clean = tint(INSIDE.wall[moment], CLEAN_CELLAR)
+    view.spans.forEach((onLevel, level) => {
+      const floor = level - view.size.basements
+      const bay = floor < 0 ? 'cellar' : floor === 0 ? 'arch' : 'window'
+      const y = topOf(view, level)
+      const add = (name: string, x: number, color?: number) => {
+        const picture = this.atlas.part(name)
+        if (picture) layer.addPicture(picture, x * CELL_PX, y, color)
+      }
+      const isDone = (x: number) => isBare(x, level) && ruined[level][x] === 0
+      for (const { start, end } of onLevel) {
+        if (!facadeAt(view, start)) continue
+        for (let x = start; x < end; x++) {
+          const side = x % TILE_CELLS
+          if (ruined[level][x] === 1) {
+            if (!isBare(x, level)) continue
+            for (const from of EDGE_SIDES) {
+              const beside = from === 'left' ? x - 1 : x + 1
+              if (beside < start || beside >= end || !isDone(beside)) continue
+              const name = `old.edge.${floor >= 0 && blank[level][x] === 1 ? 'blank' : bay}.${from}`
+              if (floor >= 0) add(`${name}.wall.${side}`, x, this.wallColor(view, x, level, moment, false))
+              add(`${name}.${side}`, x, floor < 0 ? clean : own)
+            }
+          } else if (isDone(x)) {
+            if (floor >= 0) add('old.trim', x, own)
+            if (blank[level][x] === 1) {
+              if (x > start && blank[level][x - 1] === 0 && isBare(x - 1, level)) add(`old.pier.${bay}`, x, floor < 0 ? clean : this.wallColor(view, x, level, moment, false))
+              continue
+            }
+            if (floor < 0) continue
+            const name = floor > 0 ? 'window' : hash(x >> 1, 5) % ONE_IN.door === 0 ? 'door' : 'shop'
+            add(`old.${name}.${side}`, x, own)
+            if (moment === 'night' && isTileLit(x, level)) add(`old.${name}.lit.${side}`, x)
+          }
+        }
+      }
+    })
+  }
+
+  /** On the wall itself, in the light of its floor. At night its colors stay a little brighter than what is around, and its own flames shine. */
+  paintFind(layer: Layer, view: BuildingView, { x, level, width, find }: HeapView, y: number, moment: Moment): void {
+    const left = findLeft(x, width) * CELL_PX
+    const add = (part: string, color?: number) => {
+      const picture = this.atlas.part(`find.${find}.${part}`)
+      if (picture) layer.addPicture(picture, left, y, color)
+    }
+    const own = repairsColor(moment)
+    if (!facadeAt(view, x)) {
+      // In a tower of glass, it brings its own piece of wall.
+      layer.addRectangle(left, y, FIND_CELLS * CELL_PX, ROOM_PX, this.wallColor(view, x, level, moment, false))
+      const trim = this.atlas.part('old.trim')
+      if (trim) for (let cell = 0; cell < FIND_CELLS; cell++) layer.addPicture(trim, left + cell * CELL_PX, y, own)
+    }
+    add('stone', this.wallColor(view, x, level, moment, false, FLOOR.stone))
+    add('own', own)
+    if (moment === 'day') return
+    add('own', colorOf(1, 0.9, 0.78, OWN_LIGHT))
+    add('lit')
   }
 
   /** What time did to the walls, behind the heaps. */

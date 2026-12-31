@@ -1,14 +1,16 @@
 import { HALL_LEVEL_STEP, SHAFTS, type RoomType, type ShaftKind } from '../../../src/data/catalog.ts'
 import { FIND_KINDS, PLACES, PLACE_IDS } from '../../../src/data/places.ts'
-import { CATS, COOLING_FAN_TURNS, FAR_CROWN_STEP, FRONTS, INNER_STAIRS_STYLES, RUBBLE, RUIN } from '../../../src/render/atlas/parts.ts'
+import { CATS, COOLING_FAN_TURNS, EDGE_BAYS, EDGE_SIDES, FAR_CROWN_STEP, FRONTS, INNER_STAIRS_STYLES, RUBBLE, RUIN } from '../../../src/render/atlas/parts.ts'
 import { CROWN_NAMES, WALL_KINDS, hasFacades } from '../../../src/render/facades.ts'
 import { atNight, type Pixels } from '../engine.ts'
 import type { Picture } from '../painted.ts'
 import { paintFan, paintMist } from '../rooms/plans/machines.ts'
 import * as fronts from './facades.ts'
+import * as finds from './finds.ts'
 import { paintGreenhouse, paintGreenhouseLamps } from './greenhouse.ts'
 import { paintInnerRail, paintInnerStairs } from './innerStairs.ts'
 import { paintClosedSign, paintDirt, paintGrille, paintHallNumber } from './overlays.ts'
+import * as floors from './oldFloors.ts'
 import { ROOF_ORNAMENTS, paintRoof, paintRoofEnd, paintShaftTop } from './roofs.ts'
 import * as ruins from './rubble.ts'
 import { CAT_POSES, PIGEON_POSES, paintBat, paintCat, paintPigeon, paintPuff } from './ruinLife.ts'
@@ -75,8 +77,6 @@ export function paintParts(): Record<string, Picture> {
   add('cooling.mist', paintMist)
   add('closed', (isNight) => (isNight ? atNight(paintGrille(), INSIDE_NIGHT) : paintGrille()))
   add('closed.sign', paintClosedSign)
-  for (const kind of FIND_KINDS) add(`find.${kind}`, () => ruins.paintFind(kind))
-  add('find.glow', ruins.paintFindGlow)
   add('stairwell', ruins.paintStairwell)
   Object.assign(parts, paintOldBuildings())
   for (const type of PROJECTS) {
@@ -119,9 +119,28 @@ function paintOldBuildings(): Record<string, Picture> {
     }
     parts[`crown.${name}.lit`] = fronts.shining(fronts.paintCrown(name, true).detail)
   }
-  parts['old.floor'] = ruins.paintOldFloor(false)
-  parts['old.floor.ground'] = ruins.paintOldFloor(true)
-  parts['old.cellar'] = ruins.paintOldCellar()
+  parts['old.floor'] = floors.paintOldFloor('window')
+  parts['old.floor.ground'] = floors.paintOldFloor('arch')
+  parts['old.floor.blank'] = floors.paintOldFloor('blank')
+  parts['old.cellar'] = floors.paintOldCellar(false)
+  parts['old.cellar.clean'] = floors.paintOldCellar(true)
+  parts['old.cellar.blank'] = floors.paintOldCellar(true, true)
+  parts['old.trim'] = floors.paintTrim()
+  parts['old.stairwell'] = ruins.paintStairwellRepairs()
+  for (const [name, bay, isShop] of [['window', 'window', false], ['door', 'arch', false], ['shop', 'arch', true]] as const) {
+    const [glazing, lit] = [floors.paintGlazing(bay, isShop), floors.paintLitGlazing(bay, isShop)]
+    several(`old.${name}`, 2, (cell) => floors.cellOf(glazing, cell))
+    several(`old.${name}.lit`, 2, (cell) => floors.cellOf(lit, cell))
+  }
+  for (const bay of EDGE_BAYS) {
+    if (bay !== 'blank') parts[`old.pier.${bay}`] = floors.paintPier(bay)
+    for (const side of EDGE_SIDES) {
+      several(`old.edge.${bay}.${side}`, 2, (cell) => floors.paintEdge(bay, cell, side).own)
+      if (bay !== 'cellar') several(`old.edge.${bay}.${side}.wall`, 2, (cell) => floors.paintEdge(bay, cell, side).wall)
+    }
+  }
+  for (const kind of FIND_KINDS) for (const [layer, picture] of Object.entries(finds.paintFind(kind))) parts[`find.${kind}.${layer}`] = picture
+  parts['find.glow'] = finds.paintFindGlow()
   several('rubble.end', RUBBLE.ends, ruins.paintRubbleEnd)
   several('rubble.middle', RUBBLE.middles, ruins.paintRubbleMiddle)
   several('ruin.scars', RUIN.scars, ruins.paintScars)

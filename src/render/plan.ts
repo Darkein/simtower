@@ -4,7 +4,7 @@ import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { FAR_CROWN_STEP } from './atlas/parts.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import type { Camera } from './camera.ts'
-import { CROWNS, crownRoom, crownSpan, faceAt, facadeAt, topOf, wornColor } from './facades.ts'
+import { CROWNS, crownRoom, crownSpan, faceAt, facadeAt, floorFaceAt, topOf, wornColor } from './facades.ts'
 import { hash } from './hash.ts'
 import type { PlacedRoom } from './placedRooms.ts'
 import type { TowerProblem } from './problems.ts'
@@ -56,7 +56,7 @@ export function drawPlan(canvas: HTMLCanvasElement, { view, rooms, problems, atl
   fill(COLORS.ground, 0, size.width, levels - 1 + sky, levels + sky, 0)
   const inked = (x: number, level: number, share: number) => {
     const facade = facadeAt(view, x)
-    return facade && `rgb(${wornColor(facade.color, faceAt(view, x, level)).map((channel) => Math.round(channel * 255 * share)).join()})`
+    return facade && `rgb(${wornColor(facade.color, floorFaceAt(view, x, level)).map((channel) => Math.round(channel * 255 * share)).join()})`
   }
   spans.forEach((onLevel, level) => onLevel.forEach(({ start, end }) => fill(inked(start, level, INK_SHARE.wall) ?? COLORS.slab, start, end - start, level, 1)))
   if (sky > 0) drawCrowns(context, view, atlas, { cell, step, sky })

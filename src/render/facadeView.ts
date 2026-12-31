@@ -3,7 +3,8 @@ import type { BuildingView } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { FRONTS } from './atlas/parts.ts'
 import { CELL_PX } from './atlas/types.ts'
-import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, wornColor, type Facade } from './facades.ts'
+import { LIT_ONE_IN } from './bareFloors.ts'
+import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, floorFaceAt, wornColor, type Facade } from './facades.ts'
 import { hash } from './hash.ts'
 import { colorOf, type Layer } from './layer.ts'
 
@@ -18,8 +19,6 @@ const FADED = [0.7, 0.85, 1, 1, 1]
 /** Rows of a roof that hide the foot of a crown. */
 const BEHIND_ROOF_PX = { tiles: 8, balustrade: 12 }
 const STATUE = { every: 7, width: 20, foot: 12 }
-/** One window in so many is lit in the evening. */
-const LIT_ONE_IN = 2
 
 const shaded = ([red, green, blue]: Channels, light: Channels, share = 1) => colorOf(red * light[0] * share, green * light[1] * share, blue * light[2] * share)
 
@@ -34,7 +33,7 @@ export class FacadeView {
   /** What is seen of a front on both sides of a floor. */
   paintFronts(layer: Layer, facade: Facade, view: BuildingView, level: number, { start, end }: Span, y: number, moment: Moment): void {
     const floor = level - view.size.basements
-    const face = faceAt(view, start, level)
+    const face = floorFaceAt(view, start, level)
     const light = moment === 'day' ? NOON : MOON
     const own = shaded(NOON, light, FADED[face])
     for (const [side, cell] of [start, end].entries()) {
@@ -54,14 +53,14 @@ export class FacadeView {
       add(`front.${facade.wall}${isStreet ? '.ground' : ''}`, shaded(wornColor(facade.color, face), light))
       if (face === Face.Ruin || (face === Face.Clean && luck % 2 === 0)) add(`front.cracks${face === Face.Clean ? '.light' : ''}.${luck % FRONTS.cracks}`, own)
       add(`front.${isStreet ? 'door' : 'window'}.${face}`, own)
-      if (moment === 'night' && face >= Face.Painted && (isStreet || luck % LIT_ONE_IN === 0)) add(`front.${isStreet ? 'door' : 'window'}.lit`, colorOf(1, 1, 1))
+      if (moment === 'night' && face >= Face.Painted && (isStreet || luck % LIT_ONE_IN.front === 0)) add(`front.${isStreet ? 'door' : 'window'}.lit`, colorOf(1, 1, 1))
       if (face === Face.Ruin && luck % 5 < 3) this.paintIvy(layer, left, y, side === 1, luck, own)
     }
   }
 
   /** Of the walls of a building on one floor. */
   colorOf(facade: Facade, view: BuildingView, x: number, level: number, moment: Moment): number {
-    return shaded(wornColor(facade.color, faceAt(view, x, level)), moment === 'day' ? NOON : MOON)
+    return shaded(wornColor(facade.color, floorFaceAt(view, x, level)), moment === 'day' ? NOON : MOON)
   }
 
   /** It hangs a little over the street. */

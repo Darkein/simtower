@@ -5,7 +5,7 @@ import { showEnd } from '../sim/shifts.ts'
 import { at, timeOfDay } from '../sim/time.ts'
 import { RoomFlag, type GameStatus } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
-import { COOLING_FANS, COOLING_FAN_TURNS, partName } from './atlas/parts.ts'
+import { COOLING_FANS, COOLING_FAN_TURNS, PARTITION_PX, partName } from './atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, type LightState } from './atlas/types.ts'
 import { hash } from './hash.ts'
 import { Layer, WHITE, colorFrom, colorOf } from './layer.ts'
@@ -19,7 +19,6 @@ const SHOW_FADE_MS = 1200
 const DIRT_PICTURES = 3
 const SITE_PICTURES = 3
 const SIGN_TOP_PX = 8
-const PARTITION_PX = 6
 const SLEEP = { from: at(22, 30), to: at(6) }
 /** Not everybody goes to bed and gets up at the same time. */
 const SLEEP_SPREAD_TICKS = 90

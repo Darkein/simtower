@@ -36,8 +36,14 @@ export const FRONTS = { cracks: 3, ivies: 3, linen: 6, tiles: 2, statues: 2 }
 /** Each pixel of a crown stands for a square of so many in the far view. */
 export const FAR_CROWN_STEP = 8
 export const CATS = 3
+export const PARTITION_PX = 6
+/** Where repairs stop on a bare floor: by kind of wall, and by the side of the ruined cell that has been repaired. */
+export const EDGE_BAYS = ['window', 'arch', 'cellar', 'blank'] as const
+export type EdgeBay = (typeof EDGE_BAYS)[number]
+export const EDGE_SIDES = ['left', 'right'] as const
+export type EdgeSide = (typeof EDGE_SIDES)[number]
 /** A find is painted for the narrowest heap, and stands in the middle of its own. */
 export const FIND_CELLS = 4
-export const FIND_GLOW_PX = { width: 192, height: 90 }
+export const FIND_GLOW_PX = { width: 176, height: 76 }
 /** The face of a clock on a roof, from the left and top of its crown, and the length of its hands. */
 export const CLOCK = { x: 230, y: 104, hour: 13, minute: 20 }

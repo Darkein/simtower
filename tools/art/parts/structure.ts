@@ -1,4 +1,5 @@
 import type { PlaceId } from '../../../src/data/places.ts'
+import { PARTITION_PX } from '../../../src/render/atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from '../../../src/render/atlas/types.ts'
 import { mix, seeThrough, tones, type Color } from '../colors.ts'
 import { Pixels, atNight } from '../engine.ts'
@@ -132,7 +133,6 @@ export function paintWall(place: PlaceId, isBasement: boolean, isNight: boolean)
   return pixels
 }
 
-const PARTITION_PX = 6
 const PARTITIONS: Record<PlaceId, Color> = { city: '#b9ad97', sea: '#e0d6bf', mountain: '#a47a4e', desert: '#d3b98c', oldTown: '#cdb893' }
 
 /** The edge of the wall between two rooms, laid over the line where they meet. */
