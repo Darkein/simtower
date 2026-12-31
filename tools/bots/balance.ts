@@ -11,26 +11,32 @@
  */
 import { DEMAND } from '../../src/data/balance.ts'
 import { ROOMS, ROOM_TYPES, roomSpec } from '../../src/data/catalog.ts'
-import { FEAT_ROOMS, type FeatRoom } from '../../src/data/feats.ts'
+import { FEAT_ROOMS, featOf, type FeatRoom } from '../../src/data/feats.ts'
 import { PLACES, PLACE_IDS, type PlaceId } from '../../src/data/places.ts'
-import { VOCATIONS, type Vocation } from '../../src/data/policies.ts'
+import { VOCATIONS, VOCATION_PUBLICS, type Vocation } from '../../src/data/policies.ts'
 import type { Period } from './game.ts'
 import { FOLDER_NAME, KeptResults } from './kept.ts'
-import { HOT_STYLES, LATEST_ROOMS } from './planner.ts'
+import { HOT_STYLES, LATEST_ROOMS, RUBBLE_STYLES } from './planner.ts'
 import { Players, THREADS } from './players.ts'
 import { CURVE_DAYS, KINDS, RECOVERY_DAYS, RUIN, USES, WRECK_DAYS, lastDayOf, type Game, type Kind, type Result } from './trial.ts'
 
 /** When a hard place must let its careful players finish. */
 const HARD_PLACE_END = { from: 133, to: 163 }
 /** Those whose demanding games are compared with the relaxed ones. */
-const DEMANDING_KINDS: readonly Kind[] = ['careful', 'distracted', 'ruined']
+const DEMANDING_KINDS: readonly Kind[] = ['careful', 'distracted', 'ruined', 'tolerant']
 const isHotKind = (kind: Kind) => HOT_STYLES.some((style) => style === kind)
+const isRubbleKind = (kind: Kind) => RUBBLE_STYLES.some((style) => style === kind)
 
 /**
  * The players whose end is only compared with the one of the careful player: by how many percent of its days their checks want them later.
  * The checks read these numbers. Never here: a player whose checks need the exact end, that it finishes, or what happens in its last days.
  */
-const LATER = { stacker: 0, enthusiast: 0, collector: 0, payer: 15, unrepaired: 10, uncooled: 20, chilled: 0, even: 0, carless: 8, swapped: 0, switcher: 0 } satisfies Partial<Record<Kind, number>>
+const LATER = { stacker: 0, enthusiast: 0, collector: 0, payer: 15, unrepaired: 10, uncooled: 20, chilled: 0, even: 0, carless: 8, swapped: 0, switcher: 0, rowByRow: 3, tolerant: 3, cheapest: 3, homely: 10 } satisfies Partial<Record<Kind, number>>
+/** The same for who never thinks about a find. Their exact end counts too, to compare them. */
+const FINDS_LATER = 3
+const FINDS_GAP = 8
+/** In low buildings the staff hardly waits for the elevators, and is seldom angry: who never looks at it must at least end later. */
+const STAFF_LATER = 3
 /** They go on for so many percent more, to tell a player a little too late from one that is lost. */
 const LATER_DETAIL = 20
 
@@ -72,6 +78,15 @@ const describe = ({ place, vocation, seed, isFinished, stopDay, day, star, starD
 
 /** Days between the star of a great place and its feat, below zero when the feat came first. */
 const featDelay = ({ featDays, starDays }: Result, room: FeatRoom) => (featDays[room] ?? Infinity) - starDays[ROOMS[room].star - 2]
+
+/**
+ * Where no wall can move, a careful player does without the great place that waits for people whom its vocation does not bring: their homes would take the cells of
+ * the others. The same feat is then asked from the collector, who wants it: it must reach it in time and finish all the same.
+ */
+function isLeftByChoice({ place, vocation }: Result, room: FeatRoom): boolean {
+  const feat = featOf(room)!
+  return feat.kind === 'people' && PLACES[place].outlines?.every(({ isFixed }) => isFixed) === true && !feat.publics.some((audience) => VOCATION_PUBLICS[vocation].includes(audience))
+}
 
 /** How often each trouble comes, and what the wages weigh. */
 function reportTroubles(kind: string, games: Result[]): void {
@@ -121,6 +136,7 @@ function reportHardPlaces(of: GamesOf, places: readonly PlaceId[]): void {
       const used = towns.map((town) => town.used)
       check(`${place}, careful: at least 85 % of the cells used in the end (median)`, ({ limit }) => median(used) >= 85 * (1 - limit), used.join(' '))
     }
+    if (PLACES[place].rubble) reportRubble(place, here)
     if (!PLACES[place].heat) continue
     check(`${place}, careful: basement at least 85 % full in the end`, ({ limit }) => careful.every(({ basement = 0 }) => basement >= 85 * (1 - limit)), careful.map(({ basement }) => basement).join(' '))
     check(`${place}, careful: average coolness between 40 and 90 % in the end`, ({ limit }) => careful.every(({ coolness = 0 }) => coolness >= 40 * (1 - limit) && coolness <= 90 * (1 + limit)), careful.map(({ coolness }) => coolness).join(' '))
@@ -153,6 +169,18 @@ function reportHardPlaces(of: GamesOf, places: readonly PlaceId[]): void {
   }
 }
 
+/** What each other way to clear, and to choose among the finds, costs: over all the games of the place, whatever their vocation. */
+function reportRubble(place: PlaceId, here: (kind: Kind) => Result[]): void {
+  const usual = median(ends(here('careful')))
+  for (const [kind, percent] of [...(['rowByRow', 'tolerant', 'cheapest', 'homely'] as const).map((each) => [each, LATER[each]] as const), ['keeper', FINDS_LATER], ['giver', FINDS_LATER], ['indifferent', STAFF_LATER]] as const) {
+    if (here(kind).length === 0) continue
+    const day = median(ends(here(kind)))
+    check(`${place}, ${kind}: at least ${percent} % later, or never (median of all)`, ({ limit }) => day >= usual * (1 + percent / 100 - limit), `${usual} to ${dayText(day)} (${percentLater(day, usual)}); ${duels(here(kind), here('careful')).text}`)
+  }
+  const [keeper, giver] = (['keeper', 'giver'] as const).map((kind) => median(ends(here(kind))))
+  if (keeper && giver) check(`${place}, keeper and giver: at most ${FINDS_GAP} % apart (medians of all)`, ({ limit }) => Math.max(keeper, giver) <= Math.min(keeper, giver) * (1 + FINDS_GAP / 100 + limit), `${keeper} and ${giver}`)
+}
+
 /** Mistakes must cost more, and nothing else. */
 function reportDemanding(of: GamesOf, places: readonly PlaceId[]): void {
   const endIn = (kind: Kind, place: PlaceId, isDemanding: boolean) => median(ends(of(kind, isDemanding).filter((game) => game.place === place)))
@@ -165,12 +193,15 @@ function reportDemanding(of: GamesOf, places: readonly PlaceId[]): void {
   // The hesitant player is as fast as the careful one: only the distracted player makes enough mistakes to pay for them.
   const distracted = of('distracted', true)
   if (distracted.length > 0) check('demanding, distracted (in place of hesitant): finishes all the same', () => distracted.every(({ isFinished }) => isFinished), ends(distracted).join(' '))
-  if (distracted.length > 0 && hasBoth && of('distracted').length > 0) {
-    const pairs = places.map((place) => {
-      const [relaxed, demanding] = [false, true].map((isDemanding) => (100 * endIn('distracted', place, isDemanding)) / endIn('careful', place, isDemanding) - 100)
+  // Where rubble makes no mistake dearer than the one of who leaves it beside its rooms, that player is the one to compare: being slow breaks no rule of a demanding game.
+  for (const [kind, name] of [['distracted', 'distracted (in place of hesitant)'], ['tolerant', 'tolerant (in place of distracted, where there is rubble)']] as const) {
+    const compared = places.filter((place) => (kind === 'tolerant') === (PLACES[place].rubble !== undefined))
+    if (compared.length === 0 || !hasBoth || of(kind).length === 0 || of(kind, true).length === 0) continue
+    const pairs = compared.map((place) => {
+      const [relaxed, demanding] = [false, true].map((isDemanding) => (100 * endIn(kind, place, isDemanding)) / endIn('careful', place, isDemanding) - 100)
       return { place, relaxed, demanding }
     })
-    check('demanding, distracted (in place of hesitant): further behind careful than in relaxed', ({ limit }) => pairs.every(({ relaxed, demanding }) => demanding > relaxed - 100 * limit), pairs.map(({ place, relaxed, demanding }) => `${place} ${relaxed.toFixed(1)} to ${demanding.toFixed(1)} %`).join(', '))
+    check(`demanding, ${name}: further behind careful than in relaxed`, ({ limit }) => pairs.every(({ relaxed, demanding }) => demanding > relaxed - 100 * limit), pairs.map(({ place, relaxed, demanding }) => `${place} ${relaxed.toFixed(1)} to ${demanding.toFixed(1)} %`).join(', '))
   }
 }
 
@@ -209,8 +240,12 @@ function report(results: Result[], places: readonly PlaceId[]): { lines: string[
     if (places.length > 1) check('careful: the fastest vocation changes with the place', ({ limit }) => new Set(fastest).size > 1 || (limit > 0 && !VOCATIONS.some((vocation) => isFastestEverywhere(vocation, limit))), fastest.join(' '))
     check('careful: no room type above 35 %', ({ limit }) => careful.every(({ topShare }) => topShare <= 35 * (1 + limit)), worst('topShare'))
     for (const room of FEAT_ROOMS) {
-      const delays = careful.map((game) => featDelay(game, room))
-      check(`careful: feat of the ${room} 5 to 40 days after its star`, ({ limit }) => delays.every((delay) => delay >= 5 * (1 - limit) && delay <= 40 * (1 + limit)), delays.map((delay) => (delay === Infinity ? 'never' : delay)).join(' '))
+      const isOnTime = (game: Result, limit: number) => featDelay(game, room) >= 5 * (1 - limit) && featDelay(game, room) <= 40 * (1 + limit)
+      const collectors = ({ place, vocation }: Result) => of('collector').filter((game) => game.place === place && game.vocation === vocation)
+      const isLeftToCollectors = (game: Result) => featDelay(game, room) === Infinity && isLeftByChoice(game, room)
+      const isReached = (game: Result, limit: number) => isOnTime(game, limit) || (isLeftToCollectors(game) && collectors(game).length > 0 && collectors(game).every((other) => other.isFinished && isOnTime(other, limit)))
+      check(`careful: feat of the ${room} 5 to 40 days after its star`, ({ limit }) => careful.every((game) => isReached(game, limit)),
+        careful.map((game) => (isLeftToCollectors(game) ? `left (collectors ${collectors(game).map((other) => featDelay(other, room)).join(' ') || 'not played'})` : featDelay(game, room) === Infinity ? 'never' : featDelay(game, room))).join(' '))
     }
     const unbuilt = careful.flatMap(({ place, vocation, seed, featDays, placeDays }) =>
       FEAT_ROOMS.filter((room) => featDays[room] && !placeDays[room]).map((room) => `${place} ${vocation} s${seed} ${room}`))
@@ -255,8 +290,18 @@ function report(results: Result[], places: readonly PlaceId[]): { lines: string[
       ruined.map(({ place, vocation, seed, recovery, loans, money, reputation }) => `${place} ${vocation} s${seed} after ${recovery.toFixed(1)} days, ${loans} loans, ${Math.round(money / 1000)}k ${reputation.toFixed(1)}`).join(', '))
   }
   const monocultures = of('monoculture')
-  if (monocultures.length > 0) check('a single room type never exceeds 3 stars, or the star that opens it', () => monocultures.every(({ star, onlyRoom }) => star <= Math.max(3, ROOMS[onlyRoom!].star)), monocultures.map(({ place, onlyRoom, star }) => `${place} ${onlyRoom} ${star}`).join(', '))
+  if (monocultures.length > 0) check('a single room type never exceeds 3 stars, or the star that opens it', () => monocultures.every((game) => isRoomOpened(game) && game.star <= Math.max(3, ROOMS[game.onlyRoom!].star)), monocultures.map((game) => `${game.place} ${game.onlyRoom} ${isRoomOpened(game) ? game.star : 'never opened'}`).join(', '))
   return { lines, clearFailures }
+}
+
+/** Has this only room ever opened? Before that, its player is a careful one. */
+const isRoomOpened = ({ onlyRoom, featDays }: Result) => featOf(onlyRoom!) === undefined || onlyRoom! in featDays
+
+/** A great place that its feat keeps closed says nothing: another vocation may open it. */
+async function playAlone(game: Game, players: Players): Promise<Result> {
+  let result = await players.play(game, false)
+  for (const vocation of VOCATIONS) if (!isRoomOpened(result)) result = await players.play({ ...game, vocation }, false)
+  return result
 }
 
 /** The careful games first: the others stop from their ends. */
@@ -266,8 +311,11 @@ function playAll(games: Game[], players: Players, isWhole: boolean): Promise<Res
   /** From this day on, a game is too late for its check, whatever the other seeds give: a check compares medians. */
   const stopDayOf = async (game: Game): Promise<number | undefined> => {
     if (isWhole || game.isDemanding || !(game.kind in LATER)) return undefined
-    const careful = await Promise.all(references.filter(({ game: { place, vocation } }) => place === game.place && vocation === game.vocation).map(({ result }) => result))
-    const own = careful.find(({ seed }) => seed === game.seed)
+    // It may have to finish in place of the careful player: see isLeftByChoice.
+    if (game.kind === 'collector' && PLACES[game.place].outlines) return undefined
+    // Those of places with rubble are compared over all the vocations together.
+    const careful = await Promise.all(references.filter(({ game: { place, vocation } }) => place === game.place && (isRubbleKind(game.kind) || vocation === game.vocation)).map(({ result }) => result))
+    const own = careful.find(({ seed, vocation }) => seed === game.seed && vocation === game.vocation)
     const latest = Math.max(...careful.map(endOf))
     if (!own || latest === Infinity) return undefined
     const percent = 100 + LATER[game.kind as keyof typeof LATER]
@@ -277,6 +325,7 @@ function playAll(games: Game[], players: Players, isWhole: boolean): Promise<Res
   return Promise.all(games.map(async (game) => {
     const reference = references.find((each) => each.game === game)
     if (reference) return reference.result
+    if (game.kind === 'monoculture') return playAlone(game, players)
     const stopDay = await stopDayOf(game)
     return players.play(stopDay === undefined ? game : { ...game, stopDay }, false)
   }))
@@ -292,7 +341,7 @@ const kinds = kindList.split(',') as Kind[]
 const places = placeList.split(',') as PlaceId[]
 /** The rooms of the first star that can feed a tower on their own, then the latest ones. */
 const basics = ROOM_TYPES.filter((type) => type in DEMAND && (roomSpec(type).star === 1 || LATEST_ROOMS.includes(type)))
-const isPlayed = ({ kind, place, isDemanding }: Game) => (!isHotKind(kind) || PLACES[place].heat !== undefined) && (isDemanding ? mode !== 'relaxed' && DEMANDING_KINDS.includes(kind) : mode !== 'demanding')
+const isPlayed = ({ kind, place, isDemanding }: Game) => (!isHotKind(kind) || PLACES[place].heat !== undefined) && (!isRubbleKind(kind) || PLACES[place].rubble !== undefined) && (isDemanding ? mode !== 'relaxed' && DEMANDING_KINDS.includes(kind) : mode !== 'demanding')
 
 function gamesOn(count: number): Game[] {
   const seeds = Array.from({ length: count }, (_, index) => Number(firstSeed) + index)

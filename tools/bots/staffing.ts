@@ -51,11 +51,12 @@ export function relieveTeams(simulation: Simulation): void {
   }
 }
 
-/** Enough receptionists for the visitors. */
-export function sizeHalls(simulation: Simulation): void {
+/** Enough receptionists for the visitors. `isLate`: only where some of them have left, tired of waiting. */
+export function sizeHalls(simulation: Simulation, isLate = false): void {
   const { world } = simulation
   const halls = groundHalls(world)
   for (const hall of halls) {
+    if (isLate && !hall.leftToday) continue
     // Among several buildings, visitors take the hall on their way: each one needs a team of its own size.
     const needed = world.building.outlines ? receptionistsFor([hall]) : Math.ceil(receptionistsFor(halls) / halls.length)
     const size = Math.min(TEAMS.hall!.max!, needed)

@@ -1,5 +1,5 @@
 import { GARDEN_FLOORS, LAST_STAR, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
-import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
+import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, PUBLICS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS, type Feat } from '../../src/data/feats.ts'
 import type { PlaceId } from '../../src/data/places.ts'
 import { POLICIES, PROJECTS, PROJECT_PEOPLE, VOCATION_PUBLICS, type Vocation } from '../../src/data/policies.ts'
@@ -23,7 +23,7 @@ import type { World } from '../../src/sim/world.ts'
 import { aimOf, averageCoolness, carsToPark, groupAsking, groupToServe, groupToSwitchTo, planBasement, type Aim, type Spot } from './basement.ts'
 import { FIRST_BLOCKS, FOOT_FLOORS, STACKED_ROOMS, climbedFloors, completesPair, skipFloors } from './stacking.ts'
 import { areOverworked, floorWithoutBreakRoom, lacksGroundHall, lacksTechnicalRoom, needsWorkshop, payTheLeast, relieveTeams, setPays, sizeHalls } from './staffing.ts'
-import { Town, peoplePerCell, type Plan } from './town.ts'
+import { Town, peoplePerCell, type Habits, type Plan } from './town.ts'
 
 interface Layout {
   /** Columns of the elevators, in building order. */
@@ -76,6 +76,8 @@ const JANITORS_PER_SERVICE_SHAFT = 4
 const OPEN_SHARE = 0.3
 /** People that a room must add to those it drives away. */
 const MIN_SWAP_GAIN = 2
+/** Before the star of a great place, the rooms whose clients make its feat stop at this share of it, where the walls count the cells: more of them end the game no earlier. */
+const EARLY_FEAT_SHARE = 0.8
 /** What a careful player keeps aside before it clears what only bothers. */
 const TIDY_RESERVE = 20_000
 /** How much a room deserves its cells, at least, when a great place waits for the public of the vocation, which lives or sleeps there. */
@@ -93,7 +95,7 @@ const REPUTATION_MARGIN = 0.15
  * passive: builds well, and leaves alone the requests, the pay, the teams, the break rooms and the second hall.
  * payer: has the contractor repair everything, until technical rooms are all that a star still asks for.
  * unrepaired: the same, without the contractor.
- * indifferent: never looks at the staff. Builds a workshop once its work has waited for a day, and break rooms once the morale is all that a star still asks for.
+ * indifferent: never looks at the staff. Builds a workshop once its work has waited for a day, sizes the teams of several halls once visitors have left, and break rooms once the morale is all that a star still asks for.
  * stingy: does everything well, with the low pay for everybody.
  * careless: never cleans nor improves the elevators.
  * wrecker: the same, with the highest prices and a single car for each elevator.
@@ -106,13 +108,23 @@ const REPUTATION_MARGIN = 0.15
  * swapped: the basement of another vocation, see SWAPPED.
  * carless: never builds a car park.
  * switcher: with fewer coolings, changes the first group as often as it can gain by it.
+ * Only where rubble fills the buildings, all as careful, see HABITS:
+ * rowByRow: clears everything, one row after another.
+ * tolerant: clears only what is in its way. The rubble left beside its rooms does not worry it.
+ * cheapest: always clears the cheapest heap.
+ * keeper, giver: keeps every find, or gives them all.
+ * homely: fills the town with homes, as long as somebody still asks for one, and demolishes none.
  */
 export const HOT_STYLES = ['uncooled', 'chilled', 'even', 'tall', 'fresh', 'drivers', 'low', 'swapped', 'carless', 'switcher'] as const
-export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'distracted', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker', ...HOT_STYLES] as const
+export const RUBBLE_STYLES = ['rowByRow', 'tolerant', 'cheapest', 'keeper', 'giver', 'homely'] as const
+export const STYLES = ['careful', 'stacker', 'enthusiast', 'collector', 'hesitant', 'distracted', 'passive', 'payer', 'unrepaired', 'indifferent', 'stingy', 'careless', 'wrecker', ...HOT_STYLES, ...RUBBLE_STYLES] as const
 export type Style = (typeof STYLES)[number]
 export const LATEST_ROOMS: readonly RoomType[] = ['bakery', 'clinic', 'duplex', ...FEAT_ROOMS]
 /** Built before the others, as long as somebody still asks for them. */
-const LOVED_ROOMS: Partial<Record<Style, readonly RoomType[]>> = { enthusiast: LATEST_ROOMS, collector: FEAT_ROOMS }
+const LOVED_ROOMS: Partial<Record<Style, readonly RoomType[]>> = { enthusiast: LATEST_ROOMS, collector: FEAT_ROOMS, homely: HOMES }
+const HABITS: Partial<Record<Style, Habits>> = {
+  rowByRow: { order: 'rows' }, cheapest: { order: 'cheapest' }, tolerant: { worth: { relief: 0 } }, keeper: { finds: 'keep' }, giver: { finds: 'give' },
+}
 /** When those who do not look every hour do it. */
 const HOURS: Partial<Record<Style, readonly number[]>> = { hesitant: [8, 12, 16, 20], distracted: [8, 20] }
 /** Once the visitors of the day have come: for the staff, and for the cold of the next day. */
@@ -155,7 +167,7 @@ export class Bot {
     this.onlyRoom = onlyRoom
     const { place } = simulation.world.config
     this.layout = LAYOUTS[place.id] ?? NO_LAYOUT
-    this.town = place.outlines && new Town(simulation, vocation)
+    this.town = place.outlines && new Town(simulation, vocation, HABITS[style])
     const aim = aimOf(style, vocation)
     this.aim = { ...aim, foundations: place.foundations ? aim.foundations : 0, coolings: place.heat ? aim.coolings : 0 }
     const shafts = [...this.layout.locals.map((x) => ({ x, width: SHAFTS.standard.width })), { x: this.layout.service, width: SHAFTS.service.width }]
@@ -212,7 +224,8 @@ export class Bot {
       if (!this.isNegligent) this.town?.tidy(this.spendable - TIDY_RESERVE)
     }
     if (this.isManager && hour === EVENING_HOUR) {
-      sizeHalls(this.simulation)
+      // With a hall in each building, its team is one more thing that the indifferent player does not look at before it goes wrong.
+      sizeHalls(this.simulation, this.town !== undefined && this.style === 'indifferent')
       if (this.style !== 'indifferent') relieveTeams(this.simulation)
       if (this.style === 'stingy') payTheLeast(this.simulation)
       else if (this.style !== 'indifferent') setPays(this.simulation)
@@ -301,14 +314,16 @@ export class Bot {
       this.openZone(ZONE_FLOORS)
       return true
     }
+    const required = this.town && this.world.star === LAST_STAR ? projectConditions(this.world).find(({ name, isDone }) => name === 'room' && !isDone)?.room : undefined
+    if (required && (this.place(required) || (this.count(required) === 0 && this.swapFor(required)))) return true
     const project = projectType(this.world)
-    if (project && isUnlocked(this.world, project)) return this.place(project) || this.grow()
+    if (project && isUnlocked(this.world, project)) return this.place(project) || (this.town ? this.swapFor(project) : this.grow())
     if (this.town && this.town.openShare < OPEN_SHARE && this.openHouse()) return true
     const service = this.missingService()
     if (service === 'hall') return this.buildSecondHall()
-    if (service) return (service === 'janitor' && this.place(service, this.busiestZone(roomsPerJanitor))) || this.place(service) || this.grow()
+    if (service) return (service === 'janitor' && this.place(service, this.busiestZone(roomsPerJanitor))) || this.place(service) || (this.town ? (this.town.isOrdered && this.town.clearInOrder(this.spendable)) || this.openHouse() || this.swapFor(service) : this.grow())
     const tired = this.needsBreakRooms ? floorWithoutBreakRoom(this.world) : undefined
-    if (tired !== undefined && this.place('breakRoom', { floor: tired, floors: BREAK_ROOM.floors })) return true
+    if (tired !== undefined && (this.place('breakRoom', { floor: tired, floors: BREAK_ROOM.floors }) || (this.town && this.isOnlyMissing('staffMorale') && this.swapFor('breakRoom')))) return true
     const lacking = this.isLimited ? undefined : this.lackingAmenity()
     if (lacking && this.place(lacking.type, lacking.near)) return true
     const noisyFloor = this.isLimited ? undefined : this.noisiestFloor()
@@ -321,6 +336,7 @@ export class Bot {
     if (this.spots && wanted[0] === 'parking' && (this.place('parking') || this.dig(-this.world.config.place.basements))) return true
     const isNearPeople = roomSpec(wanted[0]).isFood && wanted[0] !== 'skyBar'
     const near = wanted[0] === 'bakery' ? this.busiestZone(residentsPerBakery) : isNearPeople ? zone : undefined
+    if (this.town?.isOrdered && ((near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.town.clearInOrder(this.spendable))) return true
     if (this.town) return (near && this.place(wanted[0], near)) || wanted.some((type) => this.place(type)) || this.openHouse() || wanted.some((type) => this.place(type, undefined, false)) || this.swap(wanted)
     return (near && this.place(wanted[0], near)) || this.place(wanted[0]) || this.grow() || wanted.some((type) => this.place(type, undefined, false))
   }
@@ -462,12 +478,21 @@ export class Bot {
     const candidates = wanted.filter((type) => isShort || isGathered(type)).toSorted((a, b) => Number(isGathered(b)) - Number(isGathered(a)) || peoplePerCell(b) - peoplePerCell(a))
     for (const type of candidates) {
       const people = peoplePerCell(type) * ROOMS[type].width * heightOf(type)
-      const swap = this.town!.bestSwap(type, this.floorsFor(type), people, isGathered(type) ? -Infinity : MIN_SWAP_GAIN, PROJECTS[this.vocation].moods ?? [])
+      const swap = this.town!.bestSwap(type, this.floorsFor(type), people, isGathered(type) ? -Infinity : MIN_SWAP_GAIN, this.style === 'homely' ? PUBLICS : PROJECTS[this.vocation].moods ?? [])
       if (!swap || swap.plan.clearing + worksPrice(roomSpec(type).cost, world.star) > this.spendable) continue
       for (const id of swap.rooms) this.simulation.apply({ type: 'demolish', target: { kind: 'room', id } })
       return this.settleIn(type, swap.plan, true)
     }
     return false
+  }
+
+  /** What the town cannot do without has no place left: it takes the one of the rooms that bring the fewest people. */
+  private swapFor(type: RoomType): boolean {
+    const swap = this.town!.bestSwap(type, this.floorsFor(type), 0, -Infinity, [])
+    if (!swap) return false
+    if (swap.plan.clearing + worksPrice(roomSpec(type).cost, this.world.star) > this.spendable) return true
+    for (const id of swap.rooms) this.simulation.apply({ type: 'demolish', target: { kind: 'room', id } })
+    return this.settleIn(type, swap.plan, true)
   }
 
   /** Clears the place of a room, then builds it. True while it saves for both, or when a find that is worth keeping was there. */
@@ -624,14 +649,20 @@ export class Bot {
     const { world } = this
     const { pendingFeats } = this
     const gathered = this.publicsToGather()
-    const ofFeats = pendingFeats.flatMap((feat) => (feat.kind === 'people' && feat.publics.some((audience) => VOCATION_PUBLICS[this.vocation].includes(audience)) ? feat.publics : []))
+    // Where the walls count the cells, only the collector gives some to a feat that its vocation does not help.
+    const isAimedAt = (publics: readonly Public[]) => this.style === 'collector' || publics.some((audience) => VOCATION_PUBLICS[this.vocation].includes(audience))
+    const ofFeats = pendingFeats.flatMap((feat) => (feat.kind === 'people' && isAimedAt(feat.publics) ? feat.publics : []))
     const needed = [...gathered, ...pendingFeats.flatMap((feat) => (feat.kind === 'people' ? feat.publics : []))]
-    /** Enough of them for the clients of the feat, not more: they come from the next day. */
-    const isCounted = (type: RoomType) => pendingFeats.some((feat) => feat.kind === 'clients' && feat.room === type && this.count(type) * roomSpec(type).capacity < feat.goal * CLIENTS_MARGIN)
+    /** Enough of them for the clients of the feat, not more: they come from the next day. Where the walls count the cells, they are already wanted for the people that they bring. */
+    const isCounted = (type: RoomType) => !this.town && pendingFeats.some((feat) => feat.kind === 'clients' && feat.room === type && this.count(type) * roomSpec(type).capacity < feat.goal * CLIENTS_MARGIN)
+    const isEnough = (type: RoomType) => this.town !== undefined && FEAT_ROOMS.some((place) => {
+      const feat = FEATS[place]
+      return feat.kind === 'clients' && feat.room === type && ROOMS[place].star > world.star && (this.count(type) + 1) * roomSpec(type).capacity > feat.goal * EARLY_FEAT_SHARE
+    })
     const gains: { type: RoomType; gain: number }[] = []
     for (const type of ROOM_TYPES) {
       const { capacity, income, cost, use, upkeep } = roomSpec(type)
-      if (income === 0 || !isUnlocked(world, type)) continue
+      if (income === 0 || !isUnlocked(world, type) || isEnough(type)) continue
       const { wanted, offered } = demandBalance(world, type)
       const extra = Math.min(capacity, wanted - offered)
       const isLoved = LOVED_ROOMS[this.style]?.includes(type) ?? false
@@ -641,7 +672,9 @@ export class Bot {
       const team = TEAMS[type]
       const wages = team ? team.usual * wageOf(team.job, world.star, 'normal') : 0
       const gain = ((revenue - upkeep - wages) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
-      if (gain > 0 || isLoved) gains.push({ type, gain: (isLoved ? gain + 1 : gain) * (this.town?.interestOf(type, hosts(type, gathered) ? 1 : hosts(type, ofFeats) ? NEEDED_INTEREST : 0) ?? 1) })
+      // Homes take all the place there is: who loves them does not count it.
+      const isWorthItsCells = hosts(type, gathered) || (isLoved && this.style === 'homely')
+      if (gain > 0 || isLoved) gains.push({ type, gain: (isLoved ? gain + 1 : gain) * (this.town?.interestOf(type, isWorthItsCells ? 1 : hosts(type, ofFeats) ? NEEDED_INTEREST : 0) ?? 1) })
     }
     return gains.sort((a, b) => b.gain - a.gain).map(({ type }) => type)
   }
@@ -676,11 +709,12 @@ export class Bot {
   /** Puts a room in the best free place. True as soon as a place exists, even when the money is still missing. */
   private place(type: RoomType, near?: Wish['near'], isQuiet = true): boolean {
     if (this.town) {
+      if (this.isStacking(type) && this.stackInTown(type, near, isQuiet)) return true
       const reserved = this.town.placeReservedFor(type)
       const plan = reserved ?? this.planInTown(type, near, isQuiet)
       return plan !== undefined && this.settleIn(type, plan, reserved !== undefined)
     }
-    if (this.style === 'stacker' && this.world.star >= 2 && STACKED_ROOMS.includes(type) && this.stack(type, near)) return true
+    if (this.isStacking(type) && this.stack(type, near)) return true
     const columns = this.columnsFor(type)
     for (const floor of this.servedFloors(type, near)) {
       for (const x of columns) {
@@ -694,9 +728,31 @@ export class Bot {
     return false
   }
 
+  private isStacking(type: RoomType): boolean {
+    return this.style === 'stacker' && this.world.star >= 2 && STACKED_ROOMS.includes(type)
+  }
+
+  /** The same as `stack`: in each building, one pair for two floors is enough. Both rooms at once, since the place of both has to be cleared. */
+  private stackInTown(type: RoomType, near: Wish['near'] | undefined, isQuiet: boolean): boolean {
+    const { building, star } = this.world
+    const floors = this.floorsNear(type, near)
+    const isAccepted = (x: number, floor: number) => !isQuiet || !this.disturbs(type, x, floor)
+    const partner = this.town!.findPartner(type, floors, isAccepted)
+    if (partner) return this.settleIn(type, partner)
+    const isClimbed = (x: number, floor: number) => [floor - 1, floor, floor + 1].some((each) => climbedFloors(building, x).has(each))
+    const pair = this.town!.find(type, floors, `pair ${isQuiet}`, (x, floor) => !isClimbed(x, floor) && isAccepted(x, floor) && isAccepted(x, floor + 1), 2)
+    if (!pair) return false
+    if (pair.clearing + 2 * worksPrice(roomSpec(type).cost, star) > this.spendable) return true
+    if (!this.town!.clearFor(pair)) return true
+    return [pair.floor, pair.floor + 1].map((floor) => this.tryToBuild({ type: 'buildRoom', room: type, x: pair.x, floor })).includes('built')
+  }
+
+  private floorsNear(type: RoomType, near?: Wish['near']): number[] {
+    return this.floorsFor(type).filter((floor) => !near || Math.abs(floor - near.floor) <= near.floors)
+  }
+
   private planInTown(type: RoomType, near?: Wish['near'], isQuiet = true): Plan | undefined {
-    const floors = this.floorsFor(type).filter((floor) => !near || Math.abs(floor - near.floor) <= near.floors)
-    return this.town!.find(type, floors, String(isQuiet), (x, floor) => !isQuiet || !this.disturbs(type, x, floor))
+    return this.town!.find(type, this.floorsNear(type, near), String(isQuiet), (x, floor) => !isQuiet || !this.disturbs(type, x, floor))
   }
 
   private servedFloors(type: RoomType, near?: Wish['near']): number[] {
@@ -708,7 +764,7 @@ export class Bot {
   /** Ends a pair already begun, or begins one where no stairs lead to these two floors yet. */
   private stack(type: RoomType, near?: Wish['near']): boolean {
     const { building } = this.world
-    const climbed = climbedFloors(building)
+    const climbed = climbedFloors(building, this.world.config.place.hallX)
     const isClimbed = (floor: number) => climbed.has(floor) || climbed.has(floor - 1)
     const isFree = (x: number, floor: number) =>
       !building.check({ type: 'buildRoom', room: type, x, floor }) && !this.isReserved(type, x, floor) && !this.disturbs(type, x, floor)

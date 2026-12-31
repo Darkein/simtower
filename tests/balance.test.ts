@@ -5,14 +5,18 @@ import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { PLACES } from '../src/data/places.ts'
 import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
 import type { Command } from '../src/sim/commands.ts'
+import { isKeptFind, isRubble, type Heap } from '../src/sim/building.ts'
 import { groundHalls } from '../src/sim/hall.ts'
+import { clearingCost } from '../src/sim/rubble.ts'
 import { fromSaveFile, loadWorld } from '../src/sim/save.ts'
 import type { Shaft } from '../src/sim/shaft.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import { TICKS_PER_DAY } from '../src/sim/time.ts'
+import type { WorldConfig } from '../src/sim/world.ts'
 import { planBasement } from '../tools/bots/basement.ts'
 import { playGame, type Period } from '../tools/bots/game.ts'
 import { Bot, type Style } from '../tools/bots/planner.ts'
+import { Town, type Habits } from '../tools/bots/town.ts'
 import { LIFT, newTower, room } from './towers.ts'
 
 /** The whole table of the players is checked by tools/bots/balance.ts: this only catches what breaks it early. */
@@ -189,6 +193,100 @@ test('in a high tower, the staff gets a second elevator right above the first on
   for (let hour = 0; hour < 3; hour++) bot.play()
   const lifts = building.shafts.filter(({ kind }) => kind === 'service').map(({ x, bottom, top }) => [x, building.toFloor(bottom), building.toFloor(top)])
   expect(lifts).toEqual([[5, 0, 45], [5, 46, 60]])
+})
+
+/** Two small buildings in ruin around a street. */
+function ruins(config: Partial<WorldConfig> = {}): Simulation {
+  const ruin = (x: number, doorX: number) => ({ x, width: 30, floors: 5, basements: 1, doorX, standing: { bottom: -1, top: 5 }, isFixed: true })
+  const { rubble, finds } = PLACES.oldTown
+  const place = { ...PLACES.oldTown, width: 65, floors: 6, basements: 1, hallX: 2, finds: { ...finds!, count: 6 }, rubble: { ...rubble!, free: [] }, outlines: [ruin(0, 6), ruin(35, 40)] }
+  return Simulation.create({ ...defaultConfig(3), place, money: 20_000_000, hasTutorial: false, ...config })
+}
+
+/** The elevators of the two buildings, where a player starts to clear. */
+function openRuins(habits: Habits): { simulation: Simulation; town: Town; heaps: readonly Heap[]; floorOf: (heap: Heap) => number } {
+  const simulation = ruins()
+  const { building } = simulation.world
+  const town = new Town(simulation, 'culture', habits)
+  for (let next = town.nextHouse(); next; next = town.nextHouse()) {
+    // Who keeps a find there has to put the elevator elsewhere.
+    if (town.clearFor(town.planOfShaft(next.x, next.bottom, next.top), true)) expect(simulation.apply({ type: 'buildShaft', kind: 'standard', ...next, cars: 1 })).toBeUndefined()
+  }
+  return { simulation, town, heaps: building.heaps!, floorOf: ({ level }) => building.toFloor(level) }
+}
+
+test('one player clears a whole row after another, from the ground up, and builds only where it is clear', () => {
+  const { town, heaps, floorOf } = openRuins({ order: 'rows' })
+  const rows = () => new Set(heaps.filter(isRubble).map((heap) => `${heap.x < 30 ? 'left' : 'right'} ${floorOf(heap)}`))
+  const order: string[] = []
+  while (rows().size > 0) {
+    const before = rows()
+    expect(town.find('cafe', [0, 1, 2, 3, 4, 5], '', () => true)?.heaps ?? []).toEqual([])
+    expect(town.clearInOrder(Infinity)).toBe(true)
+    order.push(...[...before].filter((row) => !rows().has(row)))
+  }
+  expect(order).toEqual(['left', 'right'].flatMap((side) => [0, -1, 1, 2, 3, 4, 5].map((floor) => `${side} ${floor}`)))
+  expect(town.clearInOrder(Infinity)).toBe(false)
+})
+
+test('a row that costs too much is cleared to its end the next day', () => {
+  const { town, heaps, floorOf } = openRuins({ order: 'rows' })
+  const leftInRow = () => heaps.filter((heap) => isRubble(heap) && heap.x < 30 && floorOf(heap) === 0).length
+  const all = leftInRow()
+  expect(town.clearInOrder(6_000)).toBe(true)
+  expect(leftInRow()).toBe(all - 1)
+  town.tidy(1_000_000)
+  expect(leftInRow()).toBe(0)
+  const rubble = heaps.filter(isRubble).length
+  town.tidy(1_000_000)
+  expect(heaps.filter(isRubble).length, 'no other row before it is needed').toBe(rubble)
+})
+
+test('another one always clears the cheapest heap', () => {
+  const { simulation: { world }, town, heaps } = openRuins({ order: 'cheapest' })
+  let last = 0
+  for (let index = 0; index < 20; index++) {
+    const before = heaps.filter(isRubble)
+    const costs = new Map(before.map((heap) => [heap, clearingCost(world, heap)]))
+    town.clearInOrder(Infinity)
+    const cleared = before.filter((heap) => !isRubble(heap))
+    expect(cleared).toHaveLength(1)
+    expect(costs.get(cleared[0])).toBe(Math.min(...costs.values()))
+    expect(costs.get(cleared[0])).toBeGreaterThanOrEqual(last)
+    last = costs.get(cleared[0])!
+  }
+})
+
+test.each([['keep', 6], ['give', 0]] as const)('who wants to %s every find has %i of them in the end, and place for the great project', (finds, count) => {
+  const { town, heaps } = openRuins({ order: 'rows', finds })
+  while (town.clearInOrder(Infinity));
+  expect(heaps.filter(isKeptFind)).toHaveLength(count)
+  const project = town.placeReservedFor('opera')!
+  expect(project.heaps).toEqual([])
+})
+
+test('in several buildings, a stacker links floors in each one, and the elevators only skip those of their building', () => {
+  const simulation = ruins({ star: 3, demandPercent: 200 })
+  const { world, world: { building } } = simulation
+  const bot = new Bot(simulation, 'culture', 'stacker')
+  const linked = new Set<boolean>()
+  let skipped = 0
+  while (world.tick < 25 * TICKS_PER_DAY) {
+    if (world.tick % 60 === 30) bot.play()
+    simulation.step()
+    world.events.length = 0
+    if (world.tick % 60 !== 31) continue
+    for (const { x, skippedLevels } of building.shafts) {
+      const isLeft = x < 30
+      const climbed = [...building.innerStairs.values()].filter((stairs) => stairs.x < 30 === isLeft).map(({ bottom }) => bottom + 1)
+      for (const level of skippedLevels) expect(climbed).toContain(level)
+      if (climbed.length > 0) linked.add(isLeft)
+      skipped += skippedLevels.length
+    }
+  }
+  expect(linked.size).toBe(2)
+  expect(skipped).toBeGreaterThan(0)
+  expect(world.stats.strandedTrips).toBe(0)
 })
 
 test('the careful player finds its way in buildings that it has never seen', () => {

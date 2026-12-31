@@ -59,7 +59,7 @@ const PEOPLE_PER_CLIENT = 1 / 4
 /** More people than the last star asks for: some leave, some rooms are not full. */
 const PEOPLE_MARGIN = 1.1
 
-/** What a player gives for each of these, in euros. Another player only needs other numbers: without `relief`, rubble bothers nobody; with a huge or an empty `find`, all of them are kept or given. */
+/** What a player gives for each of these, in euros. */
 export interface Worth {
   /** A floor better placed for this room. */
   floor: number
@@ -76,7 +76,19 @@ export interface Worth {
   find: number
 }
 
-export const CAREFUL_WORTH: Worth = { floor: 600, walk: 60, lostCell: 8_000, flush: 3_000, relief: 2_500, findForTourists: 14_000, find: 8_000 }
+/** In what another player differs from the careful one. */
+export interface Habits {
+  worth?: Partial<Worth>
+  /**
+   * Builds where it is clear, and clears in an order of its own until its next room finds a place there. Only the elevators, the halls and the places kept for the great ones are cleared on purpose.
+   * rows: the next row from one wall to the other, one building after another, the ground floor and the cellars first, then up. cheapest: the cheapest heap of the open buildings.
+   */
+  order?: 'rows' | 'cheapest'
+  /** What becomes of every find, whatever stands around. Missing: each one is weighed. */
+  finds?: 'keep' | 'give'
+}
+
+const CAREFUL_WORTH: Worth = { floor: 600, walk: 60, lostCell: 8_000, flush: 3_000, relief: 2_500, findForTourists: 14_000, find: 8_000 }
 /** Share of what the cells cleared beside a room will save to the next one. */
 const CLEARED_SHARE = 0.6
 /** A neighbour that is not there yet, beside one that is. */
@@ -124,24 +136,29 @@ export class Town {
   readonly houses: House[]
   private readonly simulation: Simulation
   private readonly worth: Worth
+  private readonly habits: Habits
   /** Kept free for the first room of each of these types: the great project, the great places, and the wide rooms of the vocation. */
   private readonly reserved = new Map<RoomType, Area>()
+  private readonly project: RoomType
+  /** A row that could not be paid to its end. */
+  private isRowStarted = false
   /** Worked out for one version of the building. */
   private map: { version: number; cells: Int16Array; neighbours: number[]; plans: Map<string, Plan | undefined> } | undefined
 
-  constructor(simulation: Simulation, vocation: Vocation, worth = CAREFUL_WORTH) {
+  constructor(simulation: Simulation, vocation: Vocation, habits: Habits = {}) {
     this.simulation = simulation
-    this.worth = worth
+    this.habits = habits
+    this.worth = { ...CAREFUL_WORTH, ...habits.worth }
     const { building, config: { place } } = simulation.world
     this.houses = place.outlines!.map((outline, index) => {
       const { bottom, top, ...cells } = wallsOf(building, index)
       return houseOf(outline, { ...cells, bottom: building.toFloor(bottom), top: building.toFloor(top) }, place)
     })
-    const { room: project } = PROJECTS[vocation]
+    this.project = PROJECTS[vocation].room
     const ofPolicies = POLICY_IDS.filter((id) => POLICIES[id].vocation === vocation).map((id) => POLICIES[id].unlocks).filter((type) => ROOMS[type].width >= WIDE)
-    this.reserve(project, true)
+    this.reserve(this.project)
     // The widest first: they have the least choice.
-    for (const type of [...ofPolicies, ...FEAT_ROOMS].toSorted((a, b) => ROOMS[b].width - ROOMS[a].width)) this.reserve(type, false)
+    for (const type of [...ofPolicies, ...FEAT_ROOMS].toSorted((a, b) => ROOMS[b].width - ROOMS[a].width)) this.reserve(type)
   }
 
   private get world(): World {
@@ -156,8 +173,9 @@ export class Town {
   }
 
   /** Where it is the cheapest to clear, against the wall away from the elevators. For a place kept until the end, the cells that it wastes beside it count first. */
-  private reserve(type: RoomType, isUntilTheEnd: boolean): void {
+  private reserve(type: RoomType): void {
     const { building } = this.world
+    const isUntilTheEnd = type === this.project
     const { width, floors } = roomSpec(type)
     const height = heightOf(type)
     const places = this.houses.flatMap(({ walls, lifts }) => {
@@ -165,10 +183,20 @@ export class Town {
       const room = walls.width - lifts.length * SHAFTS.standard.width
       const starts = range(0, Math.floor(room / width) - 1).map((index) => (isRightward ? walls.x + walls.width - (index + 1) * width : walls.x + index * width))
       return starts.flatMap((x) => range(floors === 'above' ? 1 : 0, walls.top - height + 1).map((bottom) => ({ x, width, bottom, top: bottom + height - 1, waste: isUntilTheEnd ? room - width : 0 })))
-    }).filter((area) => ![...this.reserved.values()].some((other) => overlaps(area, other)) && !this.hallAreas.some((hall) => overlaps(area, hall)))
+    }).filter((area) => this.isOpen(area) && ![...this.reserved.values()].some((other) => overlaps(area, other)) && !this.hallAreas.some((hall) => overlaps(area, hall)))
     const costs = new Map(places.map((place) => [place, (building.heaps ?? []).reduce((sum, heap) => sum + (overlaps(place, { ...heap, bottom: building.toFloor(heap.level), top: building.toFloor(heap.level) }) ? clearingCost(this.world, heap) : 0), 0)]))
     const [best] = places.sort((a, b) => a.waste - b.waste || costs.get(a)! - costs.get(b)!)
     if (best) this.reserved.set(type, { x: best.x, width, bottom: best.bottom, top: best.top })
+  }
+
+  /** Free, or only under rubble. */
+  private isOpen({ x, width, bottom, top }: Area): boolean {
+    const { building } = this.world
+    return range(bottom, top).every((floor) => {
+      const level = building.toLevel(floor)
+      const rubble = building.heapsOn(level).map((id) => building.heaps![id]).filter(isRubble)
+      return range(x, x + width - 1).every((cell) => building.isCellFree(cell, level) || rubble.some((heap) => cell >= heap.x && cell < heap.x + heap.width))
+    })
   }
 
   private get current() {
@@ -273,28 +301,27 @@ export class Town {
   }
 
   /** The best place for a room on these floors, the best ones first. The others are dearer to clear, farther to walk, or bothered by their neighbours. */
-  find(type: RoomType, floors: readonly number[], name: string, isAccepted: (x: number, floor: number) => boolean): Plan | undefined {
+  find(type: RoomType, floors: readonly number[], name: string, isAccepted: (x: number, floor: number) => boolean, height = heightOf(type)): Plan | undefined {
     const { plans } = this.current
-    const key = `${type} ${name} ${floors.join()}`
-    if (!plans.has(key)) plans.set(key, this.search(type, floors, isAccepted))
+    const key = `${type} ${height} ${name} ${floors.join()}`
+    if (!plans.has(key)) plans.set(key, this.search(type, floors, isAccepted, height))
     return plans.get(key)
   }
 
-  private search(type: RoomType, floors: readonly number[], isAccepted: (x: number, floor: number) => boolean): Plan | undefined {
+  private search(type: RoomType, floors: readonly number[], isAccepted: (x: number, floor: number) => boolean, height: number): Plan | undefined {
     const { building } = this.world
     const { width } = ROOMS[type]
-    const height = heightOf(type)
     let best: Plan | undefined
     let bestScore = Infinity
     for (const house of this.openHouses) {
       const { walls } = house
       const lifts = this.liftsOf(house)
       for (const [rank, floor] of floors.entries()) {
-        if (floor < walls.bottom || floor + height - 1 > walls.top || !lifts.some(({ served }) => served[building.toLevel(floor)])) continue
+        if (floor < walls.bottom || floor + height - 1 > walls.top || !lifts.some(({ bottom, top }) => bottom <= building.toLevel(floor) && top >= building.toLevel(floor))) continue
         for (let x = walls.x; x + width <= walls.x + walls.width; x++) {
           const area = { x, width, bottom: floor, top: floor + height - 1 }
           const heaps = this.heapsIn(area)
-          if (!heaps) continue
+          if (!heaps || (this.habits.order && heaps.length > 0)) continue
           const clearing = heaps.reduce((sum, id) => sum + clearingCost(this.world, building.heaps![id]), 0)
           const walk = Math.min(...lifts.map((lift) => Math.abs(lift.x + 1 - x - width / 2)))
           const score = rank * this.worth.floor + walk * this.worth.walk + clearing + this.sideEffects(type, area, heaps)
@@ -305,6 +332,17 @@ export class Town {
       }
     }
     return best
+  }
+
+  /** Right above or below a room of this type that no other floor is linked to yet. */
+  findPartner(type: RoomType, floors: readonly number[], isAccepted: (x: number, floor: number) => boolean): Plan | undefined {
+    const { building } = this.world
+    const plans = building.activeRooms(type).filter((room) => building.blockOf(room).length === 1).flatMap(({ x, level }) => [level + 1, level - 1].flatMap((other): Plan[] => {
+      const floor = building.toFloor(other)
+      const heaps = floors.includes(floor) ? this.heapsIn({ x, width: ROOMS[type].width, bottom: floor, top: floor }) : undefined
+      return heaps && isAccepted(x, floor) ? [this.planAt(x, ROOMS[type].width, floor, 1)] : []
+    }))
+    return plans.toSorted((a, b) => a.clearing - b.clearing)[0]
   }
 
   /** The heaps in the way, or nothing where something else stands. */
@@ -376,11 +414,35 @@ export class Town {
 
   /** Clears a heap, then keeps or gives what it hid. False when something still stands there. */
   private clear(id: number, mustGive = false): boolean {
+    const { finds } = this.habits
     const heap = this.world.building.heaps![id]
-    if (this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })) return false
+    const demolish = () => !this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+    if (isRubble(heap) && !demolish()) return false
     if (!isKeptFind(heap)) return true
-    if (!mustGive && this.isWorthKeeping(heap)) return false
-    return !this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+    if (finds === 'keep') this.makeWayFor(heap)
+    if (finds === 'keep' || (!mustGive && finds !== 'give' && this.isWorthKeeping(heap))) return false
+    return demolish()
+  }
+
+  /** For who never gives a find: what was to stand there goes elsewhere. */
+  private makeWayFor({ x, width, level }: Heap): void {
+    const floor = this.world.building.toFloor(level)
+    const area = { x, width, bottom: floor, top: floor }
+    for (const [type, place] of [...this.reserved]) {
+      if (!overlaps(place, area)) continue
+      this.reserved.delete(type)
+      this.reserve(type)
+    }
+    const house = this.houses.find((each) => this.isIn(each, x))!
+    const { walls, doorX, hallX } = house
+    const columnOf = (left: number): Area => ({ ...walls, x: left, width: SHAFTS.standard.width })
+    const nearest = (to: number, size: number, isRight: (left: number) => boolean) =>
+      range(walls.x, walls.x + walls.width - size).filter(isRight).sort((a, b) => Math.abs(a - to) - Math.abs(b - to))[0] as number | undefined
+    const [first] = house.lifts
+    house.lifts = house.lifts.filter((left) => !overlaps(columnOf(left), area))
+    if (house.lifts.length === 0) house.lifts = [nearest(first, SHAFTS.standard.width, (left) => this.isOpen(columnOf(left))) ?? []].flat()
+    if (hallX !== undefined && overlaps(hallArea(hallX), area)) house.hallX = nearest(doorX, ROOMS.hall.width, (left) => this.isOpen(hallArea(left)) && !house.lifts.some((lift) => overlaps(hallArea(left), columnOf(lift))))
+    this.map = undefined
   }
 
   /** A find is worth what it gives to the rooms around it, those of today and those that the place around allows. */
@@ -399,7 +461,8 @@ export class Town {
   /** Clears what bothers the most rooms for its price, as long as it is worth it. */
   tidy(budget: number): void {
     const { building } = this.world
-    if (!building.heaps) return
+    if (this.isRowStarted) this.clearInOrder(budget)
+    if (!building.heaps || this.habits.order) return
     const { neighbours } = this.current
     const bothersome = building.heaps.map((heap, id) => ({ id, cost: isRubble(heap) ? clearingCost(this.world, heap) : Infinity, worth: neighbours[id] * this.worth.relief }))
       .filter(({ cost, worth }) => cost < worth).sort((a, b) => a.cost / a.worth - b.cost / b.worth)
@@ -409,6 +472,38 @@ export class Town {
       left -= cost
       this.clear(id)
     }
+  }
+
+  /** Chooses neither where it builds nor what it clears for it. */
+  get isOrdered(): boolean {
+    return this.habits.order !== undefined
+  }
+
+  /** The next heap in the order of this player, or its next row. True as soon as one is left, even when the money is still missing. */
+  clearInOrder(budget: number): boolean {
+    const { building } = this.world
+    const isByRow = this.habits.order === 'rows'
+    const open = this.openHouses.toSorted((a, b) => this.liftsOf(a)[0].id - this.liftsOf(b)[0].id)
+    const heaps = (building.heaps ?? []).flatMap((heap, id) => {
+      const house = open.findIndex((each) => this.isIn(each, heap.x))
+      const floor = building.toFloor(heap.level)
+      const area = { x: heap.x, width: heap.width, bottom: floor, top: floor }
+      return isRubble(heap) && house !== -1 ? [{ id, x: heap.x, space: isByRow ? 0 : this.around(area).free, row: house * building.levels * 2 + (floor < 0 ? -floor : floor === 0 ? 0 : building.levels + floor), cost: clearingCost(this.world, heap) }] : []
+    })
+    if (heaps.length === 0) return false
+    // Among the cheapest ones, the one that makes a free place wider.
+    heaps.sort((a, b) => (isByRow ? a.row - b.row || a.x - b.x : a.cost - b.cost || b.space - a.space))
+    let left = budget
+    this.isRowStarted = false
+    for (const { id, cost } of isByRow ? heaps.filter(({ row }) => row === heaps[0].row) : heaps.slice(0, 1)) {
+      if (cost > left) {
+        this.isRowStarted = isByRow
+        return true
+      }
+      left -= cost
+      this.clear(id)
+    }
+    return true
   }
 
   // ---- Elevators and halls
