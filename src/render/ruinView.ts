@@ -11,8 +11,8 @@ type Channels = readonly [number, number, number]
 
 /** At night the moon comes in by the windows: the heaps stand out from their walls. */
 const INSIDE: Record<'wall' | 'heap', Record<Moment, Channels>> = {
-  wall: { day: [1, 1, 1], night: [0.29, 0.3, 0.39] },
-  heap: { day: [0.94, 0.94, 0.94], night: [0.62, 0.58, 0.68] },
+  wall: { day: [1, 1, 1], night: [0.35, 0.36, 0.47] },
+  heap: { day: [0.94, 0.94, 0.94], night: [0.68, 0.63, 0.73] },
 }
 /** A floor is lit less than the front of its building, and its walls are paler. */
 const FLOOR = { light: 0.88, white: 0.42 }
