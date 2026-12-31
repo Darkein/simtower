@@ -135,15 +135,15 @@ function paintOldBuildings(): Record<string, Picture> {
   for (const bay of EDGE_BAYS) {
     if (bay !== 'blank') parts[`old.pier.${bay}`] = floors.paintPier(bay)
     for (const side of EDGE_SIDES) {
-      several(`old.edge.${bay}.${side}`, 2, (cell) => floors.paintEdge(bay, cell, side).own)
-      if (bay !== 'cellar') several(`old.edge.${bay}.${side}.wall`, 2, (cell) => floors.paintEdge(bay, cell, side).wall)
+      several(`old.edge.${bay}.${side}`, 2, (cell) => floors.paintEdge(bay, cell, side).ruin)
+      if (bay !== 'cellar') several(`old.edge.${bay}.${side}.own`, 2, (cell) => floors.paintEdge(bay, cell, side).own)
     }
   }
   for (const kind of FIND_KINDS) for (const [layer, picture] of Object.entries(finds.paintFind(kind))) parts[`find.${kind}.${layer}`] = picture
   parts['find.glow'] = finds.paintFindGlow()
   several('rubble.end', RUBBLE.ends, ruins.paintRubbleEnd)
   several('rubble.middle', RUBBLE.middles, ruins.paintRubbleMiddle)
-  several('ruin.scars', RUIN.scars, ruins.paintScars)
+  for (const cell of [0, 1]) several(`ruin.scars.${cell}`, RUIN.scars, (variant) => floors.cellOf(ruins.paintScars(variant), cell))
   several('ruin.thing', RUIN.things, ruins.paintThing)
   parts['ruin.ray'] = ruins.paintRay()
   for (const name of ruins.GROWTHS) parts[`ruin.${name}`] = ruins.paintGrowth(name)

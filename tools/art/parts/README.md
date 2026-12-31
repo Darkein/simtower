@@ -37,7 +37,7 @@ These names end without `.day` or `.night`: they are painted once, in full light
 | `old.floor`, `old.floor.ground`, `old.floor.blank`, `old.cellar`, `old.cellar.clean`, `old.cellar.blank` | 64 × 64, pale but the cellars | Bare floors and their slab, like `floor`: as time left them, with open holes. `.blank` has no opening: it goes behind a find, on whole tiles |
 | `old.trim` | 32 × 58 | Laid over each repaired cell: cornice, skirting, floor |
 | `old.window.0`, `.1`, same for `old.door` and `old.shop` (ground floor), and `.lit.0`, `.1` | 32 × 58 | What closes the hole of a repaired tile, one leaf in each cell: rubble may stop between them |
-| `old.edge.<bay>.<side>.0`, `.1`, and `.wall.0`, `.1` (pale) | 32 × 58 | On a ruined cell, 0 or 1 in its tile, next to a repaired one on that side: torn plaster, bricks, last slabs |
+| `old.edge.<bay>.<side>.0`, `.1` (pale but in a cellar), and `.own.0`, `.1` | 32 × 58 | On a ruined cell, 0 or 1 in its tile, next to a repaired one on that side. Its floor is painted as a repaired one first: this is the ruin that covers it but for a torn edge, then bricks and the last slabs |
 | `old.pier.window`, `.arch`, `.cellar` | 5 to 8 × 64, pale but the cellar | Closes the last bay before a wall without windows |
 | `old.stairwell` | 64 × 58 | Over an old stairwell whose floor is repaired |
 | `find.<kind>.stone` (pale), `.own`, `.lit` | 128 × 58 | A find, without any background: it is built in the wall of its floor and goes up to its cornice. In the middle of its cells |
@@ -46,7 +46,7 @@ These names end without `.day` or `.night`: they are painted once, in full light
 | `roof.balustrade`, `.end`, `roof.statue.*` | 32 × 36, 46 × 58, 20 × 58, pale | A terrace |
 | `crown.<name>.wall` (pale), `.detail`, `.lit`, and `.wall.far`, `.detail.far` | `CROWNS` of `facades.ts` | What tells a building from the others over its roof. `.far`: one pixel for 8 × 8, for the far view and the plan |
 | `rubble.end.0` to `.4`, `rubble.middle.*` | 64 × 58, 32 × 58 | A heap at the back of its floor: an end, cells between, then an end mirrored. At least 4 cells. The last 5 rows are free: people walk there |
-| `ruin.scars.*`, `ruin.thing.*`, `ruin.weeds.*`, `ruin.ivy.*`, `ruin.fig`, `ruin.ray` | free | Behind and on the heaps. `ray` is white: the display gives it the color of the hour |
+| `ruin.scars.<cell>.*` (half a tile), `ruin.thing.*`, `ruin.weeds.*`, `ruin.ivy.*`, `ruin.fig`, `ruin.ray` | free | Behind and on the heaps. `ray` is white: the display gives it the color of the hour |
 | `cat.<pose>.<coat>`, `pigeon.*`, `bat.*`, `puff`, `linen.*` | free | What moves. Cats look right, pigeons left |
 
 ## Rooms

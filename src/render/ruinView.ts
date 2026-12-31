@@ -1,6 +1,6 @@
 import type { BuildingView, HeapView } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
-import { EDGE_SIDES, FIND_CELLS, HEAP_PX, RAY_PX, RUBBLE, RUIN } from './atlas/parts.ts'
+import { EDGE_SIDES, FIND_CELLS, HEAP_PX, RAY_PX, RUBBLE, RUIN, type EdgeSide } from './atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
 import { TILE_CELLS, bareFloorsOf, findLeft, isTileLit } from './bareFloors.ts'
 import { Face, faceAt, facadeAt, floorFaceAt, wornColor } from './facades.ts'
@@ -32,6 +32,20 @@ const ONE_IN = { thing: 3, fig: 7, ivy: 3, weeds: 2, ray: 3, door: 3 }
 
 const tint = ([red, green, blue]: Channels, share = 1) => colorOf(red * share, green * share, blue * share)
 
+/** Is nothing built on this cell, be it a room or an elevator? */
+export type IsBare = (x: number, level: number) => boolean
+
+/** Where the repairs beside a ruined cell are, when they are to be seen. A heap is too wide to have some on both sides of one cell. */
+function edgeSide(view: BuildingView, x: number, level: number, isBare: IsBare): EdgeSide | undefined {
+  const ruined = bareFloorsOf(view).ruined[level]
+  if (!ruined[x] || !isBare(x, level)) return undefined
+  const span = view.spans[level].find(({ start, end }) => x >= start && x < end)
+  return EDGE_SIDES.find((side) => {
+    const beside = side === 'left' ? x - 1 : x + 1
+    return span && beside >= span.start && beside < span.end && !ruined[beside] && isBare(beside, level)
+  })
+}
+
 /** Of what is new and has its own color. */
 export const repairsColor = (moment: Moment): number => tint(INSIDE.wall[moment], FLOOR.clean)
 
@@ -50,11 +64,11 @@ export class RuinView {
     this.atlas = atlas
   }
 
-  /** The wall and the floor of a bare cell of an old building: as time left it under a heap, freshly painted once it is cleared. */
-  wallAt(view: BuildingView, x: number, level: number, moment: Moment): Look | undefined {
+  /** The wall and the floor of a bare cell of an old building: as time left it under a heap, freshly painted once it is cleared, or where the repairs stop. */
+  wallAt(view: BuildingView, x: number, level: number, isBare: IsBare, moment: Moment): Look | undefined {
     const floor = level - view.size.basements
     const { ruined, blank } = bareFloorsOf(view)
-    const [isRuined, isBlank] = [ruined[level][x] === 1, blank[level][x] === 1]
+    const [isRuined, isBlank] = [ruined[level][x] === 1 && !edgeSide(view, x, level, isBare), blank[level][x] === 1]
     if (floor < 0) {
       const tile = this.atlas.part(isRuined ? 'old.cellar' : isBlank ? 'old.cellar.blank' : 'old.cellar.clean')
       return tile && { tile, color: tint(INSIDE.wall[moment], isRuined ? 1 : CLEAN_CELLAR) }
@@ -88,8 +102,9 @@ export class RuinView {
     return level < view.size.basements ? tint(STONE, share) : this.wallColor(view, x, level, 'day', !isRepaired, FLOOR.stairwell, share)
   }
 
-  /** Windows, cornices and floors, wherever nothing is left to clear. `isBare`: is nothing built on this cell? */
-  paintRepairs(layer: Layer, view: BuildingView, isBare: (x: number, level: number) => boolean, moment: Moment): void {
+  /** Windows, cornices and floors, wherever nothing is left to clear. */
+  paintRepairs(layer: Layer, view: BuildingView, isBare: IsBare, moment: Moment): void {
+    this.paintScars(layer, view, isBare, moment)
     const { ruined, blank } = bareFloorsOf(view)
     const own = repairsColor(moment)
     const clean = tint(INSIDE.wall[moment], CLEAN_CELLAR)
@@ -107,14 +122,11 @@ export class RuinView {
         for (let x = start; x < end; x++) {
           const side = x % TILE_CELLS
           if (ruined[level][x] === 1) {
-            if (!isBare(x, level)) continue
-            for (const from of EDGE_SIDES) {
-              const beside = from === 'left' ? x - 1 : x + 1
-              if (beside < start || beside >= end || !isDone(beside)) continue
-              const name = `old.edge.${floor >= 0 && blank[level][x] === 1 ? 'blank' : bay}.${from}`
-              if (floor >= 0) add(`${name}.wall.${side}`, x, this.wallColor(view, x, level, moment, false))
-              add(`${name}.${side}`, x, floor < 0 ? clean : own)
-            }
+            const from = edgeSide(view, x, level, isBare)
+            if (!from) continue
+            const name = `old.edge.${floor >= 0 && blank[level][x] === 1 ? 'blank' : bay}.${from}`
+            add(`${name}.${side}`, x, floor < 0 ? tint(INSIDE.wall[moment]) : this.wallColor(view, x, level, moment, true))
+            if (floor >= 0) add(`${name}.own.${side}`, x, own)
           } else if (isDone(x)) {
             if (floor >= 0) add('old.trim', x, own)
             if (blank[level][x] === 1) {
@@ -153,13 +165,15 @@ export class RuinView {
   }
 
   /** What time did to the walls, behind the heaps. */
-  paintScars(layer: Layer, view: BuildingView, moment: Moment): void {
+  private paintScars(layer: Layer, view: BuildingView, isBare: IsBare, moment: Moment): void {
     const color = tint(INSIDE.wall[moment], DUSTY)
     for (const { x, level, width, find } of view.heaps ?? []) {
       if (find || level < view.size.basements) continue
       for (let cell = x + (x % TILE_CELLS); cell + TILE_CELLS <= x + width; cell += TILE_CELLS) {
-        const picture = this.atlas.part(`ruin.scars.${hash(cell, level) % RUIN.scars}`)
-        if (picture) layer.addPicture(picture, cell * CELL_PX, topOf(view, level), color)
+        for (let side = 0; side < TILE_CELLS; side++) {
+          const picture = this.atlas.part(`ruin.scars.${side}.${hash(cell, level) % RUIN.scars}`)
+          if (picture && !edgeSide(view, cell + side, level, isBare)) layer.addPicture(picture, (cell + side) * CELL_PX, topOf(view, level), color)
+        }
       }
     }
   }

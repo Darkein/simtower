@@ -205,12 +205,13 @@ export function paintOldCellar(isClean: boolean, isBlank = false): Pixels {
 /* ---------- where the repairs stop ---------- */
 
 /**
- * What a repaired cell leaves on the ruined one next to it: new plaster with a torn edge, bricks that still wait for theirs, the last slabs of the floor.
- * `cell`: the ruined one, 0 or 1 in its tile. `side`: where the repaired one is. `wall` is pale, `own` is not. A cellar has only `own`.
+ * On a ruined cell next to a repaired one. The whole cell is painted as a repaired one, then `ruin` covers it but for a torn edge: at dusk day and night are laid one over the other, and a straight limit would show between the two cells.
+ * `own` has the bricks that still wait for their plaster, the end of the cornice and the last slabs. `ruin` is pale but in a cellar, which has no `own`.
+ * `cell`: the ruined one, 0 or 1 in its tile. `side`: where the repaired one is.
  */
-export function paintEdge(bay: EdgeBay, cell: number, side: EdgeSide): { wall: Pixels; own: Pixels } {
-  const [wall, own] = [new Pixels(CELL_PX, ROOM_PX), new Pixels(CELL_PX, ROOM_PX)]
-  const plaster = cellOf(bay === 'cellar' ? paintOldCellar(true) : paintOldFloor(bay), cell)
+export function paintEdge(bay: EdgeBay, cell: number, side: EdgeSide): { ruin: Pixels; own: Pixels } {
+  const [ruin, own] = [new Pixels(CELL_PX, ROOM_PX), new Pixels(CELL_PX, ROOM_PX)]
+  const old = cellOf(bay === 'cellar' ? paintOldCellar(false) : paintOldFloor(bay), cell)
   const trim = paintTrim()
   const next = random(311 + EDGE_BAYS.indexOf(bay) * 17 + cell * 5 + EDGE_SIDES.indexOf(side))
   const phase = next() * 6
@@ -218,21 +219,21 @@ export function paintEdge(bay: EdgeBay, cell: number, side: EdgeSide): { wall: P
   for (let y = 0; y < ROOM_PX; y++) {
     if (y % 2 === 0) jag = next() * 2.6
     const reach = Math.round(5.5 + Math.sin(y * 0.19 + phase) * 2.6 + Math.sin(y * 0.47 + phase * 2) * 1.4 + jag)
-    // Here and there, bricks that still wait for theirs.
+    // Here and there, a few bricks.
     const bricks = reach + Math.max(0, Math.round(Math.sin(y * 0.21 + phase * 3) * 6 + Math.sin(y * 0.5 + phase) * 2 - 1 + (y % 8 < 4 ? 2 : 0)))
     const isTrim = bay !== 'cellar' && (y <= CORNICE_PX || y >= SKIRTING_Y)
-    for (let away = 0; away < bricks; away++) {
+    // Slabs of stone end where one of them ends.
+    const end = !isTrim ? reach : y < FLOOR_Y ? reach + 1 : y < 53 ? 7 : 11
+    for (let away = 0; away < CELL_PX; away++) {
       const x = side === 'left' ? away : CELL_PX - 1 - away
-      const under = colorIn(plaster, x, y)
+      const under = colorIn(old, x, y)
       if (!under) continue
-      if (isTrim) {
-        // Slabs of stone end where one of them ends.
-        const end = y >= FLOOR_Y ? (y < 53 ? 7 : 11) : reach + 1
-        const color = away < end && colorIn(trim, x, y)
-        if (color) own.dot(x, y, away === end - 1 ? mix(color, '#3a2c28', 0.35) : color)
-      } else if (away < reach) (bay === 'cellar' ? own : wall).dot(x, y, away === reach - 1 && bay !== 'cellar' ? '#ffffff' : under)
-      else if (bay !== 'cellar') own.dot(x, y, y % 4 === 3 || (x + (y % 8 < 4 ? 0 : 3)) % 7 === 0 ? '#6b3b2c' : y % 8 < 4 ? '#a2583e' : '#b26a4c')
+      const fresh = isTrim && away < end && colorIn(trim, x, y)
+      if (fresh) own.dot(x, y, away === end - 1 ? mix(fresh, '#3a2c28', 0.35) : fresh)
+      if (away < end) continue
+      ruin.dot(x, y, away === end && !isTrim && bay !== 'cellar' ? '#ffffff' : under)
+      if (!isTrim && bay !== 'cellar' && away > end && away < bricks) own.dot(x, y, y % 4 === 3 || (x + (y % 8 < 4 ? 0 : 3)) % 7 === 0 ? '#6b3b2c' : y % 8 < 4 ? '#a2583e' : '#b26a4c')
     }
   }
-  return { wall, own }
+  return { ruin, own }
 }

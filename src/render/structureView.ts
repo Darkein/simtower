@@ -120,6 +120,8 @@ export class StructureView {
     layer.clear()
     outside.clear()
     this.paintStairwells(layer, view, covers, moment)
+    // What stands on a repaired floor would let its windows show through at dusk.
+    const isBare = (x: number, level: number) => covers[level][x] === Cover.None && !isUnderShaft(view, x, level)
     spans.forEach((onLevel, level) => {
       const floor = level - size.basements
       const y = topOf(level)
@@ -130,7 +132,7 @@ export class StructureView {
         const { start, end } = span
         const facade = facadeAt(view, start)
         if (facade) {
-          this.paintFloor(layer, (cell) => this.ruins.wallAt(view, cell, level, moment), start, end, y, covers[level], this.ruins.slabColor(view, start, level, moment))
+          this.paintFloor(layer, (cell) => this.ruins.wallAt(view, cell, level, isBare, moment), start, end, y, covers[level], this.ruins.slabColor(view, start, level, moment))
           this.facades.paintFronts(outside, facade, view, level, span, y, moment)
           for (const { from, to } of openParts(view, level, span)) this.facades.paintRoof(outside, facade, view, level, { start: from, end: to }, y, moment)
           continue
@@ -147,9 +149,7 @@ export class StructureView {
         this.paintRoof(outside, part, view, level, span, y, color)
       }
     })
-    this.ruins.paintScars(layer, view, moment)
-    // What stands on a repaired floor would let its windows show through at dusk.
-    this.ruins.paintRepairs(layer, view, (x, level) => covers[level][x] === Cover.None && !isUnderShaft(view, x, level), moment)
+    this.ruins.paintRepairs(layer, view, isBare, moment)
     this.paintHeaps(layer, view, moment)
     const ground = part('floor')
     for (const { kind, x, bottom, top, served } of shafts) {

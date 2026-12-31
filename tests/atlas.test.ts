@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LINKED_ROOMS, ROOM_TYPES, STAIRS, roomSpec, type RoomType } from '../src/data/catalog.ts'
 import { FEAT_ROOMS } from '../src/data/feats.ts'
-import { PLACE_IDS } from '../src/data/places.ts'
+import { FIND_KINDS, PLACE_IDS } from '../src/data/places.ts'
 import { JOBS, TEAMS } from '../src/data/staff.ts'
-import { CATS, COOLING_FANS, COOLING_FAN_PX, COOLING_FAN_TURNS, FRONTS, INNER_STAIRS_STYLES, RUBBLE, RUIN } from '../src/render/atlas/parts.ts'
+import { CATS, COOLING_FANS, COOLING_FAN_PX, COOLING_FAN_TURNS, EDGE_BAYS, EDGE_SIDES, FRONTS, INNER_STAIRS_STYLES, RUBBLE, RUIN } from '../src/render/atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, LIGHT_STATES, ROOM_PX, type Atlas, type Frame } from '../src/render/atlas/types.ts'
 import { CROWNS, CROWN_NAMES, Face, ROOF_KINDS, WALL_KINDS } from '../src/render/facades.ts'
 import { POSTURES } from '../tools/art/people/postures.ts'
@@ -231,8 +231,11 @@ describe('atlas', () => {
       ...WALL_KINDS.flatMap((kind) => [`front.${kind}`, `front.${kind}.ground`]), ...ROOF_KINDS.map((kind) => `roof.${kind}.end`), 'front.cellar', 'front.arcade', 'roof.balustrade',
       ...several('front.window', faces), ...several('front.door', faces), ...several('front.cracks', FRONTS.cracks), ...several('front.cracks.light', FRONTS.cracks), ...several('front.ivy', FRONTS.ivies),
       ...several('roof.tiles', FRONTS.tiles), ...several('roof.tiles.broken', FRONTS.tiles), ...several('roof.statue', FRONTS.statues), ...several('linen', FRONTS.linen),
-      ...several('rubble.end', RUBBLE.ends), ...several('rubble.middle', RUBBLE.middles), ...several('ruin.scars', RUIN.scars), ...several('ruin.thing', RUIN.things), ...several('ruin.weeds', RUIN.weeds), ...several('ruin.ivy', RUIN.ivies),
-      ...several('cat.asleep.0', CATS), ...several('cat.asleep.1', CATS), ...several('cat.run.0', CATS), ...several('cat.run.1', CATS), ...several('bat', 2), 'pigeon.stand', 'pigeon.fly.0', 'pigeon.fly.1', 'puff', 'ruin.fig', 'ruin.ray', 'old.floor', 'old.floor.ground', 'old.cellar',
+      ...several('rubble.end', RUBBLE.ends), ...several('rubble.middle', RUBBLE.middles), ...several('ruin.scars.0', RUIN.scars), ...several('ruin.scars.1', RUIN.scars), ...several('ruin.thing', RUIN.things), ...several('ruin.weeds', RUIN.weeds), ...several('ruin.ivy', RUIN.ivies),
+      ...several('cat.asleep.0', CATS), ...several('cat.asleep.1', CATS), ...several('cat.run.0', CATS), ...several('cat.run.1', CATS), ...several('bat', 2), 'pigeon.stand', 'pigeon.fly.0', 'pigeon.fly.1', 'puff', 'ruin.fig', 'ruin.ray', 'old.floor', 'old.floor.ground', 'old.floor.blank', 'old.cellar', 'old.cellar.clean', 'old.cellar.blank', 'old.trim', 'old.stairwell', 'find.glow',
+      ...['window', 'door', 'shop'].flatMap((opening) => [...several(`old.${opening}`, 2), ...several(`old.${opening}.lit`, 2)]), ...['window', 'arch', 'cellar'].map((bay) => `old.pier.${bay}`),
+      ...EDGE_BAYS.flatMap((bay) => EDGE_SIDES.flatMap((side) => [...several(`old.edge.${bay}.${side}`, 2), ...(bay === 'cellar' ? [] : several(`old.edge.${bay}.${side}.own`, 2))])),
+      ...FIND_KINDS.flatMap((kind) => [`find.${kind}.own`, ...(kind === 'fresco' ? [] : [`find.${kind}.stone`, `find.${kind}.lit`])]),
     ]
     for (const name of names) expect(atlas.parts[name], name).toBeDefined()
     for (const name of CROWN_NAMES) {
