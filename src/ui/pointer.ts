@@ -125,8 +125,20 @@ export class PointerControls {
     // Chrome takes a quick move for a page thrown by the finger: the next tap would only stop it, and the button under it would hear nothing.
     canvas.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false })
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
-    // Safari zooms the page with two fingers in spite of touch-action.
-    document.addEventListener('gesturestart', (event) => event.preventDefault())
+    // Safari zooms the page with two fingers in spite of touch-action. On a computer, it tells a pinch by events of its own, and never by the wheel.
+    let scale = 1
+    document.addEventListener('gesturestart', (event) => {
+      event.preventDefault()
+      scale = 1
+    })
+    canvas.addEventListener('gesturechange', (event) => {
+      const pinch = event as UIEvent & { scale: number; clientX: number; clientY: number }
+      const { left, top } = canvas.getBoundingClientRect()
+      event.preventDefault()
+      // On a touch screen, the fingers are already followed one by one.
+      if (this.fingers.size === 0) this.camera.zoomAt(pinch.scale / scale, pinch.clientX - left, pinch.clientY - top, pinch.timeStamp)
+      scale = pinch.scale
+    })
     window.addEventListener('keydown', (event) => this.pressKey(event))
     window.addEventListener('keyup', ({ code }) => this.heldKeys.delete(code))
     window.addEventListener('blur', () => this.heldKeys.clear())
