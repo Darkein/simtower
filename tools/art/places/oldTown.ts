@@ -470,10 +470,10 @@ function bicycleFrame(p: InkPixels, x: number, foot: number, ink: string): void 
 }
 
 /** Somebody on a bicycle, bread in the basket. */
-function bicycle(picture: NewPicture, ink: string, coat: string, hair: string): InkPixels {
+export function bicycle(picture: NewPicture, ink: string, coat: string, hair: string, bread = 'gilt'): InkPixels {
   const p = picture(36, 44)
   bicycleFrame(p, 0, 44, ink)
-  p.rect(27, 22, 2, 5, 'gilt').rect(25, 23, 1, 4, 'gilt')
+  p.rect(27, 22, 2, 5, bread).rect(25, 23, 1, 4, bread)
   p.line(12, 25, 18, 29, 'tyreLight', 3).line(18, 29, 15, 37, 'tyreLight', 3).rect(14, 38, 5, 2, 'woodDark')
   p.polygon([[9, 26], [11, 13], [17, 12], [18, 26]], coat).polygon([[15, 14], [24, 20], [23, 23], [14, 19]], `${coat}Dark`).rect(23, 20, 3, 2, 'skin')
   return p.rect(13, 4, 6, 8, 'skin').rect(12, 3, 7, 3, hair).rect(11, 4, 3, 6, hair).rect(18, 7, 1, 1, 'tyreDark')
