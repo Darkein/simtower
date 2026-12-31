@@ -102,7 +102,6 @@ function paintOldBuildings(): Record<string, Picture> {
   several('front.window', 5, fronts.paintFaceWindow)
   several('front.door', 5, (face) => fronts.paintDoor(face, false))
   several('front.ivy', FRONTS.ivies, fronts.paintWallIvy)
-  parts['front.window.lit'] = fronts.paintLitPanes()
   parts['front.door.lit'] = fronts.shining(fronts.paintDoor(2, true))
   several('linen', FRONTS.linen, fronts.paintLinen)
   several('roof.tiles', FRONTS.tiles, (index) => fronts.paintTiles(index, false))
@@ -117,7 +116,8 @@ function paintOldBuildings(): Record<string, Picture> {
       parts[`crown.${name}.${part}`] = picture
       parts[`crown.${name}.${part}.far`] = fronts.reduced(picture, FAR_CROWN_STEP)
     }
-    parts[`crown.${name}.lit`] = fronts.shining(fronts.paintCrown(name, true).detail)
+    // The skylight of a market hall has only windows: nothing shines there.
+    if (name !== 'skylight') parts[`crown.${name}.lit`] = fronts.shining(fronts.paintCrown(name, true).detail)
   }
   parts['old.floor'] = floors.paintOldFloor('window')
   parts['old.floor.ground'] = floors.paintOldFloor('arch')
@@ -128,9 +128,8 @@ function paintOldBuildings(): Record<string, Picture> {
   parts['old.trim'] = floors.paintTrim()
   parts['old.stairwell'] = ruins.paintStairwellRepairs()
   for (const [name, bay, isShop] of [['window', 'window', false], ['door', 'arch', false], ['shop', 'arch', true]] as const) {
-    const [glazing, lit] = [floors.paintGlazing(bay, isShop), floors.paintLitGlazing(bay, isShop)]
+    const glazing = floors.paintGlazing(bay, isShop)
     several(`old.${name}`, 2, (cell) => floors.cellOf(glazing, cell))
-    several(`old.${name}.lit`, 2, (cell) => floors.cellOf(lit, cell))
   }
   for (const bay of EDGE_BAYS) {
     if (bay !== 'blank') parts[`old.pier.${bay}`] = floors.paintPier(bay)

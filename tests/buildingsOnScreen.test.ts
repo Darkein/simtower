@@ -258,7 +258,8 @@ describe('old fronts', () => {
     expect(new Set(cellsOf('old.window.'))).toEqual(new Set(own))
     // Torn plaster on the rubble of both sides, and nowhere else.
     expect(new Set(cellsOf('old.edge.'))).toEqual(new Set([target.x - 1, target.x + target.width]))
-    expect(named(drawnOn(structure.night), 'old.window.lit').length).toBeGreaterThan(0)
+    // Nobody lives there: at night, only the lantern of a door shines.
+    expect(new Set([...drawnOn(structure.night), ...drawnOn(structure.outsideNight)].flatMap(({ name = '' }) => (/^(front|old)\..*lit/.test(name) ? [name] : [])))).toEqual(new Set(['front.door.lit']))
   })
 
   it('from far away too, windows come back where rubble is gone', () => {

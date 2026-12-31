@@ -7,7 +7,7 @@ import { MAX_CARS_PER_SHAFT } from '../worker/protocol.ts'
 import type { TowerAtlas } from './atlas/loadAtlas.ts'
 import { CELL_PX, LEVEL_PX } from './atlas/types.ts'
 import { FAR_CROWN_STEP } from './atlas/parts.ts'
-import { TILE_CELLS, bareFloorsOf, findLeft, isTileLit } from './bareFloors.ts'
+import { TILE_CELLS, bareFloorsOf, findLeft } from './bareFloors.ts'
 import { wallBrightness } from './clearedShare.ts'
 import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, facadeAt, floorFaceAt, topOf, wornColor, type Facade } from './facades.ts'
 import { hash } from './hash.ts'
@@ -124,7 +124,7 @@ export class FarView {
     for (const { start, end, level } of built) {
       const facade = facadeAt(view, start)
       if (facade) {
-        this.drawFront(view, facade, { start, end, level }, topOfLevel(level), night, lamps, air)
+        this.drawFront(view, facade, { start, end, level }, topOfLevel(level), night, air)
         continue
       }
       const brightness = wallBrightness(view, start)
@@ -135,7 +135,7 @@ export class FarView {
       const lines = isHall ? this.rooms : this.walls
       lines.addRectangle(start * CELL_PX, topOfLevel(level) + LEVEL_PX - thickness, (end - start) * CELL_PX, thickness, isHall ? hallColor : floorColor)
     }
-    this.drawBare(view, topOfLevel, night, lamps, air)
+    this.drawBare(view, topOfLevel, night, air)
     this.drawHeaps(view, topOfLevel, night, lamps, air)
     for (const { kind, x, bottom, top } of view.shafts) {
       this.walls.addRectangle(x * CELL_PX, topOfLevel(top), SHAFTS[kind].width * CELL_PX, (top - bottom + 1) * LEVEL_PX, shaftColor)
@@ -159,7 +159,7 @@ export class FarView {
   }
 
   /** The face of an old building on one floor, and its roof over the highest one. Its steps back to life are seen from afar. */
-  private drawFront(view: BuildingView, facade: Facade, span: { start: number; end: number; level: number }, y: number, night: number, lamps: number, air: Color): void {
+  private drawFront(view: BuildingView, facade: Facade, span: { start: number; end: number; level: number }, y: number, night: number, air: Color): void {
     const { start, end, level } = span
     const floor = level - view.size.basements
     const face = floorFaceAt(view, start, level)
@@ -174,8 +174,7 @@ export class FarView {
     const shutters = colorOf(...lit(moonlit(SHUTTERS, night), air))
     const flowers = colorOf(...lit(moonlit(FLOWERS, night), air))
     for (const x of [left - FACE_PX, right]) {
-      const isLit = face >= Face.Painted && lamps > 0.05 && hash(x, level) % 2 === 0
-      this.walls.addRectangle(x + 13, y + 15, 14, 30, isLit ? colorOf(...WINDOW, lamps) : opening)
+      this.walls.addRectangle(x + 13, y + 15, 14, 30, opening)
       if (face >= Face.Shutters) for (const side of [x + 3, x + 28]) this.walls.addRectangle(side, y + 13, 9, 33, shutters)
       if (face >= Face.Flowers) this.walls.addRectangle(x + 5, y + 46, 30, 7, flowers)
     }
@@ -235,8 +234,8 @@ export class FarView {
     }
   }
 
-  /** Bare floors of old buildings, bay by bay: black holes in ruin, windows once repaired, that light up in the evening. */
-  private drawBare(view: BuildingView, topOf: (level: number) => number, night: number, lamps: number, air: Color): void {
+  /** Bare floors of old buildings, bay by bay: black holes in ruin, dark windows once repaired: nobody lives there. */
+  private drawBare(view: BuildingView, topOf: (level: number) => number, night: number, air: Color): void {
     if (this.bare.view !== view) this.bare = { view, ...bareOf(view) }
     const { basements } = view.size
     for (const { x, width, level, isRuined } of this.bare.runs) {
@@ -250,14 +249,14 @@ export class FarView {
     const hole = colorOf(...lit(between(OPENING, night), air))
     const pane = colorOf(...lit(between(PANE, night), air))
     const [frame, door] = [FRAME, SHUTTERS].map((color) => colorOf(...lit(moonlit(color, night), air)))
-    for (const { x, level, isRuined, isLit } of this.bare.windows) {
+    for (const { x, level, isRuined } of this.bare.windows) {
       const [left, y, isStreet] = [x * CELL_PX, topOf(level), level === basements]
       if (isRuined) {
         this.walls.addRectangle(left + 20, y + 12, 24, isStreet ? 36 : 28, hole)
         continue
       }
       this.walls.addRectangle(left + 17, y + 10, 32, isStreet ? 40 : 34, isStreet ? door : frame)
-      this.walls.addRectangle(left + 21, y + 14, 24, 26, isLit && lamps > 0.05 ? colorOf(...between({ day: PANE.day, night: WINDOW }, lamps)) : pane)
+      this.walls.addRectangle(left + 21, y + 14, 24, 26, pane)
     }
   }
 
@@ -338,7 +337,7 @@ const between = ({ day, night }: { day: Color; night: Color }, share: number): C
 ]
 
 interface BareRun { x: number; width: number; level: number; isRuined: boolean }
-interface BareWindow { x: number; level: number; isRuined: boolean; isLit: boolean }
+interface BareWindow { x: number; level: number; isRuined: boolean }
 
 /** What is seen of the floors of old buildings where nothing is built. */
 function bareOf(view: BuildingView): { runs: BareRun[]; windows: BareWindow[] } {
@@ -357,7 +356,7 @@ function bareOf(view: BuildingView): { runs: BareRun[]; windows: BareWindow[] } 
         if (last?.level === level && last.x + last.width === x && last.isRuined === isRuined) last.width++
         else runs.push({ x, width: 1, level, isRuined })
         const isWhole = x % TILE_CELLS === 0 && x + 1 < end && !isTaken[level][x + 1] && !blank[level][x]
-        if (isWhole && level >= view.size.basements) windows.push({ x, level, isRuined: isRuined || ruined[level][x + 1] === 1, isLit: isTileLit(x, level) })
+        if (isWhole && level >= view.size.basements) windows.push({ x, level, isRuined: isRuined || ruined[level][x + 1] === 1 })
       }
     }
   })

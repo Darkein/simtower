@@ -38,6 +38,7 @@ document.body.prepend(app.canvas)
 const game = new Game()
 const camera = new Camera(innerWidth, innerHeight, devicePixelRatio)
 const controls = new PointerControls(game, camera, app.canvas)
+controls.wheelSettings = settings
 const view = new View(game, camera, controls)
 const scenery = new PlaceView()
 app.stage.addChild(scenery.backdrop, scenery.street, scenery.weather)

@@ -127,21 +127,6 @@ export function paintGlazing(bay: 'window' | 'arch', isShop = false): Pixels {
   return p
 }
 
-/** The same with a lamp behind, for the night: only the panes, and what they give to the wall. */
-export function paintLitGlazing(bay: 'window' | 'arch', isShop = false): Pixels {
-  const p = new Pixels(TILE_PX, ROOM_PX)
-  const { x, y, width, height } = OPENINGS[bay]
-  const closed = paintGlazing(bay, isShop)
-  for (const [reach, opacity] of [[7, '12'], [4, '16']] as const) arc(p, x - reach, y - reach + 2, width + reach * 2, height + reach, `#ffbf6a${opacity}`)
-  forEachRowOfArc(width, height, (row, inset) => {
-    for (let column = x + inset; column < x + width - inset; column++) {
-      const isPane = closed.data[((y + row) * TILE_PX + column) * 4 + 3] < 255
-      if (isPane) p.dot(column, y + row, row < height * 0.45 ? '#f7cf86' : '#e9b461')
-    }
-  })
-  return p
-}
-
 /** The pilaster at the left of a bay, where its neighbour on the left has nothing to show. In pale greys, but in a cellar. */
 export function paintPier(bay: keyof typeof PIER_PX): Pixels {
   const p = new Pixels(PIER_PX[bay], LEVEL_PX)

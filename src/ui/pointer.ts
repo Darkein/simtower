@@ -15,7 +15,7 @@ import { highestFloorIn, holdingText } from './ground.ts'
 import { hasTwinBeside } from './links.ts'
 import { cutOffWarning, isFlightUseful, isPlaceReached, legsFromGround } from './reach.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
-import { NEW_WHEEL, readWheel } from './wheel.ts'
+import { NEW_WHEEL, readWheel, type WheelDevice, type WheelMemory } from './wheel.ts'
 
 const CLICK_TOLERANCE_PX = 5
 const TAP_TOLERANCE_PX = 10
@@ -70,6 +70,8 @@ export class PointerControls {
   readonly input = ref<'mouse' | 'touch'>(matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse')
   readonly placement = shallowRef<Placement>()
   readonly resizer: ShaftResizer
+  /** What the player has settled, and the last device recognised: the stored settings take this place. */
+  wheelSettings: { isWheelZoom: boolean; wheelDevice?: WheelDevice } = { isWheelZoom: false }
   private readonly game: Game
   private readonly camera: Camera
   private readonly canvas: HTMLCanvasElement
@@ -89,7 +91,7 @@ export class PointerControls {
   /** The sheet that opens after a press moves the view: a second press at the same place still means the same cell. */
   private lastChoice: (Point & { cell: Cell; target: Target }) | undefined
   private readonly heldKeys = new Set<string>()
-  private wheelMemory = NEW_WHEEL
+  private wheelMemory: WheelMemory = NEW_WHEEL
   /** The question about the ghost that waits for a confirmation. */
   private asked: Promise<unknown> = Promise.resolve()
 
@@ -920,8 +922,9 @@ export class PointerControls {
     // Firefox tells lines from pixels only to those who ask for the mode first.
     const { deltaMode } = event
     const { deltaX, deltaY, wheelDeltaY, ctrlKey, offsetX, offsetY, timeStamp } = event
-    const { memory, move } = readWheel(this.wheelMemory, { deltaX, deltaY, deltaMode, wheelDeltaY, ctrlKey, timeStamp })
+    const { memory, move } = readWheel({ ...this.wheelMemory, device: this.wheelMemory.device ?? this.wheelSettings.wheelDevice }, { deltaX, deltaY, deltaMode, wheelDeltaY, ctrlKey, timeStamp }, this.wheelSettings.isWheelZoom)
     this.wheelMemory = memory
+    this.wheelSettings.wheelDevice = memory.device
     if (move?.kind === 'scroll') this.camera.moveBy(move.x / this.camera.zoom, move.y / this.camera.zoom)
     if (move?.kind === 'zoom') this.camera.zoomAt(move.factor, offsetX, offsetY, timeStamp)
   }

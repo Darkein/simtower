@@ -3,7 +3,6 @@ import type { BuildingView } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { FRONTS } from './atlas/parts.ts'
 import { CELL_PX } from './atlas/types.ts'
-import { LIT_ONE_IN } from './bareFloors.ts'
 import { CROWNS, EAVES_PX, FACE_PX, Face, crownSpan, faceAt, floorFaceAt, wornColor, type Facade } from './facades.ts'
 import { hash } from './hash.ts'
 import { colorOf, type Layer } from './layer.ts'
@@ -53,7 +52,8 @@ export class FacadeView {
       add(`front.${facade.wall}${isStreet ? '.ground' : ''}`, shaded(wornColor(facade.color, face), light))
       if (face === Face.Ruin || (face === Face.Clean && luck % 2 === 0)) add(`front.cracks${face === Face.Clean ? '.light' : ''}.${luck % FRONTS.cracks}`, own)
       add(`front.${isStreet ? 'door' : 'window'}.${face}`, own)
-      if (moment === 'night' && face >= Face.Painted && (isStreet || luck % LIT_ONE_IN.front === 0)) add(`front.${isStreet ? 'door' : 'window'}.lit`, colorOf(1, 1, 1))
+      // Nobody lives behind these windows: only the lantern of the door shines.
+      if (moment === 'night' && isStreet && face >= Face.Painted) add('front.door.lit', colorOf(1, 1, 1))
       if (face === Face.Ruin && luck % 5 < 3) this.paintIvy(layer, left, y, side === 1, luck, own)
     }
   }

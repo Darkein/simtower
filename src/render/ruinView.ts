@@ -2,7 +2,7 @@ import type { BuildingView, HeapView } from '../worker/protocol.ts'
 import type { Picture, TowerAtlas } from './atlas/loadAtlas.ts'
 import { EDGE_SIDES, FIND_CELLS, HEAP_PX, RAY_PX, RUBBLE, RUIN, type EdgeSide } from './atlas/parts.ts'
 import { CELL_PX, LEVEL_PX, ROOM_PX } from './atlas/types.ts'
-import { TILE_CELLS, bareFloorsOf, findLeft, isTileLit } from './bareFloors.ts'
+import { TILE_CELLS, bareFloorsOf, findLeft } from './bareFloors.ts'
 import { Face, faceAt, facadeAt, floorFaceAt, wornColor } from './facades.ts'
 import { hash } from './hash.ts'
 import { colorOf, type Layer } from './layer.ts'
@@ -136,7 +136,6 @@ export class RuinView {
             if (floor < 0) continue
             const name = floor > 0 ? 'window' : hash(x >> 1, 5) % ONE_IN.door === 0 ? 'door' : 'shop'
             add(`old.${name}.${side}`, x, own)
-            if (moment === 'night' && isTileLit(x, level)) add(`old.${name}.lit.${side}`, x)
           }
         }
       }

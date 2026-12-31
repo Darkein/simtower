@@ -233,7 +233,7 @@ describe('atlas', () => {
       ...several('roof.tiles', FRONTS.tiles), ...several('roof.tiles.broken', FRONTS.tiles), ...several('roof.statue', FRONTS.statues), ...several('linen', FRONTS.linen),
       ...several('rubble.end', RUBBLE.ends), ...several('rubble.middle', RUBBLE.middles), ...several('ruin.scars.0', RUIN.scars), ...several('ruin.scars.1', RUIN.scars), ...several('ruin.thing', RUIN.things), ...several('ruin.weeds', RUIN.weeds), ...several('ruin.ivy', RUIN.ivies),
       ...several('cat.asleep.0', CATS), ...several('cat.asleep.1', CATS), ...several('cat.run.0', CATS), ...several('cat.run.1', CATS), ...several('bat', 2), 'pigeon.stand', 'pigeon.fly.0', 'pigeon.fly.1', 'puff', 'ruin.fig', 'ruin.ray', 'old.floor', 'old.floor.ground', 'old.floor.blank', 'old.cellar', 'old.cellar.clean', 'old.cellar.blank', 'old.trim', 'old.stairwell', 'find.glow',
-      ...['window', 'door', 'shop'].flatMap((opening) => [...several(`old.${opening}`, 2), ...several(`old.${opening}.lit`, 2)]), ...['window', 'arch', 'cellar'].map((bay) => `old.pier.${bay}`),
+      ...['window', 'door', 'shop'].flatMap((opening) => several(`old.${opening}`, 2)), ...['window', 'arch', 'cellar'].map((bay) => `old.pier.${bay}`),
       ...EDGE_BAYS.flatMap((bay) => EDGE_SIDES.flatMap((side) => [...several(`old.edge.${bay}.${side}`, 2), ...(bay === 'cellar' ? [] : several(`old.edge.${bay}.${side}.own`, 2))])),
       ...FIND_KINDS.flatMap((kind) => [`find.${kind}.own`, ...(kind === 'fresco' ? [] : [`find.${kind}.stone`, `find.${kind}.lit`])]),
     ]
@@ -244,7 +244,8 @@ describe('atlas', () => {
         expect(offsetX + w <= CROWNS[name].width && offsetY + h <= CROWNS[name].height, name).toBe(true)
         expect(atlas.parts[`crown.${name}.${part}.far`], name).toBeDefined()
       }
-      expect(atlas.parts[`crown.${name}.lit`], name).toBeDefined()
+      // The skylight of a market hall has only windows, and none of them is lit.
+      expect(atlas.parts[`crown.${name}.lit`] !== undefined, name).toBe(name !== 'skylight')
     }
   })
 

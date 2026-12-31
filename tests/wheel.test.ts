@@ -153,6 +153,29 @@ test('a wheel smoothed by its driver is known in the end: fingers never stay so 
   expect(kinds(play(smoothed, memory).moves)).toEqual(['scroll'])
 })
 
+test('the player may settle it: then everything zooms, from the first gesture, but a pinch and a move to the side', () => {
+  const always = (sent: Sent[], memory = NEW_WHEEL) => {
+    const moves: WheelMove[] = []
+    let timeStamp = (memory.gesture?.at ?? 0) + 1000
+    for (const [gap, deltaY, wheelDeltaY, deltaX = 0, deltaMode = 0, ctrlKey = false] of sent) {
+      timeStamp += gap
+      const read = readWheel(memory, { deltaX, deltaY, wheelDeltaY, deltaMode, ctrlKey, timeStamp }, true)
+      memory = read.memory
+      if (read.move) moves.push(read.move)
+    }
+    return moves
+  }
+  const smoothed = fingers([2, 5, 9, 14, 18, 20, 18, 15, 12, 9, 7, 5, 4, 3, 2, 1, 1], 3)
+  for (const memory of [NEW_WHEEL, AFTER_TRACKPAD]) {
+    const moves = always(smoothed, memory)
+    expect(moves).toHaveLength(smoothed.length)
+    expect(kinds(moves)).toEqual(['zoom'])
+    expect(notchesOf(moves)).toBeCloseTo(1.45)
+  }
+  for (const sent of Object.values({ ...NOTCHED, ...FREE_SPINNING })) expect(kinds(always(sent))).toEqual(['zoom'])
+  expect(kinds(always([[400, 0, 0, 30], [16, 0, 0, 40]]))).toEqual(['scroll'])
+})
+
 test('the empty events of a trackpad mean nothing', () => {
   expect(play([[0, 0, 0], [16, -0, 0, -0]]).moves).toEqual([])
 })

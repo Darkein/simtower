@@ -1,7 +1,6 @@
 import { countOutlines, nearestOutline, wallsOf } from '../sim/outlines.ts'
 import type { BuildingView } from '../worker/protocol.ts'
 import { FIND_CELLS } from './atlas/parts.ts'
-import { hash } from './hash.ts'
 
 type Ground = Pick<BuildingView, 'size' | 'outlines' | 'spans' | 'heaps'>
 
@@ -49,8 +48,3 @@ export const findLeft = (x: number, width: number): number => x + (width - FIND_
 
 /** Is there nothing left to clear on this floor of its building? */
 export const isCleared = (view: Ground, x: number, level: number): boolean => bareFloorsOf(view).heapsLeft[level]?.[nearestOutline(view, x)] === 0
-
-/** One window in so many is lit in the evening. Fewer on the bare floors: rooms must stand out. */
-export const LIT_ONE_IN = { front: 2, bare: 3 }
-/** The window of this cell and of the other one of its tile. */
-export const isTileLit = (cell: number, level: number): boolean => hash(Math.floor(cell / TILE_CELLS), level) % LIT_ONE_IN.bare === 0

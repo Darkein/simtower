@@ -32,11 +32,11 @@ These names end without `.day` or `.night`: they are painted once, in full light
 | `front.plaster`, `.brick`, `.stone`, and `.ground` | 40 × 64, pale | The front on the left of the rooms, one floor; its right side touches the first cell. `.ground` has the arch of the street. Mirror it for the right |
 | `front.cellar` | 40 × 64 | The same below ground |
 | `front.cracks.0` to `.2`, `front.cracks.light.*`, `front.ivy.*` | 40 (46) × 64 | Laid over a front in ruin. Ivy goes 6 pixels over the street |
-| `front.window.0` to `.4`, `front.door.0` to `.4`, and `.lit` | 40 × 64 | By `Face`: in ruin, cleaned, painted, with shutters, with flowers |
+| `front.window.0` to `.4`, `front.door.0` to `.4`, and `front.door.lit` (its lantern) | 40 × 64 | By `Face`: in ruin, cleaned, painted, with shutters, with flowers |
 | `front.arcade` | 64 × 16, pale | Corners of the arches over the rooms of the ground floor, on even cells |
 | `old.floor`, `old.floor.ground`, `old.floor.blank`, `old.cellar`, `old.cellar.clean`, `old.cellar.blank` | 64 × 64, pale but the cellars | Bare floors and their slab, like `floor`: as time left them, with open holes. `.blank` has no opening: it goes behind a find, on whole tiles |
 | `old.trim` | 32 × 58 | Laid over each repaired cell: cornice, skirting, floor |
-| `old.window.0`, `.1`, same for `old.door` and `old.shop` (ground floor), and `.lit.0`, `.1` | 32 × 58 | What closes the hole of a repaired tile, one leaf in each cell: rubble may stop between them |
+| `old.window.0`, `.1`, same for `old.door` and `old.shop` (ground floor) | 32 × 58 | What closes the hole of a repaired tile, one leaf in each cell: rubble may stop between them |
 | `old.edge.<bay>.<side>.0`, `.1` (pale but in a cellar), and `.own.0`, `.1` | 32 × 58 | On a ruined cell, 0 or 1 in its tile, next to a repaired one on that side. Its floor is painted as a repaired one first: this is the ruin that covers it but for a torn edge, then bricks and the last slabs |
 | `old.pier.window`, `.arch`, `.cellar` | 5 to 8 × 64, pale but the cellar | Closes the last bay before a wall without windows |
 | `old.stairwell` | 64 × 58 | Over an old stairwell whose floor is repaired |

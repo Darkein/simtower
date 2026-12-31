@@ -18,7 +18,6 @@ const TILE = tones('#c8693f')
 const TILE_COLORS = ['#c8693f', '#bb5c38', '#d47a4b', '#c06a48', '#b2553a', '#cf8254'] as const
 const DARK = '#2b1f1c'
 const GLASS = tones('#6f97a0')
-const LAMP = '#ffd079'
 
 export function arch(p: Pixels, x: number, y: number, width: number, height: number, color: Color): Pixels {
   const radius = width / 2
@@ -163,14 +162,6 @@ export function paintFaceWindow(face: number): Pixels {
   return p
 }
 
-/** Panes with a lamp behind, for the night. */
-export function paintLitPanes(): Pixels {
-  const p = new Pixels(FACE_PX, LEVEL_PX)
-  const { x, y, width, height } = WINDOW
-  for (const [top, bottom] of [[1, 12], [13, 21], [22, height]]) for (const left of [1, 7]) p.rect(x + left, y + top, left === 1 ? 5 : width - 8, bottom - top, top === 1 ? '#ffe3a0' : LAMP)
-  return p
-}
-
 /** The arcade of the ground floor over the rooms, two cells wide: only the corners of its arches, so that nothing is hidden. */
 export function paintArcade(): Pixels {
   const p = new Pixels(2 * CELL_PX, 16)
@@ -197,7 +188,8 @@ export function paintDoor(face: number, isNight: boolean): Pixels {
   for (const x of [12, 21]) p.rect(x, 28, 5, 11, door.dark).rect(x, 28, 5, 1, door.light).rect(x, 43, 5, 11, door.dark).rect(x, 43, 5, 1, door.light)
   p.rect(17, 40, 1, 3, BRASS.light).rect(20, 40, 1, 3, BRASS.light)
   if (face < 2) return p
-  p.as(isNight ? Surface.Lit : Surface.Wall, () => p.rect(13, 17, 12, 6, isNight ? LAMP : GLASS.base).rect(1, 30, 4, 6, isNight ? '#ffe9b4' : '#d8c48e'))
+  p.rect(13, 17, 12, 6, GLASS.base)
+  p.as(isNight ? Surface.Lit : Surface.Wall, () => p.rect(1, 30, 4, 6, isNight ? '#ffe9b4' : '#d8c48e'))
   p.rect(0, 28, 6, 2, STEEL.base).rect(1, 36, 4, 1, STEEL.base).rect(2, 26, 2, 2, STEEL.base)
   if (face < 4) return p
   // Two pots by the door.
@@ -392,7 +384,7 @@ export function smallRoof(p: Pixels, x: number, y: number, width: number, height
   p.rect(x - 2, y + height, width + 4, 2, '#f3e7cf').rect(x - 2, y + height + 2, width + 4, 1, EAVE.shadow)
 }
 
-function paintSkylightHall({ wall, detail }: PaintedCrown, width: number, height: number, isNight: boolean): void {
+function paintSkylightHall({ wall, detail }: PaintedCrown, width: number, height: number): void {
   const foot = height - 36
   const hall = { x: 40, width: width - 80, top: foot - 54 }
   wall.rect(hall.x, hall.top, hall.width, 54 + 36, PALE.base)
@@ -400,10 +392,8 @@ function paintSkylightHall({ wall, detail }: PaintedCrown, width: number, height
   smallRoof(detail, hall.x - 14, hall.top - 26, hall.width + 28, 24, 26, 91)
   for (let x = hall.x + 14; x + 40 <= hall.x + hall.width - 8; x += 50) {
     arch(wall, x - 3, hall.top + 5, 40, 46, PALE.light)
-    // A few halls work at night.
-    const isLit = isNight && [2, 3, 7, 11, 12].includes(Math.floor((x - hall.x) / 50))
-    lamps(detail, isLit, (color) => arch(detail, x, hall.top + 8, 34, 40, color('#8fb4b8', '#f6bf62')))
-    if (!isNight) detail.polygon([[x + 4, hall.top + 40], [x + 4, hall.top + 22], [x + 16, hall.top + 10], [x + 22, hall.top + 10]], '#b9d3d2')
+    arch(detail, x, hall.top + 8, 34, 40, '#8fb4b8')
+    detail.polygon([[x + 4, hall.top + 40], [x + 4, hall.top + 22], [x + 16, hall.top + 10], [x + 22, hall.top + 10]], '#b9d3d2')
     for (const bar of [8, 16, 25]) detail.rect(x + bar, hall.top + 8, 1, 40, STEEL.base)
     detail.rect(x, hall.top + 24, 34, 1, STEEL.base).rect(x, hall.top + 36, 34, 1, STEEL.base)
   }
@@ -411,7 +401,7 @@ function paintSkylightHall({ wall, detail }: PaintedCrown, width: number, height
   const middle = width / 2
   const base = hall.top - 24
   wall.rect(middle - 44, base - 26, 88, 32, PALE.base).rect(middle - 44, base - 26, 4, 32, PALE.light).rect(middle + 36, base - 26, 8, 32, PALE.dark).rect(middle - 50, base - 30, 100, 5, PALE.light).rect(middle - 50, base - 26, 100, 1, PALE.dark)
-  for (const x of [middle - 34, middle - 10, middle + 14]) lamps(detail, isNight, (color) => arch(detail, x, base - 21, 20, 24, color('#8fb4b8', '#ffd079')))
+  for (const x of [middle - 34, middle - 10, middle + 14]) arch(detail, x, base - 21, 20, 24, '#8fb4b8')
   dome(detail, middle, base - 30, 42, 30)
   detail.rect(middle - 1, base - 86, 2, 28, STEEL.base).rect(middle - 12, base - 76, 24, 1, STEEL.base)
   detail.ellipse(middle, base - 84, 5, 4, BRASS.base).polygon([[middle + 3, base - 84], [middle + 12, base - 92], [middle + 11, base - 82]], BRASS.light).rect(middle - 7, base - 91, 4, 6, BRASS.light).dot(middle - 8, base - 89, '#d8432f')
@@ -444,7 +434,7 @@ function paintAltana({ wall, detail }: PaintedCrown, width: number, height: numb
   for (let index = 0; index < 4; index++) {
     const x = Math.round(attic.x + ((index + 0.5) * attic.width) / 4) - 11
     wall.rect(x - 3, attic.y + 11, 28, 34, PALE.light)
-    lamps(detail, isNight && index % 3 === 0, (color) => detail.rect(x, attic.y + 14, 22, 28, color('#7fa3a8', '#ffd079')))
+    detail.rect(x, attic.y + 14, 22, 28, '#7fa3a8')
     detail.rect(x + 10, attic.y + 14, 2, 28, '#f3e7cf').rect(x, attic.y + 27, 22, 1, '#f3e7cf')
     for (const side of [x - 12, x + 25]) detail.rect(side, attic.y + 12, 9, 32, SHUTTER.base).rect(side, attic.y + 12, 1, 32, SHUTTER.light)
   }
@@ -508,7 +498,7 @@ function paintSpire({ wall, detail }: PaintedCrown, width: number, height: numbe
     for (const rib of [-0.62, -0.2, 0.42]) detail.rect(middle + half * rib, y, 1, 1, rib < 0 ? COPPER_GREEN.rim : COPPER_GREEN.deep)
     if ((y - tip) % 17 === 16) detail.rect(middle - half, y, half * 2, 1, mix(COPPER_GREEN.base, COPPER_GREEN.deep, 0.5))
   }
-  lamps(detail, isNight, (color) => detail.rect(middle - 7, foot - 26, 14, 16, color('#3a5548', '#ffd079')))
+  detail.rect(middle - 7, foot - 26, 14, 16, '#3a5548')
   detail.polygon([[middle - 11, foot - 26], [middle, foot - 38], [middle + 11, foot - 26]], COPPER_GREEN.rim).rect(middle, foot - 26, 1, 16, COPPER_GREEN.deep)
   detail.ellipse(middle, 32, 6, 6, BRASS.light).ellipse(middle - 2, 30, 2, 2, BRASS.rim).polygon([[middle - 5, 27], [middle, 12], [middle + 5, 27]], BRASS.light).ellipse(middle, 9, 3, 3, BRASS.rim)
   detail.polygon([[middle - 3, 14], [middle - 15, 6], [middle - 10, 20]], BRASS.rim).polygon([[middle + 3, 14], [middle + 15, 6], [middle + 10, 20]], BRASS.base)
@@ -541,7 +531,7 @@ function paintClockAttic({ wall, detail }: PaintedCrown, width: number, height: 
   for (const x of [attic.left + 10, attic.left + 92, attic.left + 192, attic.left + 274]) wall.rect(x, attic.top + 6, 14, 116, PALE.light).rect(x + 11, attic.top + 6, 3, 116, PALE.shade).rect(x - 2, attic.top + 6, 18, 5, PALE.light).rect(x - 2, attic.top + 11, 18, 1, PALE.dark)
   for (const x of [attic.left + 40, attic.left + 222]) {
     arch(wall, x - 4, attic.top + 22, 46, 74, PALE.light)
-    lamps(detail, isNight, (color) => arch(detail, x, attic.top + 26, 38, 66, color('#7d9da2', LAMP)))
+    arch(detail, x, attic.top + 26, 38, 66, '#7d9da2')
     detail.rect(x + 18, attic.top + 26, 2, 66, '#efe6d2').rect(x, attic.top + 50, 38, 2, '#efe6d2')
     for (const left of [x - 14, x + 38]) {
       detail.rect(left, attic.top + 36, 14, 56, SHUTTER.base).rect(left, attic.top + 36, 2, 56, SHUTTER.light).rect(left + 12, attic.top + 36, 2, 56, SHUTTER.dark)
@@ -608,7 +598,7 @@ function paintBelfry({ wall, detail }: PaintedCrown, width: number, height: numb
   lamps(detail, isNight, (color) => arch(detail, middle - 18, top + 26, 36, 50, color('#66504a', '#c98a3e')))
   bell(detail, middle, top + 22, 0.95)
   arch(wall, middle - 12, top + 92, 24, 30, PALE.light)
-  lamps(detail, isNight, (color) => arch(detail, middle - 8, top + 96, 16, 24, color('#7d9da2', LAMP)))
+  arch(detail, middle - 8, top + 96, 16, 24, '#7d9da2')
   // A cap of tiles, a cross.
   const tip = top - 68
   smallRoof(detail, 8, tip, width - 16, 62, (width - 16) / 2 - 5, 23)

@@ -13,13 +13,13 @@ export interface WheelInput {
 export type WheelMove = { kind: 'scroll'; x: number; y: number } | { kind: 'zoom'; factor: number }
 
 /** `smoothed`: a mouse whose driver sends the same events as a trackpad. */
-type Device = 'mouse' | 'smoothed' | 'trackpad'
+export type WheelDevice = 'mouse' | 'smoothed' | 'trackpad'
 /** `notched` counts notches and `smooth` measures the movement; `doubt` waits for more events. */
 type Mode = 'scroll' | 'notched' | 'smooth' | 'pinch' | 'doubt'
 
 export interface WheelMemory {
   /** The last one recognised: it settles the starts that could come from both. */
-  device?: Device
+  device?: WheelDevice
   gesture?: { mode: Mode; hasCtrl: boolean; at: number; waiting: WheelInput[] }
   /** The same amount again and again: the ratchet of a fine wheel. */
   repeated: { size: number; times: number }
@@ -55,8 +55,9 @@ const UPRIGHT = { gestures: 6, events: 100 }
 /**
  * A mouse wheel zooms, two fingers on a trackpad move the view, and a pinch zooms. No browser says which one it is.
  * It is decided at the start of a gesture and kept until a pause, so that the same gesture never does both.
+ * `alwaysZooms`: the player has settled it, for a mouse whose driver smooths the wheel.
  */
-export function readWheel(memory: WheelMemory, input: WheelInput): { memory: WheelMemory; move?: WheelMove } {
+export function readWheel(memory: WheelMemory, input: WheelInput, alwaysZooms = false): { memory: WheelMemory; move?: WheelMove } {
   // The marks that a trackpad sends when fingers touch it and leave it.
   if (input.deltaX === 0 && input.deltaY === 0) return { memory }
   const before = memory.gesture
@@ -67,7 +68,7 @@ export function readWheel(memory: WheelMemory, input: WheelInput): { memory: Whe
     return { memory: { ...learnt, gesture: { ...gesture, mode: before.mode } }, move: moveOf(before.mode, input, input.timeStamp - before.at) }
   }
   const waiting = isSame ? [...before.waiting, input] : [input]
-  const { mode, device } = decide(learnt, waiting)
+  const { mode, device } = decide(learnt, waiting, alwaysZooms)
   if (mode === 'doubt') return { memory: { ...learnt, gesture: { ...gesture, mode, waiting } } }
   const sum = { ...input, deltaX: total(waiting, 'deltaX'), deltaY: total(waiting, 'deltaY'), wheelDeltaY: input.wheelDeltaY === undefined ? undefined : total(waiting, 'wheelDeltaY') }
   return { memory: { ...learnt, device, gesture: { ...gesture, mode } }, move: moveOf(mode, sum, Infinity) }
@@ -75,12 +76,13 @@ export function readWheel(memory: WheelMemory, input: WheelInput): { memory: Whe
 
 const total = (inputs: WheelInput[], key: 'deltaX' | 'deltaY' | 'wheelDeltaY') => inputs.reduce((sum, input) => sum + (input[key] ?? 0), 0)
 
-function decide({ device }: WheelMemory, waiting: WheelInput[]): { mode: Mode; device?: Device } {
+function decide({ device }: WheelMemory, waiting: WheelInput[], alwaysZooms: boolean): { mode: Mode; device?: WheelDevice } {
   const input = waiting.at(-1)!
   const sure = deviceAtStart(input)
   if (input.ctrlKey) return { mode: sure === 'mouse' ? mouseMode(input) : 'pinch', device: sure ?? device }
   // To the side only: fingers, a wheel that tilts, or the Shift key. Nothing there can zoom.
   if (input.deltaY === 0) return { mode: 'scroll', device }
+  if (alwaysZooms) return { mode: mouseMode(input), device }
   const known = sure ?? (device === 'mouse' && isTooFine(input) ? 'trackpad' : device) ?? guess(waiting)
   if (!known) return { mode: 'doubt' }
   return { mode: known === 'trackpad' ? 'scroll' : mouseMode(input), device: known }
@@ -89,12 +91,12 @@ function decide({ device }: WheelMemory, waiting: WheelInput[]): { mode: Mode; d
 /** At the start only: a trackpad at full speed goes through these amounts too. */
 const deviceAtStart = (input: WheelInput) => deviceOf(input) ?? (isWholeNotch(input) ? 'mouse' : undefined)
 
-function deviceOf(input: WheelInput): Device | undefined {
+function deviceOf(input: WheelInput): WheelDevice | undefined {
   if (input.deltaMode !== 0 || isCocoaNotch(input)) return 'mouse'
   return input.deltaX !== 0 && input.deltaY !== 0 ? 'trackpad' : undefined
 }
 
-function guess(waiting: WheelInput[]): Device | undefined {
+function guess(waiting: WheelInput[]): WheelDevice | undefined {
   const [first] = waiting
   if (Math.abs(first.deltaY) >= SUDDEN_PX) return 'mouse'
   if (waiting.length < DOUBT_EVENTS) return undefined
