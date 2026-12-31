@@ -311,6 +311,42 @@
 | Musique | Mode hijaz sur ré, 76 à la minute, oud et qanun, tambour léger dans deux parties sur six | Une couleur à lui, sans fatiguer |
 | Ambiance | Vent léger le jour, grillons de 19 h 15 à 6 h 50 | Aucune voiture ni mouette |
 
+### Vieille ville
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Règles | Des briques décrites dans `Place` : plusieurs bâtiments, déjà construits, non modifiables, déblais, trouvailles, effet sur ce qui touche | Demande du joueur : le moins de sur-mesure possible, pour que d'autres lieux s'en servent |
+| Trajets | Calculés par bâtiment et par étage, le rez-de-chaussée étant commun. D'un bâtiment à l'autre, en deux fois, avant et après la rue | Trois ascenseurs de suite au plus : un seul calcul aurait laissé des gens en route |
+| Tas et trouvailles | Une liste à part, pas des locaux. Tirés au sort à part, d'après la graine | Près de 400 tas ralentiraient le jeu, et rien d'autre dans la partie ne doit en dépendre |
+| Prix du déblai | 1 700 € par case et 300 € de plus par étage, au lieu de 350 € et 100 € | Aux premiers prix, cinq parties sur neuf finissaient trop tôt. Et céder une trouvaille pour 120 000 € demande un déblai plus cher : sinon, creuser pour vendre rapporterait |
+| Gêne des déblais | −6 par tas, −24 au plus, au lieu de −3 et −12 | À −3, celui qui les ignorait ne perdait rien |
+| Trouvaille gardée | Double les ventes des commerces voisins, au lieu d'amener 40 % de touristes | Les touristes en plus ne changeaient rien, même à 250 % : les locaux sont presque pleins |
+| Autres effets essayés | 50 % de plus pour tous les locaux : tout garder valait autant que choisir. Un entretien de 2 000 € par jour : efficace, mais un chiffre de plus à retenir | Trois approches mesurées, 15 parties chacune |
+| Montant d'une trouvaille | 120 000 €, au lieu de 25 000 € | À 25 000 €, céder ne se sentait pas |
+| Partage des trouvailles | Chaque bâtiment a sa part, selon sa surface | Tirées partout au hasard, elles rendaient le campanile rentable à creuser |
+| Trouvaille de l'entrée | Sous un des deux tas les plus proches au-dessus du hall | Dans la cave, le débutant la manquait 4 fois sur 10 et sa 2e étoile passait du jour 4 au jour 10 |
+| Céder une trouvaille avec « Démolir » | Deux clics, un seul pour un tas | Elle apparaît sous le pointeur pendant qu'on nettoie une rangée, et céder est définitif |
+| Anciennes parties de ce lieu | Gardent leurs murs et leurs places libres | Des murs changés laisseraient des locaux dehors |
+| Mots | « La tour » a disparu des textes communs à tous les lieux. « Tour ouverte » devient « Portes ouvertes », « Tour connectée » devient « Carnet d'adresses » | Six bâtiments ne sont pas une tour, et deux versions de chaque texte seraient à entretenir |
+| Bâtiments dessinés | Couleur, mur, toit et couronnement par bâtiment. La façade suit la part déblayée, en cinq étapes | On voit de loin où l'on en est ; un autre lieu décrit les siens sans nouveau dessin |
+| Vue de tous les bâtiments | Les collines s'enfoncent, et les ruines enfouies rapetissent avec la ville | Au téléphone, la ville ne fait que 50 pixels de haut : c'est elle qu'on doit regarder |
+| Sous la ville | Un temple, des arcades, des tunnels, une citerne, toujours plus sombres que les locaux | Le sol vide remplissait la moitié de l'écran d'un téléphone |
+| Rues | Ce qui s'y trouve est derrière les passants, et les Vespa roulent lentement | On doit voir les gens traverser |
+| Pluie | Un jour sur cinq, l'après-midi, sans effet | Un peu de vie, aucune règle |
+| Musique | 6/8, la mineur puis la majeur, guitare et mandoline. Le trémolo dans deux parties sur six seulement | L'oreille se repose |
+| Ambiance | Fontaine, martinets, grillons, cloches à 8 h, midi et 19 h | Aucune voiture |
+| Robots | Six joueurs de plus : par rangées, au plus pressé, au moins cher, tout garder, tout céder, tout en logements | Chacun ne diffère de l'appliqué que par son habitude |
+| Contrôle de la piscine en affaires | On demande au collectionneur de l'obtenir, plus au joueur appliqué | Ses logements prennent la place du reste : dans des murs fixes, s'en passer est un choix |
+
+### Parties de test plus rapides
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Preuve | `tools/bots/fingerprints.ts` compare 55 parties entières, chaque jour, avant et après un changement | Demande du joueur : accélérer sans rien changer au jeu |
+| Simulation | Trajets, listes de pièces et comptes gardés tant que rien n'a changé ; ceux qui ne bougent pas sont passés d'un coup d'œil | 36 à 53 % de temps en moins par partie |
+| Bilan des robots | Résultats gardés sur le disque, rejoués seulement si le jeu, ses données ou les robots changent. Une partie déjà trop en retard s'arrête | Un bilan relancé sans changement prend moins d'une seconde |
+| `nextActionTick` | Ne s'écrit que par `actAt()` | L'écrire autrement pourrait laisser quelqu'un endormi. `tests/wake.test.ts` y veille |
+
 ### Partie exigeante et ouverture des lieux
 
 | Sujet | Décision | Raison |

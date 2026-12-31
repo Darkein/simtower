@@ -1,8 +1,8 @@
 # Retours 9 : la vieille ville
 
-Deuxième des quatre nouveaux lieux annoncés dans `RETOURS-8.md`. Choix faits en interview le 30 décembre 2026. Rien n'est encore réalisé.
+Deuxième des quatre nouveaux lieux annoncés dans `RETOURS-8.md`. Choix faits en interview le 30 décembre 2026. Réalisée le 31 décembre 2026.
 
-Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les autres sections l'énoncent comme une règle. Tous les chiffres sont des points de départ, que les robots régleront.
+Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les autres sections l'énoncent comme une règle. Les chiffres sont ceux que les robots ont réglés ; `DECISIONS.md` dit ce qui a changé en route, et pourquoi.
 
 ## 1. Décisions
 
@@ -60,20 +60,20 @@ Trois choix reviennent toute la partie :
 ### 3.2 Les déblais
 
 - Un tas fait 1 étage de haut et 4 à 6 cases de large. Il y en a près de 400.
-- **Nettoyer coûte plus cher en hauteur** : 350 € par case au rez-de-chaussée et dans les caves, puis 100 € de plus par étage.
+- **Nettoyer coûte plus cher en hauteur** : 1 700 € par case au rez-de-chaussée et dans les caves, puis 300 € de plus par étage.
 - **Le prix ne dépend pas des étoiles** : sinon, on retarderait exprès une étoile pour nettoyer moins cher.
 
 | Tas de 5 cases | Prix |
 |---|---|
-| Cave ou rez-de-chaussée | 1 750 € |
-| 5e étage | 4 250 € |
-| 10e étage | 6 750 € |
-| 14e étage, en haut du campanile | 8 750 € |
+| Cave ou rez-de-chaussée | 8 500 € |
+| 5e étage | 16 000 € |
+| 10e étage | 23 500 € |
+| 14e étage, en haut du campanile | 29 500 € |
 
-- En moyenne, cela fait environ 790 € par case. Le haut coûte cinq fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
+- Nettoyer toute la ville coûte environ 5,8 millions. Le haut coûte trois fois et demie plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
 - **On nettoie d'abord, on construit ensuite.** Un local, un ascenseur ou un escalier ne se pose que sur des cases libres, comme partout ailleurs dans le jeu.
 - On peut nettoyer partout, même là où personne ne peut encore aller.
-- **Gêne** : −3 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −12 au plus. Les coins ne comptent pas.
+- **Gêne** : −6 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −24 au plus. Les coins ne comptent pas.
 - Nettoyer ne s'annule pas, même en pause : sinon, on regarderait sous tous les tas sans payer.
 - Les déblais ne reviennent jamais, même après une démolition.
 
@@ -84,13 +84,14 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | | Gardée | Cédée à la ville |
 |---|---|---|
 | Place | Elle reste là : on ne peut rien construire à sa place | Libre aussitôt |
-| Effet | Locaux qui la touchent : +8 d'humeur et +40 % de touristes, une seule fois même s'ils en touchent deux | 25 000 €, toujours le même montant |
+| Effet | Locaux qui la touchent : +8 d'humeur. Commerces qui la touchent : revenus doublés. Une seule fois, même s'ils en touchent deux | 120 000 €, toujours le même montant |
 
-- Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est près de l'entrée.
+- Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est juste au-dessus du hall.
 - Rien ne les annonce avant de nettoyer.
 - Une trouvaille est gardée d'office : aucune fenêtre n'oblige à répondre. On peut la céder plus tard, pour le même montant. Céder est définitif.
 - Creuser au hasard pour vendre fait perdre de l'argent, dans chaque bâtiment. Seule exception voulue : la trouvaille près de l'entrée, un coup de pouce du début.
-- Elles ne changent rien pour les locaux sans touristes, comme les bureaux, sauf l'humeur. Un local déjà plein ne gagne lui aussi que l'humeur.
+- « Commerces » veut dire les locaux de cet onglet : cafés, restaurants, boutiques, cinéma… Les autres ne gagnent que l'humeur.
+- **Le bon choix dépend du moment et de l'endroit.** Au début, l'argent manque : on cède. Plus tard, une trouvaille entourée de commerces rapporte bien plus que son prix. À la fin, on peut la céder pour payer le grand projet.
 
 ### 3.4 Les déplacements
 
@@ -104,7 +105,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 ## 4. Ce que voit le joueur
 
 - **Placer un local** : rien ne change, ni au doigt ni à la souris. Le jeu ne propose que des places libres. Sur des déblais, l'aperçu refuse et dit « Déblaie d'abord ».
-- **Nettoyer** se fait avec l'outil « Démolir », qui existe déjà. Sur un tas, il dit « Déblayer, 4 250 € » et combien de locaux voisins ce tas gêne.
+- **Nettoyer** se fait avec l'outil « Démolir », qui existe déjà. Sur un tas, il dit « Déblayer, 16 000 € » et combien de locaux voisins ce tas gêne.
   - À la souris : un clic par tas. Le prix est affiché avant de cliquer, et un seul clic suffit, comme pour construire un local. Un double clic trop rapide ne nettoie qu'un tas, car c'est de l'argent qu'on ne récupère pas.
   - Au doigt : on touche le tas, puis le bouton « Déblayer », à la place du bouton « Démolir ».
   - L'outil reste en main et vise ensuite le tas d'à côté : pour nettoyer une rangée, on appuie plusieurs fois au même endroit.
@@ -113,7 +114,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
   - Elle se voit : une colonne vide et claire, du haut en bas du bâtiment, avec la trace des anciennes marches sur le mur. Les déblais autour sont sombres.
   - Quand on choisit « Ascenseur », les vieilles cages encore vides s'éclairent dans tous les bâtiments, et l'aperçu se place de lui-même dans la plus proche.
   - Au début de la partie, Odette montre celle du palazzo : « Ici, par exemple ».
-- **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +25 000 € ».
+- **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +120 000 € ».
 - **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
 - **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
 - **Place qui reste** : l'aperçu la donne, comme dans le sous-sol du désert.
@@ -148,7 +149,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | **Non modifiable** | Pour chaque bâtiment : peut-on ajouter des planchers dans ses limites ? | Aucun des six ne le permet |
 | **Déblais** | Où ils sont, la largeur des tas, le prix en bas et par étage, la gêne pour les voisins | Partout, sauf les vieilles cages et le rez-de-chaussée du palazzo |
 | **Trouvailles** | Combien, le minimum par bâtiment, le montant quand on les cède, l'effet sur les voisins | 15 par partie |
-| **Effet sur ce qui touche** | Humeur et public en plus ou en moins, avec un maximum | Déblais (−) et trouvailles (+) |
+| **Effet sur ce qui touche** | Humeur, public et ventes en plus ou en moins, avec un maximum | Déblais (−) et trouvailles (+) |
 
 - **Chaque brique marche seule**, sans les autres (sauf les trouvailles, qui se cachent sous des déblais) : des déblais dans une tour ordinaire, un bâtiment figé à côté d'une tour qui monte, deux tours neuves sur un même terrain.
 - Les briques se règlent par bâtiment quand cela a un sens, pas seulement pour tout le lieu.
@@ -167,7 +168,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 - Les quatre lieux actuels gardent exactement la même empreinte, et les anciennes parties s'ouvrent sans changement.
 - Une fois le lieu en ligne, un bâtiment ne pourra plus que grandir : le réduire laisserait des locaux hors des murs.
 
-**Partie exigeante** : gêne des déblais −4 par tas, −18 au plus.
+**Partie exigeante** : gêne des déblais −8 par tas, −36 au plus.
 
 ## 7. Critères de fin
 
@@ -238,7 +239,7 @@ Points que l'interview n'a pas tranchés. Sans avis contraire, ils seront réali
 | Les robots ne savent jouer que d'une tour autour d'un hall | Leur plan est à refaire par bâtiment ; aucun réglage n'est possible avant |
 | Il faut démolir les premiers logements pour finir | Odette le dit tôt : les visiteurs comptent. Mesuré ; sinon, 100 à 150 cases de plus |
 | Nettoyer devient une corvée de clics | L'outil « Démolir » passe au tas suivant, et le bouton reste sous le doigt. Près de 400 tas par partie, contre 460 à 660 locaux construits d'habitude : si c'est trop en jouant, faire des tas plus larges |
-| Garder ou céder n'est pas un vrai choix | Deux robots le mesurent ; régler d'abord les touristes en plus, puis le montant |
+| Garder ou céder n'est pas un vrai choix | Deux robots le mesurent ; l'effet et le montant ont changé, voir `DECISIONS.md` |
 | Nettoyer ne coûte plus rien en fin de partie, car les revenus montent et le prix non | La place reste rare, c'est elle qui compte alors. Mesuré ; sinon, augmenter le supplément par étage |
 | La ville est illisible à 320 px | Bâtiments reconnaissables à leur toit, plan plus large ; regardé avant de dessiner le reste |
 | Le tourisme, le moins dense, manque de place | Un ou deux étages de plus au couvent ou au palazzo, avant de toucher aux étoiles |
