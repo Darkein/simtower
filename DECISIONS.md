@@ -318,9 +318,10 @@
 | Règles | Des briques décrites dans `Place` : plusieurs bâtiments, déjà construits, non modifiables, déblais, trouvailles, effet sur ce qui touche | Demande du joueur : le moins de sur-mesure possible, pour que d'autres lieux s'en servent |
 | Trajets | Calculés par bâtiment et par étage, le rez-de-chaussée étant commun. D'un bâtiment à l'autre, en deux fois, avant et après la rue | Trois ascenseurs de suite au plus : un seul calcul aurait laissé des gens en route |
 | Tas et trouvailles | Une liste à part, pas des locaux. Tirés au sort à part, d'après la graine | Près de 400 tas ralentiraient le jeu, et rien d'autre dans la partie ne doit en dépendre |
-| Prix du déblai | 1 700 € par case et 300 € de plus par étage, au lieu de 350 € et 100 € | Aux premiers prix, cinq parties sur neuf finissaient trop tôt. Et céder une trouvaille pour 120 000 € demande un déblai plus cher : sinon, creuser pour vendre rapporterait |
-| Gêne des déblais | −6 par tas, −24 au plus, au lieu de −3 et −12 | À −3, celui qui les ignorait ne perdait rien |
-| Trouvaille gardée | +80 % de ventes pour les commerces voisins, au lieu de 40 % de touristes en plus | Les touristes ne changeaient rien, même à 250 % : les locaux sont presque pleins. Au double des ventes, tout garder valait autant que choisir sur des graines jamais jouées |
+| Prix du déblai | 1 700 € par case et 400 € de plus par étage, au lieu de 350 € et 100 € | Aux premiers prix, cinq parties sur neuf finissaient trop tôt. Et céder une trouvaille pour 120 000 € demande un déblai plus cher : sinon, creuser pour vendre rapporterait |
+| Gêne des déblais | −10 par tas, à gauche et à droite seulement | Demande du joueur : on ne voit pas ce qu'il y a au-dessus ou en dessous. Les ignorer ne coûte plus qu'environ 1 % de temps : accepté, et −15 n'y changeait rien |
+| Portée d'une trouvaille | 12 cases à gauche et à droite, sur son étage | Idée du joueur. Avec ses deux voisins seulement, ou jusqu'à 8 ou 10 cases, garder ou céder changeait trop peu ; 15 n'apportait rien de plus |
+| Trouvaille gardée | Double les ventes des commerces à sa portée, au lieu d'amener 40 % de touristes | Les touristes ne changeaient rien, même à 250 % : les locaux sont presque pleins. |
 | Autres effets essayés | 50 % de plus pour tous les locaux : tout garder valait autant que choisir. Un entretien de 2 000 € par jour : efficace, mais un chiffre de plus à retenir | Trois approches mesurées, 15 parties chacune |
 | Montant d'une trouvaille | 120 000 €, au lieu de 25 000 € | À 25 000 €, céder ne se sentait pas |
 | Partage des trouvailles | Chaque bâtiment a sa part, selon sa surface | Tirées partout au hasard, elles rendaient le campanile rentable à creuser |
@@ -331,6 +332,9 @@
 | Bâtiments dessinés | Couleur, mur, toit et couronnement par bâtiment. La façade suit la part déblayée, en cinq étapes | On voit de loin où l'on en est ; un autre lieu décrit les siens sans nouveau dessin |
 | Vue de tous les bâtiments | Les collines s'enfoncent, et les ruines enfouies rapetissent avec la ville | Au téléphone, la ville ne fait que 50 pixels de haut : c'est elle qu'on doit regarder |
 | Sous la ville | Un temple, des arcades, des tunnels, une citerne, toujours plus sombres que les locaux | Le sol vide remplissait la moitié de l'écran d'un téléphone |
+| Trouvailles dessinées | Dans le mur : même pierre, même lumière, corniche et sol qui continuent. Aucun fond | Demande du joueur : on aurait dit une image posée |
+| Étage déblayé | Retrouve aussitôt ses fenêtres et son mur propre, là où le tas était | Demande du joueur |
+| Fenêtres la nuit | Aucune ne s'allume, hors des pièces occupées | Demande du joueur : personne n'habite là |
 | Rues | Ce qui s'y trouve est derrière les passants, et les Vespa roulent lentement | On doit voir les gens traverser |
 | Pluie | Un jour sur cinq, l'après-midi, sans effet | Un peu de vie, aucune règle |
 | Musique | 6/8, la mineur puis la majeur, guitare et mandoline. Le trémolo dans deux parties sur six seulement | L'oreille se repose |
@@ -339,6 +343,14 @@
 | Prix pendant le chantier du grand projet | Le robot les garde bas tant que l'humeur n'a pas 8 points de marge | Il les remontait trop tôt, et les travaux s'arrêtaient deux jours sur trois |
 | Joueur indifférent | Peu de grèves ici, accepté : il finit 6 % plus tard | Dans des bâtiments bas, le personnel attend peu les ascenseurs. Trois approches essayées |
 | Contrôle de la piscine en affaires | On demande au collectionneur de l'obtenir, plus au joueur appliqué | Ses logements prennent la place du reste : dans des murs fixes, s'en passer est un choix |
+
+### Gestes
+
+| Sujet | Décision | Raison |
+|---|---|---|
+| Molette | Décidé au début du geste, gardé jusqu'à une pause : zoomer, ou déplacer la vue, jamais les deux | Le joueur voyait les deux à la fois. L'ancienne règle regardait chaque mouvement, petit ou grand |
+| « La molette zoome toujours » | Une case dans les réglages, décochée au départ | Une souris lissée par son pilote envoie la même chose qu'un pavé tactile : aucun navigateur ne les distingue à coup sûr |
+| Poignée d'ascenseur relâchée | C'est un ordre, que rien ne reprend. S'il ne construit rien, le jeu dit pourquoi | Un appui ailleurs pendant le calcul du prix le perdait en silence |
 
 ### Parties de test plus rapides
 

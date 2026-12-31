@@ -13,8 +13,8 @@ Ce qui n'a pas été demandé au joueur est regroupé en section 8, même si les
 | Différence entre eux | Leur forme seulement, aucun avantage propre |
 | Départ | Tous au joueur, tous en ruine. Seulement des déblais, avec parfois une trouvaille dessous |
 | Déblais | On paie pour nettoyer un tas, et la place est libre aussitôt. Elle reçoit des locaux ordinaires. Plus l'étage est haut, plus c'est cher ; le prix ne dépend pas des étoiles |
-| Déblais laissés en place | Ils gênent les locaux qui les touchent. On peut les traverser à pied |
-| Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux qui la touchent. Cédée, elle rapporte de l'argent et libère la place |
+| Déblais laissés en place | Ils gênent les locaux juste à côté, à gauche et à droite. On peut les traverser à pied |
+| Surprise | Parfois une trouvaille sous un tas. Gardée, elle profite aux locaux de son étage, jusqu'à 12 cases à gauche et à droite. Cédée, elle rapporte de l'argent et libère la place |
 | Déplacements | D'un bâtiment à l'autre par la rue, à pied. Chacun a sa porte et ses ascenseurs |
 | Fin | Le grand projet va où l'on veut, s'il y a la place : 10 cases de large sur 3 étages, au-dessus du rez-de-chaussée |
 | Public | Vocation culture ; touristes et artistes plus nombreux |
@@ -60,20 +60,20 @@ Trois choix reviennent toute la partie :
 ### 3.2 Les déblais
 
 - Un tas fait 1 étage de haut et 4 à 6 cases de large. Il y en a près de 400.
-- **Nettoyer coûte plus cher en hauteur** : 1 700 € par case au rez-de-chaussée et dans les caves, puis 300 € de plus par étage.
+- **Nettoyer coûte plus cher en hauteur** : 1 700 € par case au rez-de-chaussée et dans les caves, puis 400 € de plus par étage.
 - **Le prix ne dépend pas des étoiles** : sinon, on retarderait exprès une étoile pour nettoyer moins cher.
 
 | Tas de 5 cases | Prix |
 |---|---|
 | Cave ou rez-de-chaussée | 8 500 € |
-| 5e étage | 16 000 € |
-| 10e étage | 23 500 € |
-| 14e étage, en haut du campanile | 29 500 € |
+| 5e étage | 18 500 € |
+| 10e étage | 28 500 € |
+| 14e étage, en haut du campanile | 36 500 € |
 
-- Nettoyer toute la ville coûte environ 5,8 millions. Le haut coûte trois fois et demie plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
+- Nettoyer toute la ville coûte environ 6,7 millions. Le haut coûte quatre fois plus que le bas, mais les chambres d'hôtel y gagnent la vue à partir du 10e étage, comme ailleurs.
 - **On nettoie d'abord, on construit ensuite.** Un local, un ascenseur ou un escalier ne se pose que sur des cases libres, comme partout ailleurs dans le jeu.
 - On peut nettoyer partout, même là où personne ne peut encore aller.
-- **Gêne** : −6 points d'humeur par tas qui touche le local (à côté, au-dessus ou en dessous), −24 au plus. Les coins ne comptent pas.
+- **Gêne** : −10 points d'humeur par tas juste à côté du local, à gauche ou à droite. Rien au-dessus ni en dessous : on ne voit pas les déblais des autres étages.
 - Nettoyer ne s'annule pas, même en pause : sinon, on regarderait sous tous les tas sans payer.
 - Les déblais ne reviennent jamais, même après une démolition.
 
@@ -84,7 +84,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | | Gardée | Cédée à la ville |
 |---|---|---|
 | Place | Elle reste là : on ne peut rien construire à sa place | Libre aussitôt |
-| Effet | Locaux qui la touchent : +8 d'humeur. Commerces qui la touchent : +80 % de revenus. Une seule fois, même s'ils en touchent deux | 120 000 €, toujours le même montant |
+| Effet | Locaux du même étage et du même bâtiment, jusqu'à 12 cases à gauche et à droite : +8 d'humeur. Commerces parmi eux : revenus doublés. Une seule fois, même avec deux trouvailles | 120 000 €, toujours le même montant |
 
 - Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est juste au-dessus du hall.
 - Rien ne les annonce avant de nettoyer.
@@ -105,7 +105,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 ## 4. Ce que voit le joueur
 
 - **Placer un local** : rien ne change, ni au doigt ni à la souris. Le jeu ne propose que des places libres. Sur des déblais, l'aperçu refuse et dit « Déblaie d'abord ».
-- **Nettoyer** se fait avec l'outil « Démolir », qui existe déjà. Sur un tas, il dit « Déblayer, 16 000 € » et combien de locaux voisins ce tas gêne.
+- **Nettoyer** se fait avec l'outil « Démolir », qui existe déjà. Sur un tas, il dit « Déblayer, 18 500 € » et combien de locaux voisins ce tas gêne.
   - À la souris : un clic par tas. Le prix est affiché avant de cliquer, et un seul clic suffit, comme pour construire un local. Un double clic trop rapide ne nettoie qu'un tas, car c'est de l'argent qu'on ne récupère pas.
   - Au doigt : on touche le tas, puis le bouton « Déblayer », à la place du bouton « Démolir ».
   - L'outil reste en main et vise ensuite le tas d'à côté : pour nettoyer une rangée, on appuie plusieurs fois au même endroit.
@@ -115,7 +115,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
   - Quand on choisit « Ascenseur », les vieilles cages encore vides s'éclairent dans tous les bâtiments, et l'aperçu se place de lui-même dans la plus proche.
   - Au début de la partie, Odette montre celle du palazzo : « Ici, par exemple ».
 - **Trouvaille** : elle brille, et sa fiche propose « La garder » ou « La céder, +120 000 € ».
-- **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « À côté d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire.
+- **Fiche d'un local** : « Déblais à côté » compte parmi les gênes, « Près d'une fresque » parmi les plaisirs. L'aperçu le dit aussi avant de construire, et l'étage qu'elle atteint s'éclaire, comme quand on la choisit.
 - **Hors des murs** : refusé, avec une phrase. Quand on tient un outil, un trait fin entoure le bâtiment visé.
 - **Place qui reste** : l'aperçu la donne, comme dans le sous-sol du désert.
 - **Plan** : plus large que haut ici, et il montre la partie visible dans les deux sens. Au téléphone, on ne voit qu'un bâtiment à la fois : le plan sert à changer de bâtiment.
@@ -149,7 +149,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | **Non modifiable** | Pour chaque bâtiment : peut-on ajouter des planchers dans ses limites ? | Aucun des six ne le permet |
 | **Déblais** | Où ils sont, la largeur des tas, le prix en bas et par étage, la gêne pour les voisins | Partout, sauf les vieilles cages et le rez-de-chaussée du palazzo |
 | **Trouvailles** | Combien, le minimum par bâtiment, le montant quand on les cède, l'effet sur les voisins | 15 par partie |
-| **Effet sur ce qui touche** | Humeur, public et ventes en plus ou en moins, avec un maximum | Déblais (−) et trouvailles (+) |
+| **Effet sur ce qui touche** | Humeur, public et ventes en plus ou en moins, et jusqu'où à gauche et à droite | Déblais (−) et trouvailles (+) |
 
 - **Chaque brique marche seule**, sans les autres (sauf les trouvailles, qui se cachent sous des déblais) : des déblais dans une tour ordinaire, un bâtiment figé à côté d'une tour qui monte, deux tours neuves sur un même terrain.
 - Les briques se règlent par bâtiment quand cela a un sens, pas seulement pour tout le lieu.
@@ -168,7 +168,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 - Les quatre lieux actuels gardent exactement la même empreinte, et les anciennes parties s'ouvrent sans changement.
 - Une fois le lieu en ligne, un bâtiment ne pourra plus que grandir : le réduire laisserait des locaux hors des murs.
 
-**Partie exigeante** : gêne des déblais −8 par tas, −36 au plus.
+**Partie exigeante** : gêne des déblais −15 par tas.
 
 ## 7. Critères de fin
 
@@ -180,7 +180,7 @@ Robots : 3 vocations × 5 graines.
 | Vocations | La plus lente met au plus 25 % de temps de plus que la plus rapide |
 | Début | 2e étoile au plus 5 jours plus tard qu'en ville (médianes) |
 | Joueur qui nettoie tout, rangée par rangée (nouveau robot) | Finit au moins 3 % plus tard que le joueur appliqué (médiane des 15 parties) |
-| Joueur qui ne nettoie que le strict nécessaire et ignore la gêne (nouveau robot) | Même critère |
+| Joueur qui ne nettoie que le strict nécessaire et ignore la gêne (nouveau robot) | Finit au moins 1 % plus tard : le joueur a voulu une gêne qui porte moins loin |
 | Joueur qui nettoie toujours le tas le moins cher (nouveau robot) | Même critère |
 | Joueur qui cède tout, joueur qui garde tout (deux nouveaux robots) | Même critère pour les deux, et 8 % d'écart au plus entre eux (médianes) |
 | Joueur qui remplit de logements (nouveau robot) | Finit au moins 10 % plus tard, ou jamais |

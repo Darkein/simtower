@@ -416,18 +416,21 @@ Limites connues :
 | Parties dans Chrome | 19 essais réussis. Deux ont échoué quand trois files tournaient à la fois, puis ont réussi seuls |
 | Ville, mer, montagne, désert | 55 parties, 6 373 jours : chaque jour identique à avant |
 | Lieux inventés | Villes tirées au sort, avec ou sans murs fixes, déblais, trouvailles, chaleur : personne de bloqué entre deux bâtiments, l'écran et la simulation d'accord |
-| Joueur appliqué, graines 1 à 5 | Jours 140 à 151. Médianes : affaires 150, tourisme 146, culture 141. Sur 60 parties (graines 1 à 10 et 40 à 49) : jours 137 à 154 |
-| 2e étoile | Jour 15, contre 17 en ville |
-| Tout garder, tout céder, 60 parties | +3,4 % chacun, pour 3 % demandés |
-| Déblayer par rangées, au plus pressé, au moins cher, 60 parties | +4,1 %, +3,4 %, +6,1 % |
+| Joueur appliqué, 60 parties (graines 1 à 10 et 40 à 49) | Jours 134 à 155, médiane 145. Sur des graines jamais jouées avant (200 à 204) : jours 138 à 153 |
+| 2e étoile | Jour 20, contre 17 en ville |
+| Tout garder, tout céder | +3,4 % et +4,1 % sur 60 parties, pour 3 % demandés. Sur les graines 200 à 204 : +4,1 % et +2,0 % |
+| Déblayer par rangées, au moins cher | +7,6 % et +10,3 % |
+| Ignorer la gêne des déblais | +1,4 %, pour 1 % demandé |
 | Remplir de logements | Jamais fini : la 5e étoile reste hors d'atteinte |
-| Creuser pour vendre | Fait perdre dans tous les bâtiments dès la 2e trouvaille. Même en s'arrêtant au meilleur moment, 400 € de gain au plus en moyenne |
+| Creuser pour vendre | Fait perdre dans tous les bâtiments, dès la 1re trouvaille |
 | Place à la fin | 88 à 95 % des cases utilisées, au plus 18 démolitions pour 400 locaux |
 | Exigeante | +1,4 % pour le joueur appliqué. Tous finissent |
 
 Limites connues :
 
-- Garder ou céder une trouvaille ne pèse que de justesse : sur les seules graines 40 à 49, tout garder ne coûte que 2 %. Le tourisme y est le moins sensible.
+- Garder ou céder une trouvaille pèse peu sur certaines parties : tout céder ne coûte que 2 % sur les graines 200 à 204.
+- **Critère manqué** : en exigeante, ignorer les déblais ne coûte pas plus qu'en détendue.
+- La molette n'a été essayée qu'avec des gestes simulés, pour chaque sorte de souris et de pavé tactile. Aucun essai dans Safari ni Firefox.
 - Le joueur indifférent voit peu de grèves (2 parties sur 15, pour plus de la moitié demandé). Il finit 6 % plus tard.
 - **Critère manqué** : en exigeante, le retard du joueur distrait ne se creuse pas sur les graines 1 à 5 (de 4,1 à 1,3 %). Sur 45 parties, il passe de 2,3 à 2,9 %.
 - Un joueur hardi (aucune réserve, emprunts, prix hauts près des trouvailles) finit 5 % plus tôt que l'appliqué. Le prix haut sur tous les commerces pleins fait gagner 7 % ici, 3 % en ville.
