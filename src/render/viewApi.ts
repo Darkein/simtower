@@ -94,6 +94,8 @@ export interface Placement {
   /** Sentence for the player: the floors, then the price or the reason why it is impossible. */
   text: string
   canConfirm: boolean
+  /** Its price is on its way: a confirmation waits for it. */
+  isAsking?: boolean
 }
 
 export type ShaftEnd = 'top' | 'bottom'

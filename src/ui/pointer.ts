@@ -15,6 +15,7 @@ import { highestFloorIn, holdingText } from './ground.ts'
 import { hasTwinBeside } from './links.ts'
 import { cutOffWarning, isFlightUseful, isPlaceReached, legsFromGround } from './reach.ts'
 import { ShaftResizer, type GrabbedEnd } from './shaftResizer.ts'
+import { NEW_WHEEL, readWheel } from './wheel.ts'
 
 const CLICK_TOLERANCE_PX = 5
 const TAP_TOLERANCE_PX = 10
@@ -36,8 +37,6 @@ const KEY_MOVE_PX_PER_MS = 0.85
 /** Pulling something this near the edge of the free area asks for what is beyond. */
 const EDGE_PX = 40
 const EDGE_MOVE_PX_PER_MS = 0.4
-const WHEEL_STEP = 1.35
-const PINCH_WHEEL_SPEED = 0.012
 /** The money that clears rubble never comes back: a double click clears a single heap. */
 const DOUBLE_CLICK_MS = 350
 /** The panel that opens with a tool has its place by then. */
@@ -60,6 +59,8 @@ interface Press extends Point {
   grip?: Grip
   /** Pulls the end of a lift already built. */
   grabbed?: GrabbedEnd
+  /** The view that the pointer was last compared with. */
+  viewVersion?: number
 }
 
 /** Mouse, trackpad, fingers and keyboard on the tower: moving around, selecting, building. */
@@ -88,6 +89,9 @@ export class PointerControls {
   /** The sheet that opens after a press moves the view: a second press at the same place still means the same cell. */
   private lastChoice: (Point & { cell: Cell; target: Target }) | undefined
   private readonly heldKeys = new Set<string>()
+  private wheelMemory = NEW_WHEEL
+  /** The question about the ghost that waits for a confirmation. */
+  private asked: Promise<unknown> = Promise.resolve()
 
   constructor(game: Game, camera: Camera, canvas: HTMLCanvasElement) {
     this.game = game
@@ -104,8 +108,8 @@ export class PointerControls {
     canvas.addEventListener('pointerup', (event) => void (event.pointerType === 'touch' ? this.touchUp(event) : this.mouseUp(event)))
     canvas.addEventListener('pointercancel', (event) => {
       this.fingers.delete(event.pointerId)
+      if (this.pressed?.grabbed) this.resizer.interrupt()
       this.pressed = undefined
-      this.resizer.clear()
       this.camera.hold(false)
     })
     canvas.addEventListener('pointerleave', ({ pointerType }) => {
@@ -116,6 +120,8 @@ export class PointerControls {
     canvas.addEventListener('contextmenu', (event) => event.preventDefault())
     // The click that follows a tap would press the arrow, or the sheet, that has just come under the finger.
     canvas.addEventListener('touchend', (event) => event.cancelable && event.preventDefault())
+    // Chrome takes a quick move for a page thrown by the finger: the next tap would only stop it, and the button under it would hear nothing.
+    canvas.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false })
     canvas.addEventListener('wheel', (event) => this.wheel(event), { passive: false })
     // Safari zooms the page with two fingers in spite of touch-action.
     document.addEventListener('gesturestart', (event) => event.preventDefault())
@@ -129,6 +135,7 @@ export class PointerControls {
   /** To call at every frame, for the keys and the edges that move the view. */
   moveView(elapsed: number): void {
     this.moveAtEdge(elapsed)
+    this.followView()
     const isHeld = (...codes: string[]) => codes.some((code) => this.heldKeys.has(code))
     const x = Number(isHeld('ArrowRight', 'KeyD')) - Number(isHeld('ArrowLeft', 'KeyA'))
     const y = Number(isHeld('ArrowDown', 'KeyS')) - Number(isHeld('ArrowUp', 'KeyW'))
@@ -139,7 +146,7 @@ export class PointerControls {
   /** The view goes on while something is pulled against the edge. What was grabbed there already waits for a move towards it. */
   private moveAtEdge(elapsed: number): void {
     const { pressed, camera } = this
-    if (!pressed?.hasMoved || !(pressed.grip || pressed.grabbed || this.isDrawing(pressed))) return
+    if (!pressed || !this.isPulling(pressed)) return
     const { x: left, y: top, width, height } = camera.freeArea
     const { at } = pressed
     // From 0, where the edge begins, to 1: the nearer, the faster.
@@ -149,12 +156,22 @@ export class PointerControls {
     if (x === 0 && y === 0) return
     const distance = (EDGE_MOVE_PX_PER_MS * elapsed) / camera.zoom
     camera.moveBy(x * distance, y * distance)
-    this.follow(pressed)
+  }
+
+  /** The view may also be on its way somewhere: what is pulled stays under a pointer that does not move. */
+  private followView(): void {
+    const { pressed } = this
+    if (pressed && this.isPulling(pressed) && pressed.viewVersion !== this.camera.version) this.follow(pressed)
+  }
+
+  private isPulling(pressed: Press): boolean {
+    return pressed.hasMoved && (pressed.grip !== undefined || pressed.grabbed !== undefined || this.isDrawing(pressed))
   }
 
   /** What is pulled goes under the pointer. */
   private follow(pressed: Press): void {
     const { x, y } = pressed.at
+    pressed.viewVersion = this.camera.version
     if (pressed.grabbed) this.resizer.pull(pressed.grabbed, y)
     else if (pressed.grip) this.dragGhost(pressed, this.camera.cellAt(x, y))
     else void this.preview(this.camera.cellAt(x, y), x, y)
@@ -169,6 +186,14 @@ export class PointerControls {
     pressed.hasMoved = true
     this.lastChoice = undefined
     if (Math.abs(x - pressed.x) > Math.abs(y - pressed.y)) pressed.grabbed = undefined
+  }
+
+  /** The hand may go further between its last move and the release. */
+  private finishMove(pressed: Press, x: number, y: number, tolerance: number): void {
+    if (pressed.at.x === x && pressed.at.y === y) return
+    pressed.at = { x, y }
+    if (!pressed.hasMoved && Math.hypot(x - pressed.x, y - pressed.y) > tolerance) this.startMove(pressed, x, y)
+    if (pressed.hasMoved && (pressed.grip || pressed.grabbed)) this.follow(pressed)
   }
 
   /** To call when another tool is chosen. On a touch screen the ghost appears at once, near the middle. */
@@ -199,6 +224,7 @@ export class PointerControls {
     if (this.isClearing) return
     const command = this.placement.value?.command
     if (command) void this.propose(command)
+    else if (this.resizer.pulled.value) this.resizer.refresh()
     else this.clearGhost()
   }
 
@@ -240,7 +266,12 @@ export class PointerControls {
       if (Math.abs(movementX) + Math.abs(movementY) < 2) return
       this.clearGhost()
     }
-    if (buttons === 0) this.pressed = undefined
+    // Released where the page could not hear it.
+    if (buttons === 0 && this.pressed) {
+      const { pressed } = this
+      if (this.isPulling(pressed)) void this.releaseMouse(pressed.at)
+      this.pressed = undefined
+    }
     const { pressed } = this
     if (pressed) pressed.at = { x: offsetX, y: offsetY }
     if (pressed && !pressed.hasMoved && Math.hypot(offsetX - pressed.x, offsetY - pressed.y) > CLICK_TOLERANCE_PX) this.startMove(pressed, offsetX, offsetY)
@@ -265,10 +296,15 @@ export class PointerControls {
     this.canvas.style.cursor = grabbed ? 'ns-resize' : ''
   }
 
-  private async mouseUp({ offsetX, offsetY }: PointerEvent): Promise<void> {
+  private mouseUp({ offsetX, offsetY }: PointerEvent): Promise<void> {
+    return this.releaseMouse({ x: offsetX, y: offsetY })
+  }
+
+  private async releaseMouse({ x: offsetX, y: offsetY }: Point): Promise<void> {
     const { pressed, game } = this
     this.pressed = undefined
     if (!pressed) return
+    this.finishMove(pressed, offsetX, offsetY, CLICK_TOLERANCE_PX)
     if (pressed.grabbed && pressed.hasMoved) {
       await this.resizer.drop()
       return
@@ -534,6 +570,7 @@ export class PointerControls {
     this.camera.hold(false)
     const { pressed } = this
     this.pressed = undefined
+    if (pressed) this.finishMove(pressed, offsetX, offsetY, TAP_TOLERANCE_PX)
     if (pressed?.grabbed && pressed.hasMoved) void this.resizer.drop()
     if (!pressed || pressed.hasMoved || timeStamp - pressed.time > LONGEST_TAP_MS) return
     const cell = this.camera.cellAt(offsetX, offsetY)
@@ -561,10 +598,13 @@ export class PointerControls {
   private dragGhost(pressed: Press, cell: Cell): void {
     const cells = cell.x - pressed.cell.x
     const floors = cell.floor - pressed.cell.floor
-    if (cells === 0 && floors === 0) return
-    pressed.cell = cell
+    const before = this.ghost
+    if (!before || (cells === 0 && floors === 0)) return
     if (pressed.grip === 'whole') this.nudgeGhost(cells, floors)
     else if (pressed.grip) this.stretchGhost(pressed.grip, floors)
+    // A finger that goes past the limit has to come back to it before the ghost follows it again.
+    const end = pressed.grip === 'top' ? 'topFloor' : 'bottomFloor'
+    pressed.cell = { x: pressed.cell.x + this.ghost!.x - before.x, floor: pressed.cell.floor + this.ghost![end] - before[end] }
   }
 
   /* ---- Placing, then confirming ---- */
@@ -607,22 +647,36 @@ export class PointerControls {
     this.camera.reveal({ x: x * CELL_PX, y: (floors - 1 - topFloor) * LEVEL_PX, width: width * CELL_PX, height: (topFloor - bottomFloor + 1) * LEVEL_PX })
   }
 
+  /** As far as the ground goes. */
   nudgeGhost(cells: number, floors: number): void {
     const command = this.placement.value?.command
     if (!command) return
-    if (command.type === 'buildShaft') void this.propose({ ...command, x: command.x + cells, bottom: command.bottom + floors, top: command.top + floors })
-    else void this.propose({ ...command, x: command.x + cells, floor: command.floor + floors })
+    const { size } = this.game.building.value!
+    const { x, width, bottomFloor, topFloor } = shapeOf(command)
+    const across = clamp(cells, -x, size.width - width - x)
+    const up = clamp(floors, -size.basements - bottomFloor, size.floors - 1 - topFloor)
+    if (command.type === 'buildShaft') this.proposeMove({ ...command, x: x + across, bottom: command.bottom + up, top: command.top + up })
+    else this.proposeMove({ ...command, x: x + across, floor: command.floor + up })
   }
 
+  /** As far as the ground goes, from hall to hall where that is asked for. */
   stretchGhost(end: 'top' | 'bottom', floors: number): void {
     const command = this.placement.value?.command
     if (command?.type !== 'buildShaft') return
-    const bottom = end === 'bottom' ? Math.min(command.top - 1, command.bottom + floors) : command.bottom
-    const top = end === 'top' ? Math.max(command.bottom + 1, command.top + floors) : command.top
-    void this.propose({ ...command, bottom, top })
+    const { size } = this.game.building.value!
+    const step = command.kind === 'express' && floors % HALL_LEVEL_STEP === 0 ? HALL_LEVEL_STEP : 1
+    const within = (from: number, lowest: number, highest: number) => from + Math.trunc(clamp(floors, lowest - from, highest - from) / step) * step
+    if (end === 'bottom') this.proposeMove({ ...command, bottom: within(command.bottom, -size.basements, command.top - 1) })
+    else this.proposeMove({ ...command, top: within(command.top, command.bottom + 1, size.floors - 1) })
   }
 
+  private proposeMove(command: BuildCommand): void {
+    if (JSON.stringify(command) !== JSON.stringify(this.placement.value?.command)) void this.propose(command)
+  }
+
+  /** Pressed before the price has come, it waits for it. */
   async confirmGhost(): Promise<boolean> {
+    if (this.placement.value?.isAsking) await this.asked
     const placement = this.placement.value
     const { tool } = this.game.ui
     if (!placement?.canConfirm || !tool) return false
@@ -677,12 +731,14 @@ export class PointerControls {
     const number = ++this.quoteNumber
     const show = (cost: number, error: CommandError | undefined, isKnown: boolean, isOutOfReach = false) => {
       this.ghost = { ...shapeOf(command), isAllowed: !error, room }
-      this.placement.value = { command, bottomFloor, topFloor, cost, error, isOutOfReach, text: this.sentence(command, cost, error), canConfirm: isKnown && !error }
+      this.placement.value = { command, bottomFloor, topFloor, cost, error, isOutOfReach, text: this.sentence(command, cost, error), canConfirm: isKnown && !error, isAsking: !isKnown && !error }
     }
     const before = this.placement.value
     show(before?.cost ?? 0, before?.error, false)
     this.lastQuote = undefined
-    const quoted = await this.game.quote(command)
+    const asked = this.game.quote(command)
+    this.asked = asked
+    const quoted = await asked
     if (number !== this.quoteNumber) return
     const { cost, error, cutOffRooms, link } = quoted
     this.lastQuote = { cost, error }
@@ -858,19 +914,16 @@ export class PointerControls {
 
   /* ---- Wheel and keyboard ---- */
 
-  /** A trackpad scrolls the view and pinches to zoom; a mouse wheel zooms. */
-  private wheel(event: WheelEvent): void {
+  private wheel(event: WheelEvent & { wheelDeltaY?: number }): void {
     event.preventDefault()
     this.lastChoice = undefined
-    const { deltaX, deltaY, deltaMode, ctrlKey, offsetX, offsetY, timeStamp } = event
-    const isTrackpadScroll = !ctrlKey && deltaMode === 0 && (deltaX !== 0 || Math.abs(deltaY) < 50)
-    if (isTrackpadScroll) {
-      this.camera.moveBy(deltaX / this.camera.zoom, deltaY / this.camera.zoom)
-      return
-    }
-    const isPinch = ctrlKey && Math.abs(deltaY) < 50
-    const factor = isPinch ? Math.exp(-deltaY * PINCH_WHEEL_SPEED) : deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP
-    if (deltaY !== 0) this.camera.zoomAt(factor, offsetX, offsetY, timeStamp)
+    // Firefox tells lines from pixels only to those who ask for the mode first.
+    const { deltaMode } = event
+    const { deltaX, deltaY, wheelDeltaY, ctrlKey, offsetX, offsetY, timeStamp } = event
+    const { memory, move } = readWheel(this.wheelMemory, { deltaX, deltaY, deltaMode, wheelDeltaY, ctrlKey, timeStamp })
+    this.wheelMemory = memory
+    if (move?.kind === 'scroll') this.camera.moveBy(move.x / this.camera.zoom, move.y / this.camera.zoom)
+    if (move?.kind === 'zoom') this.camera.zoomAt(move.factor, offsetX, offsetY, timeStamp)
   }
 
   private pressKey(event: KeyboardEvent): void {
@@ -942,6 +995,7 @@ function shapeOf(command: BuildCommand): Omit<Ghost, 'isAllowed'> {
   return { x: command.x, width: SHAFTS[command.kind].width, bottomFloor: command.bottom, topFloor: command.top }
 }
 
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const hallFloorBelow = (floor: number) => Math.max(0, Math.floor(floor / HALL_LEVEL_STEP) * HALL_LEVEL_STEP)
 
 function followsFloorRule(command: BuildCommand): boolean {

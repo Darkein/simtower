@@ -101,6 +101,11 @@ export const UNREACHABLE_TEXTS = {
 /** A service elevator never replaces the others: said for a room, then for the elevator itself. */
 export const STAFF_ONLY_REACH = { room: 'Ascenseur de service seul : personne ne viendra.', shaft: 'Réservé au personnel : il faut aussi un ascenseur.' }
 export const cutOffText = (rooms: number) => (rooms < 2 ? '1 pièce ne serait plus desservie.' : `${plural(rooms, 'pièce')} ne seraient plus desservies.`)
+/** An end of an elevator was released, and nothing was built. */
+export const PULL_TEXTS = {
+  interrupted: 'Geste interrompu : l’ascenseur n’a pas changé.',
+  unconfirmed: (rooms: number) => `L’ascenseur n’a pas changé : ${cutOffText(rooms)}`,
+}
 /** Under the prices, after the one above. */
 export const priceDoubtText = (price: Price, input: 'mouse' | 'touch') => `${input === 'mouse' ? 'Clique' : 'Touche'} encore « ${PRICE_NAMES[price]} » pour confirmer.`
 export const DEMOLISH_TEXTS = {

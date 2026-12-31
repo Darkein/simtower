@@ -26,7 +26,7 @@ function move(cells: number, floors: number): void {
       <button class="button" :aria-label="isShaft ? 'Un étage de moins en haut' : 'Un étage plus bas'" data-test="ghost-down" @click="move(0, -1)"><AppIcon name="down" /></button>
     </template>
     <button class="button outlined" data-test="ghost-cancel" @click="view.cancelGhost()">Fermer</button>
-    <button class="button major medium" data-test="ghost-confirm" :disabled="!placement.canConfirm" @click="view.confirmGhost()">{{ placement.target ? (condemned?.action ?? DEMOLISH_TEXTS.name) : 'Construire' }}</button>
+    <button class="button major medium" data-test="ghost-confirm" :disabled="!placement.canConfirm && !placement.isAsking" @click="view.confirmGhost()">{{ placement.target ? (condemned?.action ?? DEMOLISH_TEXTS.name) : 'Construire' }}</button>
   </div>
 </template>
 

@@ -126,7 +126,7 @@ watch(() => game.ui.tool, () => {
     <template v-if="game.ui.tool" #foot>
       <DecisionFoot cancel-label="Fermer" @cancel="close">
         <button v-if="isDemolishing" class="button destructive" data-test="ghost-confirm" :disabled="!placement?.canConfirm" @click="view.confirmGhost()"><AppIcon name="demolish" />{{ condemned?.action ?? DEMOLISH_TEXTS.name }}<DigitText v-if="condemned" :text="amountText(condemned)" /></button>
-        <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="!placement?.canConfirm || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
+        <button v-else class="button major" :class="{ 'long-price': placement && placement.cost >= LONG_PRICE }" data-test="ghost-confirm" :disabled="(!placement?.canConfirm && !placement?.isAsking) || hasJustBuilt" @click="confirm">Construire<DigitText v-if="placement && placement.cost > 0" :text="formatMoney(placement.cost)" /></button>
       </DecisionFoot>
     </template>
   </BottomSheet>

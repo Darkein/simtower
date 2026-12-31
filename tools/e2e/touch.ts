@@ -61,6 +61,7 @@ function countReturns(zooms: number[]): number {
 declare global {
   interface Window {
     recordedZooms?: number[]
+    taps?: number
   }
 }
 
@@ -162,6 +163,25 @@ knob = await middleOf('top')
 await drag([knob], [by(knob, 1)])
 assert.deepEqual((await state(page)).shafts, [span + 1], 'pulling the top up stretches it')
 assert.equal(await money(), paid - 2_000)
+knob = await middleOf('top')
+await Promise.all([touch('touchStart', [knob]), touch('touchMove', [by(knob, 1)]), touch('touchEnd', [])])
+await page.waitForTimeout(200)
+assert.deepEqual((await state(page)).shafts, [span + 2], 'a quick flick is built too')
+const speedButton = page.locator('[data-test="speed"]')
+await page.evaluate(() => {
+  window.taps = 0
+  window.addEventListener('click', () => window.taps!++)
+})
+await page.touchscreen.tap(...(({ x: left, y: top, width: wide, height: tall }) => [left + wide / 2, top + tall / 2] as const)((await speedButton.boundingBox())!))
+await page.waitForTimeout(400)
+assert.equal(await page.evaluate(() => window.taps), 1, 'a button hears the tap that follows a flick')
+await page.evaluate(() => {
+  window.testApi.setSpeed(0)
+  void window.testApi.game.command({ type: 'undo' })
+  window.testApi.game.openPanel(undefined)
+  window.testApi.game.select({ kind: 'shaft', id: 0 })
+})
+await page.waitForTimeout(1200)
 knob = await middleOf('top')
 const beforePan = await state(page)
 await drag([knob], [by(knob, 0.3, 90)])
@@ -265,6 +285,45 @@ await desktop.page.waitForTimeout(700)
 const wheeled = await state(desktop.page)
 assert.ok(wheeled.zoom > 1 && Number.isInteger(wheeled.zoom), `the wheel settles on a crisp step, ${wheeled.zoom}`)
 assert.ok(Math.abs((await under()) - before) < 2, 'the point under the mouse stays there')
+/** Events that follow each other: [deltaY, deltaX, the older measure, ctrlKey]. Chrome only sends its own ones here. */
+type Turn = [deltaY: number, deltaX: number, wheelDeltaY: number, ctrlKey?: boolean]
+const turn = async (turns: Turn[], gap = 12) => {
+  const placeOf = async () => {
+    const { x, y, zoom } = await state(desktop.page)
+    return { x, y, zoom }
+  }
+  await desktop.page.waitForTimeout(700)
+  const from = await placeOf()
+  const [zooms, corners] = await desktop.page.evaluate(async ([sent, wait]) => {
+    const { camera } = window.testApi
+    const canvas = document.querySelector('canvas')!
+    const seen: [number[], string[]] = [[], []]
+    for (const [deltaY, deltaX, wheelDeltaY, ctrlKey = false] of sent) {
+      const event = new WheelEvent('wheel', { deltaY, deltaX, ctrlKey, clientX: 700, clientY: 500, cancelable: true, bubbles: true })
+      Object.defineProperty(event, 'wheelDeltaY', { value: wheelDeltaY })
+      canvas.dispatchEvent(event)
+      seen[0].push(camera.zoom)
+      // What stays under the mouse only changes when the view is moved.
+      seen[1].push(`${Math.round(camera.x + 700 / camera.zoom)} ${Math.round(camera.y + 500 / camera.zoom)}`)
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
+    return seen
+  }, [turns, gap] as const)
+  return { from, zooms, corners: new Set(corners).size }
+}
+const mac = (tenths: number): Turn => {
+  const ticks = Math.ceil((tenths / 10) * 65536) / 65536
+  return [-ticks * 40, 0, Math.trunc(ticks * 120)]
+}
+const free = await turn([1, 1, 2, 3, 6, 11, 18, 25, 14, 6, 2, 1].map(mac))
+assert.ok(free.zooms.at(-1)! > free.from.zoom * 1.3, 'a wheel that spins freely zooms')
+assert.equal(free.corners, 1, 'and never moves the view')
+await turn([[120, 0, -120], [120, 0, -120], [120, 0, -120]], 100)
+const glide = await turn([3, 9, 20, 44, 70, 61, 40, 24, 12, 5, 2, 1].map((delta, index): Turn => [delta, index % 3, -delta * 3]))
+assert.deepEqual([...new Set(glide.zooms)], [glide.from.zoom], 'two fingers never zoom, however fast')
+assert.ok(glide.corners > 6, 'they move the view')
+const pinched = await turn([-1, -3, -6, -9, -7, -3].map((delta): Turn => [delta, 0, 0, true]))
+assert.ok(pinched.zooms.at(-1)! > pinched.from.zoom * 1.2 && pinched.corners === 1, 'a pinch on a trackpad zooms')
 await loadSave(desktop.page, WIDE_TOWER)
 await desktop.page.waitForTimeout(1000)
 const wheeledOut = await recordZooms(desktop.page, async () => {

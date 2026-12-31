@@ -161,6 +161,11 @@ function pull({ clientY }: PointerEvent): void {
   pulled.y = Math.max(top + HALF, Math.min(bottom - HALF, clientY))
   followFinger()
 }
+/** The finger may go further between its last move and the release. */
+function endPull(event: PointerEvent): void {
+  pull(event)
+  stopPull()
+}
 function stopPull(): void {
   clearInterval(timer)
   pulled = undefined
@@ -187,7 +192,7 @@ const ends = computed(() => (rect.value ? [{ end: 'top' as const, y: rect.value.
     <button class="arrow" aria-label="Vers la gauche" data-test="ghost-left" :style="arrows?.left" @click="nudge(-1, 0)"><AppIcon name="left" :size="28" /></button>
     <button class="arrow" aria-label="Vers la droite" data-test="ghost-right" :style="arrows?.right" @click="nudge(1, 0)"><AppIcon name="right" :size="28" /></button>
     <template v-if="isShaft">
-      <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startPull($event, end, y)" @pointermove="pull" @pointerup="stopPull" @pointercancel="stopPull" @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
+      <button v-for="{ end, y, name } in ends" :key="end" class="leather knob" :aria-label="name" :data-test="`ghost-${end}`" :style="at(middle.x, y)" @pointerdown="startPull($event, end, y)" @pointermove="pull" @pointerup="endPull" @pointercancel="stopPull" @touchstart.prevent @keydown.up.prevent="stretch(end, step)" @keydown.down.prevent="stretch(end, -step)"><AppIcon name="handle" /></button>
     </template>
     <template v-else>
       <button class="arrow" aria-label="Un étage plus haut" data-test="ghost-up" :style="arrows?.up" @click="nudge(0, 1)"><AppIcon name="up" :size="28" /></button>
