@@ -191,6 +191,13 @@ export class ShaftResizer {
     else this.clear()
   }
 
+  /** The player goes on to something else. The question may have come just before, under a press already on its way: nothing is given up in silence. */
+  leave(): void {
+    const { value: pulled } = this.pulled
+    if (pulled?.isConfirming) this.game.toast(PULL_TEXTS.unconfirmed(pulled.cutOffRooms), true)
+    this.clear()
+  }
+
   /** The browser has taken the gesture away. */
   interrupt(): void {
     if (this.pulled.value?.isChanged) this.game.toast(PULL_TEXTS.interrupted, true)

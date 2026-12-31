@@ -199,7 +199,7 @@ export class PointerControls {
   /** To call when another tool is chosen. On a touch screen the ghost appears at once, near the middle. */
   changeTool(): void {
     const aimed = this.aimedHeap
-    this.resizer.clear()
+    this.resizer.leave()
     this.clearGhost()
     const { tool } = this.game.ui
     if (tool?.kind === 'demolish') this.aimAt(aimed)
@@ -255,7 +255,7 @@ export class PointerControls {
 
   private mouseDown({ offsetX: x, offsetY: y, button, timeStamp }: PointerEvent): void {
     this.input.value = 'mouse'
-    this.resizer.clear()
+    this.resizer.leave()
     if (this.placement.value) this.clearGhost()
     const grabbed = button === 0 ? this.resizer.endAt(x, y, 'mouse') : undefined
     this.pressed = { x, y, at: { x, y }, cell: this.camera.cellAt(x, y), button, time: timeStamp, hasMoved: false, grabbed }
@@ -527,7 +527,7 @@ export class PointerControls {
 
   private touchDown({ pointerId, offsetX: x, offsetY: y, timeStamp }: PointerEvent): void {
     this.input.value = 'touch'
-    this.resizer.clear()
+    this.resizer.leave()
     this.fingers.set(pointerId, { x, y })
     if (this.fingers.size === 1) {
       const press = { x, y, at: { x, y }, cell: this.camera.cellAt(x, y), button: 0, time: timeStamp, hasMoved: false }

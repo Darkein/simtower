@@ -200,7 +200,23 @@ test('rooms would be cut off, and the player is already elsewhere: the game says
   release()
   await wait()
   expect(resized()).toEqual([])
-  expect(pointer.resizer.pulled.value?.isConfirming || toasts.length > 0).toBe(true)
+  expect(toasts).toHaveLength(1)
+})
+
+test('a press beside the question closes it, and says that nothing has changed', async () => {
+  start([LIFT, room('office', 42, 5)])
+  hold(topEnd(), -3)
+  release()
+  await wait()
+  fire('pointerdown', { x: 200, y: 300 })
+  release()
+  await wait()
+  expect([resized(), toasts.length]).toEqual([[], 1])
+  hold(topEnd(), -3)
+  release()
+  await wait()
+  await pointer.resizer.answer(false)
+  expect([resized(), toasts.length], '« Annuler » needs no more words').toEqual([[], 1])
 })
 
 test('a limit that lets nothing change is told after the release', async () => {
