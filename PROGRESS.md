@@ -412,7 +412,8 @@ Limites connues :
 
 | Contrôle | Résultat |
 |---|---|
-| Tests | 787 réussis |
+| Tests | 788 réussis |
+| Parties dans Chrome | 19 essais réussis. Deux ont échoué quand trois files tournaient à la fois, puis ont réussi seuls |
 | Ville, mer, montagne, désert | 55 parties, 6 373 jours : chaque jour identique à avant |
 | Lieux inventés | Villes tirées au sort, avec ou sans murs fixes, déblais, trouvailles, chaleur : personne de bloqué entre deux bâtiments, l'écran et la simulation d'accord |
 | Joueur appliqué, graines 1 à 5 | Jours 140 à 151. Médianes : affaires 150, tourisme 146, culture 141. Sur 60 parties (graines 1 à 10 et 40 à 49) : jours 137 à 154 |
@@ -431,4 +432,3 @@ Limites connues :
 - **Critère manqué** : en exigeante, le retard du joueur distrait ne se creuse pas sur les graines 1 à 5 (de 4,1 à 1,3 %). Sur 45 parties, il passe de 2,3 à 2,9 %.
 - Un joueur hardi (aucune réserve, emprunts, prix hauts près des trouvailles) finit 5 % plus tôt que l'appliqué. Le prix haut sur tous les commerces pleins fait gagner 7 % ici, 3 % en ville.
 - La fluidité n'est pas vérifiée sur un ordinateur avec carte graphique, ni sur un vrai téléphone.
-- La fin de partie, avec le grand projet, n'a pas été regardée dans ce décor.
