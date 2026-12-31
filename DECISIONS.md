@@ -320,7 +320,7 @@
 | Tas et trouvailles | Une liste à part, pas des locaux. Tirés au sort à part, d'après la graine | Près de 400 tas ralentiraient le jeu, et rien d'autre dans la partie ne doit en dépendre |
 | Prix du déblai | 1 700 € par case et 300 € de plus par étage, au lieu de 350 € et 100 € | Aux premiers prix, cinq parties sur neuf finissaient trop tôt. Et céder une trouvaille pour 120 000 € demande un déblai plus cher : sinon, creuser pour vendre rapporterait |
 | Gêne des déblais | −6 par tas, −24 au plus, au lieu de −3 et −12 | À −3, celui qui les ignorait ne perdait rien |
-| Trouvaille gardée | Double les ventes des commerces voisins, au lieu d'amener 40 % de touristes | Les touristes en plus ne changeaient rien, même à 250 % : les locaux sont presque pleins |
+| Trouvaille gardée | +80 % de ventes pour les commerces voisins, au lieu de 40 % de touristes en plus | Les touristes ne changeaient rien, même à 250 % : les locaux sont presque pleins. Au double des ventes, tout garder valait autant que choisir sur des graines jamais jouées |
 | Autres effets essayés | 50 % de plus pour tous les locaux : tout garder valait autant que choisir. Un entretien de 2 000 € par jour : efficace, mais un chiffre de plus à retenir | Trois approches mesurées, 15 parties chacune |
 | Montant d'une trouvaille | 120 000 €, au lieu de 25 000 € | À 25 000 €, céder ne se sentait pas |
 | Partage des trouvailles | Chaque bâtiment a sa part, selon sa surface | Tirées partout au hasard, elles rendaient le campanile rentable à creuser |
@@ -336,6 +336,8 @@
 | Musique | 6/8, la mineur puis la majeur, guitare et mandoline. Le trémolo dans deux parties sur six seulement | L'oreille se repose |
 | Ambiance | Fontaine, martinets, grillons, cloches à 8 h, midi et 19 h | Aucune voiture |
 | Robots | Six joueurs de plus : par rangées, au plus pressé, au moins cher, tout garder, tout céder, tout en logements | Chacun ne diffère de l'appliqué que par son habitude |
+| Prix pendant le chantier du grand projet | Le robot les garde bas tant que l'humeur n'a pas 8 points de marge | Il les remontait trop tôt, et les travaux s'arrêtaient deux jours sur trois |
+| Joueur indifférent | Peu de grèves ici, accepté : il finit 6 % plus tard | Dans des bâtiments bas, le personnel attend peu les ascenseurs. Trois approches essayées |
 | Contrôle de la piscine en affaires | On demande au collectionneur de l'obtenir, plus au joueur appliqué | Ses logements prennent la place du reste : dans des murs fixes, s'en passer est un choix |
 
 ### Parties de test plus rapides

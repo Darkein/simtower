@@ -84,7 +84,7 @@ Fresque, vieille cheminée ou voûte : trois images, une seule règle.
 | | Gardée | Cédée à la ville |
 |---|---|---|
 | Place | Elle reste là : on ne peut rien construire à sa place | Libre aussitôt |
-| Effet | Locaux qui la touchent : +8 d'humeur. Commerces qui la touchent : revenus doublés. Une seule fois, même s'ils en touchent deux | 120 000 €, toujours le même montant |
+| Effet | Locaux qui la touchent : +8 d'humeur. Commerces qui la touchent : +80 % de revenus. Une seule fois, même s'ils en touchent deux | 120 000 €, toujours le même montant |
 
 - Il y en a 15 par partie, au moins 2 par bâtiment. Leur place change à chaque partie, et l'une d'elles est juste au-dessus du hall.
 - Rien ne les annonce avant de nettoyer.
