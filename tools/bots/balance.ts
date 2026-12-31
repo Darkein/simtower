@@ -193,9 +193,8 @@ function reportDemanding(of: GamesOf, places: readonly PlaceId[]): void {
   // The hesitant player is as fast as the careful one: only the distracted player makes enough mistakes to pay for them.
   const distracted = of('distracted', true)
   if (distracted.length > 0) check('demanding, distracted (in place of hesitant): finishes all the same', () => distracted.every(({ isFinished }) => isFinished), ends(distracted).join(' '))
-  // Where rubble makes no mistake dearer than the one of who leaves it beside its rooms, that player is the one to compare: being slow breaks no rule of a demanding game.
-  for (const [kind, name] of [['distracted', 'distracted (in place of hesitant)'], ['tolerant', 'tolerant (in place of distracted, where there is rubble)']] as const) {
-    const compared = places.filter((place) => (kind === 'tolerant') === (PLACES[place].rubble !== undefined))
+  for (const [kind, name] of [['distracted', 'distracted (in place of hesitant)'], ['tolerant', 'tolerant']] as const) {
+    const compared = places.filter((place) => kind !== 'tolerant' || PLACES[place].rubble)
     if (compared.length === 0 || !hasBoth || of(kind).length === 0 || of(kind, true).length === 0) continue
     const pairs = compared.map((place) => {
       const [relaxed, demanding] = [false, true].map((isDemanding) => (100 * endIn(kind, place, isDemanding)) / endIn('careful', place, isDemanding) - 100)

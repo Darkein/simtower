@@ -467,10 +467,10 @@ export class Bot {
     return next !== undefined && this.digShaft(next, this.style === 'wrecker' ? 1 : 2) !== 'refused'
   }
 
-  /** Nothing is left to build on, and people are still missing: a room makes way for another one that brings more of them, or those that the great project asks for. */
+  /** Nothing is left to build on, and people are still missing: a room makes way for another one that brings more of them, or those that the great project asks for. For the collector, those that a great place waits for too. */
   private swap(wanted: readonly RoomType[]): boolean {
     const { world } = this
-    const gathered = this.publicsToGather()
+    const gathered = [...this.publicsToGather(), ...(this.style === 'collector' ? this.pendingFeats.flatMap((feat) => (feat.kind === 'people' ? feat.publics : [])) : [])]
     const isShort = world.star === LAST_STAR - 1 && world.population < STAR_RULES[LAST_STAR].population
     if (this.swappedOn === dayOf(world.tick) || (!isShort && gathered.length === 0)) return false
     this.swappedOn = dayOf(world.tick)
@@ -672,8 +672,8 @@ export class Bot {
       const team = TEAMS[type]
       const wages = team ? team.usual * wageOf(team.job, world.star, 'normal') : 0
       const gain = ((revenue - upkeep - wages) / cost) * (1.5 - offered / wanted) * (isNeeded ? 3 : 1)
-      // Homes take all the place there is: who loves them does not count it.
-      const isWorthItsCells = hosts(type, gathered) || (isLoved && this.style === 'homely')
+      // Homes take all the place there is: who loves them, or wants what they open, does not count it.
+      const isWorthItsCells = hosts(type, gathered) || (isLoved && this.style === 'homely') || (this.style === 'collector' && hosts(type, ofFeats))
       if (gain > 0 || isLoved) gains.push({ type, gain: (isLoved ? gain + 1 : gain) * (this.town?.interestOf(type, isWorthItsCells ? 1 : hosts(type, ofFeats) ? NEEDED_INTEREST : 0) ?? 1) })
     }
     return gains.sort((a, b) => b.gain - a.gain).map(({ type }) => type)
