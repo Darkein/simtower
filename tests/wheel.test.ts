@@ -114,6 +114,10 @@ test('the mouse, then the trackpad, then the mouse: each one is known at its fir
   }
 })
 
+test('fingers known on a Mac still move the view when a busy page hears of them late', () => {
+  for (const first of [40, 80, 120]) expect(kinds(play(fingers([first, 55, 38, 20, 9, 3], 3), AFTER_TRACKPAD).moves)).toEqual(['scroll'])
+})
+
 test('a pinch zooms little by little, after a scroll and before another', () => {
   const pinch = [-0.4, -1.2, -2.5, -4, -6.5, -8, -7, -4.2, -2, -0.6].map((deltaY): Sent => [16, deltaY, 0, 0, 0, true])
   for (const memory of [NEW_WHEEL, AFTER_MOUSE, AFTER_TRACKPAD]) {
@@ -126,8 +130,26 @@ test('a pinch zooms little by little, after a scroll and before another', () => 
   expect(moves.map(({ kind }) => kind)).toEqual([...Array(4).fill('scroll'), ...Array(10).fill('zoom'), ...Array(4).fill('scroll')])
 })
 
+test('Chrome gives a whole notch to each event of a pinch: it still follows the fingers', () => {
+  // Recorded: two fingers of a trackpad that spread to 1.3, then come back.
+  const spread: Sent[] = [[400, -1.2361341714859009, 120, 0, 0, true], [95, -13.097543716430664, 120, 0, 0, true], [106, -11.902787208557129, 120, 0, 0, true]]
+  for (const memory of [NEW_WHEEL, AFTER_MOUSE, AFTER_TRACKPAD]) {
+    const { moves, memory: after } = play(spread, memory)
+    expect(zoomOf(moves)).toBeCloseTo(Math.exp(26.236 * 0.012), 2)
+    expect(zoomOf(play(back(spread), memory).moves)).toBeCloseTo(Math.exp(-26.236 * 0.012), 2)
+    expect(after.device, 'and says nothing of a mouse').toBe(memory.device)
+  }
+})
+
+test('two notches that Chrome adds up in one event are two steps', () => {
+  const recorded: Sent[] = [[400, -120, 120], [16, -240, 240], [16, -240, 240], [16, -120, 120]]
+  expect(notchesOf(play(recorded).moves)).toBeCloseTo(-6)
+})
+
 test('a wheel turned with the Ctrl key keeps its step', () => {
-  expect(notchesOf(play(steady(3, 90, 100, -120).map(([gap, y, wheel]): Sent => [gap, y, wheel, 0, 0, true])).moves)).toBeCloseTo(3)
+  for (const [name, sent] of Object.entries(NOTCHED)) {
+    expect(notchesOf(play(sent.map(([gap, y, wheel, , mode]): Sent => [gap, y, wheel, 0, mode, true])).moves), name).toBeCloseTo(5)
+  }
 })
 
 test('a wheel that tilts, or the Shift key, moves the view to the side', () => {

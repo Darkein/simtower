@@ -31,6 +31,8 @@ const GLIDE_MS = 90
 const ARRIVED = 0.001
 /** A pinch that moved less than this returns to the step it came from. */
 const STEP_THRESHOLD = 0.1
+/** A wheel does not tremble as fingers do: the least turn goes on to the next step, or a fine wheel turned slowly would never leave its own. */
+const TURN_THRESHOLD = 0.01
 /** At the smallest zoom, fingers that tremble spread less than this: the view waits for more. */
 const TREMBLE_SHARE = 0.03
 /** The rooms stay painted until their floor is this high on screen, or down to the smallest step. */
@@ -85,6 +87,8 @@ export class Camera implements View {
   /** How far the fingers went out once the zoom had stopped. */
   private lowestAskedZoom = 1
   private zoomedAt = 0
+  /** What a wheel changed since the view last came to rest or began to. Missing for a pinch. */
+  private turned: number | undefined
   private isHeld = false
   private updatedAt = 0
 
@@ -332,14 +336,15 @@ export class Camera implements View {
   }
 
   /** A pinch or a wheel: the point under the fingers stays under them. The limits stop the zoom, they never push it back. */
-  zoomAt(factor: number, screenX: number, screenY: number, now: number): void {
+  zoomAt(factor: number, screenX: number, screenY: number, now: number, isWheel = false): void {
     this.target = undefined
+    this.turned = isWheel ? (this.turned ?? 1) * factor : undefined
     const isStopped = this.anchor !== undefined && this.zoom <= this.fitZoom
     this.askedZoom = (this.anchor ? this.askedZoom : this.zoom) * factor
     this.lowestAskedZoom = isStopped ? Math.min(this.lowestAskedZoom, this.askedZoom) : this.askedZoom
     const isTrembling = isStopped && this.askedZoom < this.lowestAskedZoom * (1 + TREMBLE_SHARE)
     const zoom = isTrembling ? this.zoom : clamp(this.zoom * factor, Math.min(this.fitZoom, this.zoom), this.largestZoom)
-    if (factor > 1 && zoom > this.fitZoom * (1 + STEP_THRESHOLD)) this.isWhole = false
+    if (factor > 1 && zoom > this.fitZoom * (1 + (isWheel ? TURN_THRESHOLD : STEP_THRESHOLD))) this.isWhole = false
     Object.assign(this, this.viewWithFixedPoint(screenX, screenY, zoom))
     this.anchor = { x: screenX, y: screenY }
     this.zoomedAt = now
@@ -398,8 +403,8 @@ export class Camera implements View {
 
   private settle(anchor: { x: number; y: number }): void {
     this.anchor = undefined
-    const change = this.askedZoom / this.settledZoom
-    const direction = change > 1 + STEP_THRESHOLD ? 1 : change < 1 - STEP_THRESHOLD ? -1 : 0
+    const [change, threshold] = this.turned ? [this.turned, TURN_THRESHOLD] : [this.askedZoom / this.settledZoom, STEP_THRESHOLD]
+    const direction = change > 1 + threshold ? 1 : change < 1 - threshold ? -1 : 0
     if (this.isWhole || (direction < 0 && this.zoom <= this.fitZoom * 1.05)) this.fitTower()
     else this.glideTo(this.viewWithFixedPoint(anchor.x, anchor.y, this.restingZoom(this.zoom, direction)))
   }
@@ -446,6 +451,7 @@ export class Camera implements View {
   private glideTo(view: View, isWhole = false): void {
     if (this.isHeld) return
     this.anchor = undefined
+    this.turned = undefined
     this.settledZoom = view.zoom
     this.isWhole = isWhole
     this.target = view

@@ -39,6 +39,10 @@ const NOTCH_LINES = 3
 const NOTCH_PX = 100
 /** macOS cuts a notch into tenths when the wheel turns slowly: those that follow each other faster than this share one. */
 const FASTEST_NOTCH_MS = 80
+/** Chrome adds up the notches of the same frame. macOS counts more of them than were turned, when they are quick: one at a time there. */
+const MOST_NOTCHES = 3
+/** The smallest notch, that of macOS. No pinch begins so fast. */
+const SMALLEST_NOTCH_PX = 40
 const PINCH_SPEED = 0.012
 const LINE_PX = 20
 /** A first event as large as this is no finger that begins to slide. */
@@ -78,8 +82,8 @@ const total = (inputs: WheelInput[], key: 'deltaX' | 'deltaY' | 'wheelDeltaY') =
 
 function decide({ device }: WheelMemory, waiting: WheelInput[], alwaysZooms: boolean): { mode: Mode; device?: WheelDevice } {
   const input = waiting.at(-1)!
-  const sure = deviceAtStart(input)
-  if (input.ctrlKey) return { mode: sure === 'mouse' ? mouseMode(input) : 'pinch', device: sure ?? device }
+  if (input.ctrlKey) return isTurnedWithCtrl(input) ? { mode: mouseMode(input), device: 'mouse' } : { mode: 'pinch', device }
+  const sure = deviceAtStart(input, device)
   // To the side only: fingers, a wheel that tilts, or the Shift key. Nothing there can zoom.
   if (input.deltaY === 0) return { mode: 'scroll', device }
   if (alwaysZooms) return { mode: mouseMode(input), device }
@@ -88,8 +92,12 @@ function decide({ device }: WheelMemory, waiting: WheelInput[], alwaysZooms: boo
   return { mode: known === 'trackpad' ? 'scroll' : mouseMode(input), device: known }
 }
 
-/** At the start only: a trackpad at full speed goes through these amounts too. */
-const deviceAtStart = (input: WheelInput) => deviceOf(input) ?? (isWholeNotch(input) ? 'mouse' : undefined)
+/** At the start only: a trackpad at full speed goes through these amounts too. On macOS it may even begin there, when the page was busy. */
+const deviceAtStart = (input: WheelInput, last?: WheelDevice) => deviceOf(input) ?? (isWholeNotch(input) && !(last === 'trackpad' && isCocoa(input)) ? 'mouse' : undefined)
+
+/** A pinch comes with this key too. Chrome gives a whole notch to each of its events, however small. */
+const isTurnedWithCtrl = (input: WheelInput) =>
+  input.deltaMode !== 0 || (isCocoaNotch(input) && isCocoa(input)) || (isWholeNotch(input) && Math.abs(input.deltaY) > SMALLEST_NOTCH_PX - 1)
 
 function deviceOf(input: WheelInput): WheelDevice | undefined {
   if (input.deltaMode !== 0 || isCocoaNotch(input)) return 'mouse'
@@ -140,8 +148,8 @@ function moveOf(mode: Mode, input: WheelInput, elapsed: number): WheelMove | und
   }
   if (deltaY === 0) return undefined
   if (mode === 'pinch') return { kind: 'zoom', factor: Math.max(1 / NOTCH_STEP, Math.min(NOTCH_STEP, Math.exp(-deltaY * PINCH_SPEED))) }
-  const size = mode === 'notched' ? Math.max(notchesOf(input), elapsed / FASTEST_NOTCH_MS) : isCocoa(input) ? Math.abs(deltaY) / NOTCH_PX : notchesOf(input)
-  return { kind: 'zoom', factor: NOTCH_STEP ** (-Math.sign(deltaY) * Math.min(1, size)) }
+  const size = mode === 'notched' ? Math.max(notchesOf(input), Math.min(1, elapsed / FASTEST_NOTCH_MS)) : isCocoa(input) ? Math.abs(deltaY) / NOTCH_PX : notchesOf(input)
+  return { kind: 'zoom', factor: NOTCH_STEP ** (-Math.sign(deltaY) * Math.min(deltaMode !== 0 || isCocoa(input) ? 1 : MOST_NOTCHES, size)) }
 }
 
 function notchesOf({ deltaY, deltaMode, wheelDeltaY }: WheelInput): number {

@@ -938,7 +938,7 @@ export class PointerControls {
     this.wheelMemory = memory
     this.wheelSettings.wheelDevice = memory.device
     if (move?.kind === 'scroll') this.camera.moveBy(move.x / this.camera.zoom, move.y / this.camera.zoom)
-    if (move?.kind === 'zoom') this.camera.zoomAt(move.factor, offsetX, offsetY, timeStamp)
+    if (move?.kind === 'zoom') this.camera.zoomAt(move.factor, offsetX, offsetY, timeStamp, memory.gesture?.mode !== 'pinch')
   }
 
   private pressKey(event: KeyboardEvent): void {

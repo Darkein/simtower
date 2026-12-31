@@ -322,8 +322,10 @@ await turn([[120, 0, -120], [120, 0, -120], [120, 0, -120]], 100)
 const glide = await turn([3, 9, 20, 44, 70, 61, 40, 24, 12, 5, 2, 1].map((delta, index): Turn => [delta, index % 3, -delta * 3]))
 assert.deepEqual([...new Set(glide.zooms)], [glide.from.zoom], 'two fingers never zoom, however fast')
 assert.ok(glide.corners > 6, 'they move the view')
-const pinched = await turn([-1, -3, -6, -9, -7, -3].map((delta): Turn => [delta, 0, 0, true]))
+// Chrome gives a whole notch to each event of a pinch.
+const pinched = await turn([-1.2, -3.3, -6.1, -9.4, -7.2, -3.1].map((delta): Turn => [delta, 0, 120, true]))
 assert.ok(pinched.zooms.at(-1)! > pinched.from.zoom * 1.2 && pinched.corners === 1, 'a pinch on a trackpad zooms')
+assert.ok(pinched.zooms.at(-1)! < pinched.from.zoom * 1.6, 'as much as the fingers spread')
 await loadSave(desktop.page, WIDE_TOWER)
 await desktop.page.waitForTimeout(1000)
 const wheeledOut = await recordZooms(desktop.page, async () => {
