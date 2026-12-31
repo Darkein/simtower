@@ -23,7 +23,7 @@ Node 26 ou plus récent.
 - `npm run balance` : bots d'équilibrage
 - `npm run art` : repeint les planches de dessins après un changement dans `tools/art/`
 - `npm run icons` : repeint l'icône du jeu installé (`tools/art/icon.ts`)
-- `npm run deploy:preview` : publie un aperçu sous `/apercu`
+- `npm run deploy:preview` : publie un aperçu sous `/apercu`, où tous les lieux sont ouverts
 - `npm run deploy` : met le jeu en ligne sur GitHub Pages, à la main
 
 Chaque changement de `main` est mis en ligne tout seul si les tests passent (`.github/workflows/deploy.yml`). L'aperçu ne change pas.

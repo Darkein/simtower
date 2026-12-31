@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { PLACES, type PlaceId } from '../../data/places.ts'
 import { DEMANDING_MARK, HARD_PLACE, PLACE_TEXTS, placeLock, placePerks } from '../../data/texts.ts'
 import { settings } from '../../storage/settings.ts'
+import { isPreview } from '../../storage/storageName.ts'
 import { useUi } from '../context.ts'
 import AppIcon from '../parts/AppIcon.vue'
 import FineText from '../parts/FineText.vue'
@@ -10,7 +11,8 @@ import FineText from '../parts/FineText.vue'
 /** `isLeaving` when a game is under way; `isFolded` keeps the first strengths only, on the phone; `isDemanding` tells the rules of the game to start. */
 const { place, isLeaving, isFolded = false, isDemanding = false } = defineProps<{ place: PlaceId; isLeaving: boolean; isFolded?: boolean; isDemanding?: boolean }>()
 const { game } = useUi()
-const isOpen = computed(() => settings.finishedTowers >= PLACES[place].opensAfter)
+/** The preview is there to try everything. */
+const isOpen = computed(() => isPreview || settings.finishedTowers >= PLACES[place].opensAfter)
 /** Never lost, whatever is played after. */
 const isMastered = computed(() => settings.demandingPlaces.includes(place))
 const FOLDED_PERKS = 2

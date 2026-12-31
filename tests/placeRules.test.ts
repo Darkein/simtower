@@ -26,9 +26,10 @@ import { describeSave } from '../src/ui/saves.ts'
 import type { GameStatus } from '../src/worker/protocol.ts'
 import { gameStatus } from '../src/worker/writeStatus.ts'
 
+const preview = vi.hoisted(() => ({ isOn: false }))
+vi.mock('../src/storage/storageName.ts', () => ({ get isPreview() { return preview.isOn }, storageName: (name: string) => name }))
 vi.mock('../src/storage/settings.ts', () => ({ settings: { reduceMotion: true, finishedTowers: 0, demandingPlaces: [], hasTutorial: true } }))
 vi.mock('../src/ui/install.ts', async () => ({ installWay: (await import('vue')).ref(), askToInstall() {} }))
-vi.mock('../src/storage/storageName.ts', () => ({ storageName: (name: string) => name }))
 vi.mock('../src/ui/layout.ts', () => ({ layout: { kind: 'desktop', isLandscape: false } }))
 
 const newGame = (place: PlaceId) => Simulation.create({ ...defaultConfig(1, place), hasTutorial: false })
@@ -63,6 +64,7 @@ afterEach(() => {
   Object.assign(PLACES, structuredClone(usual))
   settings.finishedTowers = 0
   settings.demandingPlaces = []
+  preview.isOn = false
 })
 
 describe('a room that a place keeps for itself', () => {
@@ -145,6 +147,13 @@ describe('the opening of the places', () => {
     expect(closed).toContain('Difficile')
     settings.finishedTowers = 1
     expect(await card('oldTown')).toContain('data-test="new-oldTown"')
+  })
+
+  it('gives them all at once in the preview, which announces none', async () => {
+    preview.isOn = true
+    for (const place of PLACE_IDS) expect(await card(place)).toContain(`data-test="new-${place}"`)
+    settings.finishedTowers = 1
+    expect(await newPlaces()).toBeUndefined()
   })
 
   it('announces no place that was already open', async () => {
