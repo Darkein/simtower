@@ -18,12 +18,13 @@ interface Chalet extends Building {
   /** Height of the gable for one pixel of half width. */
   slope: number
   shutters: Tones
+  hasDoor?: boolean
 }
 
-const GRAND: Chalet = { x: 84, width: 108, floors: 12, paint: WOOD, stone: 3, slope: 0.78, shutters: lit('#4c8468') }
+const GRAND: Chalet = { x: 84, width: 108, floors: 12, paint: WOOD, stone: 3, slope: 0.78, shutters: lit('#4c8468'), hasDoor: true }
 const LEFT: Chalet = { x: -26, width: 82, floors: 8, paint: PLASTER, stone: 2, slope: 0.7, shutters: lit('#b04840') }
 const RIGHT: Chalet = { x: 226, width: 78, floors: 6, paint: PINE, stone: 1, slope: 0.72, shutters: lit('#4c6490') }
-const TURRET: Building = { x: 190, width: 24, floors: 15, paint: PLASTER, shade: 7 }
+const TURRET: Building = { x: 194, width: 24, floors: 15, paint: PLASTER, shade: 7 }
 
 /** Rounded stones, lighter on their top. */
 function stones(pixels: Pixels, x: number, top: number, width: number, height: number, next: () => number): void {
@@ -56,15 +57,15 @@ function chimney(pixels: Pixels, x: number, top: number, height: number): void {
   smoke(pixels, x + 4, top - 5, '#d8cce0', 6)
 }
 
-/** A balcony of carved planks with snow on its rail. */
+/** A balcony of carved planks with snow on its rail, low enough to leave the windows whole. */
 function balcony(pixels: Pixels, x: number, y: number, width: number): void {
-  pixels.rect(x, y, width, 6, CARVED.base).rect(x, y + 5, width, 1, CARVED.deep).rect(x, y, width, 1, CARVED.light)
-  for (let plank = x + 1; plank < x + width - 1; plank += 4) pixels.rect(plank, y + 2, 1, 2, CARVED.deep).rect(plank + 2, y + 1, 1, 4, CARVED.light)
+  pixels.rect(x, y, width, 4, CARVED.base).rect(x, y + 3, width, 1, CARVED.deep)
+  for (let plank = x + 1; plank < x + width - 1; plank += 3) pixels.rect(plank, y + 1, 1, 2, CARVED.light)
   pixels.rect(x, y - 1, width, 1, SNOW.light)
 }
 
 function drawChalet(pixels: Pixels, chalet: Chalet, next: () => number): void {
-  const { x, width, floors, paint, stone, slope, shutters } = chalet
+  const { x, width, floors, paint, stone, slope, shutters, hasDoor } = chalet
   const top = topOf(chalet)
   const middle = x + width / 2
   wall(pixels, chalet)
@@ -75,11 +76,12 @@ function drawChalet(pixels: Pixels, chalet: Chalet, next: () => number): void {
   stones(pixels, x, topOf(base), width - 5, stone * FLOOR, next)
   pixels.rect(x - 2, topOf(base), width + 4, 1, SNOW.base)
   eachWindow(chalet, (left, y, floor) => {
+    if (hasDoor && floor < 3 && Math.abs(left + 2.5 - middle) < (floor < 2 ? 12 : 16)) return
     const glass = glassOf(next, PANES, 0.66)
     if (floor < stone) archedWindow(pixels, left, y + 1, glass, 5, 6)
     else shutteredWindow(pixels, left, y, glass, shutters.base, shutters.dark)
   }, { step: 8, margin: 4 })
-  for (let floor = stone + 1; floor < floors; floor += 2) balcony(pixels, x - 3, GROUND - floor * FLOOR - 2, width + 6)
+  for (let floor = stone + 1; floor < floors; floor += 2) balcony(pixels, x - 3, GROUND - floor * FLOOR - 1, width + 6)
   /* Windows of the attic, one row less wide than the other. */
   for (let row = 0; row * 12 + 14 < (width / 2) * slope; row++) {
     const y = top - 10 - row * 11
@@ -121,6 +123,17 @@ function drawSnowman(pixels: Pixels, x: number, foot: number): void {
   pixels.line(x + 7, foot - 26, x + 17, foot - 34, CARVED.base).line(x + 14, foot - 32, x + 18, foot - 30, CARVED.base).line(x - 8, foot - 25, x - 17, foot - 31, CARVED.base)
 }
 
+/** A pair of skis and their sticks, planted in the snow. */
+function drawSkis(pixels: Pixels, x: number, foot: number): void {
+  pixels.ellipse(x + 7, foot, 12, 2, '#5c5c8c')
+  for (const stick of [x - 3, x + 17]) pixels.rect(stick, foot - 34, 1, 34, IRON).rect(stick - 1, foot - 34, 3, 5, '#c04c44').rect(stick - 2, foot - 6, 5, 1, IRON)
+  for (const ski of [x, x + 8]) {
+    pixels.rect(ski, foot - 50, 5, 50, '#d8583c').rect(ski, foot - 50, 1, 50, '#f09070').rect(ski + 4, foot - 48, 1, 48, '#903834')
+    pixels.rect(ski + 1, foot - 52, 3, 2, '#d8583c').rect(ski, foot - 40, 5, 3, SNOW.light).rect(ski, foot - 35, 5, 1, SNOW.light).rect(ski, foot - 24, 5, 7, IRON).rect(ski + 1, foot - 23, 3, 2, '#8c8494')
+  }
+  pixels.rect(x - 4, foot - 2, 24, 3, SNOW.base).rect(x - 2, foot - 3, 19, 1, SNOW.light)
+}
+
 export const MOUNTAIN: TitlePicture = {
   tick: at(20, 50),
   drawBehind(brush, moment) {
@@ -155,18 +168,17 @@ export const MOUNTAIN: TitlePicture = {
     const next = random(3)
     for (let dash = 0; dash < 90; dash++) brush.fill('pool', next() * WIDTH, GROUND + 3 + next() * 22, 6 + next() * 16, 1)
     for (let dash = 0; dash < 30; dash++) brush.fill('snow', next() * WIDTH, GROUND + 4 + next() * 22, 5 + next() * 12, 1)
-    for (const x of [74, 200]) {
-      at1(brush, 'lamp', x, GROUND + 6)
-      shine(pixels, x + 22, GROUND - 72, 16, '#ffc070', 0.14)
+    for (const [x, glow, isFlipped] of [[48, 9.5, true], [214, 22.5, false]] as const) {
+      at1(brush, 'lamp', x, GROUND + 6, isFlipped)
+      shine(pixels, x + glow, GROUND - 69, 16, '#ffc070', 0.14)
     }
     at1(brush, 'fir/1', -44, GROUND + 14)
     at1(brush, 'fir/1', 254, GROUND + 14, true)
     const [light, shadow] = ['#c8b8c8', '#5c5c8c']
-    /* Skis behind the shoulder. */
-    for (const [shift, color] of [[4, '#a86c38'], [0, '#f0c058']] as const) pixels.line(26, GROUND - 30 + shift, 76, GROUND - 13 + shift, color).line(26, GROUND - 29 + shift, 76, GROUND - 12 + shift, CARVED.dark).line(76, GROUND - 13 + shift, 79, GROUND - 16 + shift, color)
-    adult(pixels, { id: 'parka', x: 50, foot: GROUND + 20, isFlipped: true }, light, shadow)
+    drawSkis(pixels, 30, GROUND + 20)
+    adult(pixels, { id: 'parka', x: 62, foot: GROUND + 20, isFlipped: true }, light, shadow)
     drawSnowman(pixels, 172, GROUND + 22)
     child(pixels, { id: 'raincoat', x: 150, foot: GROUND + 23, gesture: 'play', isFlipped: true }, light, shadow)
-    adult(pixels, { id: 'hiker', x: 224, foot: GROUND + 21 }, light, shadow)
+    adult(pixels, { id: 'hiker', x: 240, foot: GROUND + 21 }, light, shadow)
   },
 }

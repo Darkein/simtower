@@ -58,7 +58,7 @@ function drawBrick(pixels: Pixels, next: () => number): void {
   wall(pixels, BRICK, false)
   for (let brick = 0; brick < 150; brick++) pixels.rect(x + 2 + next() * (width - 10), top + next() * 150, 2, 1, next() < 0.6 ? paint.dark : paint.light)
   eachWindow(BRICK, (left, y, floor) => {
-    if (floor === 0) return
+    if (floor < 2) return
     if (left > x + 27 && left < x + 40) pixels.rect(left, y + 1, 5, 5, glassOf(next, PANES, 0.5))
     else pixels.rect(left, y + 1, 5, 1, IVORY.dark).rect(left, y + 2, 5, 4, glassOf(next, PANES, 0.5)).rect(left + 2, y + 2, 1, 4, paint.dark).rect(left, y + 6, 5, 1, IVORY.base)
   }, { step: 8 })
@@ -86,7 +86,7 @@ function drawHotel(pixels: Pixels, next: () => number): void {
   const top = topOf(HOTEL)
   wall(pixels, HOTEL)
   eachWindow(HOTEL, (left, y, floor) => {
-    if (floor === 0) return
+    if (floor < 2) return
     archedWindow(pixels, left, y + 1, glassOf(next, PANES, 0.62), 4, 5)
     if (floor % 3 === 1) pixels.rect(left - 1, y + 5, 6, 1, IVORY.light).rect(left - 1, y + 6, 6, 1, IVORY.dark)
   }, { size: 4 })
@@ -104,11 +104,11 @@ function drawHotel(pixels: Pixels, next: () => number): void {
 function drawEdges(pixels: Pixels, next: () => number): void {
   const [sandTop, plumTop] = [topOf(SAND), topOf(PLUM)]
   wall(pixels, SAND)
-  eachWindow(SAND, (x, y, floor) => floor > 0 && pixels.rect(x, y + 2, 4, 4, glassOf(next, PANES, 0.55)).rect(x, y + 6, 4, 1, IVORY.dark), { size: 4 })
+  eachWindow(SAND, (x, y, floor) => floor > 1 && pixels.rect(x, y + 2, 4, 4, glassOf(next, PANES, 0.55)).rect(x, y + 6, 4, 1, IVORY.dark), { size: 4 })
   pixels.rect(SAND.x, sandTop - 2, SAND.width + 2, 2, SAND.paint.light)
   balustrade(pixels, SAND.x, sandTop - 7, SAND.width, SAND.paint)
   wall(pixels, PLUM, false)
-  eachWindow(PLUM, (x, y, floor) => floor > 0 && pixels.rect(x, y + 2, 6, 4, glassOf(next, PANES, 0.5)).rect(x + 3, y + 2, 1, 4, PLUM.paint.dark), { step: 9, size: 6 })
+  eachWindow(PLUM, (x, y, floor) => floor > 1 && pixels.rect(x, y + 2, 6, 4, glassOf(next, PANES, 0.5)).rect(x + 3, y + 2, 1, 4, PLUM.paint.dark), { step: 9, size: 6 })
   pixels.rect(PLUM.x - 1, plumTop, PLUM.width, 2, PLUM.paint.light)
   block(pixels, PLUM.x + 8, plumTop - 16, 40, 16, PLUM.paint)
   for (const x of [13, 22]) pixels.rect(PLUM.x + x, plumTop - 11, 6, 8, '#f0a850')
@@ -131,10 +131,13 @@ function drawStreet(brush: Parameters<TitlePicture['drawBuildings']>[0]): void {
   pixels.rect(0, GROUND + 1, WIDTH, 6, '#2c3440').rect(0, GROUND + 7, WIDTH, 1, '#4c545c').rect(0, GROUND + 8, WIDTH, HEIGHT - GROUND, '#161e28')
   const next = random(7)
   for (let joint = 6; joint < WIDTH; joint += 18) pixels.line(joint, GROUND + 1, joint - 3, GROUND + 6, '#222a36')
-  for (let dash = 0; dash < 150; dash++) {
-    const x = next() * WIDTH
-    const color = next() < 0.2 ? '#4c98908c' : x > 185 && x < 236 && next() < 0.6 ? '#d85c688c' : next() < 0.5 ? '#e8a45a90' : '#a8643c90'
-    pixels.rect(x - 6, GROUND + 2 + next() * 25, 4 + next() * 13, 1, color)
+  for (let dash = 0; dash < 60; dash++) pixels.rect(next() * WIDTH - 8, GROUND + 9 + next() * 19, 8 + next() * 16, 1, next() < 0.3 ? '#4c989048' : '#a8643c50')
+  /* Under each lamp, shop or sign: long close to it, then shorter and further apart. */
+  for (const [middle, half, color] of [[8, 14, '#e8a45a80'], [59, 22, '#e8a45a80'], [97, 9, '#ffd690a0'], [142, 30, '#f0b46488'], [221, 18, '#e8848c80'], [272, 16, '#e8a45a80']] as const) {
+    for (let row = 0; row < 19; row += 1 + Math.floor(next() * 2)) {
+      const reach = half * (1 - row / 26)
+      for (let part = 0; part < half / 10; part++) if (next() < 0.8 - row * 0.02) pixels.rect(middle - reach + next() * reach * 1.4, GROUND + 9 + row, 3 + next() * reach * 0.6, 1, color)
+    }
   }
 }
 
@@ -150,7 +153,7 @@ function streetLamp(pixels: Pixels, x: number): void {
 
 export const CITY: TitlePicture = {
   tick: at(22, 10),
-  frontTick: at(18, 25),
+  frontTick: at(16, 40),
   extras: (picture) => ({ taxi: sedan(picture, 'ochre', true) }),
   drawBehind(brush, moment) {
     drawHeavens(brush, moment, { up: -40, band: 14 })

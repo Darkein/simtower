@@ -16,10 +16,14 @@ const ROTUNDA: Building = { x: 146, width: 32, floors: 14, paint: PEACH, lit: 'r
 const AQUA: Building = { x: 196, width: 60, floors: 8, paint: lit('#8cc8b8'), lit: 'right', corners: [4, 2, 1, 1] }
 const CREAM: Building = { x: 262, width: 40, floors: 6, paint: lit('#f4dc9c'), lit: 'right' }
 
-/** A long balcony: its slab, its rail, a few bathing towels. */
+/** A long balcony: its slab, its rail, flowers along it and a bathing towel here and there. */
 function balcony(pixels: Pixels, x: number, y: number, width: number, next: () => number): void {
   pixels.rect(x, y, width, 1, WHITE.rim).rect(x, y + 3, width, 1, WHITE.dark).rect(x, y + 1, width, 2, WHITE.light)
-  for (let place = x + 3; place < x + width - 6; place += 11) if (next() < 0.16) pixels.rect(place + next() * 5, y, 4, 3, [CORAL, TEAL, SUNNY, NAVY][Math.floor(next() * 4)].base)
+  for (let place = x + 3; place < x + width - 6; place += 11) {
+    const [kind, left] = [next(), place + Math.floor(next() * 4)]
+    if (kind < 0.3) pixels.rect(left, y, 6, 1, '#7c8c4c').rect(left + 1, y, 2, 1, '#e06880').rect(left + 4, y, 1, 1, '#e06880')
+    else if (kind < 0.36) pixels.rect(left, y, 3, 4, [TEAL, SUNNY, CORAL][place % 3].base)
+  }
 }
 
 function drawGrand(pixels: Pixels, next: () => number): void {
@@ -27,11 +31,11 @@ function drawGrand(pixels: Pixels, next: () => number): void {
   const top = topOf(GRAND)
   wall(pixels, GRAND, false)
   eachWindow(GRAND, (left, y, floor, column) => {
-    if (floor === 0) return
-    pixels.rect(left, y + 1, 5, 5, glassOf(next, PANES, 0.5))
-    if (column % 4 === 1 && floor % 3 !== 0) awning(pixels, left - 1, y + 1, 7, [CORAL, WHITE], 3)
+    if (left + 5 > ROTUNDA.x - 2 || floor < 2) return
+    pixels.rect(left, y + 1, 5, 4, glassOf(next, PANES, 0.5)).rect(left, y, 5, 1, WHITE.dark)
+    if (column % 3 === 1) pixels.rect(left - 1, y, 7, 1, CORAL.light).rect(left - 1, y + 1, 7, 1, CORAL.base)
   }, { step: 8, margin: 4 })
-  for (let floor = 1; floor < GRAND.floors; floor++) balcony(pixels, x + 5, GROUND - floor * FLOOR - 3, width - 14, next)
+  for (let floor = 2; floor < GRAND.floors; floor++) balcony(pixels, x + 5, GROUND - floor * FLOOR - 3, width - 14, next)
   /* The terrace on the roof, under its parasols. */
   balustrade(pixels, x + 6, top - 5, width - 14, WHITE)
   for (const [place, cloth] of [[16, CORAL], [38, SUNNY], [60, TEAL]] as const) {
@@ -45,7 +49,7 @@ function drawRotunda(pixels: Pixels, next: () => number): void {
   const top = topOf(ROTUNDA)
   const middle = x + width / 2
   wall(pixels, ROTUNDA)
-  eachWindow(ROTUNDA, (left, y, floor) => floor > 0 && archedWindow(pixels, left, y + 1, glassOf(next, PANES, 0.7), 4, 5), { size: 4, step: 7, margin: 1 })
+  eachWindow(ROTUNDA, (left, y, floor) => floor > 1 && archedWindow(pixels, left, y + 1, glassOf(next, PANES, 0.7), 4, 5), { size: 4, step: 7, margin: 1 })
   pixels.rect(x - 2, top - 2, width + 4, 3, WHITE.base).rect(x - 2, top - 2, width + 4, 1, WHITE.rim)
   block(pixels, x + 3, top - 12, width - 6, 10, WHITE, { lit: 'right', shade: 5 })
   for (let arch = x + 6; arch < x + width - 6; arch += 6) archedWindow(pixels, arch, top - 10, PANES.bright, 4, 8)
@@ -54,14 +58,14 @@ function drawRotunda(pixels: Pixels, next: () => number): void {
     const half = Math.round(14 * Math.sqrt(1 - ((row + 0.5) / 14) ** 2))
     pixels.rect(middle - half, top - 15 - row, half * 2, 1, CORAL.base).rect(middle - half, top - 15 - row, Math.round(half * 0.6), 1, CORAL.dark).rect(middle + Math.round(half * 0.5), top - 15 - row, Math.round(half * 0.3), 1, CORAL.rim)
   }
-  pixels.rect(middle - 2, top - 32, 4, 4, WHITE.light).rect(middle, top - 42, 1, 10, WOOD.dark).polygon([[middle + 1, top - 42], [middle + 11, top - 39], [middle + 1, top - 36]], CORAL.base)
+  pixels.rect(middle - 2, top - 31, 4, 3, WHITE.light).rect(middle, top - 37, 1, 6, WOOD.dark).polygon([[middle + 1, top - 37], [middle + 10, top - 34.5], [middle + 1, top - 32]], CORAL.base)
 }
 
 function drawNeighbours(pixels: Pixels, next: () => number): void {
   const [pinkTop, aquaTop, creamTop] = [topOf(PINK), topOf(AQUA), topOf(CREAM)]
   wall(pixels, PINK)
   eachWindow(PINK, (left, y, floor) => {
-    if (floor === 0) return
+    if (floor < 2) return
     shutteredWindow(pixels, left, y, glassOf(next, PANES, 0.5), WHITE.base, WHITE.rim)
     if (floor % 2 === 0) pixels.rect(left - 1, y + 6, 7, 1, WHITE.light)
   }, { margin: 3 })
@@ -75,7 +79,7 @@ function drawNeighbours(pixels: Pixels, next: () => number): void {
 
   wall(pixels, AQUA, false)
   eachWindow(AQUA, (left, y, floor) => {
-    if (floor === 0) return
+    if (floor < 2) return
     pixels.rect(left, y + 2, 5, 4, glassOf(next, PANES, 0.55)).rect(left, y + 6, 5, 1, WHITE.light)
     if (floor % 2) awning(pixels, left - 1, y, 7, [SUNNY, WHITE], 3)
   }, { step: 9, margin: 3 })
@@ -87,7 +91,7 @@ function drawNeighbours(pixels: Pixels, next: () => number): void {
   for (let step = 14; step > 5; step -= 3) pixels.rect(AQUA.x + 46, aquaTop - step, 4, 1, WHITE.dark)
 
   wall(pixels, CREAM)
-  eachWindow(CREAM, (left, y, floor) => floor > 0 && shutteredWindow(pixels, left, y, glassOf(next, PANES, 0.5), NAVY.base, NAVY.light), { margin: 2 })
+  eachWindow(CREAM, (left, y, floor) => floor > 1 && shutteredWindow(pixels, left, y, glassOf(next, PANES, 0.5), NAVY.base, NAVY.light), { margin: 2 })
   pixels.polygon([[CREAM.x - 4, creamTop], [CREAM.x + 6, creamTop - 12], [CREAM.x + 40, creamTop - 12], [CREAM.x + 40, creamTop]], CORAL.dark).rect(CREAM.x - 4, creamTop - 1, 44, 1, CORAL.light)
 }
 
@@ -107,9 +111,9 @@ function drawShops(pixels: Pixels): void {
 function drawCart(pixels: Pixels, x: number, foot: number): void {
   const mint = lit('#a8e0c8')
   pixels.ellipse(x + 20, foot, 24, 2, '#3c3038')
-  pixels.rect(x + 34, foot - 48, 1, 34, WOOD.dark)
-  for (let gore = 0; gore < 6; gore++) pixels.polygon([[x + 12 + gore * 7.6, foot - 42], [x + 34, foot - 53], [x + 34.6, foot - 53], [x + 19.6 + gore * 7.6, foot - 42]], (gore % 2 ? WHITE : CORAL)[gore < 2 ? 'dark' : gore < 4 ? 'base' : 'light'])
-  for (let edge = 0; edge < 12; edge++) pixels.rect(x + 12 + edge * 3.8, foot - 42, 3, 2, (Math.floor(edge / 2) % 2 ? WHITE : CORAL).base)
+  pixels.rect(x + 20, foot - 48, 1, 34, WOOD.dark)
+  for (let gore = 0; gore < 6; gore++) pixels.polygon([[x - 2 + gore * 7.6, foot - 42], [x + 20, foot - 53], [x + 20.6, foot - 53], [x + 5.6 + gore * 7.6, foot - 42]], (gore % 2 ? WHITE : TEAL)[gore < 2 ? 'dark' : gore < 4 ? 'base' : 'light'])
+  for (let edge = 0; edge < 12; edge++) pixels.rect(x - 2 + edge * 3.8, foot - 42, 3, 2, (Math.floor(edge / 2) % 2 ? WHITE : TEAL).base)
   pixels.rect(x, foot - 23, 40, 17, mint.base).rect(x, foot - 23, 5, 17, mint.dark).rect(x + 38, foot - 23, 2, 17, mint.rim).rect(x - 1, foot - 25, 42, 2, WHITE.light).rect(x, foot - 10, 40, 2, WHITE.base)
   for (const [index, scoop] of ['#f4a0a8', '#fff0d0', '#a86848', '#c8dc8c'].entries()) pixels.ellipse(x + 8 + index * 7, foot - 26, 3, 2.4, scoop)
   pixels.polygon([[x + 16, foot - 17], [x + 24, foot - 17], [x + 20, foot - 9]], '#d89850').ellipse(x + 20, foot - 18.5, 4, 3, '#f4a0a8').rect(x + 19, foot - 21, 1, 1, '#fff0d0')
@@ -153,9 +157,9 @@ export const SEA: TitlePicture = {
     at1(brush, 'palm/0', -48, GROUND + 5)
     at1(brush, 'palm/1', 244, GROUND + 5, true)
     at1(brush, 'cyclist', 34, GROUND + 22)
-    drawCart(pixels, 112, GROUND + 22)
+    drawCart(pixels, 104, GROUND + 22)
     const [light, shadow] = ['#f4cdb4', '#5c4650']
-    adult(pixels, { id: 'carer3', x: 104, foot: GROUND + 21, gesture: 'idleSide', isFlipped: true }, light, shadow)
+    adult(pixels, { id: 'carer3', x: 95, foot: GROUND + 21, gesture: 'idleSide', isFlipped: true }, light, shadow)
     child(pixels, { id: 'redDress', x: 164, foot: GROUND + 22, gesture: 'play' }, light, shadow)
     adult(pixels, { id: 'panama', x: 216, foot: GROUND + 20 }, light, shadow)
   },

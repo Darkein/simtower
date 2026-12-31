@@ -28,7 +28,7 @@ function frieze(pixels: Pixels, x: number, y: number, width: number, color: stri
 
 /** A window that sticks out behind its wooden lattice. */
 function lattice(pixels: Pixels, x: number, y: number, glass: string, wall: string): void {
-  pixels.rect(x - 2, y - 2, 11, 18, wall).rect(x - 1, y, 9, 1, WOOD.light).rect(x, y + 1, 7, 9, glass).rect(x - 1, y + 10, 9, 2, WOOD.dark).rect(x, y + 12, 7, 1, WOOD.deep)
+  pixels.rect(x - 2, y - 1, 11, 17, wall).rect(x - 1, y, 9, 1, WOOD.light).rect(x, y + 1, 7, 9, glass).rect(x - 1, y + 10, 9, 2, WOOD.dark).rect(x, y + 12, 7, 1, WOOD.deep)
   for (let row = 0; row < 9; row++) for (let column = 0; column < 7; column++) if ((row + column) % 2 === 0 || column === 0 || column === 6 || row === 4) pixels.dot(x + column, y + 1 + row, column < 4 ? WOOD.base : WOOD.dark)
 }
 
@@ -36,8 +36,10 @@ function drawTower(pixels: Pixels, next: () => number): void {
   const { x, width, paint } = TOWER
   const top = topOf(TOWER)
   wall(pixels, TOWER, false)
-  eachWindow(TOWER, (left, y, floor, column) => {
+  eachWindow({ ...TOWER, width: width - 4 }, (left, y, floor, column) => {
     if (floor < 2 || floor === 20 || floor === 13 || floor === 7) return
+    /* Place of the lattice in the middle. */
+    if ((floor === 9 || floor === 10) && (column === 2 || column === 3)) return
     const glass = glassOf(next, PANES, 0.6)
     if (floor > 13) {
       pixels.rect(left - 1, y + 1, 6, 7, CHALK.base)
@@ -46,10 +48,10 @@ function drawTower(pixels: Pixels, next: () => number): void {
       archedWindow(pixels, left, y + 2, glass, 4, 5)
       pixels.rect(left - 1, y + 7, 6, 1, column % 2 ? paint.dark : paint.light)
     }
-  }, { step: 8, size: 4, margin: 7 })
+  }, { step: 8, size: 4, margin: 10 })
   frieze(pixels, x + 7, GROUND - 14 * FLOOR + 1, width - 18, CHALK.base)
   frieze(pixels, x + 5, GROUND - 8 * FLOOR + 1, width - 15, CHALK.base)
-  for (const [left, floor] of [[13, 12], [29, 12], [45, 12], [21, 10], [37, 10], [21, 6], [37, 6]]) lattice(pixels, x + left, GROUND - floor * FLOOR - 7, PANES.bright, paint.base)
+  for (const [left, floor] of [[16, 12], [40, 12], [28, 10], [16, 6], [40, 6]]) lattice(pixels, x + left, GROUND - floor * FLOOR - 7, PANES.bright, paint.base)
   /* Ends of the beams, as on the towers of earth. */
   for (const floor of [20.6, 2]) for (let beam = x + 10; beam < x + width - 10; beam += 6) pixels.rect(beam, GROUND - floor * FLOOR, 2, 2, WOOD.dark)
   pixels.rect(x + 4, top - 1, width - 8, 2, paint.light)
@@ -121,10 +123,16 @@ function drawHouse(pixels: Pixels, next: () => number): void {
   for (let tile = left; tile < left + 28; tile += 4) pixels.line(tile, foot - 18, tile + 3, foot - 25, TEAL.light)
 }
 
+/** Hip, knee and hoof of each leg, from the far ones to the near ones: two moments of the same walk. */
+const STRIDES = [
+  [[18, 21, 24, 'camelDark'], [44, 42, 38, 'camelDark'], [14, 13, 9, 'camel'], [40, 44, 47, 'camel']],
+  [[18, 14, 8, 'camelDark'], [44, 48, 51, 'camelDark'], [15, 19, 19, 'camel'], [41, 41, 37, 'camel']],
+] as const
+
 /** A dromedary of the foreground, under its rug and its bags. It walks to the right. */
-function dromedary(picture: NewPicture, rug: string, trim: string): InkPixels {
+function dromedary(picture: NewPicture, rug: string, trim: string, stride: 0 | 1): InkPixels {
   const p = picture(72, 60)
-  for (const [hip, knee, hoof, ink] of [[18, 21, 24, 'camelDark'], [44, 42, 38, 'camelDark'], [14, 13, 9, 'camel'], [40, 44, 47, 'camel']] as const) p.line(hip, 30, knee, 44, ink, 4).line(knee, 44, hoof, 57, ink, 3).rect(hoof - 1, 58, 6, 2, 'camelDark')
+  for (const [hip, knee, hoof, ink] of STRIDES[stride]) p.line(hip, 30, knee, 44, ink, 4).line(knee, 44, hoof, 57, ink, 3).rect(hoof - 1, 58, 6, 2, 'camelDark')
   p.ellipse(29, 26, 19, 9, 'camel').ellipse(28, 17, 10, 10, 'camel').rect(16, 32, 26, 2, 'camelDark').line(10, 24, 7, 38, 'camelDark').rect(6, 37, 3, 4, 'camelDark')
   p.polygon([[42, 18], [44, 31], [53, 32], [62, 14], [57, 9], [50, 22]], 'camel').polygon([[44, 31], [53, 32], [62, 14], [60, 14], [51, 29]], 'camelDark')
   p.polygon([[55, 5], [63, 4], [71, 9], [71, 13], [63, 15], [56, 13]], 'camel').rect(56, 2, 2, 4, 'camelDark').rect(68, 12, 3, 2, 'camelDark').rect(62, 7, 2, 1, 'tealDark').rect(64, 5, 1, 9, rug).rect(56, 12, 8, 1, rug)
@@ -155,7 +163,7 @@ function drawSand(brush: Parameters<TitlePicture['drawBehind']>[0]): void {
 export const DESERT: TitlePicture = {
   tick: at(20, 14),
   frontTick: at(18, 20),
-  extras: (picture) => ({ 'mount/0': dromedary(picture, 'carmine', 'saffron'), 'mount/1': dromedary(picture, 'teal', 'bone') }),
+  extras: (picture) => ({ 'mount/0': dromedary(picture, 'carmine', 'saffron', 0), 'mount/1': dromedary(picture, 'teal', 'bone', 1) }),
   drawBehind(brush, moment) {
     const HORIZON = GROUND - 92
     drawHeavens(brush, moment, { up: 92, band: 8 }, () => brush.picture('starField/0', -90, HORIZON - 640, 1))
@@ -184,7 +192,8 @@ export const DESERT: TitlePicture = {
     const { pixels } = brush
     at1(brush, 'palm/0', 238, GROUND + 12, true)
     at1(brush, 'palm/1', -68, GROUND + 6)
-    at1(brush, 'mount/1', 26, GROUND + 24)
+    at1(brush, 'mount/1', 22, GROUND + 22)
+    pixels.line(84, GROUND - 25, 100, GROUND - 13, WOOD.dark).line(100, GROUND - 13, 118, GROUND - 17, WOOD.dark)
     at1(brush, 'mount/0', 104, GROUND + 24)
     pixels.line(172, GROUND - 24, 192, GROUND - 7, WOOD.dark)
     adult(pixels, { id: 'retiree1', x: 200, foot: GROUND + 24, isFlipped: true }, '#ecc0ac', '#8c4c4c')
