@@ -7,7 +7,7 @@ import { Camera } from '../src/render/camera.ts'
 import { clearedShareAt } from '../src/render/clearedShare.ts'
 import { CROWNS, EAVES_PX, FACE_PX, Face, faceOf } from '../src/render/facades.ts'
 import { FarView } from '../src/render/farView.ts'
-import type { Layer } from '../src/render/layer.ts'
+import { Layer } from '../src/render/layer.ts'
 import { Crowd } from '../src/render/people/crowd.ts'
 import { placeRooms } from '../src/render/placedRooms.ts'
 import { layoutPlan, levelOnPlan, planLevels } from '../src/render/plan.ts'
@@ -17,6 +17,8 @@ import { RuinLife, linesOf } from '../src/render/ruinLife.ts'
 import { StructureView } from '../src/render/structureView.ts'
 import { isWideGround } from '../src/render/wideGround.ts'
 import type { Command } from '../src/sim/commands.ts'
+import { PersonState, UNITS_PER_CELL } from '../src/sim/people.ts'
+import { Snapshot, Y_UNITS_PER_LEVEL, packLook } from '../src/worker/protocol.ts'
 import { buildingView } from '../src/worker/writeStatus.ts'
 import { newTower } from './towers.ts'
 
@@ -109,6 +111,30 @@ describe('two buildings on one ground', () => {
     const queues = [...(crowd as unknown as { queuePlaces: Map<string, { level: number; left: number; placesLeft: number; placesRight: number }> }).queuePlaces.values()]
     const upstairs = queues.filter(({ level }) => level === view.size.basements + 2)
     expect(upstairs.map(({ left, placesLeft }) => [left / CELL_PX, placesLeft])).toEqual([[2, 2], [37, 0]])
+  })
+
+  it('nobody glides from one building to the other above the street, even when time runs very fast', () => {
+    const crowd = new Crowd(atlas)
+    crowd.showRooms(placeRooms(view, atlas, []), view)
+    const at = (cell: number) => {
+      const snapshot = Snapshot.forCapacity(1)
+      snapshot.x[0] = cell * UNITS_PER_CELL
+      snapshot.y[0] = (view.size.basements + 2) * Y_UNITS_PER_LEVEL
+      snapshot.look[0] = packLook(PersonState.Walking, 0, 0)
+      return snapshot
+    }
+    const planes = Array.from({ length: 9 }, () => new Layer())
+    let tick = 0
+    const body = vi.spyOn(crowd as unknown as { drawBody(...args: unknown[]): void }, 'drawBody')
+    const shownFor = (previous: Snapshot, current: Snapshot, progress: number) => {
+      crowd.readTick(current, 1, ++tick)
+      body.mockClear()
+      crowd.draw({ previous, current, progress, peopleCount: 1, area: { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }, visibleRooms: [], night: 0, elapsed: 16, ticksPerSecond: 24, hasMotion: true, isReduced: false, planes: planes.slice(1), marks: planes[0] })
+      return (body.mock.calls[0][5] as number) / CELL_PX
+    }
+    expect(shownFor(at(28), at(28), 1)).toBeCloseTo(28, 0)
+    for (const progress of [0.1, 0.5, 0.9]) expect(Math.abs(shownFor(at(28), at(37), progress) - 37)).toBeLessThan(1)
+    expect(Math.abs(shownFor(at(37), at(28), 1) - 28)).toBeLessThan(1)
   })
 
   it('without rubble, they are as good as new', () => {

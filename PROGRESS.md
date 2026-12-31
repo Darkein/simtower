@@ -407,3 +407,28 @@ Limites connues :
 - Personne n'a écouté la musique ni l'ambiance du désert : volume, crêtes et dissonances sont mesurés seulement.
 - Les parkings ne comptent qu'en affaires, et un même sous-sol (3 fondations, 9 climatisations, 16 parkings) convient presque partout.
 - Sans hausse des salaires quand seule la réputation manque, une partie peut attendre des semaines juste sous 4. Odette le dit au joueur, si le guide est actif.
+
+## Neuvièmes retours : la vieille ville (31 décembre 2026)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests | 787 réussis |
+| Ville, mer, montagne, désert | 55 parties, 6 373 jours : chaque jour identique à avant |
+| Lieux inventés | Villes tirées au sort, avec ou sans murs fixes, déblais, trouvailles, chaleur : personne de bloqué entre deux bâtiments, l'écran et la simulation d'accord |
+| Joueur appliqué, graines 1 à 5 | Jours 140 à 151. Médianes : affaires 150, tourisme 146, culture 141. Sur 60 parties (graines 1 à 10 et 40 à 49) : jours 137 à 154 |
+| 2e étoile | Jour 15, contre 17 en ville |
+| Tout garder, tout céder, 60 parties | +3,4 % chacun, pour 3 % demandés |
+| Déblayer par rangées, au plus pressé, au moins cher, 60 parties | +4,1 %, +3,4 %, +6,1 % |
+| Remplir de logements | Jamais fini : la 5e étoile reste hors d'atteinte |
+| Creuser pour vendre | Fait perdre dans tous les bâtiments dès la 2e trouvaille. Même en s'arrêtant au meilleur moment, 400 € de gain au plus en moyenne |
+| Place à la fin | 88 à 95 % des cases utilisées, au plus 18 démolitions pour 400 locaux |
+| Exigeante | +1,4 % pour le joueur appliqué. Tous finissent |
+
+Limites connues :
+
+- Garder ou céder une trouvaille ne pèse que de justesse : sur les seules graines 40 à 49, tout garder ne coûte que 2 %. Le tourisme y est le moins sensible.
+- Le joueur indifférent voit peu de grèves (2 parties sur 15, pour plus de la moitié demandé). Il finit 6 % plus tard.
+- **Critère manqué** : en exigeante, le retard du joueur distrait ne se creuse pas sur les graines 1 à 5 (de 4,1 à 1,3 %). Sur 45 parties, il passe de 2,3 à 2,9 %.
+- Un joueur hardi (aucune réserve, emprunts, prix hauts près des trouvailles) finit 5 % plus tôt que l'appliqué. Le prix haut sur tous les commerces pleins fait gagner 7 % ici, 3 % en ville.
+- La fluidité n'est pas vérifiée sur un ordinateur avec carte graphique, ni sur un vrai téléphone.
+- La fin de partie, avec le grand projet, n'a pas été regardée dans ce décor.

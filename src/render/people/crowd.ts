@@ -2,6 +2,7 @@ import type { Texture } from 'pixi.js'
 import { PUBLICS, SHAFTS, STAIRS, type Public, type RoomType } from '../../data/catalog.ts'
 import { FIGURES } from '../../data/figures.ts'
 import { JOBS, TEAMS, type Job } from '../../data/staff.ts'
+import { nearestOutline } from '../../sim/outlines.ts'
 import { PersonState, UNITS_PER_CELL } from '../../sim/people.ts'
 import {
   CHILD_KIND, MAX_CARS_PER_SHAFT, NO_MOOD, RoomFlag, STAFF_KIND, UNHAPPY_UNDER, Y_UNITS_PER_LEVEL, lookKind, lookPatience, lookState, type BuildingView, type GameStatus, type ShaftView, type Snapshot,
@@ -701,7 +702,7 @@ export class Crowd {
       }
       const previousState = lookState(previousLooks[person])
       const isNew = previousState === PersonState.Outside || previousState === PersonState.Free
-      const share = isNew ? 1 : progress
+      const share = isNew || this.hasChangedBuilding(person, current, previous) ? 1 : progress
       const level = (yBefore + (y - yBefore) * share) / Y_UNITS_PER_LEVEL
       const floorY = (this.topLevel - level) * LEVEL_PX + ROOM_PX
       const x = (previousX[person] + (currentX[person] - previousX[person]) * share) * UNIT_PX
@@ -760,6 +761,17 @@ export class Crowd {
         if (child) this.drawBody(frame, 2, child, isMoving ? CHILD_WALK : CHILD_WAIT, person, this.shownX[person] - facing * CHILD_BEHIND_PX, floorY, facing, color)
       }
     }
+  }
+
+  /** Only seen when time runs very fast: upstairs in one building, then in another. Nobody glides over the street to get there. */
+  private hasChangedBuilding(person: number, { x, y }: Snapshot, previous: Snapshot): boolean {
+    const { outlines, size } = this.view!
+    if (!outlines) return false
+    const outline = nearestOutline(this.view!, Math.floor(x[person] / UNITS_PER_CELL))
+    const isElsewhere = (cell: number) => nearestOutline(this.view!, cell) !== outline
+    const isUpstairs = (height: number) => Math.floor(height / Y_UNITS_PER_LEVEL) !== size.basements
+    if (isUpstairs(y[person]) && !Number.isNaN(this.shownX[person]) && isElsewhere(Math.floor(this.shownX[person] / CELL_PX))) this.shownX[person] = NaN
+    return isElsewhere(Math.floor(previous.x[person] / UNITS_PER_CELL)) && (isUpstairs(y[person]) || isUpstairs(previous.y[person]))
   }
 
   /** Elevators stand against the walls of old buildings: over the streets, nobody leans out of a wall to wait for one. */
