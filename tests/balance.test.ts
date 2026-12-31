@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { ROOMS, SHAFTS } from '../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS } from '../src/data/feats.ts'
 import { PLACES } from '../src/data/places.ts'
-import { VOCATIONS, type Vocation } from '../src/data/policies.ts'
+import { PROJECTS, VOCATIONS, type Vocation } from '../src/data/policies.ts'
 import type { Command } from '../src/sim/commands.ts'
 import { isKeptFind, isRubble, type Heap } from '../src/sim/building.ts'
 import { groundHalls } from '../src/sim/hall.ts'
@@ -292,6 +292,34 @@ test('the careful player keeps a find where its shops will earn more than the gi
   world.star = LAST_STAR
   town.tidy(0)
   expect(finds.filter(isKeptFind)).toEqual([])
+})
+
+test('once the great project is under way, the prices stay low until its people are clearly happy', () => {
+  const { simulation, town, heaps } = openRuins({ finds: 'give' })
+  const { world, world: { building, people } } = simulation
+  world.star = LAST_STAR
+  world.policies.push('innovation', 'connectedTower')
+  town.clearFor({ heaps: heaps.map((_, id) => id) })
+  const [office, site] = (['office', 'worldSeat'] as const).map((type, index) => ({ type: 'buildRoom', room: type, x: 15, floor: 1 + index }) as const)
+  expect(simulation.apply(office)).toBeUndefined()
+  /** The price of the offices for this player, when everybody is in this mood in the morning. */
+  const priceFor = (mood: number) => {
+    do simulation.step()
+    while (world.tick % TICKS_PER_DAY !== 6 * 60 + 30)
+    people.mood.fill(mood)
+    for (const establishment of Object.values(world.establishments)) establishment.rating = 5
+    // Nothing else can be built.
+    world.money = 0
+    new Bot(simulation, 'business').play()
+    expect(building.activeRooms('office')[0].occupants).toBeGreaterThan(0)
+    return building.activeRooms('office')[0].price
+  }
+  while (world.tick < 2 * TICKS_PER_DAY) simulation.step()
+  const goal = PROJECTS.business.mood!
+  expect([goal - 1, goal + 2].map(priceFor)).toEqual(['low', 'normal'])
+  world.money = 20_000_000
+  expect(simulation.apply(site)).toBeUndefined()
+  expect([goal - 1, goal + 2, goal + 12].map(priceFor)).toEqual(['low', 'low', 'normal'])
 })
 
 test('in several buildings, a stacker links floors in each one, and the elevators only skip those of their building', () => {

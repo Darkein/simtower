@@ -1,4 +1,4 @@
-import { GARDEN_FLOORS, LAST_STAR, PARKING_PLACES, STAR_RULES } from '../../src/data/balance.ts'
+import { GARDEN_FLOORS, LAST_STAR, PARKING_PLACES, PRICES, STAR_RULES } from '../../src/data/balance.ts'
 import { HALL_LEVEL_STEP, HOMES, OCCUPANTS, PUBLICS, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type Public, type RoomType } from '../../src/data/catalog.ts'
 import { FEATS, FEAT_ROOMS, type Feat } from '../../src/data/feats.ts'
 import type { PlaceId } from '../../src/data/places.ts'
@@ -277,7 +277,9 @@ export class Bot {
     const target = goal + REPUTATION_MARGIN
     const isHeldBack = world.reputation < target
     const conditions = world.star === 5 ? projectConditions(world) : []
-    const moods = conditions.filter(({ name, isDone }) => name === 'mood' && !isDone).map((mood) => mood.public)
+    // Once the site is there, it only advances on the days when they are happy: just above the goal, a normal price would stop it again.
+    const margin = this.town && this.count(PROJECTS[this.vocation].room) > 0 ? PRICES.low.mood : 0
+    const moods = conditions.filter(({ name, value, goal: wanted }) => name === 'mood' && value < wanted + margin).map((mood) => mood.public)
     // The site stops as soon as the hotel is badly rated: better not wait for it.
     const isHotelAtRisk = this.town !== undefined && conditions.some(({ name, value }) => name === 'hotelRating' && value < target)
     const isUnhappy = (room: Room) => moods.includes(room.audience) || (isHotelAtRisk && roomSpec(room.type).use === 'hotel') || (isHeldBack && world.ratingOf(room) < target)
