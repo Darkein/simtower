@@ -83,7 +83,8 @@ watch([columns, finds, () => game.ui.tool, () => game.ui.selected, () => game.ui
 .building-marks { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
 i { position: absolute; }
 .walls { border: 1.5px solid var(--lamp); box-shadow: 0 0 0 1px #14060d99, inset 0 0 0 1px #14060d99; }
-.reach { background: #ffc77a38; border: solid var(--lamp-light); border-width: 0 2px 2px; box-shadow: 0 0 0 1px #14060d66; }
+/* Dark and light at once: it is seen on the pale walls of a repaired floor as well as among the rubble. */
+.reach { background: #ffc77a40; border: 2.5px solid var(--lamp-light); box-shadow: 0 0 0 2px #14060dcc, inset 0 0 0 1.5px #14060dcc, 0 0 16px 5px #ffc77a99; }
 .light { background: #ffc77a40; border: 1px solid var(--lamp-light); box-shadow: 0 0 14px 2px #ffc77a80, inset 0 0 0 1px #14060d66; animation: shine 1.6s ease-in-out infinite alternate; }
 @keyframes shine { from { background-color: #ffc77a30; } to { background-color: #ffc77a73; } }
 </style>

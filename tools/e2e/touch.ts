@@ -165,8 +165,7 @@ assert.deepEqual((await state(page)).shafts, [span + 1], 'pulling the top up str
 assert.equal(await money(), paid - 2_000)
 knob = await middleOf('top')
 await Promise.all([touch('touchStart', [knob]), touch('touchMove', [by(knob, 1)]), touch('touchEnd', [])])
-await page.waitForTimeout(200)
-assert.deepEqual((await state(page)).shafts, [span + 2], 'a quick flick is built too')
+await page.waitForFunction((known) => JSON.stringify(window.testApi.game.building.value!.shafts.map(({ bottom, top }) => top - bottom)) === JSON.stringify([known]), span + 2, { timeout: 3000 }).catch(() => assert.fail('a quick flick is built too'))
 const speedButton = page.locator('[data-test="speed"]')
 await page.evaluate(() => {
   window.taps = 0

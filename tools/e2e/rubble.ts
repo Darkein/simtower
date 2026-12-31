@@ -235,6 +235,11 @@ async function visit(browser: Browser, address: string, screen: Screen): Promise
   }
   const lit = [{ x: reach.x, width: reach.width, level: found.level }]
   assert.deepEqual(await litCells(), lit)
+  const edges = await part('find-reach').evaluate((light) => {
+    const { borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth } = getComputedStyle(light)
+    return [borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth].map(parseFloat)
+  })
+  assert.ok(Math.min(...edges) >= 2, 'a whole frame: a tint alone is lost on the pale wall of a repaired floor')
   assert.match(await textOf('sheet'), new RegExp(`pièces de son étage, jusqu’à ${place.finds!.effect.cells} cases à gauche et à droite`))
   await picture('find-sheet')
   await press('find-keep')
