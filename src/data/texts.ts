@@ -127,10 +127,15 @@ export const foundText = (find: FindKind): string => `${FIND_TEXTS[find].found} 
 export const KEEP_FIND = 'La garder'
 export const GIVE_FIND = { action: 'La céder', mark: 'À céder', about: 'Cédée à la ville, elle laisse la place libre. C’est définitif.', confirm: 'Clique encore pour la céder à la ville. C’est définitif.' }
 /** What a find does to the rooms around it, in its sheet. */
-export const findAboutText = (mood: number, moreTourists: number) => `Les pièces qui la touchent gagnent ${mood} points d’humeur et attirent ${percent(moreTourists)} de touristes en plus. On ne construit rien à sa place.`
-export const findNeighboursText = (rooms: number) => (rooms === 0 ? 'Aucune pièce ne la touche encore.' : `${plural(rooms, 'pièce en profite', 'pièces en profitent')}.`)
+export const findAboutText = (mood: number, moreSales: number) => `Gardée : revenus${NO_BREAK_SPACE}${formatSigned(moreSales)}${NO_BREAK_SPACE}% pour les commerces qui la touchent, humeur${NO_BREAK_SPACE}${formatSigned(mood)} pour toutes les pièces autour. On ne construit rien à sa place.`
+export const findNeighboursText = (rooms: number, shops: number) =>
+  rooms === 0 ? 'Aucune pièce ne la touche encore.' : `${plural(rooms, 'pièce la touche', 'pièces la touchent')}, ${shops === 0 ? 'mais aucun commerce' : `dont ${plural(shops, 'commerce')}`}.`
+export const findSalesText = (money: number) => `Hier, elle a rapporté ${formatMoney(money)} de plus.`
+/** In the sheet of a room, under its revenue. */
+export const FIND_SALES = 'Gagnés hier grâce à la trouvaille'
 /** Before a room is built. */
-export const touchText = (cause: string, mood: number) => `${cause} : humeur${NO_BREAK_SPACE}${formatSigned(mood)}`
+export const touchText = (cause: string, mood: number, moreSales = 0) =>
+  `${cause} : humeur${NO_BREAK_SPACE}${formatSigned(mood)}${moreSales === 0 ? '' : `, revenus${NO_BREAK_SPACE}${formatSigned(moreSales)}${NO_BREAK_SPACE}%`}`
 export const cellsLeftText = (cells: number) => (cells === 0 ? 'Il ne restera aucune case libre dans ce bâtiment.' : `Il restera ${plural(cells, 'case libre', 'cases libres')} dans ce bâtiment.`)
 
 export const PUBLIC_NAMES: Record<Public, string> = { 
@@ -374,7 +379,7 @@ export const PLACE_TEXTS: Record<PlaceId, { name: string; about: string; perks: 
   },
   oldTown: {
     name: 'Vieille ville', about: 'Des palais ocre sous des siècles de poussière. On ne construit rien hors des murs.',
-    perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Étages pleins de déblais : on déblaie avant de construire', 'Parfois une trouvaille, à garder ou à céder'],
+    perks: [`${PLACES.oldTown.outlines!.length} bâtiments de 4 à 14 étages`, 'Touristes et artistes : +30 %', 'Pièces de culture : revenus +25 %', 'Étages pleins de déblais : on déblaie avant de construire', 'Des trouvailles à céder, ou à garder près des commerces'],
   },
 }
 export const placePerks = (place: PlaceId, game: Strictness): string[] =>

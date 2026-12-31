@@ -73,10 +73,12 @@ export interface Touched {
   finds: FindKind[]
 }
 
-/** With the points of mood that they take and give. */
+/** With what they do: points of mood, then sales. */
 export interface TouchedView extends Touched {
   rubbleMood: number
   findMood: number
+  /** Percents more in sales. Missing when they change nothing. */
+  moreSales?: number
 }
 
 export interface Quote {

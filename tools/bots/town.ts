@@ -7,9 +7,10 @@ import { heightOf, isKeptFind, isRubble, type Heap, type Room } from '../../src/
 import { worksPrice } from '../../src/sim/economy.ts'
 import { groundHalls } from '../../src/sim/hall.ts'
 import { wallsOf } from '../../src/sim/outlines.ts'
-import { clearingCost, countNeighbours } from '../../src/sim/rubble.ts'
+import { clearingCost, countNeighbours, neighboursOf } from '../../src/sim/rubble.ts'
 import type { Shaft } from '../../src/sim/shaft.ts'
 import type { Simulation } from '../../src/sim/simulation.ts'
+import { TICKS_PER_DAY } from '../../src/sim/time.ts'
 import type { World } from '../../src/sim/world.ts'
 
 /** In cells and floors. */
@@ -71,8 +72,7 @@ export interface Worth {
   flush: number
   /** Rubble that no longer bothers a room. */
   relief: number
-  /** A find beside a room, for those who receive tourists, then for the others. */
-  findForTourists: number
+  /** The better mood of a room beside a find. */
   find: number
 }
 
@@ -88,23 +88,34 @@ export interface Habits {
   finds?: 'keep' | 'give'
 }
 
-const CAREFUL_WORTH: Worth = { floor: 600, walk: 60, lostCell: 8_000, flush: 3_000, relief: 2_500, findForTourists: 14_000, find: 8_000 }
+const CAREFUL_WORTH: Worth = { floor: 600, walk: 60, lostCell: 8_000, flush: 3_000, relief: 2_500, find: 2_000 }
 /** Share of what the cells cleared beside a room will save to the next one. */
 const CLEARED_SHARE = 0.6
-/** A neighbour that is not there yet, beside one that is. */
-const HOPED_SHARE = 0.6
 /** For each cell farther from the entrance, a building is so much dearer to open, by cell. */
 const DISTANCE_PRICE = 5
 /** Paying rooms that receive clients or guests before a building deserves its hall. */
 const ROOMS_FOR_HALL = 3
-/** Cells of a room above a find, or below. */
-const CELLS_PER_NEIGHBOUR = 4
+/** What a player has learnt to expect, to weigh a find. */
+const EXPECTED = {
+  /** Around this day the money of the great project is there, and earning more brings nothing. */
+  lastDay: 138,
+  /** The money of today is spent on rooms that earn: it is worth so much more each day. */
+  growthPerDay: 0.03,
+  /** What a room with clients sells, out of what it could. */
+  filled: 0.85,
+  /** Those that will still be built, by star, and what one of them sells in a day. Before the third star, nearly all is homes and hotel rooms. */
+  shopsToCome: [1, 2, 60, 60, 20],
+  sales: 4_000,
+  /** Some go elsewhere, for another reason. */
+  hope: 0.9,
+  /** Such rooms for each cell above a find, or below. */
+  shopsPerCell: 0.22,
+}
 
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index)
 const overlaps = (one: Area, other: Area) => one.x < other.x + other.width && other.x < one.x + one.width && one.bottom <= other.top && other.bottom <= one.top
 const hallArea = (x: number): Area => ({ x, width: ROOMS.hall.width, bottom: 0, top: 0 })
 const isPaid = (type: RoomType) => roomSpec(type).income > 0
-const receivesTourists = (type: RoomType) => type === 'hotelRoom' || type === 'suite' || roomSpec(type).use === 'client'
 
 /** People that a full room adds to the population, for each of its cells. */
 export function peoplePerCell(type: RoomType): number {
@@ -143,7 +154,7 @@ export class Town {
   /** A row that could not be paid to its end. */
   private isRowStarted = false
   /** Worked out for one version of the building. */
-  private map: { version: number; cells: Int16Array; neighbours: number[]; plans: Map<string, Plan | undefined> } | undefined
+  private map: { version: number; cells: Int16Array; neighbours: number[]; plans: Map<string, Plan | undefined>; shopPlaces?: number } | undefined
 
   constructor(simulation: Simulation, vocation: Vocation, habits: Habits = {}) {
     this.simulation = simulation
@@ -395,7 +406,11 @@ export class Town {
     if (!isPaid(type)) return cost
     const { heaps, finds } = this.around(area)
     for (const id of heaps) if (!cleared.includes(id)) cost += this.worth.relief
-    return finds.size > 0 ? cost - (receivesTourists(type) ? this.worth.findForTourists : this.worth.find) : cost
+    if (finds.size === 0) return cost
+    const isShop = roomSpec(type).use === 'client'
+    // Any other room takes the place of one that the find would make richer.
+    const change = isShop ? this.extraSales(type) : -[...finds].reduce((sum, id) => sum + this.shopPlacesTaken(area, building.heaps![id]), 0) * this.hopedSales
+    return cost - this.worth.find - change * this.daysWorth
   }
 
   /** Cells up to the next thing that stands, no farther than what a room needs. */
@@ -438,29 +453,90 @@ export class Town {
     const columnOf = (left: number): Area => ({ ...walls, x: left, width: SHAFTS.standard.width })
     const nearest = (to: number, size: number, isRight: (left: number) => boolean) =>
       range(walls.x, walls.x + walls.width - size).filter(isRight).sort((a, b) => Math.abs(a - to) - Math.abs(b - to))[0] as number | undefined
-    const [first] = house.lifts
-    house.lifts = house.lifts.filter((left) => !overlaps(columnOf(left), area))
-    if (house.lifts.length === 0) house.lifts = [nearest(first, SHAFTS.standard.width, (left) => this.isOpen(columnOf(left))) ?? []].flat()
+    // Each elevator to come keeps a column of its own.
+    house.lifts = house.lifts.reduce<number[]>((kept, lift) => {
+      const isBlocked = overlaps(columnOf(lift), area)
+      const isFree = (left: number) => this.isOpen(columnOf(left)) && ![...kept, ...house.lifts].some((other) => overlaps(columnOf(left), columnOf(other)))
+      return [...kept, ...[isBlocked ? (nearest(lift, SHAFTS.standard.width, isFree) ?? []) : lift].flat()]
+    }, [])
     if (hallX !== undefined && overlaps(hallArea(hallX), area)) house.hallX = nearest(doorX, ROOMS.hall.width, (left) => this.isOpen(hallArea(left)) && !house.lifts.some((lift) => overlaps(hallArea(left), columnOf(lift))))
     this.map = undefined
   }
 
-  /** A find is worth what it gives to the rooms around it, those of today and those that the place around allows. */
-  private isWorthKeeping({ x, width, level }: Heap): boolean {
-    const { building, config } = this.world
-    const floor = building.toFloor(level)
-    const area = { x, width, bottom: floor, top: floor }
-    const touching = building.rooms.filter((room) => !room.isDemolished && isPaid(room.type) && room.x <= x + width && room.x + ROOMS[room.type].width >= x &&
-      room.level <= level + 1 && room.level + heightOf(room.type) >= level).map(({ type }) => type)
-    const { heaps, free } = this.around(area)
-    const hoped = heaps.size + free / CELLS_PER_NEIGHBOUR
-    const worth = touching.reduce((sum, type) => sum + (receivesTourists(type) ? this.worth.findForTourists : this.worth.find), 0) + hoped * HOPED_SHARE * this.worth.find
-    return worth > config.place.finds!.gift
+  // ---- To keep a find, or to give it
+
+  /** What one euro a day from now on is worth today. */
+  private get daysWorth(): number {
+    const { tick, star, money, ledgers: [today, day = today] } = this.world
+    const earned = Math.max(1, day.rents + day.hotel + day.clients + day.wages + day.upkeep)
+    const daysLeft = star < LAST_STAR ? Math.max(8, EXPECTED.lastDay - tick / TICKS_PER_DAY) : Math.max(0, worksPrice(ROOMS[this.project].cost, star) - money) / earned
+    return (1 - Math.exp(-EXPECTED.growthPerDay * daysLeft)) / EXPECTED.growthPerDay
+  }
+
+  private get extraShare(): number {
+    return ((this.world.config.place.finds?.effect.salesPercent ?? 100) - 100) / 100
+  }
+
+  /** What a find adds to this room in a day. */
+  private extraSales(type: RoomType): number {
+    const { use, income, capacity } = roomSpec(type)
+    return use === 'client' ? income * capacity * EXPECTED.filled * this.extraShare : 0
+  }
+
+  /** What it would add to a room to come: there are not enough of them for each place beside a find. */
+  private get hopedSales(): number {
+    const { building: { heaps = [] }, star } = this.world
+    const { current } = this
+    current.shopPlaces ??= heaps.filter(isKeptFind).reduce((sum, find) => sum + this.shopPlacesAround(find), 0)
+    return Math.min(1, EXPECTED.shopsToCome[star - 1] / Math.max(1, current.shopPlaces)) * EXPECTED.hope * EXPECTED.sales * this.extraShare
+  }
+
+  /** Rooms with clients that could still come around a find. */
+  private shopPlacesAround({ x, width, level }: Heap): number {
+    const { building } = this.world
+    const { cells } = this.current
+    const isOpen = (cell: number, at: number) => cell >= 0 && cell < building.size.width && at >= 0 && at < building.levels && cells[at * building.size.width + cell] >= FREE
+    const above = [level - 1, level + 1].flatMap((at) => range(x, x + width - 1).filter((cell) => isOpen(cell, at))).length
+    return above * EXPECTED.shopsPerCell + [x - 1, x + width].filter((cell) => isOpen(cell, level)).length
+  }
+
+  private shopPlacesTaken({ x, width, bottom, top }: Area, find: Heap): number {
+    const floor = this.world.building.toFloor(find.level)
+    const isBeside = bottom <= floor && top >= floor
+    return isBeside ? 1 : (Math.min(x + width, find.x + find.width) - Math.max(x, find.x)) * EXPECTED.shopsPerCell
+  }
+
+  /** What the shops around bring until the end, and the gift that can still be had then, against the gift of today and the price of clearing as many cells elsewhere. */
+  private isWorthKeeping(heap: Heap): boolean {
+    const { building, config: { place } } = this.world
+    const floor = building.toFloor(heap.level)
+    if (this.isAwaited({ x: heap.x, width: heap.width, bottom: floor, top: floor })) return false
+    const { gift } = place.finds!
+    const sales = neighboursOf(building, heap).reduce((sum, { type }) => sum + this.extraSales(type), 0) + this.shopPlacesAround(heap) * this.hopedSales
+    const giftLater = gift * (1 - EXPECTED.growthPerDay * this.daysWorth)
+    return sales * this.daysWorth + giftLater > gift + heap.width * place.rubble!.costPerCell
+  }
+
+  /** An elevator, a hall or a great room will stand there. */
+  private isAwaited(area: Area): boolean {
+    const { building } = this.world
+    const reserved = [...this.reserved].filter(([type]) => building.activeRooms(type).length === 0).map(([, place]) => place)
+    const columns = this.houses.flatMap(({ walls, lifts }) => lifts.map((x) => ({ ...walls, x, width: SHAFTS.standard.width })))
+    return [...reserved, ...this.hallAreas, ...columns].some((place) => overlaps(place, area))
+  }
+
+  /** A find that no longer earns its place is given up: the gift is the same at any time. */
+  private giveFinds(): void {
+    if (this.habits.finds || this.world.building.activeRooms(this.project).length > 0) return
+    this.world.building.heaps?.forEach((heap, id) => {
+      if (isKeptFind(heap) && !this.isWorthKeeping(heap)) this.simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+    })
   }
 
   /** Clears what bothers the most rooms for its price, as long as it is worth it. */
   tidy(budget: number): void {
     const { building } = this.world
+    this.giveFinds()
     if (this.isRowStarted) this.clearInOrder(budget)
     if (!building.heaps || this.habits.order) return
     const { neighbours } = this.current

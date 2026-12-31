@@ -61,10 +61,10 @@ export function useGhostPlace() {
   })
   /** What touches the room: rubble first. */
   const touched = computed((): { text: string; isLoss: boolean }[] => {
-    const { heaps = 0, finds = [], rubbleMood = 0, findMood = 0 } = game.ui.quoted?.touched ?? {}
+    const { heaps = 0, finds = [], rubbleMood = 0, findMood = 0, moreSales } = game.ui.quoted?.touched ?? {}
     const lines = []
     if (heaps > 0) lines.push({ text: touchText(CAUSE_NAMES.rubble, rubbleMood), isLoss: true })
-    if (finds.length > 0) lines.push({ text: touchText(besideFinds(finds), findMood), isLoss: false })
+    if (finds.length > 0) lines.push({ text: touchText(besideFinds(finds), findMood, moreSales), isLoss: false })
     return lines
   })
   /** The coolness that the room would have, or would give, then the place left. */

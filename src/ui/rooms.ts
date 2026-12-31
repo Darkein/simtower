@@ -4,7 +4,7 @@ import { roomSpec, type RoomType } from '../data/catalog.ts'
 import { REQUEST_TEXTS } from '../data/requestTexts.ts'
 import { MORALE, RECEPTION } from '../data/staff.ts'
 import {
-  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, besideFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
+  CAUSE_NAMES, COLD_FIGURES, CONTRACTOR_TEXTS, COOLNESS_LABEL, FIND_SALES, FOUNDATION_FACTS, HALL_ABOUT, MACHINE_TAGS, PRICE_ABOUT, PRICE_NAMES, PUBLIC_NAMES, ROOM_TEXTS, TRADE_TEXTS, SHOW_TAG, STOPPED_COOLING, UNREACHABLE_TEXTS, WORK_NAMES, besideFinds, breakdownName, entryText, formatCount, formatFloor, formatMoney, formatPercent, formatRating, formatSigned, foundationText, hotText, linkedPriceText, longTravelText, lostToHeatText, missingText, openTag, openingsText, plural, priceDoubtText, repairText, showsText, strikeText, wearText, workerName,
 } from '../data/texts.ts'
 import { COOLNESS_LEVELS } from '../data/places.ts'
 import type { ProblemKind } from '../render/viewApi.ts'
@@ -295,11 +295,12 @@ export function useRoom(detail: () => RoomDetail) {
       return leftToday > 0 ? [...facts, { value: formatCount(leftToday), label: 'Repartis sans entrer', isLoss: true }] : facts
     }),
     facts: computed<Fact[]>(() => {
-      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear, coolness } = detail()
+      const { clientsToday, clientsYesterday, revenueToday, revenueYesterday, profitYesterday, rating, reviewCount, dirt, wear, coolness, touched, touchedYesterday } = detail()
       const { use, capacity, income, upkeep } = spec.value
       const facts: Fact[] = [...machineFacts()]
       if (use === 'client') facts.push({ value: String(clientsToday), label: 'Clients aujourd’hui' }, { value: String(clientsYesterday), label: 'Clients hier' }, { value: String(capacity), label: 'Clients par jour au plus' })
       if (income > 0) facts.push({ value: formatMoney(revenueYesterday), label: 'Revenus hier' }, { value: formatMoney(revenueToday), label: 'Revenus du jour' })
+      if (touched?.finds.length && touchedYesterday > 0) facts.push({ value: formatMoney(touchedYesterday), label: FIND_SALES })
       if (profitYesterday !== undefined) facts.push({ value: formatProfit(profitYesterday), label: 'Bénéfice hier, salaires payés', isLoss: profitYesterday < 0 })
       if (upkeep > 0) facts.push({ value: formatMoney(upkeep), label: 'Charges par jour' })
       if (income > 0) {

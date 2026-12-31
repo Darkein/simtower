@@ -129,7 +129,7 @@ export const ROOM: RoomDetail = {
   kind: 'room', id: ROOM_ID, type: 'office', floor: -10, price: 'high', linkedRooms: 0, isReachable: true, closedMinutes: 0, occupants: 40, audience: 'executive', clientsToday: 123, clientsYesterday: 118, takenSeats: 0, clientsOnTheWay: 0, refusedToday: 0, refusedYesterday: 0, lostToHeatToday: 0, lostToHeatYesterday: 0,
   revenueToday: 123_456, revenueYesterday: 123_456, rating: 4.5, reviewCount: 1234, dirt: 1, mood: 38,
   factors: [{ cause: 'workspace', points: -12 }, { cause: 'restaurant', points: 12 }, { cause: 'noise', points: -8 }, { cause: 'wait', points: -15 }],
-  profitYesterday: -123_456, missing: ['shortTrips', 'cafe', 'parking'],
+  profitYesterday: -123_456, touchedYesterday: 0, missing: ['shortTrips', 'cafe', 'parking'],
 }
 const WITHOUT_TENANTS: Partial<RoomDetail> = { mood: undefined, factors: [], missing: [], audience: undefined }
 const FULL: Partial<RoomDetail> = { audience: undefined, seats: 120, takenSeats: 118, clientsOnTheWay: 108, refusedToday: 123, refusedYesterday: 118 }
@@ -187,9 +187,9 @@ export const DESERT_QUOTES = {
 
 /** As if this heap filled the middle of the view. */
 export const HEAP = { id: 0, width: 6, cost: 12_345, neighbours: 12 }
-export const FIND: Fake = { place: 'oldTown', detail: { kind: 'find', id: HEAP.id, find: 'fireplace', floor: -10, gift: 25_000, neighbours: 12 } }
-const TOUCHED: TouchedView = { heaps: 4, finds: ['fresco', 'fireplace', 'vault'], rubbleMood: -12, findMood: 8 }
-export const BESIDE_RUBBLE: Partial<RoomDetail> = { type: 'hotelRoom', audience: 'tourist', occupants: 2, touched: TOUCHED, factors: [{ cause: 'rubble', points: -12 }, { cause: 'find', points: 8 }] }
+export const FIND: Fake = { place: 'oldTown', detail: { kind: 'find', id: HEAP.id, find: 'fireplace', floor: -10, gift: 120_000, neighbours: 12, shops: 12, moreSalesYesterday: 123_456 } }
+const TOUCHED: TouchedView = { heaps: 4, finds: ['fresco', 'fireplace', 'vault'], rubbleMood: -24, findMood: 8, moreSales: 100 }
+export const BESIDE_RUBBLE: Partial<RoomDetail> = { type: 'shop', audience: undefined, seats: 20, usualSeats: 20, takenSeats: 12, touched: TOUCHED, touchedYesterday: 1_234, factors: [{ cause: 'rubble', points: -24 }, { cause: 'find', points: 8 }] }
 export const RUBBLE_QUOTE = { cost: 100_000, error: undefined, cutOffRooms: 0, touched: TOUCHED, cellsLeft: 1_234 }
 
 /* ---------- Odette ---------- */

@@ -176,7 +176,7 @@ export class Simulation implements TrafficListener {
     const isReached = this.traffic.router.isReachable({ type: command.room, x: command.x, level })
     // The stairs of its block may be the only way to it.
     const { link, answer: isReachable } = building.tryRoom(command.room, command.x, level, (room) => isReached || (building.blockOf(room).length > 1 && new Router(building).isReachable(room)))
-    const touched = describeTouched(this.world, touchedBy(building, { type: command.room, x: command.x, level }))
+    const touched = describeTouched(this.world, { type: command.room, touched: touchedBy(building, { type: command.room, x: command.x, level }) })
     return { cost, error, cutOffRooms: isReachable ? 0 : 1, link, ...space, ...(touched && { touched }), ...this.describeCoolness(command.room, isReachable) }
   }
 

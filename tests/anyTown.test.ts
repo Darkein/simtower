@@ -58,10 +58,10 @@ function randomPlace(rng: Rng): Place {
   if (!rng.chance(75)) return place
   const min = rng.between(1, 6)
   const free: FloorArea[] = Array.from({ length: rng.between(0, 4) }, () => ({ x: rng.between(-2, size.width), width: rng.between(1, 30), bottom: rng.between(-3, 2), top: rng.between(0, 20) }))
-  const effect = { mood: -rng.between(0, 6), moodLimit: -rng.between(0, 24), ...(rng.chance(30) && { demandPercent: { family: 50 } }) }
+  const effect = { mood: -rng.between(0, 6), moodLimit: -rng.between(0, 24), ...(rng.chance(30) && { demandPercent: { family: 50 }, salesPercent: 80 }) }
   place.rubble = { width: { min, max: min + rng.between(0, 5) }, costPerCell: rng.between(0, 900), costPerFloor: rng.between(0, 300), effect, free }
   if (rng.chance(75)) {
-    place.finds = { count: rng.between(0, 15), minPerOutline: rng.between(0, 3), nearEntrance: rng.between(0, 4), gift: rng.chance(15) ? 0 : rng.between(1, 60_000), effect: { mood: rng.between(0, 10), moodLimit: 10, demandPercent: { tourist: 140 } } }
+    place.finds = { count: rng.between(0, 15), minPerOutline: rng.between(0, 3), nearEntrance: rng.between(0, 4), gift: rng.chance(15) ? 0 : rng.between(1, 60_000), effect: { mood: rng.between(0, 10), moodLimit: 10, demandPercent: { tourist: 140 }, salesPercent: rng.between(100, 250) } }
   }
   return place
 }

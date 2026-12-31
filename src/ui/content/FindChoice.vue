@@ -5,13 +5,13 @@ import { useFind } from '../finds.ts'
 
 /** What a find brings, and what the town gives for it. The same for as long as it is there. */
 const { detail } = defineProps<{ detail: FindDetail }>()
-const { about, neighbours, keepText, giveText, keep, give } = useFind(() => detail)
+const { about, neighbours, sales, keepText, giveText, keep, give } = useFind(() => detail)
 </script>
 
 <template>
   <div class="find">
     <p>{{ about }}</p>
-    <p><b>{{ neighbours }}</b></p>
+    <p><b>{{ neighbours }}<template v-if="sales">{{ ' ' }}{{ sales }}</template></b></p>
     <p class="second">{{ GIVE_FIND.about }}</p>
     <div class="answers">
       <button class="button strong" data-test="find-keep" @click="keep">{{ keepText }}</button>

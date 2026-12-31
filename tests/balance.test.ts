@@ -1,3 +1,4 @@
+import { LAST_STAR } from '../src/data/balance.ts'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { ROOMS, SHAFTS } from '../src/data/catalog.ts'
@@ -230,11 +231,11 @@ test('one player clears a whole row after another, from the ground up, and build
 })
 
 test('a row that costs too much is cleared to its end the next day', () => {
-  const { town, heaps, floorOf } = openRuins({ order: 'rows' })
-  const leftInRow = () => heaps.filter((heap) => isRubble(heap) && heap.x < 30 && floorOf(heap) === 0).length
-  const all = leftInRow()
-  expect(town.clearInOrder(6_000)).toBe(true)
-  expect(leftInRow()).toBe(all - 1)
+  const { simulation: { world }, town, heaps, floorOf } = openRuins({ order: 'rows' })
+  const row = heaps.filter((heap) => isRubble(heap) && heap.x < 30 && floorOf(heap) === 0)
+  const leftInRow = () => row.filter(isRubble).length
+  expect(town.clearInOrder(clearingCost(world, row[0]))).toBe(true)
+  expect(leftInRow()).toBe(row.length - 1)
   town.tidy(1_000_000)
   expect(leftInRow()).toBe(0)
   const rubble = heaps.filter(isRubble).length
@@ -263,6 +264,34 @@ test.each([['keep', 6], ['give', 0]] as const)('who wants to %s every find has %
   expect(heaps.filter(isKeptFind)).toHaveLength(count)
   const project = town.placeReservedFor('opera')!
   expect(project.heaps).toEqual([])
+})
+
+test('the careful player keeps a find where its shops will earn more than the gift, and gives it when they no longer will', () => {
+  const uncovered = () => {
+    const { simulation, ...rest } = openRuins({})
+    rest.heaps.forEach((heap, id) => {
+      if (isRubble(heap)) simulation.apply({ type: 'demolish', target: { kind: 'heap', id } })
+    })
+    const finds = rest.heaps.filter(isKeptFind)
+    expect(finds.length).toBeGreaterThan(2)
+    return { simulation, finds, ...rest }
+  }
+  // On the first days there is nothing around, and hardly any shop to come.
+  const early = uncovered()
+  early.town.tidy(0)
+  expect(early.finds.filter(isKeptFind)).toEqual([])
+  const { simulation, town, finds, floorOf } = uncovered()
+  const { world } = simulation
+  world.star = 3
+  world.tick = 70 * TICKS_PER_DAY
+  const rich = finds.filter((heap) => !simulation.apply({ type: 'buildRoom', room: 'cafe', x: heap.x, floor: floorOf(heap) + 1 }))
+  town.tidy(0)
+  // Some of them stand where an elevator or the great project will.
+  expect(rich.some(isKeptFind)).toBe(true)
+  // The great project can be paid: nothing more is worth earning.
+  world.star = LAST_STAR
+  town.tidy(0)
+  expect(finds.filter(isKeptFind)).toEqual([])
 })
 
 test('in several buildings, a stacker links floors in each one, and the elevators only skip those of their building', () => {

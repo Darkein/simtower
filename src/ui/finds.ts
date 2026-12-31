@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { PLACES } from '../data/places.ts'
-import { FIND_TEXTS, GIVE_FIND, KEEP_FIND, findAboutText, findNeighboursText, formatFloor, formatMoney, floorName } from '../data/texts.ts'
+import { FIND_TEXTS, GIVE_FIND, KEEP_FIND, findAboutText, findNeighboursText, findSalesText, formatFloor, formatMoney, floorName } from '../data/texts.ts'
 import type { FindDetail } from '../worker/protocol.ts'
 import { useStatus, useUi } from './context.ts'
 
@@ -13,10 +13,11 @@ export function useFind(detail: () => FindDetail) {
     place: computed(() => floorName(detail().floor)),
     floorNumber: computed(() => formatFloor(detail().floor)),
     about: computed(() => {
-      const { mood, demandPercent } = PLACES[status.value.place].finds!.effect
-      return findAboutText(mood, (demandPercent?.tourist ?? 100) - 100)
+      const { mood, salesPercent = 100 } = PLACES[status.value.place].finds!.effect
+      return findAboutText(mood, salesPercent - 100)
     }),
-    neighbours: computed(() => findNeighboursText(detail().neighbours)),
+    neighbours: computed(() => findNeighboursText(detail().neighbours, detail().shops)),
+    sales: computed(() => (detail().moreSalesYesterday > 0 ? findSalesText(detail().moreSalesYesterday) : undefined)),
     keepText: KEEP_FIND,
     giveText: computed(() => `${GIVE_FIND.action}, +${formatMoney(detail().gift)}`),
     keep: () => game.select(undefined),

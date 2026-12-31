@@ -298,10 +298,21 @@ export class Bot {
     if (group !== world.coolingFirst) this.simulation.apply({ type: 'setCoolingFirst', group })
   }
 
+  /** Those that a great place of this star waits for. Where the walls count the cells, only the collector gives some to a feat that its vocation does not help. */
+  private get publicsForFeats(): Public[] {
+    const isAimedAt = (publics: readonly Public[]) => this.style === 'collector' || publics.some((audience) => VOCATION_PUBLICS[this.vocation].includes(audience))
+    // These homes take long to fill: in a town that cannot grow, the collector begins one star ahead.
+    const isAhead = this.style === 'collector' && this.town !== undefined
+    return (isAhead ? this.featsUpTo(this.world.star + 1) : this.pendingFeats).flatMap((feat) => (feat.kind === 'people' && isAimedAt(feat.publics) ? feat.publics : []))
+  }
+
   /** What still closes the great places of this star. */
   private get pendingFeats(): Feat[] {
-    if (!this.isManager) return []
-    return FEAT_ROOMS.filter((type) => ROOMS[type].star <= this.world.star && !isUnlocked(this.world, type)).map((type) => FEATS[type])
+    return this.isManager ? this.featsUpTo(this.world.star) : []
+  }
+
+  private featsUpTo(star: number): Feat[] {
+    return FEAT_ROOMS.filter((type) => ROOMS[type].star <= star && !isUnlocked(this.world, type)).map((type) => FEATS[type])
   }
 
   private buildSomething(): boolean {
@@ -467,10 +478,10 @@ export class Bot {
     return next !== undefined && this.digShaft(next, this.style === 'wrecker' ? 1 : 2) !== 'refused'
   }
 
-  /** Nothing is left to build on, and people are still missing: a room makes way for another one that brings more of them, or those that the great project asks for. For the collector, those that a great place waits for too. */
+  /** Nothing is left to build on, and people are still missing: a room makes way for another one that brings more of them, or those that the great project or a great place asks for. */
   private swap(wanted: readonly RoomType[]): boolean {
     const { world } = this
-    const gathered = [...this.publicsToGather(), ...(this.style === 'collector' ? this.pendingFeats.flatMap((feat) => (feat.kind === 'people' ? feat.publics : [])) : [])]
+    const gathered = [...this.publicsToGather(), ...this.publicsForFeats]
     const isShort = world.star === LAST_STAR - 1 && world.population < STAR_RULES[LAST_STAR].population
     if (this.swappedOn === dayOf(world.tick) || (!isShort && gathered.length === 0)) return false
     this.swappedOn = dayOf(world.tick)
@@ -649,9 +660,7 @@ export class Bot {
     const { world } = this
     const { pendingFeats } = this
     const gathered = this.publicsToGather()
-    // Where the walls count the cells, only the collector gives some to a feat that its vocation does not help.
-    const isAimedAt = (publics: readonly Public[]) => this.style === 'collector' || publics.some((audience) => VOCATION_PUBLICS[this.vocation].includes(audience))
-    const ofFeats = pendingFeats.flatMap((feat) => (feat.kind === 'people' && isAimedAt(feat.publics) ? feat.publics : []))
+    const ofFeats = this.publicsForFeats
     const needed = [...gathered, ...pendingFeats.flatMap((feat) => (feat.kind === 'people' ? feat.publics : []))]
     /** Enough of them for the clients of the feat, not more: they come from the next day. Where the walls count the cells, they are already wanted for the people that they bring. */
     const isCounted = (type: RoomType) => !this.town && pendingFeats.some((feat) => feat.kind === 'clients' && feat.room === type && this.count(type) * roomSpec(type).capacity < feat.goal * CLIENTS_MARGIN)

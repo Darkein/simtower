@@ -258,6 +258,8 @@ export interface RoomDetail {
   factors: MoodFactor[]
   /** Missing when it touches none, and in a room that nobody pays for. */
   touched?: TouchedView
+  /** What these changed in the revenue of yesterday. */
+  touchedYesterday: number
   /** What several of those inside look for in vain, the most wanted first. */
   missing: Sought[]
 }
@@ -291,6 +293,9 @@ export interface FindDetail {
   gift: number
   /** Rooms that people pay for, and that touch it. */
   neighbours: number
+  /** Those of them that receive clients, and what they sold more yesterday thanks to it. */
+  shops: number
+  moreSalesYesterday: number
 }
 
 export type Detail = RoomDetail | ShaftDetail | FindDetail | { kind: 'stairs'; id: number; bottom: number }

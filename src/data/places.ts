@@ -43,6 +43,8 @@ export interface TouchEffect {
   moodLimit: number
   /** Share of the usual demand of these publics, once, however many touch the room. */
   demandPercent?: Partial<Record<Public, number>>
+  /** Share of the usual sales of a room that receives clients, once too. */
+  salesPercent?: number
 }
 
 /** Heaps one floor high that fill the ground and the floors that stand at the start, except where something is built. Nothing is built on them. */
@@ -64,7 +66,7 @@ export type FindKind = (typeof FIND_KINDS)[number]
 export interface Finds {
   count: number
   minPerOutline: number
-  /** One of them is under one of so many heaps, the nearest to the entrance. */
+  /** One of them is under one of so many heaps, the nearest to the entrance from the ground floor up: where a player begins. */
   nearEntrance: number
   /** What the town gives for one of them, whatever the star. */
   gift: number
@@ -143,14 +145,14 @@ export const PLACES: Record<PlaceId, Place> = {
       oldBuilding(95, 30, 11, 3, 102), oldBuilding(130, 30, 12, 2), oldBuilding(165, 40, 9, 2),
     ],
     rubble: {
-      width: { min: 4, max: 6 }, costPerCell: 800, costPerFloor: 300, effect: RELAXED_RULES.rubble,
+      width: { min: 4, max: 6 }, costPerCell: 1_700, costPerFloor: 300, effect: RELAXED_RULES.rubble,
       free: [
         // The old stairwells, on the side of the palazzo, then its ground floor.
         stairwell(42, 4, 1), stairwell(71, 10, 1), stairwell(88, 14, 0), stairwell(95, 11, 3), stairwell(130, 12, 2), stairwell(165, 9, 2),
         { x: 97, width: 28, bottom: 0, top: 0 },
       ],
     },
-    finds: { count: 15, minPerOutline: 2, nearEntrance: 4, gift: 25_000, effect: { mood: 8, moodLimit: 8, demandPercent: { tourist: 140 } } },
+    finds: { count: 15, minPerOutline: 2, nearEntrance: 2, gift: 120_000, effect: { mood: 8, moodLimit: 8, salesPercent: 200 } },
   },
 }
 

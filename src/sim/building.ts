@@ -71,6 +71,9 @@ export interface Room {
   amenities: Amenity[]
   /** The same. Missing when it touches neither rubble nor a find. */
   touched?: Touched
+  /** What its finds, or its rubble, change in the revenue of the day, then of the day before. Missing until they change something. */
+  touchedToday?: number
+  touchedYesterday?: number
 }
 
 export interface Stairs {

@@ -217,6 +217,49 @@ describe('what a room touches', () => {
     }
   })
 
+  it('a room with clients sells more beside a find, once, and the ledger, the quote and the sheets all say so', () => {
+    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 8, moodLimit: 8, salesPercent: 150 } } }
+    const finds: Parameters<typeof withHeaps>[0] = [[6, 2, 'fresco'], [14, 2, 'vault']]
+    const clientsOf = (heaps: Parameters<typeof withHeaps>[0]) => {
+      const simulation = withHeaps(heaps, [lift(20, 0, 5), room('cafe', 10, 2)], { place })
+      const { world } = simulation
+      const cafe = world.building.rooms.at(-1)!
+      const quoted = withHeaps(heaps, [], { place }).quote(room('cafe', 10, 2)).touched
+      const usual = ROOMS.cafe.income
+      runTo(simulation, 1, at(20))
+      expect(cafe.clientsToday).toBeGreaterThan(10)
+      expect(cafe.revenueToday).toBe(world.ledgers[0].clients)
+      const more = cafe.revenueToday - cafe.clientsToday * usual
+      runTo(simulation, 2, at(1))
+      const { detail } = gameStatus(simulation, { kind: 'room', id: cafe.id }, 'none')
+      const sheets = heaps.map((_, id) => gameStatus(simulation, { kind: 'heap', id }, 'none').detail)
+      return { quoted, more, share: more / (cafe.clientsYesterday * usual), detail, sheets }
+    }
+    const none = clientsOf([])
+    expect([none.quoted, none.more]).toEqual([undefined, 0])
+    expect(none.detail).toMatchObject({ touchedYesterday: 0 })
+    for (const heaps of [finds.slice(0, 1), finds]) {
+      const { quoted, more, share, detail, sheets } = clientsOf(heaps)
+      expect(quoted).toMatchObject({ findMood: 8, moreSales: 50 })
+      expect(share).toBe(0.5)
+      expect(detail).toMatchObject({ touchedYesterday: more, touched: { moreSales: 50 } })
+      for (const sheet of sheets) expect(sheet).toMatchObject({ neighbours: 1, shops: 1, moreSalesYesterday: more })
+    }
+  })
+
+  it('a find changes neither a rent nor the price of a night', () => {
+    const place: Place = { ...BARE, finds: { ...FINDS, effect: { mood: 0, moodLimit: 0, salesPercent: 150 } } }
+    const rooms = [lift(20, 0, 5), room('office', 10, 2), room('hotelRoom', 10, 3)]
+    const play = (heaps: Parameters<typeof withHeaps>[0]) => {
+      const simulation = withHeaps(heaps, rooms, { place })
+      expect(withHeaps(heaps, [], { place }).quote(room('office', 10, 2)).touched?.moreSales).toBeUndefined()
+      runTo(simulation, 2, at(12))
+      const [today, yesterday] = simulation.world.ledgers
+      return [today, yesterday, simulation.world.building.rooms.map(({ touchedToday }) => touchedToday)]
+    }
+    expect(play([[6, 2, 'fresco'], [6, 3, 'vault']])).toEqual(play([]))
+  })
+
   it('a room that nobody pays for touches nothing, and a tall one touches along all its floors', () => {
     const simulation = withHeaps([[6, 2], [6, 3], [14, 3], [10, 4], [14, 4]], [], { star: 3 })
     expect(simulation.quote(room('janitor', 10, 2)).touched).toBeUndefined()
@@ -272,7 +315,7 @@ describe('finds', () => {
       expect(simulation.quote(office).error).toBe('rubble')
       simulation.apply(clear(id))
       expect(simulation.quote(office).error, 'nothing is built in its place').toBe('occupied')
-      expect(gameStatus(simulation, { kind: 'heap', id }, 'none').detail).toEqual({ kind: 'find', id, find, floor: building.toFloor(level), gift: FINDS.gift, neighbours: 0 })
+      expect(gameStatus(simulation, { kind: 'heap', id }, 'none').detail).toEqual({ kind: 'find', id, find, floor: building.toFloor(level), gift: FINDS.gift, neighbours: 0, shops: 0, moreSalesYesterday: 0 })
       expect(simulation.apply({ type: 'undo' })).toBe('nothing-to-undo')
       // Even without a penny.
       world.money = -20_000

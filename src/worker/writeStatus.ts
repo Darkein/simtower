@@ -24,7 +24,7 @@ import type { Simulation } from '../sim/simulation.ts'
 import { availablePolicies, isUnlocked, projectConditions, projectType, starConditions, vocationOf } from '../sim/progress.ts'
 import { helperOf, neglectedRooms, repairPlace, repairState } from '../sim/repairs.ts'
 import { isAnswered } from '../sim/requests.ts'
-import { clearedPercents, clearingCost, countNeighbours, describeTouched } from '../sim/rubble.ts'
+import { clearedPercents, clearingCost, countNeighbours, describeTouched, neighboursOf } from '../sim/rubble.ts'
 import type { Request } from '../sim/requestTypes.ts'
 import { isOpenHour, postsOf, postsOnShift, teamOf } from '../sim/shifts.ts'
 import { picketsOf } from '../sim/strikes.ts'
@@ -238,7 +238,12 @@ function describeFind(world: World, id: number): FindDetail | undefined {
   const { building } = world
   const heap = building.heaps?.[id]
   if (!heap || !isKeptFind(heap)) return undefined
-  return { kind: 'find', id, find: heap.find!, floor: building.toFloor(heap.level), gift: -clearingCost(world, heap), neighbours: countNeighbours(building)[id] }
+  const neighbours = neighboursOf(building, heap)
+  return {
+    kind: 'find', id, find: heap.find!, floor: building.toFloor(heap.level), gift: -clearingCost(world, heap), neighbours: neighbours.length,
+    shops: neighbours.filter(({ type }) => roomSpec(type).use === 'client').length,
+    moreSalesYesterday: neighbours.reduce((sum, { touchedYesterday = 0 }) => sum + touchedYesterday, 0),
+  }
 }
 
 function describeRoom(world: World, room: Room, repairs: Tasks, members: number[]): RoomDetail {
@@ -295,7 +300,8 @@ function describeRoom(world: World, room: Room, repairs: Tasks, members: number[
     reviewCount: world.establishments[establishmentKey(room)]?.reviewCount ?? 0,
     dirt: room.dirt,
     mood: users === 0 ? undefined : Math.round(moods / users),
-    touched: describeTouched(world, room.touched),
+    touched: describeTouched(world, room),
+    touchedYesterday: room.touchedYesterday ?? 0,
     factors: factors.filter(({ points }) => points !== 0).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
     missing: Array.from(lacks).filter(([, count]) => count * MISSING_ONE_IN >= users).sort(([, a], [, b]) => b - a).map(([sought]) => sought),
   }

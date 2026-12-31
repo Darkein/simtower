@@ -64,7 +64,7 @@ function hideFinds(building: Building, byOutline: Heap[][], { count, minPerOutli
     bare.find(({ width }) => (cell -= width) < 0)!.find = FIND_KINDS[rng.next() % FIND_KINDS.length]
   }
   const distance = ({ x, width, level }: Heap) => Math.abs(level - building.groundLevel) * CELLS_PER_FLOOR + Math.abs(x + width / 2 - building.entranceX)
-  const near = heaps.toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance)
+  const near = heaps.filter(({ level }) => level >= building.groundLevel).toSorted((one, other) => distance(one) - distance(other)).slice(0, nearEntrance)
   if (near.length > 0) hideUnder(near)
   for (const own of byOutline) while (countIn(own) < Math.min(minPerOutline, own.length)) hideUnder(own)
   while (countIn(heaps) < Math.min(count, heaps.length)) {
@@ -133,6 +133,10 @@ export function countNeighbours(building: Building): number[] {
   return counts
 }
 
+/** The rooms that people pay for, and that touch this heap or this find. */
+export const neighboursOf = (building: Building, heap: Heap): Room[] =>
+  building.rooms.filter((room) => !room.isDemolished && isPaid(room) && touches(areaOfRoom(room), areaOfHeap(heap)))
+
 const NONE: TouchEffect = { mood: 0, moodLimit: 0 }
 
 function effectsOf({ place, isDemanding }: WorldConfig): { rubble: TouchEffect; find: TouchEffect } {
@@ -142,14 +146,16 @@ function effectsOf({ place, isDemanding }: WorldConfig): { rubble: TouchEffect; 
 
 const moodOf = ({ mood, moodLimit }: TouchEffect, count: number): number => Math.sign(mood) * Math.min(Math.abs(mood) * count, Math.abs(moodLimit))
 
-export function describeTouched({ config }: World, touched: Touched | undefined): TouchedView | undefined {
+export function describeTouched(world: World, room: Pick<Room, 'type' | 'touched'>): TouchedView | undefined {
+  const { touched } = room
   if (!touched) return undefined
-  const { rubble, find } = effectsOf(config)
-  return { ...touched, rubbleMood: moodOf(rubble, touched.heaps), findMood: moodOf(find, touched.finds.length) }
+  const { rubble, find } = effectsOf(world.config)
+  const moreSales = touchedSalesPercent(world, room) - 100
+  return { ...touched, rubbleMood: moodOf(rubble, touched.heaps), findMood: moodOf(find, touched.finds.length), ...(moreSales !== 0 && { moreSales }) }
 }
 
-export function touchFactors(world: World, { touched }: Room): { cause: MoodCause; points: number }[] {
-  const view = describeTouched(world, touched)
+export function touchFactors(world: World, room: Room): { cause: MoodCause; points: number }[] {
+  const view = describeTouched(world, room)
   return view ? [{ cause: 'rubble', points: view.rubbleMood }, { cause: 'find', points: view.findMood }] : []
 }
 
@@ -158,6 +164,14 @@ export function touchPercent({ config }: World, { touched }: Pick<Room, 'touched
   if (!touched) return 100
   const { rubble, find } = effectsOf(config)
   const percentOf = ({ demandPercent }: TouchEffect, count: number) => (count > 0 ? (demandPercent?.[audience] ?? 100) : 100)
+  return (percentOf(rubble, touched.heaps) * percentOf(find, touched.finds.length)) / 100
+}
+
+/** Share of the usual sales of a room. The others have rents or nights, and it is 100 for them. */
+export function touchedSalesPercent({ config }: World, { type, touched }: Pick<Room, 'type' | 'touched'>): number {
+  if (!touched || roomSpec(type).use !== 'client') return 100
+  const { rubble, find } = effectsOf(config)
+  const percentOf = ({ salesPercent = 100 }: TouchEffect, count: number) => (count > 0 ? salesPercent : 100)
   return (percentOf(rubble, touched.heaps) * percentOf(find, touched.finds.length)) / 100
 }
 
