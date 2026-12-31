@@ -412,8 +412,8 @@ Limites connues :
 
 | Contrôle | Résultat |
 |---|---|
-| Tests | 788 réussis |
-| Parties dans Chrome | 19 essais réussis. Deux ont échoué quand trois files tournaient à la fois, puis ont réussi seuls |
+| Tests | 850 réussis |
+| Parties dans Chrome | Toute la série réussie, relancée après les retours du joueur. 340 poignées d'ascenseur tirées au hasard : aucune perdue |
 | Ville, mer, montagne, désert | 55 parties, 6 373 jours : chaque jour identique à avant |
 | Lieux inventés | Villes tirées au sort, avec ou sans murs fixes, déblais, trouvailles, chaleur : personne de bloqué entre deux bâtiments, l'écran et la simulation d'accord |
 | Joueur appliqué, 60 parties (graines 1 à 10 et 40 à 49) | Jours 134 à 155, médiane 145. Sur des graines jamais jouées avant (200 à 204) : jours 138 à 153 |
