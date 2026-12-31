@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest'
-import { HALL_LEVEL_STEP, ROOMS, ROOM_TYPES, SHAFTS, type RoomType, type ShaftKind } from '../src/data/catalog.ts'
+import { HALL_LEVEL_STEP, ROOMS, ROOM_TYPES, SHAFTS, roomSpec, type RoomType, type ShaftKind } from '../src/data/catalog.ts'
 import { PLACES, PLACE_IDS, type FloorArea, type Outline, type Place } from '../src/data/places.ts'
-import { isKeptFind, isRubble } from '../src/sim/building.ts'
+import { heightOf, isKeptFind, isRubble, type Room } from '../src/sim/building.ts'
 import type { BuildCommand, Command, CommandError, Quote, ResizeCommand } from '../src/sim/commands.ts'
 import { isSameOutline, zoneAt } from '../src/sim/outlines.ts'
 import { MAX_LEGS, NOBODY, PersonState, UNITS_PER_CELL, isStaff } from '../src/sim/people.ts'
 import { Rng } from '../src/sim/rng.ts'
 import { Router } from '../src/sim/routing.ts'
-import { clearingCost, touchedBy } from '../src/sim/rubble.ts'
+import { clearingCost, describeTouched, touchedBy } from '../src/sim/rubble.ts'
 import { Simulation, defaultConfig } from '../src/sim/simulation.ts'
 import type { Traffic } from '../src/sim/traffic.ts'
 import { isAreaFree, isFlightPlaceFree, isRoomPlaceFree, refusalAt } from '../src/ui/building.ts'
@@ -58,7 +58,7 @@ function randomPlace(rng: Rng): Place {
   if (!rng.chance(75)) return place
   const min = rng.between(1, 6)
   const free: FloorArea[] = Array.from({ length: rng.between(0, 4) }, () => ({ x: rng.between(-2, size.width), width: rng.between(1, 30), bottom: rng.between(-3, 2), top: rng.between(0, 20) }))
-  const effect = { mood: -rng.between(0, 6), moodLimit: -rng.between(0, 24), ...(rng.chance(30) && { demandPercent: { family: 50 }, salesPercent: 80 }) }
+  const effect = { mood: -rng.between(0, 6), moodLimit: -rng.between(0, 24), ...(rng.chance(60) && { demandPercent: { family: 50 }, salesPercent: 80 }) }
   place.rubble = { width: { min, max: min + rng.between(0, 5) }, costPerCell: rng.between(0, 900), costPerFloor: rng.between(0, 300), effect, free }
   if (rng.chance(75)) {
     place.finds = { count: rng.between(0, 15), minPerOutline: rng.between(0, 3), nearEntrance: rng.between(0, 4), gift: rng.chance(15) ? 0 : rng.between(1, 60_000), effect: { mood: rng.between(0, 10), moodLimit: 10, demandPercent: { tourist: 140 }, salesPercent: rng.between(100, 250) } }
@@ -78,6 +78,8 @@ class Player {
   constructions = 0
   /** People seen in a street. */
   crossings = 0
+  /** Minutes when a room sold more, or less, for what touches it. */
+  otherSales = 0
 
   constructor(seed: number) {
     this.rng = new Rng(seed)
@@ -112,8 +114,25 @@ class Player {
     return { type: 'buildShaft', kind: rng.chance(85) ? 'standard' : 'service', x: rng.between(x, x + width - 2), bottom: rng.chance(30) ? -1 : 0, top, cars: rng.between(1, 4) }
   }
 
+  /** A room for clients that they can reach, against a find or a heap: chance alone hardly ever finds one. */
+  private shopBeside(): Command | undefined {
+    const { rng, building } = this
+    const heaps = building.heaps?.filter((heap) => isKeptFind(heap) || (isRubble(heap) && rng.chance(10))) ?? []
+    for (let attempt = 0; attempt < 20 && heaps.length > 0; attempt++) {
+      const { x, width, level } = pick(rng, heaps)
+      const type = pick<RoomType>(rng, ['cafe', 'shop', 'bakery'])
+      const own = ROOMS[type].width
+      const place = pick(rng, [{ x: x + width, level }, { x: x - own, level }, { x: rng.between(x - own + 1, x + width - 1), level: level + pick(rng, [-1, 1]) }])
+      const command = { type: 'buildRoom', room: type, x: place.x, floor: building.toFloor(place.level) } as const
+      if (!building.check(command) && routerOf(this.simulation).isReachable({ type, ...place })) return command
+    }
+    return undefined
+  }
+
   next(): Command {
     const { rng, building, place } = this
+    const beside = rng.chance(15) ? this.shopBeside() : undefined
+    if (beside) return beside
     const chance = rng.between(0, 99)
     const id = (list: readonly unknown[]) => rng.between(0, Math.max(0, list.length - 1))
     if (chance < 40) return { type: 'buildRoom', room: rng.chance(70) ? pick<RoomType>(rng, ['office', 'apartment', 'hotelRoom', 'cafe', 'cafe', 'duplex', 'janitor', 'technical', 'garden', 'studio']) : pick(rng, ROOM_TYPES), x: this.cell(), floor: rng.chance(5) ? HALL_LEVEL_STEP : this.floor() }
@@ -175,8 +194,7 @@ class Player {
     if (quote.cellsLeft !== undefined) expect(building.freeCellsOf(x), what).toBe(quote.cellsLeft)
     simulation.refresh()
     if (command.type === 'buildRoom') {
-      const { touched } = building.rooms.at(-1)!
-      expect([touched?.heaps, touched?.finds], what).toEqual([quote.touched?.heaps, quote.touched?.finds])
+      expect(describeTouched(world, building.rooms.at(-1)!), what).toEqual(quote.touched)
     }
     if (!this.rng.chance(20)) return
     expect(simulation.apply({ type: 'undo' }), what).toBeUndefined()
@@ -228,6 +246,56 @@ function watchPeople(player: Player): (what: string) => void {
     }
     before = now
   }
+}
+
+/** What touches a room changes what its clients pay, once by kind, and nothing else: the ledger, the room and its sheet all count the same money. */
+function watchSales(player: Player): (what: string) => void {
+  const { simulation: { world }, place, name } = player
+  const { building } = world
+  const look = ({ clientsToday, revenueToday, touchedToday = 0, touchedYesterday = 0 }: Room) => ({ clientsToday, revenueToday, touchedToday, touchedYesterday })
+  const nothing = { clientsToday: 0, revenueToday: 0, touchedToday: 0, touchedYesterday: 0 }
+  let before = new Map<Room, ReturnType<typeof look>>()
+  let [day, sold] = [world.ledgers[0], 0]
+  return (what) => {
+    const isNewDay = day !== world.ledgers[0]
+    if (isNewDay) [day, sold] = [world.ledgers[0], 0]
+    const now = new Map(building.rooms.map((room) => [room, look(room)]))
+    let sum = 0
+    for (const [room, { clientsToday, revenueToday, touchedToday, touchedYesterday }] of now) {
+      const who = `${name}, ${what}, ${room.type} ${room.id}`
+      const isShop = roomSpec(room.type).use === 'client'
+      const was = before.get(room) ?? nothing
+      const last = isNewDay ? nothing : was
+      if (isNewDay && touchedYesterday !== was.touchedToday) throw new Error(`lost at midnight: ${who}`)
+      const [clients, revenue, change] = [clientsToday - last.clientsToday, revenueToday - last.revenueToday, touchedToday - last.touchedToday]
+      if (isShop) sum += revenue
+      const { heaps = 0, finds = [] } = room.touched ?? {}
+      const percent = isShop ? ((heaps > 0 ? (place.rubble!.effect.salesPercent ?? 100) : 100) * (finds.length > 0 ? (place.finds!.effect.salesPercent ?? 100) : 100)) / 100 : 100
+      // Each client pays a round price.
+      if (Math.abs(revenue - change - (revenue * 100) / percent) > clients || (percent === 100 && change !== 0)) throw new Error(`${revenue} with ${change} for ${percent} %: ${who}`)
+      if (change !== 0) player.otherSales++
+    }
+    if (day.clients !== sold + sum) throw new Error(`${day.clients} in the ledger, ${sold + sum} in the rooms: ${name}, ${what}`)
+    sold = day.clients
+    before = now
+  }
+}
+
+/** The sheet of each find counts the rooms around it, cell by cell. */
+function checkFinds({ simulation, name }: Player): void {
+  const { building } = simulation.world
+  building.heaps?.forEach((heap, id) => {
+    if (!isKeptFind(heap)) return
+    const around = new Set<number>()
+    for (let x = heap.x; x < heap.x + heap.width; x++) for (const level of [heap.level - 1, heap.level + 1]) around.add(level * 1000 + x)
+    for (const x of [heap.x - 1, heap.x + heap.width]) around.add(heap.level * 1000 + x)
+    const beside = building.rooms.filter((room) => {
+      const cells = Array.from({ length: ROOMS[room.type].width * heightOf(room.type) }, (_, index) => (room.level + Math.floor(index / ROOMS[room.type].width)) * 1000 + room.x + (index % ROOMS[room.type].width))
+      return !room.isDemolished && roomSpec(room.type).income > 0 && cells.some((cell) => around.has(cell))
+    })
+    const sales = beside.reduce((sum, { touchedYesterday = 0 }) => sum + touchedYesterday, 0)
+    expect(gameStatus(simulation, { kind: 'heap', id }, 'none').detail, name).toMatchObject({ kind: 'find', neighbours: beside.length, shops: beside.filter(({ type }) => roomSpec(type).use === 'client').length, moreSalesYesterday: sales })
+  })
 }
 
 /**
@@ -315,7 +383,8 @@ function record(simulation: Simulation, calls: Call[]): void {
 function playRound(seed: number, stranded: string[]): Player {
   const player = new Player(seed)
   const { simulation, rng, place } = player
-  const watch = watchPeople(player)
+  const watches = [watchPeople(player), watchSales(player)]
+  const watch = (what: string) => watches.forEach((each) => each(what))
   watchStranded(player, stranded)
   // An elevator in each building, where there is room for one.
   for (const outline of place.outlines ?? [{ x: 0, width: place.width, floors: place.floors - 1 }]) {
@@ -343,22 +412,24 @@ function playRound(seed: number, stranded: string[]): Player {
     }
   }
   checkTown(player)
+  checkFinds(player)
   // The saved game goes through the same.
   for (const call of after) call(copy!)
   expect(copy!.hash(), player.name).toBe(simulation.hash())
   return player
 }
 test('whatever the place and whatever the player does, the town holds together', () => {
-  const seen = { trips: 0, crossings: 0, constructions: 0, gifts: 0 }
+  const seen = { trips: 0, crossings: 0, constructions: 0, gifts: 0, otherSales: 0 }
   const stranded: string[] = []
   for (let seed = FIRST_SEED; seed < FIRST_SEED + ROUNDS; seed++) {
-    const { simulation, crossings, constructions, gifts } = playRound(seed, stranded)
+    const { simulation, crossings, constructions, gifts, otherSales } = playRound(seed, stranded)
     seen.trips += simulation.world.stats.trips
     seen.crossings += crossings
     seen.constructions += constructions
     seen.gifts += gifts
+    seen.otherSales += otherSales
   }
   expect(stranded).toEqual([])
   // Enough has happened for all this to mean something.
-  for (const [name, count] of Object.entries(seen)) expect(count, name).toBeGreaterThan({ trips: 300, crossings: 20, constructions: 20, gifts: 0.1 }[name]! * ROUNDS)
+  for (const [name, count] of Object.entries(seen)) expect(count, name).toBeGreaterThan({ trips: 300, crossings: 20, constructions: 20, gifts: 0.1, otherSales: 5 }[name]! * ROUNDS)
 })
