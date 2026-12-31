@@ -3,7 +3,7 @@ import { PLACES, PLACE_IDS, type PlaceId } from '../src/data/places.ts'
 import type { Brush } from '../src/render/places/brush.ts'
 import frames from '../src/render/places/frames.json'
 import { SKY_BANDS, inkNumbers } from '../src/render/places/inks.ts'
-import { InkColors, hourShares, lampLevel, type Weather } from '../src/render/places/light.ts'
+import { InkColors, hourShares, lampLevel, weatherOf, type Weather } from '../src/render/places/light.ts'
 import { snapEdge } from '../src/render/places/quadMesh.ts'
 import { drawHeavens, type Moment } from '../src/render/places/scenery.ts'
 import { SCENES } from '../src/render/places/scenes.ts'
@@ -186,4 +186,45 @@ it('sends up near and far balloons once the sun is high, and lands them all befo
   }
   for (const time of [at(5, 50), at(7), at(8, 20), at(22, 20), at(2)]) expect(balloonsAt(time), `${time}`).toEqual(new Set())
   for (const time of [at(12), at(20, 20)]) expect(balloonsAt(time), `${time}`).toEqual(new Set(['tinyBalloon', 'farBalloon', 'balloon']))
+})
+
+describe('a town of several buildings', () => {
+  const town = PLACES.oldTown
+  const groundFloor = town.outlines!.map(({ x, width }) => ({ start: x, end: x + width }))
+  const standing = Array.from({ length: town.floors + town.basements }, (_, level) => (level === town.basements ? groundFloor : []))
+  const drawnAt = (zoom: number, draw: 'drawBackdrop' | 'drawStreet' = 'drawBackdrop', side = 0) => {
+    const brush = new ListBrush('oldTown')
+    const moment = { ...momentOf('oldTown', zoom, 4, at(12), side), standing }
+    SCENES.oldTown[draw](brush, moment)
+    return { brush, view: moment.view }
+  }
+
+  it('shows an old street in each gap between two buildings, and nowhere else', () => {
+    const { brush, view } = drawnAt(0.2)
+    const middles = brush.drawn.filter(({ name }) => name.startsWith('alley/')).map(({ name, x }) => (x - view.worldX(0)) / view.zoom / 32 + brush.sizeOf(name).width / 64)
+    expect(middles.map((middle) => Math.round(middle * 10) / 10)).toEqual(groundFloor.slice(1).map(({ start }, index) => (start + groundFloor[index].end) / 2))
+  })
+
+  it('keeps the hills under the roofs when the whole town is seen, even as a strip', () => {
+    for (const zoom of [0.058, 0.2, 0.28]) {
+      const { brush, view } = drawnAt(zoom)
+      const highest = view.worldY((town.outlines![2].floors + 1) * 64)
+      for (const name of ['farHills', 'hills']) expect(Math.min(...brush.drawn.filter((picture) => picture.name === name).map(({ y }) => y)), `${name} at ${zoom}`).toBeGreaterThan(highest)
+    }
+  })
+
+  it('puts no lamp in front of a building', () => {
+    for (const side of [-3600, 0, 3600]) {
+      const { brush, view } = drawnAt(0.5, 'drawStreet', side)
+      const lamps = brush.drawn.filter(({ name }) => name === 'lamp')
+      expect(lamps.length > 0).toBe(side !== 0)
+      expect(lamps.some(({ x }) => x > view.lotLeft - 32 * view.zoom && x < view.lotRight)).toBe(false)
+    }
+  })
+})
+
+it('rains now and then in the old town, on an afternoon and never at night', () => {
+  const rainy = Array.from({ length: 30 * 24 }, (_, hour) => hour * 60 + 30).filter((tick) => weatherOf('oldTown', tick, false) === 'rain')
+  expect(new Set(rainy.map((tick) => Math.floor(tick / TICKS_PER_DAY))).size).toBe(6)
+  expect(rainy.every((tick) => tick % TICKS_PER_DAY > at(14) && tick % TICKS_PER_DAY < at(18))).toBe(true)
 })

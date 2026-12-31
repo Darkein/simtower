@@ -23,15 +23,20 @@ interface HallFinish {
   pot: Tones
   /** Pointed arches filled with a wooden screen between the pillars, tiles at their foot, and brass lanterns. */
   hasScreens?: boolean
+  /** An old wall: landscapes painted under round arches, a painted foot, and iron lanterns. */
+  hasFrescoes?: boolean
 }
 
-/** City: honey stone and walnut. Sea: whitewash, pine and terracotta. Mountain: larch, grey stone and copper. Desert: sandstone, cedar and glazed tiles. */
+/** City: honey stone and walnut. Sea: whitewash, pine and terracotta. Mountain: larch, grey stone and copper. Desert: sandstone, cedar and glazed tiles. Old town: travertine, terracotta and frescoes. */
 const FINISHES: readonly HallFinish[] = [
   { stone: '#d3c19a', joint: '#bba87f', rim: '#e2d3b0', pillar: '#c4b189', floor: '#b7a47e', isWooden: false, desk: '#8a5630', panel: '#744628', bench: BURGUNDY, pot: BRASS },
   { stone: '#e9e1cc', joint: '#d2c7ac', rim: '#f8f2e2', pillar: '#ddd1b6', floor: '#c98f63', isWooden: false, desk: '#b98c55', panel: '#c19a66', bench: TERRACOTTA, pot: TERRACOTTA },
   { stone: '#aca08d', joint: '#8f8371', rim: '#c4b9a6', pillar: '#8a5c36', floor: '#93643a', isWooden: true, desk: '#6f4526', panel: '#8f5e36', bench: GREEN, pot: COPPER },
   { stone: '#e3c896', joint: '#c9a970', rim: '#f3deb2', pillar: '#d3b27a', floor: '#d9bd8c', isWooden: false, desk: '#8a5a34', panel: '#7a4c2b', bench: PETROL, pot: COPPER, hasScreens: true },
+  { stone: '#e8d8b8', joint: '#d2bd96', rim: '#f6ead0', pillar: '#dcc8a4', floor: '#bd7050', isWooden: false, desk: '#7a4a2e', panel: '#6c4229', bench: GREEN, pot: TERRACOTTA, hasFrescoes: true },
 ]
+/** No building of the old town is high enough for the halls of the floors. */
+const STREET_ONLY = 4
 
 function hallWalls(s: Scene, finish: HallFinish): void {
   const { pixels, width, random } = s
@@ -43,6 +48,7 @@ function hallWalls(s: Scene, finish: HallFinish): void {
   }
   pixels.rect(0, 0, width, 2, '#5a4a30').rect(0, 2, width, 1, BRASS.light)
   if (finish.hasScreens) tileBand(s)
+  if (finish.hasFrescoes) pixels.rect(0, 37, width, 8, '#b98a5c').rect(0, 37, width, 1, '#8c4f38').rect(0, 39, width, 5, '#c79c6c').rect(0, 45, width, 1, '#8c4f38')
   skirting(s, mix(finish.joint, '#5a3a18', 0.45))
   if (finish.isWooden) woodFloor(s, finish.floor, 15)
   else slabFloor(s, finish.floor, 26)
@@ -80,6 +86,32 @@ function screenArch(s: Scene, x: number, width: number): void {
   glow(s, x + width / 2, 24, 30, 30, { strength: 0.3 })
 }
 
+/** The hills behind the town, painted long ago in a round arch: pale, because people stand in front. */
+function fresco({ pixels }: Scene, x: number, width: number, hasTower: boolean): void {
+  const [top, bottom] = [6, 36]
+  const half = width / 2
+  const roofAt = (column: number) => top + Math.round(12 * (1 - Math.sqrt(Math.max(0, 1 - ((column + 0.5 - half) / half) ** 2))))
+  for (let column = -2; column < width + 2; column++) pixels.rect(x + column, column < 0 || column >= width ? top + 12 : roofAt(column) - 2, 1, bottom - (column < 0 || column >= width ? top + 12 : roofAt(column) - 2), '#a9694a')
+  for (let column = 0; column < width; column++) {
+    const [far, near] = [21 + 2.5 * Math.sin(column / 7 + x), 27 + 2 * Math.sin(column / 5 + x * 2)].map(Math.round)
+    pixels.rect(x + column, roofAt(column), 1, far - roofAt(column), '#bfd0c2').rect(x + column, far, 1, near - far, '#a3b596').rect(x + column, near, 1, bottom - near, '#c9b98a')
+    if (column % 4 < 2) pixels.rect(x + column, near + 2, 1, bottom - near - 2, '#b7ae7e')
+  }
+  pixels.rect(x + 3, 19, width - 6, 1, '#d6dcc8')
+  for (const [share, tall] of [[0.2, 13], [0.3, 10], [0.84, 14]]) pixels.rect(x + Math.round(width * share), 31 - tall, 2, tall, '#74896c').rect(x + Math.round(width * share), 30 - tall, 1, 1, '#74896c')
+  if (hasTower) pixels.rect(x + width * 0.56, 14, 4, 12, '#d8b48c').rect(x + width * 0.56 + 3, 14, 1, 12, '#b98f70').rect(x + width * 0.56 - 1, 13, 6, 1, '#b06a4c').rect(x + width * 0.56 + 4, 21, 8, 5, '#d8b48c').rect(x + width * 0.56 + 4, 20, 9, 1, '#b06a4c')
+  else pixels.ellipse(x + width * 0.6, 17, 3, 3, '#e2cf9e')
+  pixels.rect(x - 2, bottom, width + 4, 1, '#f6ead0')
+}
+
+/** An iron lantern of the street, brought inside. */
+function ironLantern(s: Scene, x: number): void {
+  s.pixels.rect(x, 2, 1, 3, '#33302e').polygon([[x - 3, 8], [x + 0.5, 4], [x + 4, 8]], '#33302e').rect(x - 3, 14, 7, 1, '#33302e')
+  shine(s, (pixels) => pixels.rect(x - 2, 8, 5, 6, bulb(s)))
+  for (const i of [-3, 3]) s.pixels.rect(x + i, 8, 1, 6, '#33302e')
+  glow(s, x, 11, 44, 52, { strength: 0.75, radiusUp: 14 })
+}
+
 /** Glazed tiles along the foot of the walls. */
 function tileBand({ pixels, width }: Scene): void {
   pixels.rect(0, 38, width, 7, '#e8dcc0').rect(0, 37, width, 1, BRASS.base)
@@ -99,7 +131,7 @@ function lantern(s: Scene, x: number, y: number): void {
   glow(s, x, y + 6, 44, 52, { strength: 0.75, radiusUp: 14 })
 }
 
-const hangLamp = (s: Scene, finish: HallFinish, x: number) => (finish.hasScreens ? lantern(s, x, 5) : globeLamp(s, x, 4))
+const hangLamp = (s: Scene, finish: HallFinish, x: number) => (finish.hasScreens ? lantern(s, x, 5) : finish.hasFrescoes ? ironLantern(s, x) : globeLamp(s, x, 4))
 
 /** The reception, on the right, under the number of the floor. */
 function reception(s: Scene, finish: HallFinish): void {
@@ -172,7 +204,8 @@ function streetLobby(s: Scene): void {
   pixels.rect(214, 30, 4, 1, BRASS.rim).rect(196, 48, 41, 2, '#5c4a3a').rect(190, 50, 54, 3, tones(finish.bench.dark).base)
   letDaylightIn(s, 172, 6, 88, 40, 4, 2)
   if (finish.hasScreens) for (const x of [16, 38, 66, 88]) screenArch(s, x, 18)
-  for (const x of finish.hasScreens ? [36, 86, 140, 184, 247] : [24, 74, 124, 184, 247]) hangLamp(s, finish, x)
+  if (finish.hasFrescoes) for (const x of [17, 67]) fresco(s, x, 40, x === 17)
+  for (const x of finish.hasScreens || finish.hasFrescoes ? [36, 86, 140, 184, 247] : [24, 74, 124, 184, 247]) hangLamp(s, finish, x)
   pillars(s, finish, [10, 60, 110, 160])
   // Letter boxes.
   pixels.rect(124, 12, 32, 22, BRASS.dark)
@@ -187,5 +220,5 @@ function streetLobby(s: Scene): void {
 }
 
 export const HALL: Designs = {
-  hall: { lampColor: [1, 0.88, 0.64], schemes: FINISHES.length, levels: 'above', plans: [skyLobby, streetLobby] },
+  hall: { lampColor: [1, 0.88, 0.64], schemes: FINISHES.length, levels: 'above', plans: [skyLobby, streetLobby], isUseless: (plan, scheme) => scheme === STREET_ONLY && plan === 0 },
 }

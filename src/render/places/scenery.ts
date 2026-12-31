@@ -148,6 +148,8 @@ export interface Traffic {
   vehicles: number[]
   /** 1: as busy as a city. */
   density: number
+  /** 1, when missing: as fast as in a city. */
+  pace?: number
 }
 
 /** Pavement and road, both within the slab of the ground floor: below it, they would hide the top of the first basement. */
@@ -157,10 +159,10 @@ export function drawRoad(brush: Brush, view: Viewpoint): void {
 }
 
 /** Two lanes, the far one first. Everybody on a lane drives at the same speed, so nobody overlaps. */
-export function drawTraffic(brush: Brush, { view, motion }: Moment, { vehicles, density }: Traffic): void {
+export function drawTraffic(brush: Brush, { view, motion }: Moment, { vehicles, density, pace = 1 }: Traffic): void {
   for (const { bottom, direction, speed, step, salt } of LANES) {
     const spacing = step / density
-    const shift = (motion / 1000) * speed * direction
+    const shift = (motion / 1000) * speed * pace * direction
     const [first, last] = view.worldSlots(spacing, shift, 220)
     for (let slot = first; slot <= last; slot++) {
       const pick = slot * 3 + salt + Math.floor(chance(slot, salt) * 2)
@@ -204,7 +206,7 @@ export function drawPlanting(brush: Brush, moment: Moment, { step, trees }: Plan
   }
 }
 
-function drawLamp(brush: Brush, view: Viewpoint, x: number): void {
+export function drawLamp(brush: Brush, view: Viewpoint, x: number): void {
   const { height } = brush.sizeOf('lamp')
   const pool = brush.sizeOf('lampPool')
   brush.picture('lampPool', view.worldX(x + LAMP_HEAD.x - pool.width / 2), view.worldY(PAVEMENT_UP), view.zoom)
@@ -226,9 +228,10 @@ export interface Neighbour {
 /** Seen from very far they would look like models at the foot of the landscape: they sink behind the ground line while the camera moves away. */
 const SUNK_NEIGHBOURS = { from: 0.55, to: 0.35, px: 1200 }
 
-export function drawNeighbours(brush: Brush, view: Viewpoint, left: readonly Neighbour[], right: readonly Neighbour[]): void {
-  const sunk = Math.min(1, Math.max(0, (SUNK_NEIGHBOURS.from - view.zoom) / (SUNK_NEIGHBOURS.from - SUNK_NEIGHBOURS.to))) * SUNK_NEIGHBOURS.px
-  if (sunk === SUNK_NEIGHBOURS.px) return
+/** `sunkPx`: more than usual for neighbours so tall that their roofs would still stick out of the ground halfway. */
+export function drawNeighbours(brush: Brush, view: Viewpoint, left: readonly Neighbour[], right: readonly Neighbour[], sunkPx = SUNK_NEIGHBOURS.px): void {
+  const sunk = Math.min(1, Math.max(0, (SUNK_NEIGHBOURS.from - view.zoom) / (SUNK_NEIGHBOURS.from - SUNK_NEIGHBOURS.to))) * sunkPx
+  if (sunk === sunkPx) return
   for (const [neighbours, direction, start] of [[left, -1, 0], [right, 1, view.lotWidth]] as const) {
     let x = start
     for (let index = 0; ; index++) {

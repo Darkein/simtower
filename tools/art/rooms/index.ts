@@ -49,7 +49,7 @@ export function variantsOf(type: RoomType): Variant[] {
   const grounds = design.levels === 'both' ? [false, true] : [design.levels === 'basement']
   return grounds.flatMap((isBasement) =>
     design.plans.flatMap((_, plan) => Array.from({ length: design.schemes ?? 1 }, (_, scheme) => ({ type, plan, scheme, isBasement }))),
-  )
+  ).filter(({ plan, scheme }) => !design.isUseless?.(plan, scheme))
 }
 
 export function paintRoom({ type, plan, scheme, isBasement }: Variant, state: LightState | 'show'): Scene {
