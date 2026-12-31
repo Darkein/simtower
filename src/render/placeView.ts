@@ -90,6 +90,11 @@ export class PlaceView {
     this.weather.addChild(this.planes.falling.mesh)
   }
 
+  /** How much of the sun the bad weather hides, from 0 to 1. */
+  get cloudCover(): number {
+    return this.weatherAmount
+  }
+
   /** What is built: the spans of each level, the deepest basement first. */
   setStanding(standing: Standing): void {
     this.standing = standing

@@ -226,7 +226,7 @@ describe('old fronts', () => {
     const view = buildingView(simulation)
     const area = { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }
     const picturesAt = (now: number, hasMotion: boolean) => {
-      life.draw({ view, area, tick: 20 * 60 + 30, now, elapsed: 100, night: 0.6, hasMotion })
+      life.draw({ view, area, tick: 20 * 60 + 30, now, elapsed: 100, night: 0.6, cloudCover: 0, hasMotion })
       return JSON.stringify([drawnOn(life.behind), drawnOn(life.front)])
     }
     life.show(view, 1000)
@@ -236,6 +236,17 @@ describe('old fronts', () => {
     const still = [2100, 2200].map((now) => picturesAt(now, false))
     expect(still[0]).toEqual(still[1])
     expect(still[0]).not.toContain('bat.')
+  })
+
+  it('no dust shines in the sun while it rains', () => {
+    const life = new RuinLife(atlas)
+    const view = buildingView(simulation)
+    life.show(view, 0)
+    const drawnUnder = (cloudCover: number) => {
+      life.draw({ view, area: { left: -1e6, right: 1e6, top: -1e6, bottom: 1e6 }, tick: 15 * 60, now: 100, elapsed: 0, night: 0, cloudCover, hasMotion: true })
+      return drawnOn(life.behind).length
+    }
+    expect(drawnUnder(1)).toBeLessThan(drawnUnder(0))
   })
 })
 

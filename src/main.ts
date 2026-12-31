@@ -196,7 +196,7 @@ function drawFrame(startedAt: number): void {
       ringElevators()
       game.sound.setAmbience(place, tick, night, Math.min(1, tower.visiblePeople / LOUD_CROWD), weather, ticksPerSecond === 0)
     }
-    tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), now, elapsed, ticksPerSecond: playback.pace, camera })
+    tower.update({ ...shown, tick, night, sky: outsideLight(place, tick), cloudCover: scenery.cloudCover, now, elapsed, ticksPerSecond: playback.pace, camera })
     tower.showChoice(game.ui.selected, controls.ghost, camera.zoom, night > 0.5)
     if (view.hasFloorNumbers) tower.showFloorNumbers(camera, game.ui.selected, controls.ghost, game.ui.tool !== undefined)
     else tower.hideFloorNumbers()

@@ -50,6 +50,8 @@ export interface RuinFrame {
   /** Milliseconds since the last frame, 0 in a paused game. */
   elapsed: number
   night: number
+  /** How much of the sun the bad weather hides, from 0 to 1. */
+  cloudCover: number
   hasMotion: boolean
 }
 
@@ -91,6 +93,7 @@ export class RuinLife {
 
   draw(frame: RuinFrame): void {
     const { view, area, tick, night, hasMotion } = frame
+    const sun = (1 - night) * (1 - frame.cloudCover)
     this.motion += hasMotion ? frame.elapsed : 0
     this.behind.clear()
     this.front.clear()
@@ -100,7 +103,7 @@ export class RuinLife {
       if (!isSeen(heap.x * CELL_PX, heap.y, heap.width * CELL_PX, LEVEL_PX)) continue
       if (hasCat(heap)) this.drawCat(heap, light(), hasMotion)
       else if (hasPigeons(view, heap)) this.drawPigeons(heap, light())
-      if (hasMotion && heap.ray !== undefined && night < 0.9) this.drawMotes(heap, heap.ray, 1 - night)
+      if (hasMotion && heap.ray !== undefined && sun > 0.1) this.drawMotes(heap, heap.ray, sun)
     }
     for (const line of this.lines) if (isSeen(line.left, line.y, line.right - line.left, LEVEL_PX)) this.drawLine(line, light())
     this.drawClock(view, tick)

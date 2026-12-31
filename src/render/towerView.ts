@@ -45,6 +45,8 @@ export interface TowerFrame {
   night: number
   /** Color of the open air, on walls and roofs. */
   sky: number
+  /** How much of the sun the bad weather hides, from 0 to 1. */
+  cloudCover: number
   now: number
   elapsed: number
   ticksPerSecond: number
@@ -175,11 +177,11 @@ export class TowerView {
 
   private drawNear(view: BuildingView, frame: TowerFrame, area: VisibleArea): void {
     const { previous, current, progress, night } = frame
-    this.structure.setLight(night, frame.sky)
+    this.structure.setLight(night, frame.sky, frame.cloudCover)
     this.structure.glowFinds(frame.now, this.hasMotion)
     this.roomsView.hasMotion = this.hasMotion
     this.roomsView.draw(area, night, frame.ticksPerSecond === 0 ? 0 : frame.elapsed)
-    this.ruinLife.draw({ view, area, tick: frame.tick, now: frame.now, elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, night, hasMotion: this.hasMotion })
+    this.ruinLife.draw({ view, area, tick: frame.tick, now: frame.now, elapsed: frame.ticksPerSecond === 0 ? 0 : frame.elapsed, night, cloudCover: frame.cloudCover, hasMotion: this.hasMotion })
     this.numbers.clear()
     if (current) {
       this.drawCars(view, previous ?? current, current, progress, night, area)

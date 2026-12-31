@@ -98,11 +98,11 @@ export class RuinView {
     layer.flush()
   }
 
-  /** Warm by day, pale under the moon, never gone. `sky`: color of the open air. */
-  lightRays(layer: Layer, night: number, sky: number): void {
+  /** Warm by day, pale under the moon, gone in the rain. `sky`: color of the open air. */
+  lightRays(layer: Layer, night: number, sky: number, cloudCover: number): void {
     const channel = (shift: number, sun: number, moon: number) => Math.round(((sky >> shift) & 255) * (1 - night) * sun + 255 * night * moon)
     layer.container.tint = (channel(16, 1, 0.55) << 16) | (channel(8, 0.93, 0.7) << 8) | channel(0, 0.72, 1)
-    layer.container.alpha = 1 - 0.55 * night
+    layer.container.alpha = (1 - 0.55 * night) * (1 - cloudCover)
   }
 }
 

@@ -213,6 +213,37 @@ describe('a town of several buildings', () => {
     }
   })
 
+  it('keeps what lies under the town below its cellars, and smaller than the town on a phone', () => {
+    for (const zoom of [0.058, 0.2, 0.28, 0.5, 1]) {
+      const { brush, view } = drawnAt(zoom)
+      const depths = brush.drawn.find(({ name }) => name === 'undertown')!
+      expect(depths.y, `at ${zoom}`).toBeGreaterThan(view.worldY(-town.basements * 64) - 1)
+    }
+    const moment = { ...momentOf('oldTown', 0.058, 4, at(12)), standing }
+    const dense = new Viewpoint({ x: 0, y: 0, zoom: 0.058 }, town, 393, 852, 200, 2)
+    expect([dense.scale, dense.smallScale]).toEqual([1, 0.5])
+    expect(moment.view.smallScale).toBe(1)
+  })
+
+  it('lets no cellar cut what is buried beside it', () => {
+    const cellars = standing.map((spans, level) => (level < town.basements ? town.outlines!.filter(({ basements }) => town.basements - level <= basements).map(({ x, width }) => ({ start: x, end: x + width })) : spans))
+    let count = 0
+    for (const side of [-3000, -1500, 0, 1500, 3000]) {
+      const brush = new ListBrush('oldTown')
+      const { view, ...moment } = momentOf('oldTown', 1, 0, at(12), side)
+      SCENES.oldTown.drawBackdrop(brush, { ...moment, view, standing: cellars })
+      for (const { name, x, y } of brush.drawn.filter((picture) => picture.name.startsWith('relic/'))) {
+        count++
+        const [left, right] = [x - view.worldX(0), x - view.worldX(0) + brush.sizeOf(name).width]
+        for (const { x: start, width, basements } of town.outlines!) {
+          const isBeside = right <= start * 32 - 40 || left >= (start + width) * 32 + 40
+          expect(isBeside || y >= view.worldY(-basements * 64), `${name} near ${start}`).toBe(true)
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(3)
+  })
+
   it('puts no lamp in front of a building', () => {
     for (const side of [-3600, 0, 3600]) {
       const { brush, view } = drawnAt(0.5, 'drawStreet', side)

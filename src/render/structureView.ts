@@ -75,7 +75,7 @@ export class StructureView {
   }
 
   /** The night is painted over the day. */
-  setLight(night: number, sky: number): void {
+  setLight(night: number, sky: number, cloudCover: number): void {
     for (const { container } of [this.day, this.outsideDay, this.arcadesDay, this.greenhousesDay, this.stairsDay, this.railDay]) container.visible = night < 1
     // Glass lets the day through: it must be gone before the night is whole.
     for (const { container } of [this.greenhousesDay, this.stairsDay, this.railDay]) container.alpha = Math.min(1, (1 - night) * GLASS_FADE)
@@ -84,7 +84,7 @@ export class StructureView {
       container.alpha = night
     }
     this.outsideDay.container.tint = sky
-    this.ruins.lightRays(this.rays, night, sky)
+    this.ruins.lightRays(this.rays, night, sky, cloudCover)
   }
 
   glowFinds(now: number, hasMotion: boolean): void {
